@@ -1,0 +1,59 @@
+name: PulseOrder CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-secrets:
+    name: Static Analysis & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run pre-commit & static lint checks
+        run: |
+          bash day-01-git-and-version-control/hooks/pre-commit.sh
+          node day-02-continuous-integration/scripts/lint.js
+
+  unit-tests:
+    name: Automated Unit Tests
+    needs: [lint-and-secrets]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Execute test suite
+        run: node --test day-02-continuous-integration/tests/orderPricing.test.js
+
+  package-release:
+    name: Container Audit & Release Bundle
+    needs: [unit-tests]
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit Dockerfile & build release tarball
+        run: |
+          node day-03-build-and-artifacts/scripts/audit-dockerfile.js
+          node day-03-build-and-artifacts/scripts/build-release.js

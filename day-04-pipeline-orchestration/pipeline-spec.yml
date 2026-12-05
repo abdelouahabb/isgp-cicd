@@ -1,0 +1,18 @@
+pipeline: pulse-order-local-ci
+failFast: true
+stages:
+  - id: secret-and-syntax-gate
+    name: Pre-Commit & Secret Gate
+    command: bash day-01-git-and-version-control/hooks/pre-commit.sh
+  - id: ci-lint-and-unit-tests
+    name: Lint & Unit Test Suite
+    needs: [secret-and-syntax-gate]
+    command: bash day-02-continuous-integration/scripts/ci-gate.sh
+  - id: container-security-audit
+    name: Dockerfile Security Audit
+    needs: [ci-lint-and-unit-tests]
+    command: node day-03-build-and-artifacts/scripts/audit-dockerfile.js
+  - id: build-immutable-artifact
+    name: Package & Checksum Release
+    needs: [container-security-audit]
+    command: node day-03-build-and-artifacts/scripts/build-release.js
