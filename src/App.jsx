@@ -11,6 +11,11 @@ import {
   Moon,
   AlertCircle,
 } from 'lucide-react';
+import {
+  GitReferenceView,
+  GitConflictsGuideView,
+  LiveGitWorkbench,
+} from './GitLabWorkbench.jsx';
 
 export default function App() {
   const [theme, setTheme] = useState(() => {
@@ -23,9 +28,11 @@ export default function App() {
   const [loadError, setLoadError] = useState(null);
 
   const [selectedDayId, setSelectedDayId] = useState('day-01');
-  const [activeTab, setActiveTab] = useState('guide'); // 'guide' | 'editor'
+  // 'guide' | 'conflicts' | 'live-git' | 'editor'
+  const [activeTab, setActiveTab] = useState('guide');
+  const [pendingGitCommand, setPendingGitCommand] = useState(null);
 
-  // Editor state
+  // Day folder editor state
   const [selectedFilePath, setSelectedFilePath] = useState('');
   const [fileContent, setFileContent] = useState('');
   const [savedContent, setSavedContent] = useState('');
@@ -34,7 +41,7 @@ export default function App() {
   const [resetting, setResetting] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
 
-  // Runner state
+  // Day script runner state
   const [runningActionId, setRunningActionId] = useState(null);
   const [runState, setRunState] = useState(null);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -111,10 +118,15 @@ export default function App() {
 
   const currentDay = curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
   const hasUnsavedChanges = fileContent !== savedContent;
+  const isDay1 = currentDay?.id === 'day-01';
+  const isFullWidthLiveGit = isDay1 && activeTab === 'live-git';
 
   const handleSelectDay = (day) => {
     setSelectedDayId(day.id);
     setStatusNotice(null);
+    if (day.id !== 'day-01' && (activeTab === 'conflicts' || activeTab === 'live-git')) {
+      setActiveTab('guide');
+    }
     loadDayFile(day.id, day.defaultFile);
   };
 
@@ -277,6 +289,68 @@ export default function App() {
   const activeProdVersion = curriculum.telemetry?.day5Deployments?.activeVersion || 'v1.0.0';
   const lineCount = fileContent ? fileContent.split('\n').length : 1;
 
+  const renderSubTabs = () => (
+    <div className="flex flex-wrap items-center gap-5 mt-3">
+      <button
+        onClick={() => setActiveTab('guide')}
+        className={`pb-2 text-xs border-b-2 cursor-pointer ${
+          activeTab === 'guide'
+            ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+            : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
+      >
+        {isDay1 ? 'Git Architecture & Commands' : 'Lesson & Instructions'}
+      </button>
+
+      {isDay1 && (
+        <>
+          <button
+            onClick={() => setActiveTab('conflicts')}
+            className={`pb-2 text-xs border-b-2 cursor-pointer ${
+              activeTab === 'conflicts'
+                ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Merge Conflicts Guide
+          </button>
+
+          <button
+            onClick={() => setActiveTab('live-git')}
+            className={`pb-2 text-xs border-b-2 cursor-pointer ${
+              activeTab === 'live-git'
+                ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Live Git Repo Lab (Interactive)
+          </button>
+        </>
+      )}
+
+      <button
+        onClick={() => setActiveTab('editor')}
+        className={`pb-2 text-xs border-b-2 flex items-center gap-1.5 cursor-pointer ${
+          activeTab === 'editor'
+            ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+            : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
+      >
+        <span>{isDay1 ? 'Day 1 Folder Files' : 'Code Editor'}</span>
+        {selectedFilePath && (
+          <code className="font-mono text-[11px] text-[var(--text-muted)]">
+            ({selectedFilePath})
+          </code>
+        )}
+        {hasUnsavedChanges && (
+          <span className="text-[var(--warn-fg)] font-semibold" title="Unsaved changes">
+            *
+          </span>
+        )}
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Top Application Bar */}
@@ -364,449 +438,457 @@ export default function App() {
         </nav>
       </header>
 
-      {/* Main 3-Pane Split Layout */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
-        {/* Pane 1: File Explorer */}
-        <aside className="lg:col-span-3 xl:col-span-2 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
-          <div className="px-3 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--text-primary)]">Files</span>
-            <button
-              onClick={handleResetDay}
-              disabled={resetting || Boolean(runningActionId)}
-              title="Restore starter files for this day"
-              className="btn"
-            >
-              <RotateCcw className={`w-3 h-3 ${resetting ? 'animate-spin' : ''}`} />
-              <span>Reset</span>
-            </button>
-          </div>
-
-          <div className="px-3 py-1.5 border-b border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
-            {currentDay.folder}/
-          </div>
-
-          <ul className="py-1 flex-1 overflow-y-auto">
-            {currentDay.files.map((file) => {
-              const active = selectedFilePath === file.path && activeTab === 'editor';
-              return (
-                <li key={file.path}>
-                  <button
-                    onClick={() => handleSelectFile(file.path)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-xs cursor-pointer ${
-                      active
-                        ? 'bg-[var(--bg-active)] font-medium text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
-                      <span className="font-mono truncate">{file.path}</span>
-                    </span>
-                    <span className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
-                      {file.modified && (
-                        <span
-                          className="font-semibold text-[var(--warn-fg)]"
-                          title="Modified from starter baseline"
-                        >
-                          M
-                        </span>
-                      )}
-                      <span className="text-[var(--text-muted)]">{file.sizeBytes}B</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
-
-        {/* Pane 2: Documentation & Code Editor */}
-        <main className="lg:col-span-5 xl:col-span-6 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] flex flex-col min-w-0 bg-[var(--bg-canvas)]">
-          {/* Day Heading & View Switcher */}
+      {/* Full-Width Interactive Live Git Workbench when Day 1 -> Live Git Repo Lab is selected */}
+      {isFullWidthLiveGit ? (
+        <div className="flex-1 flex flex-col">
           <div className="px-5 pt-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
             <div className="text-xs text-[var(--text-secondary)] mb-0.5">
-              Day {currentDay.dayNumber} of 5 · <code className="font-mono">{currentDay.folder}</code>
+              Day 1 of 5 · <code className="font-mono">.sandbox/live-git-lab/student-repo</code>
             </div>
             <h1 className="text-base font-semibold text-[var(--text-primary)]">
               {currentDay.title}
             </h1>
             <p className="text-xs text-[var(--text-secondary)] mt-1">{currentDay.subtitle}</p>
-
-            <div className="flex items-center gap-4 mt-3">
-              <button
-                onClick={() => setActiveTab('guide')}
-                className={`pb-2 text-xs border-b-2 cursor-pointer ${
-                  activeTab === 'guide'
-                    ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
-                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                Lesson & Instructions
-              </button>
-              <button
-                onClick={() => setActiveTab('editor')}
-                className={`pb-2 text-xs border-b-2 flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'editor'
-                    ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
-                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <span>Code Editor</span>
-                {selectedFilePath && (
-                  <code className="font-mono text-[11px] text-[var(--text-muted)]">
-                    ({selectedFilePath})
-                  </code>
-                )}
-                {hasUnsavedChanges && (
-                  <span className="text-[var(--warn-fg)] font-semibold" title="Unsaved changes">
-                    *
-                  </span>
-                )}
-              </button>
-            </div>
+            {renderSubTabs()}
           </div>
 
-          {activeTab === 'guide' ? (
-            <div className="p-5 space-y-6 overflow-y-auto text-sm leading-relaxed">
-              <section>
-                <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2 border-b border-[var(--border-muted)]">
-                  Overview
-                </h2>
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                  {currentDay.whyItMatters}
-                </p>
-              </section>
+          <LiveGitWorkbench
+            pendingCommand={pendingGitCommand}
+            onClearPendingCommand={() => setPendingGitCommand(null)}
+            onProgressUpdated={fetchCurriculum}
+          />
+        </div>
+      ) : (
+        /* Standard 3-Pane Split Layout */
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
+          {/* Pane 1: File Explorer */}
+          <aside className="lg:col-span-3 xl:col-span-2 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
+            <div className="px-3 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-primary)]">Files</span>
+              <button
+                onClick={handleResetDay}
+                disabled={resetting || Boolean(runningActionId)}
+                title="Restore starter files for this day"
+                className="btn"
+              >
+                <RotateCcw className={`w-3 h-3 ${resetting ? 'animate-spin' : ''}`} />
+                <span>Reset</span>
+              </button>
+            </div>
 
-              <section>
-                <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                  Key Engineering Concepts
-                </h2>
-                <dl className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
-                  {currentDay.keyConcepts.map((c) => (
-                    <div key={c.term} className="px-3.5 py-2.5">
-                      <dt className="text-xs font-semibold text-[var(--text-primary)]">{c.term}</dt>
-                      <dd className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                        {c.explanation}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
+            <div className="px-3 py-1.5 border-b border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
+              {currentDay.folder}/
+            </div>
 
-              <section>
-                <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                  Lab Procedure
-                </h2>
-                <ol className="list-decimal list-inside space-y-2 text-xs text-[var(--text-primary)]">
-                  {currentDay.exercises.map((step, i) => (
-                    <li
-                      key={i}
-                      className="px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
+            <ul className="py-1 flex-1 overflow-y-auto">
+              {currentDay.files.map((file) => {
+                const active = selectedFilePath === file.path && activeTab === 'editor';
+                return (
+                  <li key={file.path}>
+                    <button
+                      onClick={() => handleSelectFile(file.path)}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-xs cursor-pointer ${
+                        active
+                          ? 'bg-[var(--bg-active)] font-medium text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                      }`}
                     >
-                      {step}
-                    </li>
-                  ))}
-                </ol>
-              </section>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
+                        <span className="font-mono truncate">{file.path}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
+                        {file.modified && (
+                          <span
+                            className="font-semibold text-[var(--warn-fg)]"
+                            title="Modified from starter baseline"
+                          >
+                            M
+                          </span>
+                        )}
+                        <span className="text-[var(--text-muted)]">{file.sizeBytes}B</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
 
-              {/* Day 3 Provenance Table */}
-              {currentDay.id === 'day-03' && curriculum.telemetry?.day3Manifest && (
+          {/* Pane 2: Documentation / Git Guides / Day Folder Code Editor */}
+          <main className="lg:col-span-5 xl:col-span-6 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] flex flex-col min-w-0 bg-[var(--bg-canvas)]">
+            <div className="px-5 pt-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+              <div className="text-xs text-[var(--text-secondary)] mb-0.5">
+                Day {currentDay.dayNumber} of 5 · <code className="font-mono">{currentDay.folder}</code>
+              </div>
+              <h1 className="text-base font-semibold text-[var(--text-primary)]">
+                {currentDay.title}
+              </h1>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">{currentDay.subtitle}</p>
+              {renderSubTabs()}
+            </div>
+
+            {isDay1 && activeTab === 'guide' ? (
+              <GitReferenceView
+                day={currentDay}
+                onRunCommandInLab={(cmd) => {
+                  setPendingGitCommand(cmd);
+                  setActiveTab('live-git');
+                }}
+                onOpenConflictTab={() => setActiveTab('conflicts')}
+              />
+            ) : isDay1 && activeTab === 'conflicts' ? (
+              <GitConflictsGuideView
+                conflictGuide={currentDay.conflictGuide}
+                onLaunchConflictLab={() => {
+                  setPendingGitCommand('__SCENARIO_CONFLICT__');
+                  setActiveTab('live-git');
+                }}
+              />
+            ) : activeTab === 'guide' ? (
+              <div className="p-5 space-y-6 overflow-y-auto text-sm leading-relaxed">
+                <section>
+                  <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2 border-b border-[var(--border-muted)]">
+                    Overview
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {currentDay.whyItMatters}
+                  </p>
+                </section>
+
                 <section>
                   <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                    Latest Artifact Provenance (.artifacts/day-03/build-manifest.json)
+                    Key Engineering Concepts
                   </h2>
-                  <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
-                    <table className="w-full text-left border-collapse">
-                      <tbody className="divide-y divide-[var(--border-muted)] font-mono">
-                        <tr>
-                          <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)] w-28">
-                            Archive
-                          </th>
-                          <td className="px-3 py-2">{curriculum.telemetry.day3Manifest.artifact}</td>
-                        </tr>
-                        <tr>
-                          <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
-                            Version
-                          </th>
-                          <td className="px-3 py-2">{curriculum.telemetry.day3Manifest.version}</td>
-                        </tr>
-                        <tr>
-                          <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
-                            Size
-                          </th>
-                          <td className="px-3 py-2">
-                            {curriculum.telemetry.day3Manifest.sizeBytes} bytes
-                          </td>
-                        </tr>
-                        <tr>
-                          <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
-                            SHA-256
-                          </th>
-                          <td className="px-3 py-2 break-all">
-                            {curriculum.telemetry.day3Manifest.sha256}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
+                  <dl className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
+                    {currentDay.keyConcepts.map((c) => (
+                      <div key={c.term} className="px-3.5 py-2.5">
+                        <dt className="text-xs font-semibold text-[var(--text-primary)]">{c.term}</dt>
+                        <dd className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                          {c.explanation}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </section>
-              )}
 
-              {/* Day 4 Stage Timings Table */}
-              {currentDay.id === 'day-04' && curriculum.telemetry?.day4Report && (
                 <section>
                   <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                    Latest Pipeline Run ({curriculum.telemetry.day4Report.totalDurationMs}ms)
+                    Lab Procedure
                   </h2>
-                  <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
-                    <table className="w-full text-left border-collapse">
-                      <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
-                        <tr>
-                          <th className="px-3 py-2 font-medium">Stage</th>
-                          <th className="px-3 py-2 font-medium">Status</th>
-                          <th className="px-3 py-2 font-medium text-right">Duration</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--border-muted)]">
-                        {curriculum.telemetry.day4Report.stages.map((st) => (
-                          <tr key={st.id}>
-                            <td className="px-3 py-2">{st.name}</td>
-                            <td
-                              className={`px-3 py-2 font-mono font-semibold ${
-                                st.status === 'passed'
-                                  ? 'text-[var(--success-fg)]'
-                                  : st.status === 'failed'
-                                  ? 'text-[var(--danger-fg)]'
-                                  : 'text-[var(--text-muted)]'
-                              }`}
-                            >
-                              {st.status}
-                            </td>
-                            <td className="px-3 py-2 font-mono text-right">{st.durationMs}ms</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <ol className="list-decimal list-inside space-y-2 text-xs text-[var(--text-primary)]">
+                    {currentDay.exercises.map((step, i) => (
+                      <li
+                        key={i}
+                        className="px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
+                      >
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
                 </section>
-              )}
 
-              {/* Day 5 Deployment History Table */}
-              {currentDay.id === 'day-05' && (
-                <section>
-                  <div className="flex items-center justify-between pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                    <h2 className="text-xs font-semibold text-[var(--text-primary)]">
-                      Deployment & Rollback Audit Log
+                {currentDay.id === 'day-03' && curriculum.telemetry?.day3Manifest && (
+                  <section>
+                    <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
+                      Latest Artifact Provenance (.artifacts/day-03/build-manifest.json)
                     </h2>
-                    <span className="text-xs text-[var(--text-secondary)]">
-                      Active: <code className="font-mono font-semibold text-[var(--text-primary)]">{activeProdVersion}</code>
-                    </span>
-                  </div>
-                  {curriculum.telemetry?.day5Deployments?.history?.length ? (
+                    <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
+                      <table className="w-full text-left border-collapse">
+                        <tbody className="divide-y divide-[var(--border-muted)] font-mono">
+                          <tr>
+                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)] w-28">
+                              Archive
+                            </th>
+                            <td className="px-3 py-2">{curriculum.telemetry.day3Manifest.artifact}</td>
+                          </tr>
+                          <tr>
+                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
+                              Version
+                            </th>
+                            <td className="px-3 py-2">{curriculum.telemetry.day3Manifest.version}</td>
+                          </tr>
+                          <tr>
+                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
+                              Size
+                            </th>
+                            <td className="px-3 py-2">
+                              {curriculum.telemetry.day3Manifest.sizeBytes} bytes
+                            </td>
+                          </tr>
+                          <tr>
+                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
+                              SHA-256
+                            </th>
+                            <td className="px-3 py-2 break-all">
+                              {curriculum.telemetry.day3Manifest.sha256}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
+
+                {currentDay.id === 'day-04' && curriculum.telemetry?.day4Report && (
+                  <section>
+                    <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
+                      Latest Pipeline Run ({curriculum.telemetry.day4Report.totalDurationMs}ms)
+                    </h2>
                     <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
                       <table className="w-full text-left border-collapse">
                         <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                           <tr>
-                            <th className="px-3 py-2 font-medium">Candidate</th>
-                            <th className="px-3 py-2 font-medium">Outcome</th>
-                            <th className="px-3 py-2 font-medium">Active Slot</th>
-                            <th className="px-3 py-2 font-medium text-right">Probe</th>
+                            <th className="px-3 py-2 font-medium">Stage</th>
+                            <th className="px-3 py-2 font-medium">Status</th>
+                            <th className="px-3 py-2 font-medium text-right">Duration</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[var(--border-muted)] font-mono">
-                          {curriculum.telemetry.day5Deployments.history.map((item, idx) => (
-                            <tr key={idx}>
-                              <td className="px-3 py-2">{item.requestedVersion}</td>
+                        <tbody className="divide-y divide-[var(--border-muted)]">
+                          {curriculum.telemetry.day4Report.stages.map((st) => (
+                            <tr key={st.id}>
+                              <td className="px-3 py-2">{st.name}</td>
                               <td
-                                className={`px-3 py-2 font-sans font-medium ${
-                                  item.outcome === 'promoted'
+                                className={`px-3 py-2 font-mono font-semibold ${
+                                  st.status === 'passed'
                                     ? 'text-[var(--success-fg)]'
-                                    : 'text-[var(--warn-fg)]'
+                                    : st.status === 'failed'
+                                    ? 'text-[var(--danger-fg)]'
+                                    : 'text-[var(--text-muted)]'
                                 }`}
                               >
-                                {item.outcome === 'promoted' ? 'Promoted' : 'Rolled back'}
+                                {st.status}
                               </td>
-                              <td className="px-3 py-2">{item.activeAfter}</td>
-                              <td className="px-3 py-2 text-right">{item.probeLatencyMs}ms</td>
+                              <td className="px-3 py-2 font-mono text-right">{st.durationMs}ms</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
-                  ) : (
-                    <p className="text-xs text-[var(--text-muted)]">
-                      No deployments recorded yet. Run a deployment target in the right-hand pane.
-                    </p>
-                  )}
-                </section>
-              )}
-            </div>
-          ) : (
-            <div className="flex-1 flex flex-col min-h-[460px]">
-              {/* Editor Bar */}
-              <div className="px-3.5 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-                <code className="font-mono text-xs text-[var(--text-secondary)] truncate">
-                  {currentDay.folder}/{selectedFilePath}
-                </code>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  {hasUnsavedChanges && (
-                    <span className="text-xs text-[var(--warn-fg)]">Modified</span>
-                  )}
-                  <button
-                    onClick={handleSaveFile}
-                    disabled={saving || !hasUnsavedChanges}
-                    className="btn btn-primary"
-                  >
-                    {saving ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Save className="w-3.5 h-3.5" />
-                    )}
-                    <span>Save</span>
-                  </button>
-                </div>
-              </div>
+                  </section>
+                )}
 
-              {statusNotice && (
-                <div
-                  className={`px-3.5 py-1.5 text-xs border-b border-[var(--border-default)] ${
-                    statusNotice.tone === 'danger'
-                      ? 'bg-[var(--danger-subtle)] text-[var(--danger-fg)]'
-                      : statusNotice.tone === 'success'
-                      ? 'bg-[var(--success-subtle)] text-[var(--success-fg)]'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {statusNotice.text}
-                </div>
-              )}
-
-              {fileLoading ? (
-                <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-secondary)] gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Loading file...</span>
-                </div>
-              ) : (
-                <div className="flex-1 flex min-h-[400px] overflow-auto bg-[var(--bg-canvas)]">
-                  <div
-                    aria-hidden="true"
-                    className="select-none py-3 px-2.5 text-right font-mono text-xs leading-5 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
-                  >
-                    {Array.from({ length: lineCount }, (_, idx) => (
-                      <div key={idx + 1}>{idx + 1}</div>
-                    ))}
-                  </div>
-                  <textarea
-                    value={fileContent}
-                    onChange={(e) => setFileContent(e.target.value)}
-                    spellCheck={false}
-                    className="code-editor flex-1 w-full bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 text-xs leading-5 focus:outline-none resize-none"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </main>
-
-        {/* Pane 3: Lab Runner & Output Console */}
-        <section className="lg:col-span-4 xl:col-span-4 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
-          <div className="px-4 py-2.5 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-            <h2 className="text-xs font-semibold text-[var(--text-primary)]">Lab Targets</h2>
-          </div>
-
-          <div className="divide-y divide-[var(--border-muted)] border-b border-[var(--border-default)]">
-            {currentDay.actions.map((action) => {
-              const isRunning = runningActionId === action.id;
-              return (
-                <div key={action.id} className="px-4 py-3 bg-[var(--bg-canvas)]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[var(--text-primary)]">
-                        {action.label}
-                      </div>
-                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        {action.description}
-                      </p>
+                {currentDay.id === 'day-05' && (
+                  <section>
+                    <div className="flex items-center justify-between pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
+                      <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                        Deployment & Rollback Audit Log
+                      </h2>
+                      <span className="text-xs text-[var(--text-secondary)]">
+                        Active:{' '}
+                        <code className="font-mono font-semibold text-[var(--text-primary)]">
+                          {activeProdVersion}
+                        </code>
+                      </span>
                     </div>
+                    {curriculum.telemetry?.day5Deployments?.history?.length ? (
+                      <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
+                        <table className="w-full text-left border-collapse">
+                          <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                            <tr>
+                              <th className="px-3 py-2 font-medium">Candidate</th>
+                              <th className="px-3 py-2 font-medium">Outcome</th>
+                              <th className="px-3 py-2 font-medium">Active Slot</th>
+                              <th className="px-3 py-2 font-medium text-right">Probe</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--border-muted)] font-mono">
+                            {curriculum.telemetry.day5Deployments.history.map((item, idx) => (
+                              <tr key={idx}>
+                                <td className="px-3 py-2">{item.requestedVersion}</td>
+                                <td
+                                  className={`px-3 py-2 font-sans font-medium ${
+                                    item.outcome === 'promoted'
+                                      ? 'text-[var(--success-fg)]'
+                                      : 'text-[var(--warn-fg)]'
+                                  }`}
+                                >
+                                  {item.outcome === 'promoted' ? 'Promoted' : 'Rolled back'}
+                                </td>
+                                <td className="px-3 py-2">{item.activeAfter}</td>
+                                <td className="px-3 py-2 text-right">{item.probeLatencyMs}ms</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        No deployments recorded yet. Run a deployment target in the right-hand pane.
+                      </p>
+                    )}
+                  </section>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col min-h-[460px]">
+                <div className="px-3.5 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-2">
+                  <code className="font-mono text-xs text-[var(--text-secondary)] truncate">
+                    {currentDay.folder}/{selectedFilePath}
+                  </code>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {hasUnsavedChanges && (
+                      <span className="text-xs text-[var(--warn-fg)]">Modified</span>
+                    )}
                     <button
-                      onClick={() => handleRunAction(action)}
-                      disabled={Boolean(runningActionId)}
-                      className="btn btn-primary shrink-0"
+                      onClick={handleSaveFile}
+                      disabled={saving || !hasUnsavedChanges}
+                      className="btn btn-primary"
                     >
-                      {isRunning ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Running</span>
-                        </>
+                      {saving ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
-                        <>
-                          <Play className="w-3 h-3" />
-                          <span>Run</span>
-                        </>
+                        <Save className="w-3.5 h-3.5" />
                       )}
+                      <span>Save</span>
                     </button>
                   </div>
-                  <div className="mt-2 px-2.5 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
-                    $ {action.commandDisplay}
-                  </div>
                 </div>
-              );
-            })}
-          </div>
 
-          {/* Output Status Header */}
-          <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[var(--text-primary)]">Command Output</span>
-            {runningActionId ? (
-              <span className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-fg)]">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>{(elapsedMs / 1000).toFixed(1)}s</span>
-              </span>
-            ) : runState?.finished ? (
-              <span
-                className={`inline-flex items-center gap-1 font-mono font-semibold ${
-                  runState.passed ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'
-                }`}
-              >
-                {runState.passed ? (
-                  <Check className="w-3.5 h-3.5" />
-                ) : (
-                  <X className="w-3.5 h-3.5" />
-                )}
-                <span>
-                  exit {runState.exitCode} · {runState.durationMs}ms
-                </span>
-              </span>
-            ) : (
-              <span className="text-[var(--text-muted)]">Idle</span>
-            )}
-          </div>
-
-          {/* Console Log Stream */}
-          <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-4 font-mono text-xs leading-relaxed overflow-y-auto min-h-[300px]">
-            {!runState ? (
-              <p className="font-sans text-xs text-[var(--text-muted)]">
-                Select a target above to execute it against <code>{currentDay.folder}/</code>.
-              </p>
-            ) : (
-              <div className="whitespace-pre-wrap break-words">
-                <div className="pb-2 mb-2 border-b border-[var(--border-default)] text-[var(--text-secondary)]">
-                  $ {runState.command}
-                </div>
-                {runState.logs.map((entry, idx) => (
-                  <span
-                    key={idx}
-                    className={entry.stream === 'stderr' ? 'text-[var(--log-err)]' : ''}
+                {statusNotice && (
+                  <div
+                    className={`px-3.5 py-1.5 text-xs border-b border-[var(--border-default)] ${
+                      statusNotice.tone === 'danger'
+                        ? 'bg-[var(--danger-subtle)] text-[var(--danger-fg)]'
+                        : statusNotice.tone === 'success'
+                        ? 'bg-[var(--success-subtle)] text-[var(--success-fg)]'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                    }`}
                   >
-                    {entry.text}
-                  </span>
-                ))}
-                <div ref={terminalEndRef} />
+                    {statusNotice.text}
+                  </div>
+                )}
+
+                {fileLoading ? (
+                  <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-secondary)] gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Loading file...</span>
+                  </div>
+                ) : (
+                  <div className="flex-1 flex min-h-[400px] overflow-auto bg-[var(--bg-canvas)]">
+                    <div
+                      aria-hidden="true"
+                      className="select-none py-3 px-2.5 text-right font-mono text-xs leading-5 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
+                    >
+                      {Array.from({ length: lineCount }, (_, idx) => (
+                        <div key={idx + 1}>{idx + 1}</div>
+                      ))}
+                    </div>
+                    <textarea
+                      value={fileContent}
+                      onChange={(e) => setFileContent(e.target.value)}
+                      spellCheck={false}
+                      className="code-editor flex-1 w-full bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 text-xs leading-5 focus:outline-none resize-none"
+                    />
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        </section>
-      </div>
+          </main>
+
+          {/* Pane 3: Lab Runner & Output Console */}
+          <section className="lg:col-span-4 xl:col-span-4 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
+            <div className="px-4 py-2.5 border-b border-[var(--border-default)] bg-[var(--bg-surface)] flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold text-[var(--text-primary)]">Lab Targets</h2>
+              {isDay1 && (
+                <button onClick={() => setActiveTab('live-git')} className="btn btn-primary">
+                  <span>Open Live Git Repo Lab</span>
+                </button>
+              )}
+            </div>
+
+            <div className="divide-y divide-[var(--border-muted)] border-b border-[var(--border-default)]">
+              {currentDay.actions.map((action) => {
+                const isRunning = runningActionId === action.id;
+                return (
+                  <div key={action.id} className="px-4 py-3 bg-[var(--bg-canvas)]">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[var(--text-primary)]">
+                          {action.label}
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {action.description}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleRunAction(action)}
+                        disabled={Boolean(runningActionId)}
+                        className="btn btn-primary shrink-0"
+                      >
+                        {isRunning ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Running</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3 h-3" />
+                            <span>Run</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="mt-2 px-2.5 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
+                      $ {action.commandDisplay}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--text-primary)]">Command Output</span>
+              {runningActionId ? (
+                <span className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-fg)]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>{(elapsedMs / 1000).toFixed(1)}s</span>
+                </span>
+              ) : runState?.finished ? (
+                <span
+                  className={`inline-flex items-center gap-1 font-mono font-semibold ${
+                    runState.passed ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'
+                  }`}
+                >
+                  {runState.passed ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <X className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    exit {runState.exitCode} · {runState.durationMs}ms
+                  </span>
+                </span>
+              ) : (
+                <span className="text-[var(--text-muted)]">Idle</span>
+              )}
+            </div>
+
+            <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-4 font-mono text-xs leading-relaxed overflow-y-auto min-h-[300px]">
+              {!runState ? (
+                <p className="font-sans text-xs text-[var(--text-muted)]">
+                  Select a target above to execute it against <code>{currentDay.folder}/</code>.
+                </p>
+              ) : (
+                <div className="whitespace-pre-wrap break-words">
+                  <div className="pb-2 mb-2 border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                    $ {runState.command}
+                  </div>
+                  {runState.logs.map((entry, idx) => (
+                    <span
+                      key={idx}
+                      className={entry.stream === 'stderr' ? 'text-[var(--log-err)]' : ''}
+                    >
+                      {entry.text}
+                    </span>
+                  ))}
+                  <div ref={terminalEndRef} />
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
