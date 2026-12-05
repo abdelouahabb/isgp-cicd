@@ -1,16 +1,13 @@
-# Day 2: Continuous Integration (CI) — Automated Linting & Unit Testing
+# Jour 2 : Intégration Continue (CI) — Linting & Tests Unitaires Automatisés
 
-## Learning Objectives
-1. Understand **Continuous Integration**: every code change is automatically linted and tested so bugs are caught in seconds, not in production.
-2. Explore the **Testing Pyramid**: fast, deterministic unit tests form the foundation of reliable software delivery.
-3. Combine static code analysis (`scripts/lint.js`) with automated test suites (`node --test`) inside a single fail-fast CI gate.
+## Comprendre le concept simplement
+Autrefois, chaque développeur travaillait dans son coin pendant des semaines avant de fusionner son code à la dernière minute : c'était l'assurance de tout casser.
+Avec **l'Intégration Continue (CI)**, chaque modification déclenche immédiatement deux gardes du corps automatiques :
+1. **Le Linter (`scripts/lint.js`)** : Vérifie la grammaire du code et bloque les instructions interdites (`eval()`, `debugger`, `var`).
+2. **Les Tests Unitaires (`tests/orderPricing.test.js`)** : Vérifient mathématiquement que le calcul des prix, remises promo (`DEVOPS20`), TVA et frais de port gratuits dès 100 € donne toujours le résultat exact attendu.
 
-## Files in This Folder
-- `src/orderPricing.js` — Core pricing engine (subtotal, promo discounts, tax calculation, free-shipping rules).
-- `tests/orderPricing.test.js` — Automated unit test suite using Node's native `node:test` and `node:assert/strict`.
-- `scripts/lint.js` — Static code analyzer enforcing syntax validity, banning `eval()`, banning leftover `debugger` statements, and checking function exports.
-- `scripts/ci-gate.sh` — Executes the full Day 2 CI gate (`Lint` -> `Unit Tests` -> `Execution Verification`).
-
-## Hands-On Exercise
-1. Run **Full CI Gate** and observe all static checks and unit tests passing.
-2. Edit `src/orderPricing.js` — for example, change `FREE_SHIPPING_THRESHOLD` from `100` to `500` or add a `debugger;` statement — save the file, and run **Full CI Gate** again to watch CI catch the regression immediately!
+## Fichiers du dossier
+- `src/orderPricing.js` — Moteur de calcul de commande.
+- `tests/orderPricing.test.js` — Suite de tests unitaires automatisés (`node:test`).
+- `scripts/lint.js` — Analyseur statique du code.
+- `scripts/ci-gate.sh` — Script complet du portail CI (échoue immédiatement si une étape échoue).

@@ -1,0 +1,368 @@
+// Cours théoriques complets en français (langage simple et analogies concrètes) pour les 5 jours du Bootcamp CI/CD
+
+export const GIT_THEORY_CHAPTERS_FR = [
+  {
+    id: 'ch1',
+    title: "1. C'est quoi Git ? (Et pourquoi on ne peut plus s'en passer)",
+    paragraphs: [
+      "Imaginez que vous rédigiez un dossier important ou une application à plusieurs sans outil dédié. Au bout de trois jours, votre ordinateur déborde de fichiers nommés projet_v1.zip, projet_modifs_sarah.zip, projet_FINAL.zip et projet_VRAIMENT_FINAL_mardi_soir.zip. Puis survient l'inévitable : deux personnes modifient le même fichier en même temps, l'une écrase le travail de l'autre, plus rien ne marche, et impossible de savoir quelle ligne a causé la panne.",
+      "Git résout ce problème à la racine. Créé en 2005 par Linus Torvalds (le créateur de Linux), Git est une machine à remonter le temps pour votre code, comparable aux points de sauvegarde d'un jeu vidéo. À chaque étape clé, vous prenez une photo instantanée complète du projet appelée un « commit ». Chaque photo reçoit une empreinte unique (un code court comme a4f92c1, appelé hash SHA) et enregistre qui a fait le changement, quand, et pourquoi.",
+      "Mieux encore, Git est dit « distribué » : chaque développeur possède l'intégralité de l'historique sur son propre ordinateur. Vous pouvez coder dans le train sans Internet, tester une idée risquée à part, et revenir en arrière en une seconde si l'idée était mauvaise."
+    ],
+    callout: {
+      title: 'Ne confondez pas Git et GitHub / GitLab !',
+      body: "Git est le logiciel gratuit installé sur votre machine (la commande git dans le terminal). GitHub, GitLab ou Bitbucket sont des sites web qui hébergent vos dépôts Git en ligne pour partager le code avec l'équipe et déclencher les robots d'automatisation CI/CD. En bref : Git est à GitHub ce que la photo numérique est à Instagram."
+    }
+  },
+  {
+    id: 'ch2',
+    title: "2. Les 4 Zones de Git (L'analogie du colis postal)",
+    paragraphs: [
+      "Presque toutes les confusions des débutants viennent du fait qu'ils pensent que Git n'a que deux endroits (« mon PC » et « Internet »). En réalité, vos fichiers traversent 4 zones bien distinctes. Imaginez que vous prépariez des cartons d'expédition dans votre atelier :"
+    ],
+    asciiDiagram: `1. Dossier de travail  ──(git add)──▶  2. Zone de préparation  ──(git commit)──▶  3. Dépôt local (.git)  ──(git push)──▶  4. Dépôt distant
+   (Votre établi)      ◀─(restore)───     (Le carton ouvert)                       (Vos archives scellées) ◀─(git pull)──     (origin : GitHub/GitLab)`,
+    areasTable: [
+      {
+        zone: '1. Dossier de travail (Working Directory)',
+        analogie: 'Votre établi',
+        explication: "Ce sont vos fichiers ordinaires que vous modifiez dans votre éditeur. Tant qu'ils restent ici, Git voit que vous les avez touchés, mais rien n'est préparé ni sauvegardé.",
+        commandes: 'git status, git diff, git restore <fichier>'
+      },
+      {
+        zone: '2. Zone de préparation (Staging / Index)',
+        analogie: 'Le carton ouvert sur la table',
+        explication: "Pourquoi cette étape intermédiaire ? Parce que si vous avez touché à 6 fichiers mais que seuls 2 concernent la correction d'un bug, git add vous permet de ne glisser que ces 2 fichiers dans le carton pour faire une sauvegarde propre et ciblée.",
+        commandes: 'git add <fichier>, git add ., git restore --staged <fichier>'
+      },
+      {
+        zone: '3. Dépôt local (.git/)',
+        analogie: 'Vos archives scellées au scotch',
+        explication: "Avec git commit, vous fermez le carton, collez une étiquette descriptive dessus (le message de commit) et le rangez dans le coffre-fort caché .git/ de votre ordinateur. Tout ceci se passe 100 % hors-ligne.",
+        commandes: 'git commit -m "...", git log, git show'
+      },
+      {
+        zone: '4. Dépôt distant (Remote origin)',
+        analogie: "L'entrepôt central de l'équipe",
+        explication: "C'est la copie hébergée sur le serveur commun (GitHub, GitLab). git push expédie vos nouveaux cartons scellés vers l'équipe ; git fetch et git pull récupèrent ceux de vos collègues.",
+        commandes: 'git remote -v, git fetch origin, git pull, git push'
+      }
+    ]
+  },
+  {
+    id: 'ch3',
+    title: '3. Branches, Pull Requests (PR) et travail en équipe DevOps',
+    paragraphs: [
+      "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
+      "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
+      "Dans une vraie équipe DevOps, personne n'envoie son code directement sur main (la branche est verrouillée). On pousse d'abord sa branche sur le serveur (git push -u origin feature/paiement-carte), puis on ouvre une Pull Request (sur GitHub) ou Merge Request (sur GitLab) : c'est une salle d'attente officielle où les robots de tests automatiques vérifient votre code et où un collègue le relit avant d'autoriser la fusion dans main."
+    ],
+    asciiDiagram: `Cycle quotidien en entreprise :
+main (protégée) :   o───────────o──────────────────────▶ (fusionnée après revue + tests verts !)
+                                 \\                    /
+feature/promo :                   o────o────o────────▶  (Pull Request ouverte sur GitHub/GitLab)`
+  },
+  {
+    id: 'ch4',
+    title: '4. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)',
+    paragraphs: [
+      "Pendant que vous travailliez sur votre branche pendant deux jours, vos collègues ont peut-être fait avancer main. Comment réunir les deux pistes ? Il existe deux écoles :"
+    ],
+    comparisonTable: [
+      {
+        methode: 'git merge (La fusion classique)',
+        principe: "Git relie les deux branches en créant un nouveau « commit de fusion » à deux parents. Toute l'histoire réelle est conservée intacte.",
+        quand: 'Le choix le plus sûr et le plus simple pour les débutants, et pour fusionner une branche terminée dans main.'
+      },
+      {
+        methode: 'git rebase (Réaligner en ligne droite)',
+        principe: "Git soulève vos commits personnels et les repose proprement tout au bout de la dernière version de main, donnant un historique parfaitement linéaire sans embranchements.",
+        quand: "Uniquement sur votre branche personnelle avant partage. RÈGLE D'OR : ne faites jamais git rebase sur une branche partagée comme main (car cela change les numéros SHA et sème la pagaille chez les collègues)."
+      },
+      {
+        methode: 'Squash & Merge (Sur GitHub / GitLab)',
+        principe: 'Écrase vos 12 petits commits de brouillon (« essai 1 », « oups faute », « ça marche ») en un seul commit propre au moment d’accepter la Pull Request.',
+        quand: 'Très populaire en entreprise pour garder un historique de main ultra-propre.'
+      }
+    ]
+  },
+  {
+    id: 'ch5',
+    title: '5. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
+    paragraphs: [
+      "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
+    ],
+    subTopics: [
+      {
+        subtitle: 'Le fichier .gitignore (et le piège du fichier .env déjà commité !)',
+        text: "On ne met jamais dans Git les mots de passe (.env), les dossiers géants téléchargés automatiquement (node_modules/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit. (Vous pouvez pratiquer ce piège exact en 1 clic dans le laboratoire !)"
+      },
+      {
+        subtitle: "L'état « HEAD détaché » (Detached HEAD)",
+        text: "Dans Git, HEAD est simplement la flèche « Vous êtes ici ». Normalement, HEAD pointe sur une branche (ex. main). Si vous inspectez une vieille sauvegarde précise avec git checkout <numero-sha>, la flèche se pose directement sur cette ancienne photo hors de toute branche : c'est le mode HEAD détaché. Rien de grave ! Pour revenir au présent : git switch main. Pour garder des essais faits à cet endroit : git switch -c nouvelle-branche."
+      },
+      {
+        subtitle: 'Les Commits conventionnels (feat:, fix:, docs:, chore:)',
+        text: "Écrire « modifs » ou « truc » comme message de commit rend l'historique inutilisable. En DevOps, on commence ses messages par un mot-clé clair : feat: (nouvelle fonctionnalité), fix: (correction de bug), docs: (documentation), chore: (maintenance). Les outils CI/CD lisent ces préfixes pour générer automatiquement les notes de version !"
+      },
+      {
+        subtitle: 'Les Tags de version (v1.0.0, v1.1.0)',
+        text: "Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m \"Première version\" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !"
+      }
+    ]
+  }
+];
+
+export const GIT_COMMAND_GROUPS_FR = [
+  {
+    category: '1. Créer ou récupérer un dépôt & configurer son identité',
+    commands: [
+      { cmd: 'git init -b main', description: 'Transforme le dossier actuel en nouveau dépôt Git avec une branche principale nommée main.', example: 'git status' },
+      { cmd: 'git clone <url>', description: "Télécharge sur votre machine une copie complète d'un dépôt distant (avec tout son historique).", example: 'git remote -v' },
+      { cmd: 'git config user.name "Votre Nom"', description: 'Définit votre nom tel qu’il apparaîtra sur chacune de vos sauvegardes (commits).', example: 'git config --list --local' }
+    ]
+  },
+  {
+    category: "2. Observer ce qui a changé et lire l'historique",
+    commands: [
+      { cmd: 'git status', description: 'La commande boussole (à taper tout le temps !) : indique la branche actuelle, les fichiers modifiés, préparés ou en conflit.', example: 'git status' },
+      { cmd: 'git diff', description: 'Affiche ligne par ligne (- en rouge supprimé, + en vert ajouté) ce que vous avez modifié mais pas encore mis dans le carton.', example: 'git diff' },
+      { cmd: 'git diff --staged', description: 'Montre exactement ce qui se trouve dans le carton (Zone de préparation) prêt à être commité.', example: 'git diff --staged' },
+      { cmd: 'git log --oneline --graph --decorate --all', description: "Dessine l'arbre généalogique complet des commits et de toutes les branches en une ligne par sauvegarde.", example: 'git log --oneline --graph --decorate --all' },
+      { cmd: 'git show HEAD', description: 'Ouvre le dernier commit et affiche qui l’a fait, quand, et quelles lignes exactes ont changé.', example: 'git show HEAD' }
+    ]
+  },
+  {
+    category: '3. Préparer le carton et enregistrer des sauvegardes (Commits)',
+    commands: [
+      { cmd: 'git add <fichier>', description: 'Place un fichier précis (nouveau, modifié ou dont le conflit vient d’être résolu) dans la Zone de préparation.', example: 'git add src/config.js' },
+      { cmd: 'git add .', description: 'Place d’un seul coup toutes les modifications du dossier dans la Zone de préparation.', example: 'git add .' },
+      { cmd: 'git commit -m "feat: message clair"', description: 'Scelle le carton préparé dans votre historique local avec un message expliquant la modification.', example: 'git commit -m "feat: ajustement de la configuration"' },
+      { cmd: 'git tag v0.2.0', description: 'Pose une étiquette de version officielle (ex: v0.2.0) sur le commit actuel.', example: 'git tag -l' }
+    ]
+  },
+  {
+    category: '4. Manipuler les branches et fusionner',
+    commands: [
+      { cmd: 'git branch -a', description: 'Liste toutes les branches locales ainsi que les branches connues sur le serveur distant.', example: 'git branch -a' },
+      { cmd: 'git switch -c <nom-branche>', description: 'Crée une nouvelle piste de travail isolée et bascule immédiatement dessus.', example: 'git switch -c feature/panier' },
+      { cmd: 'git switch main', description: 'Revient sur la branche principale main.', example: 'git switch main' },
+      { cmd: 'git merge <nom-branche>', description: 'Intègre le travail de <nom-branche> à l’intérieur de la branche sur laquelle vous vous trouvez.', example: 'git merge feature/panier' },
+      { cmd: 'git merge --abort', description: 'Bouton d’annulation d’urgence : stoppe une fusion en conflit et remet tout exactement comme avant.', example: 'git merge --abort' },
+      { cmd: 'git branch -d <nom-branche>', description: 'Supprime proprement une branche une fois que son travail a bien été fusionné.', example: 'git branch -a' }
+    ]
+  },
+  {
+    category: "5. Synchroniser avec le serveur d'équipe (Remote origin)",
+    commands: [
+      { cmd: 'git remote -v', description: "Affiche l'adresse du serveur distant (appelé origin) relié à votre dépôt.", example: 'git remote -v' },
+      { cmd: 'git fetch origin', description: 'Vérifie et télécharge les nouveautés du serveur SANS toucher à vos fichiers de travail actuels (100 % sans risque).', example: 'git fetch origin' },
+      { cmd: 'git pull origin main', description: 'Télécharge les nouveaux commits des collègues sur main et les fusionne immédiatement dans votre branche.', example: 'git pull origin main' },
+      { cmd: 'git push -u origin <branche>', description: 'Envoie vos commits locaux vers le serveur partagé pour l’équipe et les pipelines CI/CD.', example: 'git push -u origin main' }
+    ]
+  },
+  {
+    category: '6. Mettre de côté (Stash), annuler et réparer ses erreurs',
+    commands: [
+      { cmd: 'git restore <fichier>', description: 'Jette vos modifications brouillon non préparées et remet le fichier propre tel qu’au dernier commit.', example: 'git status -s' },
+      { cmd: 'git restore --staged <fichier>', description: 'Sort un fichier de la Zone de préparation (annule git add) tout en gardant votre code écrit.', example: 'git status -s' },
+      { cmd: 'git rm --cached <fichier>', description: 'Arrête de suivre dans Git un fichier commité par erreur (ex: .env) SANS le supprimer de votre ordinateur.', example: 'git status -s' },
+      { cmd: 'git stash push -m "en cours"', description: 'Range vos modifications inachevées dans un tiroir temporaire pour libérer votre établi proprement.', example: 'git stash list' },
+      { cmd: 'git stash pop', description: 'Ressort et réapplique le travail rangé dans le tiroir temporaire.', example: 'git stash list' },
+      { cmd: 'git revert HEAD --no-edit', description: 'Annule proprement le dernier commit en créant un nouveau commit inverse (méthode sûre sur main).', example: 'git log --oneline -n 5' },
+      { cmd: 'git reflog', description: 'Ouvre le journal secret de tous vos déplacements locaux : permet de retrouver un commit qu’on croyait perdu !', example: 'git reflog -n 10' }
+    ]
+  }
+];
+
+export const GIT_CONFLICT_COURSE_FR = {
+  introTitle: "Comprendre les Conflits Git sans stress : ce n'est PAS une erreur !",
+  introParagraphs: [
+    "Quand le terminal affiche « CONFLICT (content): Merge conflict in src/config.js », le premier réflexe d'un débutant est de croire qu'il a tout cassé. Rassurez-vous : rien n'est cassé, et aucun travail n'est perdu.",
+    "Dans 95 % des cas, même si deux développeurs modifient le même fichier (l'un en haut à la ligne 5, l'autre en bas à la ligne 60), Git est assez intelligent pour combiner les deux changements automatiquement.",
+    "Le conflit survient uniquement dans un cas précis : deux branches ont modifié exactement LA MÊME LIGNE différemment depuis qu'elles se sont séparées. Par exemple, sur main le délai maximum a été réglé à 2500 ms, tandis que sur la branche feature/regional-tax un collègue l'a réglé à 8000 ms. Git refuse de choisir au hasard à votre place : il met la fusion en pause et vous demande de décider humainement."
+  ],
+  markerExample: `<<<<<<< HEAD
+export const REQUEST_TIMEOUT_MS = 2500;
+export const DEFAULT_TAX_RATE = 0.09;
+=======
+export const REQUEST_TIMEOUT_MS = 8000;
+export const DEFAULT_TAX_RATE = 0.12;
+>>>>>>> feature/regional-tax`,
+  markerLegend: [
+    {
+      marker: '<<<<<<< HEAD',
+      meaning: 'Début de VOTRE version actuelle (celle présente sur la branche où vous étiez quand vous avez lancé git merge, ici main).'
+    },
+    {
+      marker: '=======',
+      meaning: 'La ligne de séparation au milieu : au-dessus se trouve votre version, en dessous se trouve la version entrante.'
+    },
+    {
+      marker: '>>>>>>> feature/regional-tax',
+      meaning: "Fin de la version ENTRANTE (celle qui provient de l'autre branche que vous cherchez à fusionner)."
+    }
+  ],
+  steps: [
+    "Repérer les fichiers concernés : tapez git status. Tout fichier marqué « both modified » (ou UU en affichage court) contient un conflit à trancher.",
+    "Ouvrir le fichier dans l'éditeur de code et discuter au besoin avec son collègue : faut-il garder 2500, garder 8000, ou mettre une nouvelle valeur convenue ensemble comme 5000 ?",
+    "Nettoyer complètement les balises Git : supprimez les lignes <<<<<<< HEAD, ======= et >>>>>>> feature/... pour qu'il ne reste que du code JavaScript valide.",
+    "Enregistrer le fichier puis taper git add src/config.js : dans Git, faire git add sur un fichier en conflit veut dire « J'ai résolu ce fichier, il est prêt ! ».",
+    "Terminer la fusion avec git commit -m \"fix: résolution du conflit de configuration\" (ou si vous préférez tout annuler avant le commit : git merge --abort)."
+  ],
+  rescueMatrix: [
+    {
+      panic: "J'ai modifié un fichier dans mon éditeur, c'est n'importe quoi, je veux revenir au propre.",
+      fix: 'git restore src/config.js',
+      note: 'Annule vos modifications non préparées sur ce fichier.'
+    },
+    {
+      panic: "J'ai fait git add trop vite sur un fichier que je ne voulais pas commiter.",
+      fix: 'git restore --staged src/config.js',
+      note: 'Sort le fichier du carton sans effacer votre code.'
+    },
+    {
+      panic: "J'ai commité un fichier secret (.env) ou un fichier log par erreur !",
+      fix: 'Ajoutez-le dans .gitignore puis : git rm --cached .env && git commit -m "chore: untrack env"',
+      note: 'Le fichier disparaît de Git mais reste intact sur votre disque.'
+    },
+    {
+      panic: "J'ai fait une faute dans le message de mon tout dernier commit (pas encore poussé).",
+      fix: 'git commit --amend -m "feat: message corrigé"',
+      note: "Remplace uniquement l'étiquette du dernier commit local."
+    },
+    {
+      panic: 'Je dois changer de branche tout de suite, mais mon code actuel est à moitié écrit.',
+      fix: 'git stash   (puis plus tard : git stash pop)',
+      note: 'Met votre brouillon dans un tiroir temporaire le temps de changer de branche.'
+    },
+    {
+      panic: 'Je suis en plein conflit de merge et je panique, je veux juste annuler la fusion.',
+      fix: 'git merge --abort',
+      note: 'Remet instantanément votre dépôt dans son état exact avant le merge.'
+    },
+    {
+      panic: 'Un commit contenant un bug a déjà été poussé sur main devant toute l’équipe.',
+      fix: 'git revert <sha> --no-edit',
+      note: "Crée un nouveau commit qui annule proprement l'effet du bug sans casser l'historique partagé."
+    },
+    {
+      panic: 'Je vois « HEAD detached » (HEAD détaché), je ne suis plus sur aucune branche !',
+      fix: 'git switch main   (ou git switch -c ma-branche pour garder vos essais)',
+      note: 'Rattache immédiatement votre curseur à une vraie branche.'
+    }
+  ]
+};
+
+export const OTHER_DAYS_THEORY_FR = {
+  'day-02': {
+    phaseFr: 'Intégration Continue (CI)',
+    titleFr: 'Jour 2 : Intégration Continue — Pourquoi les robots vérifient chaque changement',
+    subtitleFr: "Fini le célèbre « Pourtant ça marchait sur mon ordinateur ! » grâce au Linting et aux Tests Unitaires automatisés.",
+    theorySections: [
+      {
+        heading: "1. C'est quoi l'Intégration Continue (CI), en langage simple ?",
+        paragraphs: [
+          "Autrefois, cinq développeurs codaient chacun dans leur coin pendant un mois, puis le vendredi soir précédant la livraison, on essayait d'assembler le tout. Résultat : rien ne s'emboîtait, un calcul cassait celui du voisin, et l'équipe passait le week-end à chercher les bugs. On appelait cela « l'enfer de l'intégration ».",
+          "L'Intégration Continue (CI) est une habitude simple : chaque développeur fusionne son code très souvent (plusieurs fois par jour), mais à chaque fois qu'un bout de code est proposé, un robot démarre dans une salle blanche neutre et vérifie automatiquement que rien n'est cassé avant d'accepter le changement."
+        ]
+      },
+      {
+        heading: '2. Les deux gardes du corps du code : Linter + Tests Unitaires',
+        paragraphs: [
+          "Comment un robot peut-il savoir en 2 secondes si votre code est fiable ? Il fait passer deux contrôles complémentaires :",
+          "• L'Analyse Statique (le « Linter ») : C'est comme le correcteur orthographique et grammatical de Word, mais pour le code. Sans même lancer l'application, il lit vos fichiers pour vérifier qu'il n'y a aucune faute de syntaxe, aucune fonction dangereuse (comme eval()), ni d'instruction d'arrêt oubliée (debugger).",
+          "• Les Tests Unitaires : Ce sont de minuscules programmes qui vérifient vos règles métier mathématiques. Par exemple : « Si un client achète pour 150 € avec un code promo de -20 %, le total hors livraison DOIT valoir exactement 120 € et les frais de port DOIVENT tomber à 0 € ». Si demain quelqu'un modifie une formule par mégarde et que le total donne 132 €, le test passe immédiatement au ROUGE et bloque la fusion !"
+        ]
+      }
+    ],
+    exercisesFr: [
+      "Cliquez sur « Lancer le Portail CI Complet (Jour 2) » à droite : observez l'étape 1 (Linter) puis l'étape 2 (Tests Unitaires) passer au vert.",
+      "Ouvrez l'onglet Éditeur de Code sur src/orderPricing.js : remplacez FREE_SHIPPING_THRESHOLD = 100 par 500 (ou ajoutez le mot debugger; sur une ligne), cliquez sur Enregistrer, puis relancez le Portail CI pour voir le robot bloquer immédiatement la régression !",
+      "Corrigez l'erreur (ou cliquez sur Réinitialiser à gauche) et relancez le Portail CI pour revenir au vert."
+    ]
+  },
+  'day-03': {
+    phaseFr: 'Build & Conteneurs',
+    titleFr: 'Jour 3 : Construire une fois, livrer partout — Artefacts immuables & Conteneurs',
+    subtitleFr: "Transformer du code vérifié en un paquet scellé (empreinte SHA-256) et sécuriser une recette Docker.",
+    theorySections: [
+      {
+        heading: '1. Pourquoi on ne copie jamais ses fichiers en vrac sur le serveur ?',
+        paragraphs: [
+          "Un débutant se dit souvent : « Mes tests sont verts, je n'ai qu'à copier mes fichiers sur le serveur de production ! ». Mauvaise idée : si votre ordinateur utilise Node.js 26 et que le serveur utilise une vieille version Node.js 18, ou qu'un fichier a été corrompu pendant le transfert, tout plante en production.",
+          "En DevOps, on applique le principe « Build Once, Deploy Anywhere » (Construire une seule fois, déployer partout) : l'usine CI fabrique un paquet unique, numéroté et scellé appelé un Artefact (une archive .tar.gz signée ou une image de conteneur Docker). C'est exactement CE MÊME paquet binaire qui est testé en pré-production puis mis en production."
+        ]
+      },
+      {
+        heading: "2. C'est quoi un Conteneur (Docker) et une empreinte SHA-256 ?",
+        paragraphs: [
+          "• L'analogie du conteneur maritime : Avant les années 1950, charger un bateau prenait des jours car les sacs de blé, tonneaux et meubles avaient tous des tailles différentes. Le conteneur métallique standard a révolutionné le transport : peu importe ce qu'il y a dedans, n'importe quelle grue ou camion au monde sait le déplacer. Un conteneur logiciel (décrit par un fichier Dockerfile) embarque votre code AVEC la version exacte de Node.js et ses réglages : il tournera à l'identique partout.",
+          "• La sécurité d'un bon Dockerfile : On fige toujours la version exacte du système (jamais :latest qui change par surprise !), on interdit de tourner en super-administrateur (root) grâce à une instruction USER dédiée, on exclut les secrets via .dockerignore, et on déclare une sonde de santé HEALTHCHECK.",
+          "• L'empreinte SHA-256 : C'est le scellé infalsifiable du colis. Si un seul octet de l'archive change en route, l'empreinte change du tout au tout et le déploiement est refusé."
+        ]
+      }
+    ],
+    exercisesFr: [
+      "Lancez « Auditer la sécurité du Dockerfile » pour vérifier les 5 règles d'or d'un conteneur de production.",
+      "Ouvrez Dockerfile dans l'Éditeur de Code : remplacez FROM node:22.14.0-alpine par FROM node:latest (ou supprimez la ligne USER appuser), enregistrez, et relancez l'audit pour comprendre pourquoi la sécurité bloque ce conteneur.",
+      "Remettez la version propre puis cliquez sur « Construire & Vérifier l'Artefact » pour générer une vraie archive .tar.gz et son certificat SHA-256 visible ci-dessous !"
+    ]
+  },
+  'day-04': {
+    phaseFr: 'Orchestration Pipeline',
+    titleFr: 'Jour 4 : Les Pipelines en Code (YAML) — Le chef d’orchestre automatique',
+    subtitleFr: "Relier toutes les étapes (sécurité, tests, audit conteneur, packaging) dans une chaîne de montage automatisée.",
+    theorySections: [
+      {
+        heading: "1. De l'artisanat à la chaîne de montage automatisée",
+        paragraphs: [
+          "Aux Jours 1, 2 et 3, nous avons créé d'excellents contrôles : détection de secrets, linter, tests unitaires, audit Docker et création d'artefact. Mais si un humain doit penser à lancer ces 5 commandes à la main dans le bon ordre à chaque modification, un jour il sera pressé et en oubliera une !",
+          "Un Pipeline CI/CD est le chef d'orchestre automatique. On écrit la recette complète de la chaîne de montage dans un simple fichier texte au format YAML (comme .github/workflows/ci-pipeline.yml sur GitHub Actions ou .gitlab-ci.yml sur GitLab) rangé directement dans Git avec le code : c'est ce qu'on appelle « Pipeline as Code »."
+        ]
+      },
+      {
+        heading: '2. Déclencheurs, étapes dépendantes (DAG) et principe du « Fail-Fast »',
+        paragraphs: [
+          "• Les Déclencheurs (on: push / pull_request) : Dès que Git reçoit un nouveau commit, le pipeline démarre tout seul, sans intervention humaine.",
+          "• Les Étapes ordonnées (needs:) et le Fail-Fast (Échouer vite) : Comme sur une chaîne automobile, on ne peint pas la carrosserie si le moteur vient d'être recalé au contrôle ! Grâce au mot-clé needs:, l'étape d'empaquetage attend que les tests unitaires soient 100 % verts. Si la première étape échoue en 40 millisecondes, tout le pipeline s'arrête immédiatement pour économiser du temps et alerter le développeur.",
+          "• La gestion des secrets (${{ secrets.TOKEN }}) : Les mots de passe de déploiement ne sont jamais écrits en clair dans le fichier YAML ; ils sont stockés dans un coffre-fort chiffré et injectés uniquement à la seconde où l'étape autorisée en a besoin."
+        ]
+      }
+    ],
+    exercisesFr: [
+      "Lancez « Valider les fichiers YAML du Pipeline » pour vérifier la structure, l'ordre des étapes et la sécurité des secrets.",
+      "Ouvrez .github/workflows/ci-pipeline.yml dans l'Éditeur : remplacez actions/checkout@v4 par actions/checkout@main, enregistrez, et relancez la validation pour voir comment on prévient les attaques sur la chaîne logistique.",
+      "Lancez « Exécuter le Pipeline complet en 4 étapes » pour voir s'enchaîner en direct : Sécurité -> Tests Unitaires -> Audit Conteneur -> Création d'Artefact, avec le chronométrage réel de chaque étape !"
+    ]
+  },
+  'day-05': {
+    phaseFr: 'Déploiement & Rollback',
+    titleFr: 'Jour 5 : Déploiement Continu (CD), Sondes de Santé & Retour Arrière Automatique',
+    subtitleFr: "Livrer en production sans coupure de service et revenir automatiquement à la version stable si une panne survient.",
+    theorySections: [
+      {
+        heading: '1. Livraison Continue vs Déploiement Continu : quelle nuance ?',
+        paragraphs: [
+          "Le sigle « CD » veut dire deux choses très proches selon le niveau de maturité de l'entreprise :",
+          "• Continuous Delivery (Livraison Continue) : Toute la chaîne est automatique jusqu'au paquet prêt à livrer, mais un humain appuie sur un dernier bouton « Mettre en production » au moment choisi.",
+          "• Continuous Deployment (Déploiement Continu) : Même ce bouton disparaît ! Chaque modification qui réussit tous les tests part automatiquement en production quelques minutes plus tard (chez les géants du web, cela représente des centaines de mises en production par jour)."
+        ]
+      },
+      {
+        heading: '2. Comment livrer sans jamais couper le site des utilisateurs ? (Blue/Green, Sondes & Auto-Rollback)',
+        paragraphs: [
+          "Si vous éteignez le serveur actuel pour installer la nouvelle version, vos clients tombent sur une page d'erreur pendant la mise à jour. En DevOps, on procède beaucoup plus intelligemment :",
+          "1. Démarrage à côté (Slot Vert / Canary) : Pendant que la version actuelle v1.1.0 continue de servir les clients tranquillement, le contrôleur démarre la nouvelle version v2.0.0 à côté, en coulisses.",
+          "2. Sondes de santé (/healthz) et Smoke Tests (Tests de fumée) : Avant d'envoyer le moindre vrai client dessus, le robot interroge la nouvelle version sur son adresse de santé /healthz (« Es-tu réveillée ? Tes bases et ton cache sont-ils prêts ? ») et teste une vraie commande sur /api/orders.",
+          "3. Bascule ou Retour Arrière Automatique (Auto-Rollback) : Si tout répond HTTP 200 OK, l'aiguillage bascule les clients sur la v2.0.0 en une milliseconde. Mais si la v2.0.0 répond une erreur HTTP 503, le robot coupe immédiatement la candidate défectueuse et laisse 100 % des clients sur la v1.1.0 qui n'a jamais cessé de fonctionner !"
+        ]
+      }
+    ],
+    exercisesFr: [
+      "Étape 1 — Cliquez sur « Déployer la version v1.1.0 » : observez le serveur démarrer en direct, réussir les sondes HTTP /healthz et /api/orders, et devenir la version active en production.",
+      "Étape 2 — Cliquez sur « Déployer la version Canary v2.0.0 » : cette version contient volontairement une panne d'initialisation de cache (HTTP 503). Regardez le contrôleur détecter l'erreur et déclencher un Rollback automatique vers v1.1.0 !",
+      "Étape 3 — Réparez la panne vous-même ! Ouvrez releases/v2.0.0-canary/server.js dans l'Éditeur de Code, passez const CACHE_WARMED_UP = false; à true;, cliquez sur Enregistrer, puis relancez « Déployer la version Canary v2.0.0 » pour voir la v2.0.0 passer en production avec succès !"
+    ]
+  }
+};

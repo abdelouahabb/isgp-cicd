@@ -138,7 +138,7 @@ const DAYS = [
     subtitle: 'Master how Git tracks snapshots, branches, remotes, pre-commit gates, and real merge conflicts.',
     whyItMatters:
       'Every automated CI/CD pipeline starts with Git. Before automating tests or deployments, engineers must understand the 4 Git areas (Working Tree, Staging Index, Local Repo, Remote origin), feature branching, collaborating with remotes, and resolving real merge conflicts without losing teammate work.',
-    defaultFile: 'README.md',
+    defaultFile: 'COURS_COMPLET_GIT_FR.md',
     gitAreas: GIT_AREAS,
     gitCommandGroups: GIT_COMMAND_GROUPS,
     conflictGuide: CONFLICT_GUIDE,
@@ -169,16 +169,16 @@ const DAYS = [
     actions: [
       {
         id: 'pre-commit-check',
-        label: 'Run Pre-Commit Quality Gate',
-        description: 'Scans Day 1 src/ for leftover conflict markers, hardcoded secrets, and JS syntax.',
+        label: 'Contrôle Pre-Commit (Secrets & Syntaxe)',
+        description: 'Analyse src/ pour bloquer les marqueurs de conflit, secrets en clair et fautes JS.',
         commandDisplay: 'bash day-01-git-and-version-control/hooks/pre-commit.sh',
         cmd: 'bash',
         args: ['day-01-git-and-version-control/hooks/pre-commit.sh'],
       },
       {
         id: 'git-sandbox-lab',
-        label: 'Run Automated Branch & Merge Demo',
-        description: 'Runs a complete non-interactive init -> hook -> branch -> commit -> merge script.',
+        label: 'Démo Automatisée Branche & Merge',
+        description: 'Exécute un cycle complet init -> hook -> branche -> commit -> merge.',
         commandDisplay: 'bash day-01-git-and-version-control/scripts/git-workflow-lab.sh',
         cmd: 'bash',
         args: ['day-01-git-and-version-control/scripts/git-workflow-lab.sh'],
@@ -218,24 +218,24 @@ const DAYS = [
     actions: [
       {
         id: 'run-linter',
-        label: 'Run Static Linter',
-        description: 'Checks syntax and code-quality rules on Day 2 modules.',
+        label: '1. Lancer le Linter Statique',
+        description: 'Vérifie la syntaxe et les règles de qualité du code du Jour 2.',
         commandDisplay: 'node day-02-continuous-integration/scripts/lint.js',
         cmd: process.execPath,
         args: ['day-02-continuous-integration/scripts/lint.js'],
       },
       {
         id: 'run-unit-tests',
-        label: 'Run Unit Test Suite',
-        description: 'Executes automated pricing & edge-case tests with node --test.',
+        label: '2. Lancer les Tests Unitaires',
+        description: 'Exécute les vérifications automatiques des prix, promos et cas limites.',
         commandDisplay: 'node --test day-02-continuous-integration/tests/orderPricing.test.js',
         cmd: process.execPath,
         args: ['--test', 'day-02-continuous-integration/tests/orderPricing.test.js'],
       },
       {
         id: 'run-ci-gate',
-        label: 'Run Full Day 2 CI Gate',
-        description: 'Runs Stage 1 (Static Lint) followed by Stage 2 (Unit Tests).',
+        label: 'Lancer le Portail CI Complet (Jour 2)',
+        description: 'Enchaîne Étape 1 (Linter) puis Étape 2 (Tests Unitaires).',
         commandDisplay: 'bash day-02-continuous-integration/scripts/ci-gate.sh',
         cmd: 'bash',
         args: ['day-02-continuous-integration/scripts/ci-gate.sh'],
@@ -275,16 +275,16 @@ const DAYS = [
     actions: [
       {
         id: 'audit-dockerfile',
-        label: 'Audit Dockerfile Security',
-        description: 'Audits base image pinning, non-root USER, HEALTHCHECK, exec CMD, and .dockerignore.',
+        label: 'Auditer la sécurité du Dockerfile',
+        description: 'Vérifie la version épinglée, USER non-root, HEALTHCHECK, CMD et .dockerignore.',
         commandDisplay: 'node day-03-build-and-artifacts/scripts/audit-dockerfile.js',
         cmd: process.execPath,
         args: ['day-03-build-and-artifacts/scripts/audit-dockerfile.js'],
       },
       {
         id: 'build-artifact',
-        label: 'Build & Verify Release Artifact',
-        description: 'Creates pulse-order-api-1.0.0.tar.gz, SHA-256 digest, and provenance manifest.',
+        label: "Construire & Vérifier l'Artefact",
+        description: 'Génère pulse-order-api-1.0.0.tar.gz, son empreinte SHA-256 et son manifeste.',
         commandDisplay: 'node day-03-build-and-artifacts/scripts/build-release.js',
         cmd: process.execPath,
         args: ['day-03-build-and-artifacts/scripts/build-release.js'],
@@ -324,16 +324,16 @@ const DAYS = [
     actions: [
       {
         id: 'validate-workflow',
-        label: 'Validate Workflow YAML',
-        description: 'Parses and audits GitHub Actions YAML and local pipeline-spec.yml.',
+        label: 'Valider les fichiers YAML du Pipeline',
+        description: 'Analyse la syntaxe, les dépendances needs:, les actions épinglées et les secrets.',
         commandDisplay: 'node day-04-pipeline-orchestration/scripts/validate-pipeline.js',
         cmd: process.execPath,
         args: ['day-04-pipeline-orchestration/scripts/validate-pipeline.js'],
       },
       {
         id: 'execute-pipeline',
-        label: 'Execute 4-Stage Pipeline',
-        description: 'Runs Pre-Commit -> Lint & Unit Tests -> Container Audit -> Artifact Build.',
+        label: 'Exécuter le Pipeline complet en 4 étapes',
+        description: 'Enchaîne Pre-Commit -> Tests CI -> Audit Docker -> Build Artefact.',
         commandDisplay: 'node day-04-pipeline-orchestration/scripts/execute-pipeline.js',
         cmd: process.execPath,
         args: ['day-04-pipeline-orchestration/scripts/execute-pipeline.js'],
@@ -373,16 +373,16 @@ const DAYS = [
     actions: [
       {
         id: 'deploy-v1-0',
-        label: 'Deploy Baseline v1.0.0',
-        description: 'Boots v1.0.0 HTTP server, runs live probes, and sets active release to v1.0.0.',
+        label: 'Déployer la base stable v1.0.0',
+        description: 'Démarre le serveur HTTP v1.0.0, teste /healthz et active v1.0.0.',
         commandDisplay: 'node day-05-cd-release-and-rollback/scripts/deploy-controller.js v1.0.0',
         cmd: process.execPath,
         args: ['day-05-cd-release-and-rollback/scripts/deploy-controller.js', 'v1.0.0'],
       },
       {
         id: 'deploy-v1-1',
-        label: 'Deploy Release v1.1.0',
-        description: 'Promotes feature release v1.1.0 after verifying live HTTP health & order probes.',
+        label: 'Déployer la version v1.1.0',
+        description: 'Promeut la version v1.1.0 après succès des sondes HTTP en direct.',
         commandDisplay: 'node day-05-cd-release-and-rollback/scripts/deploy-controller.js v1.1.0',
         cmd: process.execPath,
         args: ['day-05-cd-release-and-rollback/scripts/deploy-controller.js', 'v1.1.0'],
@@ -390,8 +390,8 @@ const DAYS = [
       },
       {
         id: 'deploy-v2-canary',
-        label: 'Deploy Canary v2.0.0',
-        description: 'Tests v2.0.0-canary: triggers auto-rollback if broken, or promotes once fixed!',
+        label: 'Déployer la version Canary v2.0.0',
+        description: 'Déclenche un Rollback auto si cassée (503), ou promeut v2.0.0 une fois réparée !',
         commandDisplay: 'node day-05-cd-release-and-rollback/scripts/deploy-controller.js v2.0.0-canary',
         cmd: process.execPath,
         args: ['day-05-cd-release-and-rollback/scripts/deploy-controller.js', 'v2.0.0-canary'],
@@ -547,7 +547,8 @@ function getLiveGitState() {
 
   const branchRes = runGitCapture(['branch', '--show-current']);
   const headShaRes = runGitCapture(['rev-parse', '--short', 'HEAD']);
-  const branch = branchRes.stdout || `(detached @ ${headShaRes.stdout || 'HEAD'})`;
+  const detached = !branchRes.stdout;
+  const branch = branchRes.stdout || `(HEAD détaché @ ${headShaRes.stdout || 'HEAD'})`;
 
   const merging = fs.existsSync(path.join(STUDENT_REPO, '.git', 'MERGE_HEAD'));
   const hookInstalled = fs.existsSync(path.join(STUDENT_REPO, '.git', 'hooks', 'pre-commit'));
@@ -591,6 +592,7 @@ function getLiveGitState() {
   return {
     repoPath: '.sandbox/live-git-lab/student-repo',
     branch,
+    detached,
     headSha: headShaRes.stdout,
     merging,
     hookInstalled,
@@ -960,6 +962,8 @@ app.post('/api/git-lab/scenario/:scenarioId', (req, res) => {
       'reset-repo': path.join(day1Scripts, 'setup-live-repo.sh'),
       'trigger-conflict': path.join(day1Scripts, 'trigger-merge-conflict.sh'),
       'teammate-push': path.join(day1Scripts, 'simulate-teammate-push.sh'),
+      'gitignore-leak': path.join(day1Scripts, 'scenario-gitignore-leak.sh'),
+      'detached-head': path.join(day1Scripts, 'scenario-detached-head.sh'),
     };
 
     const scriptPath = scriptMap[scenarioId];

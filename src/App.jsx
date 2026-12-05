@@ -16,6 +16,15 @@ import {
   GitConflictsGuideView,
   LiveGitWorkbench,
 } from './GitLabWorkbench.jsx';
+import { OTHER_DAYS_THEORY_FR } from './curriculumFr.js';
+
+const DAY_SHORT_LABELS_FR = {
+  'day-01': 'Git & Versions',
+  'day-02': 'Intégration Continue (CI)',
+  'day-03': 'Build & Conteneurs',
+  'day-04': 'Pipelines YAML',
+  'day-05': 'Déploiement & Rollback',
+};
 
 export default function App() {
   const [theme, setTheme] = useState(() => {
@@ -30,9 +39,9 @@ export default function App() {
   const [selectedDayId, setSelectedDayId] = useState('day-01');
   // 'guide' | 'conflicts' | 'live-git' | 'editor'
   const [activeTab, setActiveTab] = useState('guide');
-  const [pendingGitCommand, setPendingGitCommand] = useState(null);
+  const [pendingGitAction, setPendingGitAction] = useState(null);
 
-  // Day folder editor state
+  // Éditeur des fichiers du dossier du jour
   const [selectedFilePath, setSelectedFilePath] = useState('');
   const [fileContent, setFileContent] = useState('');
   const [savedContent, setSavedContent] = useState('');
@@ -41,7 +50,7 @@ export default function App() {
   const [resetting, setResetting] = useState(false);
   const [statusNotice, setStatusNotice] = useState(null);
 
-  // Day script runner state
+  // Exécuteur des cibles TP (Jours 1-5)
   const [runningActionId, setRunningActionId] = useState(null);
   const [runState, setRunState] = useState(null);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -54,7 +63,7 @@ export default function App() {
     try {
       localStorage.setItem('cicd-theme', next);
     } catch {
-      // ignore storage restrictions
+      // ignore
     }
   };
 
@@ -120,6 +129,15 @@ export default function App() {
   const hasUnsavedChanges = fileContent !== savedContent;
   const isDay1 = currentDay?.id === 'day-01';
   const isFullWidthLiveGit = isDay1 && activeTab === 'live-git';
+  const dayFrMeta = currentDay ? OTHER_DAYS_THEORY_FR[currentDay.id] : null;
+
+  const displayedTitle = isDay1
+    ? 'Jour 1 : Comprendre et Maîtriser Git de A à Z (Théorie & Vrai Dépôt)'
+    : dayFrMeta?.titleFr || currentDay?.title;
+
+  const displayedSubtitle = isDay1
+    ? 'Du fonctionnement interne des sauvegardes Git jusqu’à la résolution de vrais conflits de fusion en direct.'
+    : dayFrMeta?.subtitleFr || currentDay?.subtitle;
 
   const handleSelectDay = (day) => {
     setSelectedDayId(day.id);
@@ -147,11 +165,11 @@ export default function App() {
         body: JSON.stringify({ path: selectedFilePath, content: fileContent }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save file');
+      if (!res.ok) throw new Error(data.error || 'Échec de sauvegarde');
       setSavedContent(fileContent);
       setStatusNotice({
         tone: 'success',
-        text: `Saved ${currentDay.folder}/${selectedFilePath}`,
+        text: `Fichier enregistré : ${currentDay.folder}/${selectedFilePath}`,
       });
       await fetchCurriculum();
     } catch (err) {
@@ -168,12 +186,12 @@ export default function App() {
     try {
       const res = await fetch(`/api/days/${currentDay.id}/reset`, { method: 'POST' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Reset failed');
+      if (!res.ok) throw new Error(data.error || 'Échec de réinitialisation');
       await fetchCurriculum();
       await loadDayFile(currentDay.id, selectedFilePath || currentDay.defaultFile);
       setStatusNotice({
         tone: 'neutral',
-        text: `Restored baseline files in ${currentDay.folder}/`,
+        text: `Fichiers d'origine restaurés dans ${currentDay.folder}/`,
       });
     } catch (err) {
       setStatusNotice({ tone: 'danger', text: err.message });
@@ -208,7 +226,7 @@ export default function App() {
       });
 
       if (!response.ok || !response.body) {
-        throw new Error(`Runner failed with HTTP ${response.status}`);
+        throw new Error(`Erreur HTTP ${response.status}`);
       }
 
       const reader = response.body.getReader();
@@ -250,7 +268,7 @@ export default function App() {
         exitCode: 1,
         passed: false,
         durationMs: elapsedMs,
-        logs: [...(prev?.logs || []), { stream: 'stderr', text: `\nError: ${err.message}\n` }],
+        logs: [...(prev?.logs || []), { stream: 'stderr', text: `\nErreur : ${err.message}\n` }],
       }));
     } finally {
       setRunningActionId(null);
@@ -261,7 +279,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
         <Loader2 className="w-4 h-4 animate-spin" />
-        <span>Loading workspace...</span>
+        <span>Chargement de la plateforme de formation...</span>
       </div>
     );
   }
@@ -272,13 +290,13 @@ export default function App() {
         <div className="max-w-md w-full border border-[var(--border-default)] rounded-md p-5 bg-[var(--bg-surface)]">
           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--danger-fg)] mb-2">
             <AlertCircle className="w-4 h-4" />
-            <span>Backend API unreachable</span>
+            <span>Serveur inaccessible</span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mb-4">
-            {loadError || 'Curriculum metadata could not be loaded.'}
+            {loadError || 'Impossible de charger les données du programme.'}
           </p>
           <button onClick={fetchCurriculum} className="btn btn-primary">
-            Retry
+            Réessayer
           </button>
         </div>
       </div>
@@ -299,7 +317,7 @@ export default function App() {
             : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
-        {isDay1 ? 'Git Architecture & Commands' : 'Lesson & Instructions'}
+        {isDay1 ? '1. Cours Théorique & Commandes Git' : '1. Cours Théorique & Travaux Pratiques'}
       </button>
 
       {isDay1 && (
@@ -312,7 +330,7 @@ export default function App() {
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Merge Conflicts Guide
+            2. Conflits de Fusion & Guide de Survie
           </button>
 
           <button
@@ -323,7 +341,7 @@ export default function App() {
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Live Git Repo Lab (Interactive)
+            3. Pratique Git en Direct (Vrai Dépôt)
           </button>
         </>
       )}
@@ -336,14 +354,14 @@ export default function App() {
             : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
-        <span>{isDay1 ? 'Day 1 Folder Files' : 'Code Editor'}</span>
+        <span>{isDay1 ? '4. Fichiers du Dossier Jour 1' : '2. Éditeur de Code'}</span>
         {selectedFilePath && (
           <code className="font-mono text-[11px] text-[var(--text-muted)]">
             ({selectedFilePath})
           </code>
         )}
         {hasUnsavedChanges && (
-          <span className="text-[var(--warn-fg)] font-semibold" title="Unsaved changes">
+          <span className="text-[var(--warn-fg)] font-semibold" title="Modifications non enregistrées">
             *
           </span>
         )}
@@ -353,55 +371,55 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Top Application Bar */}
+      {/* En-tête supérieur sobre */}
       <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
         <div className="h-12 px-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-sm font-semibold tracking-tight truncate">
-              CI/CD Engineering Bootcamp
+              Bootcamp DevOps & CI/CD
             </span>
             <span className="text-[var(--border-default)] hidden sm:inline">/</span>
             <span className="text-xs text-[var(--text-secondary)] hidden sm:inline truncate">
-              5-Day DevOps Lab Workbench
+              Formation Pratique Débutants en 5 Jours
             </span>
           </div>
 
           <div className="flex items-center gap-4 shrink-0 text-xs">
             <div className="hidden md:flex items-center gap-1.5 text-[var(--text-secondary)]">
-              <span>Active Release:</span>
+              <span>Version en Prod :</span>
               <code className="font-mono font-semibold text-[var(--text-primary)]">
                 {activeProdVersion}
               </code>
             </div>
 
             <div className="hidden sm:flex items-center gap-1.5 text-[var(--text-secondary)]">
-              <span>Completed:</span>
+              <span>Jours validés :</span>
               <span className="font-medium text-[var(--text-primary)]">{completedCount}/5</span>
             </div>
 
             <button
               onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'light' ? 'Night' : 'Day'} mode`}
+              aria-label={`Passer en mode ${theme === 'light' ? 'Nuit' : 'Jour'}`}
               className="btn"
             >
               {theme === 'light' ? (
                 <>
                   <Moon className="w-3.5 h-3.5" />
-                  <span>Night Mode</span>
+                  <span>Mode Nuit</span>
                 </>
               ) : (
                 <>
                   <Sun className="w-3.5 h-3.5" />
-                  <span>Day Mode</span>
+                  <span>Mode Jour</span>
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Flat Day Navigation Tabs */}
+        {/* Navigation par Jour */}
         <nav
-          aria-label="Bootcamp Days"
+          aria-label="Jours du Bootcamp"
           className="px-4 border-t border-[var(--border-muted)] bg-[var(--bg-canvas)] overflow-x-auto"
         >
           <div className="flex items-center gap-1 min-w-max">
@@ -422,7 +440,7 @@ export default function App() {
                   }`}
                 >
                   <span>
-                    Day {day.dayNumber}: {day.phase}
+                    Jour {day.dayNumber} : {DAY_SHORT_LABELS_FR[day.id] || day.phase}
                   </span>
                   {isRunningThisDay ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-fg)]" />
@@ -438,41 +456,44 @@ export default function App() {
         </nav>
       </header>
 
-      {/* Full-Width Interactive Live Git Workbench when Day 1 -> Live Git Repo Lab is selected */}
+      {/* Mode Pleine Largeur pour le Laboratoire Git en Direct */}
       {isFullWidthLiveGit ? (
         <div className="flex-1 flex flex-col">
           <div className="px-5 pt-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
             <div className="text-xs text-[var(--text-secondary)] mb-0.5">
-              Day 1 of 5 · <code className="font-mono">.sandbox/live-git-lab/student-repo</code>
+              Jour 1 sur 5 · Dépôt réel :{' '}
+              <code className="font-mono">.sandbox/live-git-lab/student-repo</code>
             </div>
             <h1 className="text-base font-semibold text-[var(--text-primary)]">
-              {currentDay.title}
+              {displayedTitle}
             </h1>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">{currentDay.subtitle}</p>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">{displayedSubtitle}</p>
             {renderSubTabs()}
           </div>
 
           <LiveGitWorkbench
-            pendingCommand={pendingGitCommand}
-            onClearPendingCommand={() => setPendingGitCommand(null)}
+            pendingAction={pendingGitAction}
+            onClearPendingAction={() => setPendingGitAction(null)}
             onProgressUpdated={fetchCurriculum}
           />
         </div>
       ) : (
-        /* Standard 3-Pane Split Layout */
+        /* Disposition standard à 3 panneaux */
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
-          {/* Pane 1: File Explorer */}
+          {/* Panneau 1 : Explorateur de fichiers du jour */}
           <aside className="lg:col-span-3 xl:col-span-2 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
             <div className="px-3 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--text-primary)]">Files</span>
+              <span className="text-xs font-semibold text-[var(--text-primary)]">
+                Dossier Jour {currentDay.dayNumber}
+              </span>
               <button
                 onClick={handleResetDay}
                 disabled={resetting || Boolean(runningActionId)}
-                title="Restore starter files for this day"
+                title="Restaurer les fichiers de départ de ce jour"
                 className="btn"
               >
                 <RotateCcw className={`w-3 h-3 ${resetting ? 'animate-spin' : ''}`} />
-                <span>Reset</span>
+                <span>Réinitialiser</span>
               </button>
             </div>
 
@@ -501,12 +522,12 @@ export default function App() {
                         {file.modified && (
                           <span
                             className="font-semibold text-[var(--warn-fg)]"
-                            title="Modified from starter baseline"
+                            title="Fichier modifié par rapport au modèle initial"
                           >
                             M
                           </span>
                         )}
-                        <span className="text-[var(--text-muted)]">{file.sizeBytes}B</span>
+                        <span className="text-[var(--text-muted)]">{file.sizeBytes}o</span>
                       </span>
                     </button>
                   </li>
@@ -515,210 +536,219 @@ export default function App() {
             </ul>
           </aside>
 
-          {/* Pane 2: Documentation / Git Guides / Day Folder Code Editor */}
+          {/* Panneau 2 : Cours Théorique en Français ou Éditeur de Code */}
           <main className="lg:col-span-5 xl:col-span-6 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] flex flex-col min-w-0 bg-[var(--bg-canvas)]">
             <div className="px-5 pt-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
               <div className="text-xs text-[var(--text-secondary)] mb-0.5">
-                Day {currentDay.dayNumber} of 5 · <code className="font-mono">{currentDay.folder}</code>
+                Jour {currentDay.dayNumber} sur 5 · <code className="font-mono">{currentDay.folder}</code>
               </div>
               <h1 className="text-base font-semibold text-[var(--text-primary)]">
-                {currentDay.title}
+                {displayedTitle}
               </h1>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">{currentDay.subtitle}</p>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">{displayedSubtitle}</p>
               {renderSubTabs()}
             </div>
 
             {isDay1 && activeTab === 'guide' ? (
               <GitReferenceView
-                day={currentDay}
                 onRunCommandInLab={(cmd) => {
-                  setPendingGitCommand(cmd);
+                  setPendingGitAction({ type: 'command', value: cmd });
+                  setActiveTab('live-git');
+                }}
+                onLaunchScenario={(scenarioId) => {
+                  setPendingGitAction({ type: 'scenario', value: scenarioId });
                   setActiveTab('live-git');
                 }}
                 onOpenConflictTab={() => setActiveTab('conflicts')}
               />
             ) : isDay1 && activeTab === 'conflicts' ? (
               <GitConflictsGuideView
-                conflictGuide={currentDay.conflictGuide}
-                onLaunchConflictLab={() => {
-                  setPendingGitCommand('__SCENARIO_CONFLICT__');
+                onLaunchScenario={(scenarioId) => {
+                  setPendingGitAction({ type: 'scenario', value: scenarioId });
                   setActiveTab('live-git');
                 }}
               />
             ) : activeTab === 'guide' ? (
-              <div className="p-5 space-y-6 overflow-y-auto text-sm leading-relaxed">
-                <section>
-                  <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2 border-b border-[var(--border-muted)]">
-                    Overview
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                    {currentDay.whyItMatters}
-                  </p>
-                </section>
-
-                <section>
-                  <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                    Key Engineering Concepts
-                  </h2>
-                  <dl className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
-                    {currentDay.keyConcepts.map((c) => (
-                      <div key={c.term} className="px-3.5 py-2.5">
-                        <dt className="text-xs font-semibold text-[var(--text-primary)]">{c.term}</dt>
-                        <dd className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                          {c.explanation}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-
-                <section>
-                  <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                    Lab Procedure
-                  </h2>
-                  <ol className="list-decimal list-inside space-y-2 text-xs text-[var(--text-primary)]">
-                    {currentDay.exercises.map((step, i) => (
-                      <li
-                        key={i}
-                        className="px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
-                      >
-                        {step}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-
-                {currentDay.id === 'day-03' && curriculum.telemetry?.day3Manifest && (
-                  <section>
-                    <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                      Latest Artifact Provenance (.artifacts/day-03/build-manifest.json)
-                    </h2>
-                    <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
-                      <table className="w-full text-left border-collapse">
-                        <tbody className="divide-y divide-[var(--border-muted)] font-mono">
-                          <tr>
-                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)] w-28">
-                              Archive
-                            </th>
-                            <td className="px-3 py-2">{curriculum.telemetry.day3Manifest.artifact}</td>
-                          </tr>
-                          <tr>
-                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
-                              Version
-                            </th>
-                            <td className="px-3 py-2">{curriculum.telemetry.day3Manifest.version}</td>
-                          </tr>
-                          <tr>
-                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
-                              Size
-                            </th>
-                            <td className="px-3 py-2">
-                              {curriculum.telemetry.day3Manifest.sizeBytes} bytes
-                            </td>
-                          </tr>
-                          <tr>
-                            <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
-                              SHA-256
-                            </th>
-                            <td className="px-3 py-2 break-all">
-                              {curriculum.telemetry.day3Manifest.sha256}
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                )}
-
-                {currentDay.id === 'day-04' && curriculum.telemetry?.day4Report && (
-                  <section>
-                    <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                      Latest Pipeline Run ({curriculum.telemetry.day4Report.totalDurationMs}ms)
-                    </h2>
-                    <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
-                      <table className="w-full text-left border-collapse">
-                        <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
-                          <tr>
-                            <th className="px-3 py-2 font-medium">Stage</th>
-                            <th className="px-3 py-2 font-medium">Status</th>
-                            <th className="px-3 py-2 font-medium text-right">Duration</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--border-muted)]">
-                          {curriculum.telemetry.day4Report.stages.map((st) => (
-                            <tr key={st.id}>
-                              <td className="px-3 py-2">{st.name}</td>
-                              <td
-                                className={`px-3 py-2 font-mono font-semibold ${
-                                  st.status === 'passed'
-                                    ? 'text-[var(--success-fg)]'
-                                    : st.status === 'failed'
-                                    ? 'text-[var(--danger-fg)]'
-                                    : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {st.status}
-                              </td>
-                              <td className="px-3 py-2 font-mono text-right">{st.durationMs}ms</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                )}
-
-                {currentDay.id === 'day-05' && (
-                  <section>
-                    <div className="flex items-center justify-between pb-1.5 mb-2.5 border-b border-[var(--border-muted)]">
-                      <h2 className="text-xs font-semibold text-[var(--text-primary)]">
-                        Deployment & Rollback Audit Log
+              <div className="p-6 overflow-y-auto text-sm leading-relaxed">
+                <div className="max-w-3xl space-y-7">
+                  {dayFrMeta?.theorySections?.map((sec, idx) => (
+                    <section key={idx} className="space-y-2.5">
+                      <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+                        {sec.heading}
                       </h2>
-                      <span className="text-xs text-[var(--text-secondary)]">
-                        Active:{' '}
-                        <code className="font-mono font-semibold text-[var(--text-primary)]">
-                          {activeProdVersion}
-                        </code>
-                      </span>
-                    </div>
-                    {curriculum.telemetry?.day5Deployments?.history?.length ? (
+                      {sec.paragraphs.map((p, pIdx) => (
+                        <p
+                          key={pIdx}
+                          className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
+                        >
+                          {p}
+                        </p>
+                      ))}
+                    </section>
+                  ))}
+
+                  <section className="space-y-2.5">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+                      Travaux Pratiques guidés pas-à-pas
+                    </h2>
+                    <ol className="list-decimal list-inside space-y-2 text-xs text-[var(--text-primary)]">
+                      {(dayFrMeta?.exercisesFr || currentDay.exercises).map((step, i) => (
+                        <li
+                          key={i}
+                          className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
+                        >
+                          {step}
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+
+                  {/* Tableau Provenance Jour 3 */}
+                  {currentDay.id === 'day-03' && curriculum.telemetry?.day3Manifest && (
+                    <section className="space-y-2">
+                      <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-muted)]">
+                        Dernier Certificat d’Artefact Généré (.artifacts/day-03/build-manifest.json)
+                      </h2>
+                      <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
+                        <table className="w-full text-left border-collapse">
+                          <tbody className="divide-y divide-[var(--border-muted)] font-mono">
+                            <tr>
+                              <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)] w-32">
+                                Archive
+                              </th>
+                              <td className="px-3 py-2">
+                                {curriculum.telemetry.day3Manifest.artifact}
+                              </td>
+                            </tr>
+                            <tr>
+                              <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
+                                Version
+                              </th>
+                              <td className="px-3 py-2">
+                                {curriculum.telemetry.day3Manifest.version}
+                              </td>
+                            </tr>
+                            <tr>
+                              <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
+                                Taille
+                              </th>
+                              <td className="px-3 py-2">
+                                {curriculum.telemetry.day3Manifest.sizeBytes} octets
+                              </td>
+                            </tr>
+                            <tr>
+                              <th className="px-3 py-2 bg-[var(--bg-surface)] font-sans font-medium text-[var(--text-secondary)]">
+                                SHA-256
+                              </th>
+                              <td className="px-3 py-2 break-all">
+                                {curriculum.telemetry.day3Manifest.sha256}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Tableau Étapes Pipeline Jour 4 */}
+                  {currentDay.id === 'day-04' && curriculum.telemetry?.day4Report && (
+                    <section className="space-y-2">
+                      <h2 className="text-xs font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-muted)]">
+                        Dernière Exécution du Pipeline ({curriculum.telemetry.day4Report.totalDurationMs}ms)
+                      </h2>
                       <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
                         <table className="w-full text-left border-collapse">
                           <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                             <tr>
-                              <th className="px-3 py-2 font-medium">Candidate</th>
-                              <th className="px-3 py-2 font-medium">Outcome</th>
-                              <th className="px-3 py-2 font-medium">Active Slot</th>
-                              <th className="px-3 py-2 font-medium text-right">Probe</th>
+                              <th className="px-3 py-2 font-medium">Étape</th>
+                              <th className="px-3 py-2 font-medium">Statut</th>
+                              <th className="px-3 py-2 font-medium text-right">Durée</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[var(--border-muted)] font-mono">
-                            {curriculum.telemetry.day5Deployments.history.map((item, idx) => (
-                              <tr key={idx}>
-                                <td className="px-3 py-2">{item.requestedVersion}</td>
+                          <tbody className="divide-y divide-[var(--border-muted)]">
+                            {curriculum.telemetry.day4Report.stages.map((st) => (
+                              <tr key={st.id}>
+                                <td className="px-3 py-2">{st.name}</td>
                                 <td
-                                  className={`px-3 py-2 font-sans font-medium ${
-                                    item.outcome === 'promoted'
+                                  className={`px-3 py-2 font-mono font-semibold ${
+                                    st.status === 'passed'
                                       ? 'text-[var(--success-fg)]'
-                                      : 'text-[var(--warn-fg)]'
+                                      : st.status === 'failed'
+                                      ? 'text-[var(--danger-fg)]'
+                                      : 'text-[var(--text-muted)]'
                                   }`}
                                 >
-                                  {item.outcome === 'promoted' ? 'Promoted' : 'Rolled back'}
+                                  {st.status === 'passed'
+                                    ? 'RÉUSSI'
+                                    : st.status === 'failed'
+                                    ? 'ÉCHEC'
+                                    : 'IGNORÉ'}
                                 </td>
-                                <td className="px-3 py-2">{item.activeAfter}</td>
-                                <td className="px-3 py-2 text-right">{item.probeLatencyMs}ms</td>
+                                <td className="px-3 py-2 font-mono text-right">{st.durationMs}ms</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
-                    ) : (
-                      <p className="text-xs text-[var(--text-muted)]">
-                        No deployments recorded yet. Run a deployment target in the right-hand pane.
-                      </p>
-                    )}
-                  </section>
-                )}
+                    </section>
+                  )}
+
+                  {/* Journal d'Audit Déploiements Jour 5 */}
+                  {currentDay.id === 'day-05' && (
+                    <section className="space-y-2">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-muted)]">
+                        <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                          Journal d’Audit des Déploiements & Rollbacks
+                        </h2>
+                        <span className="text-xs text-[var(--text-secondary)]">
+                          En ligne :{' '}
+                          <code className="font-mono font-semibold text-[var(--text-primary)]">
+                            {activeProdVersion}
+                          </code>
+                        </span>
+                      </div>
+                      {curriculum.telemetry?.day5Deployments?.history?.length ? (
+                        <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
+                          <table className="w-full text-left border-collapse">
+                            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                              <tr>
+                                <th className="px-3 py-2 font-medium">Version candidate</th>
+                                <th className="px-3 py-2 font-medium">Décision</th>
+                                <th className="px-3 py-2 font-medium">Production après</th>
+                                <th className="px-3 py-2 font-medium text-right">Latence sonde</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[var(--border-muted)] font-mono">
+                              {curriculum.telemetry.day5Deployments.history.map((item, idx) => (
+                                <tr key={idx}>
+                                  <td className="px-3 py-2">{item.requestedVersion}</td>
+                                  <td
+                                    className={`px-3 py-2 font-sans font-medium ${
+                                      item.outcome === 'promoted'
+                                        ? 'text-[var(--success-fg)]'
+                                        : 'text-[var(--warn-fg)]'
+                                    }`}
+                                  >
+                                    {item.outcome === 'promoted'
+                                      ? 'Promue en prod'
+                                      : 'Rollback auto'}
+                                  </td>
+                                  <td className="px-3 py-2">{item.activeAfter}</td>
+                                  <td className="px-3 py-2 text-right">{item.probeLatencyMs}ms</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-[var(--text-muted)]">
+                          Aucun déploiement enregistré pour l’instant. Lancez une commande dans le
+                          panneau de droite.
+                        </p>
+                      )}
+                    </section>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="flex-1 flex flex-col min-h-[460px]">
@@ -728,7 +758,7 @@ export default function App() {
                   </code>
                   <div className="flex items-center gap-2.5 shrink-0">
                     {hasUnsavedChanges && (
-                      <span className="text-xs text-[var(--warn-fg)]">Modified</span>
+                      <span className="text-xs text-[var(--warn-fg)]">Non enregistré</span>
                     )}
                     <button
                       onClick={handleSaveFile}
@@ -740,7 +770,7 @@ export default function App() {
                       ) : (
                         <Save className="w-3.5 h-3.5" />
                       )}
-                      <span>Save</span>
+                      <span>Enregistrer</span>
                     </button>
                   </div>
                 </div>
@@ -762,7 +792,7 @@ export default function App() {
                 {fileLoading ? (
                   <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-secondary)] gap-2">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Loading file...</span>
+                    <span>Lecture du fichier...</span>
                   </div>
                 ) : (
                   <div className="flex-1 flex min-h-[400px] overflow-auto bg-[var(--bg-canvas)]">
@@ -786,13 +816,15 @@ export default function App() {
             )}
           </main>
 
-          {/* Pane 3: Lab Runner & Output Console */}
+          {/* Panneau 3 : Actions TP & Console de Sortie */}
           <section className="lg:col-span-4 xl:col-span-4 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
             <div className="px-4 py-2.5 border-b border-[var(--border-default)] bg-[var(--bg-surface)] flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold text-[var(--text-primary)]">Lab Targets</h2>
+              <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                Commandes TP du Jour {currentDay.dayNumber}
+              </h2>
               {isDay1 && (
                 <button onClick={() => setActiveTab('live-git')} className="btn btn-primary">
-                  <span>Open Live Git Repo Lab</span>
+                  <span>Ouvrir le Dépôt Git en Direct</span>
                 </button>
               )}
             </div>
@@ -819,12 +851,12 @@ export default function App() {
                         {isRunning ? (
                           <>
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Running</span>
+                            <span>En cours</span>
                           </>
                         ) : (
                           <>
                             <Play className="w-3 h-3" />
-                            <span>Run</span>
+                            <span>Exécuter</span>
                           </>
                         )}
                       </button>
@@ -838,7 +870,7 @@ export default function App() {
             </div>
 
             <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[var(--text-primary)]">Command Output</span>
+              <span className="font-semibold text-[var(--text-primary)]">Sortie Terminal</span>
               {runningActionId ? (
                 <span className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-fg)]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -856,18 +888,19 @@ export default function App() {
                     <X className="w-3.5 h-3.5" />
                   )}
                   <span>
-                    exit {runState.exitCode} · {runState.durationMs}ms
+                    code {runState.exitCode} · {runState.durationMs}ms
                   </span>
                 </span>
               ) : (
-                <span className="text-[var(--text-muted)]">Idle</span>
+                <span className="text-[var(--text-muted)]">Prêt</span>
               )}
             </div>
 
             <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-4 font-mono text-xs leading-relaxed overflow-y-auto min-h-[300px]">
               {!runState ? (
                 <p className="font-sans text-xs text-[var(--text-muted)]">
-                  Select a target above to execute it against <code>{currentDay.folder}/</code>.
+                  Cliquez sur « Exécuter » ci-dessus pour lancer la vérification réelle dans{' '}
+                  <code>{currentDay.folder}/</code>.
                 </p>
               ) : (
                 <div className="whitespace-pre-wrap break-words">
