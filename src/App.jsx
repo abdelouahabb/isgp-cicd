@@ -12,7 +12,9 @@ import {
   Day1TheoryView,
   Day1ConflictsView,
   StandardDayTheoryView,
+  PracticalLabView,
 } from './TheoryViews.jsx';
+import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 
 const DAY_HEADERS_FR = {
   'day-01': {
@@ -114,12 +116,16 @@ export default function App() {
 
   const currentDay = curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
   const isDay1 = currentDay?.id === 'day-01';
+  const hasPracticalLab = currentDay ? Boolean(PRACTICAL_LABS_FR[currentDay.id]) : false;
   const dayHeader = currentDay ? DAY_HEADERS_FR[currentDay.id] : null;
   const lineCount = fileContent ? fileContent.split('\n').length : 1;
 
   const handleSelectDay = (day) => {
     setSelectedDayId(day.id);
-    if (day.id !== 'day-01' && activeTab === 'conflicts') {
+    if (
+      (day.id !== 'day-01' && activeTab === 'conflicts') ||
+      (activeTab === 'practical' && !PRACTICAL_LABS_FR[day.id])
+    ) {
       setActiveTab('theory');
     }
     loadDayFile(day.id, day.defaultFile);
@@ -319,6 +325,19 @@ export default function App() {
                 </button>
               )}
 
+              {hasPracticalLab && (
+                <button
+                  onClick={() => setActiveTab('practical')}
+                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                    activeTab === 'practical'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isDay1 ? '3. TP Réel (VM Ubuntu)' : '2. TP Réel (VM Ubuntu)'}
+                </button>
+              )}
+
               <button
                 onClick={() => setActiveTab('files')}
                 className={`pb-2.5 text-sm border-b-2 flex items-center gap-1.5 cursor-pointer ${
@@ -327,7 +346,13 @@ export default function App() {
                     : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span>{isDay1 ? '3. Fichiers du Dossier' : '2. Fichiers du Dossier'}</span>
+                <span>
+                  {isDay1
+                    ? '4. Fichiers du Dossier'
+                    : hasPracticalLab
+                    ? '3. Fichiers du Dossier'
+                    : '2. Fichiers du Dossier'}
+                </span>
                 {selectedFilePath && (
                   <code className="font-mono text-xs text-[var(--text-muted)]">
                     ({selectedFilePath})
@@ -339,12 +364,20 @@ export default function App() {
 
           {activeTab === 'theory' ? (
             isDay1 ? (
-              <Day1TheoryView onOpenConflictsTab={() => setActiveTab('conflicts')} />
+              <Day1TheoryView
+                onOpenConflictsTab={() => setActiveTab('conflicts')}
+                onOpenPracticalTab={() => setActiveTab('practical')}
+              />
             ) : (
-              <StandardDayTheoryView dayId={currentDay.id} />
+              <StandardDayTheoryView
+                dayId={currentDay.id}
+                onOpenPracticalTab={hasPracticalLab ? () => setActiveTab('practical') : undefined}
+              />
             )
           ) : activeTab === 'conflicts' && isDay1 ? (
-            <Day1ConflictsView />
+            <Day1ConflictsView onOpenPracticalTab={() => setActiveTab('practical')} />
+          ) : activeTab === 'practical' && hasPracticalLab ? (
+            <PracticalLabView dayId={currentDay.id} />
           ) : (
             <div className="flex-1 flex flex-col min-h-[480px]">
               <div className="px-6 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">

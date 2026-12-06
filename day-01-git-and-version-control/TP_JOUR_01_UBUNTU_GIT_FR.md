@@ -1,0 +1,229 @@
+# TP Jour 1 : De Zéro à Héros Git sur VM Ubuntu 24.04 LTS (VMware Workstation)
+
+Ce guide contient **toutes les commandes réelles** à exécuter sur une machine virtuelle **Ubuntu 24.04 LTS** fraîchement installée dans **VMware Workstation**.
+
+---
+
+## Étape 0 : Préparation de la VM Ubuntu & Installation des Prérequis
+Réglages conseillés dans VMware Workstation : **2 vCPU**, **4 Go RAM**, **30 Go de disque**, carte réseau en mode **NAT** (accès Internet automatique).
+
+Ouvrez le terminal Ubuntu (`Ctrl + Alt + T`) et installez les paquets de base (dont `open-vm-tools-desktop` pour activer le copier-coller entre votre PC hôte et la VM) :
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git curl ca-certificates tree nano build-essential open-vm-tools-desktop
+git --version
+```
+
+---
+
+## Étape 1 : Configuration Globale Git & Clé SSH (GitHub / GitLab)
+
+```bash
+git config --global user.name "Votre Prénom Nom"
+git config --global user.email "votre.email@exemple.com"
+git config --global init.defaultBranch main
+git config --global core.editor "nano"
+git config --global pull.rebase false
+git config --global --list
+```
+
+Générez votre clé SSH **Ed25519** sécurisée et testez la connexion avec GitHub :
+
+```bash
+ssh-keygen -t ed25519 -C "votre.email@exemple.com" -f ~/.ssh/id_ed25519 -N ""
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+cat ~/.ssh/id_ed25519.pub
+```
+Copiez la ligne `ssh-ed25519 ...` dans **GitHub -> Settings -> SSH and GPG keys -> New SSH key**, puis vérifiez :
+
+```bash
+ssh -T git@github.com
+```
+
+---
+
+## Étape 2 : Créer le Projet, Premiers Commits & Inspection des 4 Zones
+
+```bash
+mkdir -p ~/bootcamp-cicd/pulse-order/src
+cd ~/bootcamp-cicd/pulse-order
+git init
+```
+
+Créez les premiers fichiers :
+
+```bash
+cat << 'EOF' > README.md
+# PulseOrder — Projet Bootcamp DevOps & CI/CD
+Service de gestion de commandes construit du Jour 1 au Jour 5.
+EOF
+
+cat << 'EOF' > src/config.js
+export const SERVICE_NAME = 'pulse-order';
+export const REQUEST_TIMEOUT_MS = 5000;
+export const DEFAULT_TAX_RATE = 0.08;
+EOF
+```
+
+Observez les zones Git (`Working Directory` -> `Staging Area` -> `Local Repo`) :
+
+```bash
+git status
+git add README.md src/config.js
+git status
+git diff --staged
+git commit -m "chore: initialisation du projet PulseOrder"
+git log --oneline --graph --decorate --all
+```
+
+---
+
+## Étape 3 : Relier un Dépôt Distant (`origin`)
+
+- **Option A (Avec GitHub)** — Créez un dépôt vide `pulse-order` sur GitHub, puis :
+```bash
+git remote add origin git@github.com:<VOTRE_UTILISATEUR>/pulse-order.git
+git push -u origin main
+```
+
+- **Option B (100 % local sur la VM Ubuntu, sans Internet)** :
+```bash
+git init --bare ~/serveur-git/pulse-order.git
+git remote add origin ~/serveur-git/pulse-order.git
+git push -u origin main
+git remote -v
+```
+
+---
+
+## Étape 4 : Branches de Fonctionnalité, Fusion & Tags de Version
+
+```bash
+git switch -c feature/promo-codes
+cat << 'EOF' >> src/config.js
+export const PROMO_CODES = { BOOTCAMP10: 0.10, DEVOPS20: 0.20 };
+EOF
+
+git diff
+git add src/config.js
+git commit -m "feat(config): ajout des codes promo BOOTCAMP10 et DEVOPS20"
+git push -u origin feature/promo-codes
+
+git switch main
+git merge --no-ff feature/promo-codes -m "Merge branch 'feature/promo-codes' into main"
+git branch -d feature/promo-codes
+git tag -a v0.1.0 -m "Première version avec codes promo"
+git push origin main --tags
+git log --oneline --graph --decorate --all
+```
+
+---
+
+## Étape 5 : Provoquer et Résoudre un Vrai Conflit de Fusion
+
+```bash
+# 1. Branche feature qui modifie REQUEST_TIMEOUT_MS à 8000
+git switch -c feature/timeout-long
+sed -i 's/REQUEST_TIMEOUT_MS = 5000/REQUEST_TIMEOUT_MS = 8000/' src/config.js
+git add src/config.js
+git commit -m "feat(config): augmentation du timeout à 8000ms"
+
+# 2. Modification concurrente sur main (même ligne !)
+git switch main
+sed -i 's/REQUEST_TIMEOUT_MS = 5000/REQUEST_TIMEOUT_MS = 2500/' src/config.js
+git add src/config.js
+git commit -m "perf(config): réduction du timeout à 2500ms"
+
+# 3. Tentative de fusion -> CONFLIT !
+git merge feature/timeout-long
+```
+
+Inspectez et résolvez le conflit :
+
+```bash
+git status
+cat src/config.js
+```
+
+Ouvrez `nano src/config.js`, remplacez tout le bloc `<<<<<<< HEAD ... >>>>>>> feature/timeout-long` par `export const REQUEST_TIMEOUT_MS = 5000;`, enregistrez (`Ctrl+O`, `Entrée`, `Ctrl+X`), puis validez :
+
+```bash
+git add src/config.js
+git commit -m "fix(config): résolution du conflit timeout à 5000ms"
+git branch -d feature/timeout-long
+git log --oneline --graph --decorate --all
+```
+
+---
+
+## Étape 6 : Le Piège `.gitignore` & `.env` Déjà Commité (`git rm --cached`)
+
+```bash
+echo "DB_PASSWORD=super_secret_local" > .env
+git add .env
+git commit -m "wip: ajout accidentel de .env"
+
+# Même en créant .gitignore, Git continue de suivre .env !
+printf ".env\n*.log\nnode_modules/\n" > .gitignore
+git ls-files .env
+
+# Solution propre : retirer .env de Git SANS le supprimer du disque
+git rm --cached .env
+git add .gitignore
+git commit -m "chore: retrait de .env du suivi Git et ajout .gitignore"
+
+ls -la .env          # Toujours présent sur votre VM !
+git ls-files .env    # Vide : Git ne le suit plus !
+```
+
+---
+
+## Étape 7 : Stash, `HEAD` Détaché, `revert` & `reflog`
+
+```bash
+# Stash (mettre un brouillon de côté)
+echo "// brouillon temporaire" >> README.md
+git stash push -m "brouillon readme"
+git status
+git stash pop
+git restore README.md
+
+# Mode HEAD détaché puis retour sur main
+FIRST_SHA=$(git rev-list --max-parents=0 HEAD)
+git checkout "$FIRST_SHA"
+git status
+git switch main
+
+# Boîte noire locale (reflog)
+git reflog -n 10
+```
+
+---
+
+## Étape 8 : Installer un Vrai Hook `.git/hooks/pre-commit`
+
+```bash
+cat << 'EOF' > .git/hooks/pre-commit
+#!/usr/bin/env bash
+set -euo pipefail
+if grep -rnE '^(<<<<<<<|=======|>>>>>>>)' src/ 2>/dev/null; then
+  echo "[BLOQUÉ] Marqueurs de conflit détectés dans src/ !"
+  exit 1
+fi
+if grep -rnE '(API_SECRET|DB_PASSWORD)\s*=' src/ 2>/dev/null; then
+  echo "[BLOQUÉ] Secret codé en dur détecté dans src/ !"
+  exit 1
+fi
+echo "[PRE-COMMIT OK] Aucun conflit ni secret détecté."
+EOF
+
+chmod +x .git/hooks/pre-commit
+
+# Test : tenter de commiter un secret -> Git doit le bloquer !
+echo 'export const API_SECRET = "sk_live_123456";' >> src/config.js
+git add src/config.js
+git commit -m "test: secret interdit" || echo "Parfait : le hook a bloqué le commit !"
+git restore --staged src/config.js && git restore src/config.js
+```

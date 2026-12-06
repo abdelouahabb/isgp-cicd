@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Check, Server } from 'lucide-react';
+import { Copy, Check, Server, Terminal, CheckSquare, Square } from 'lucide-react';
 import {
   GIT_THEORY_CHAPTERS_FR,
   GIT_COMMAND_GROUPS_FR,
@@ -13,6 +13,7 @@ import {
   DAY5_THEORY_CHAPTERS_FR,
   DAY5_DIAGNOSTIC_MATRIX_FR,
 } from './curriculumFr.js';
+import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 
 function CopyButton({ text, label = 'Copier' }) {
@@ -45,20 +46,29 @@ function CopyButton({ text, label = 'Copier' }) {
   );
 }
 
-function UbuntuVmNotice({ dayNumber }) {
+function UbuntuVmNotice({ dayNumber, onOpenPracticalTab }) {
+  const hasLab = Boolean(PRACTICAL_LABS_FR[`day-0${dayNumber}`]);
   return (
-    <section className="p-4 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md flex items-start gap-3">
-      <Server className="w-5 h-5 text-[var(--accent-fg)] shrink-0 mt-0.5" />
-      <div className="space-y-1">
-        <div className="text-[15px] font-semibold text-[var(--text-primary)]">
-          Travaux Pratiques Réels — Jour {dayNumber} (VM Ubuntu sur VMware Workstation)
+    <section className="p-4 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md flex flex-wrap items-center justify-between gap-4">
+      <div className="flex items-start gap-3 flex-1 min-w-0">
+        <Server className="w-5 h-5 text-[var(--accent-fg)] shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <div className="text-[15px] font-semibold text-[var(--text-primary)]">
+            Travaux Pratiques Réels — Jour {dayNumber} (VM Ubuntu sur VMware Workstation)
+          </div>
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            {hasLab
+              ? 'La fiche complète des commandes réelles (installation des prérequis sur Ubuntu 24.04 vierge et pratique pas-à-pas) est prête !'
+              : 'La fiche de TP dédiée à ce jour (installation des prérequis sur Ubuntu vierge et commandes réelles pas-à-pas) sera ajoutée prochainement.'}
+          </p>
         </div>
-        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-          La fiche de TP dédiée à ce jour (installation des prérequis sur Ubuntu vierge et
-          exécution des vraies commandes en terminal sur votre VM) sera ajoutée à l’étape suivante,
-          une fois toute la partie théorique des 5 jours validée.
-        </p>
       </div>
+      {hasLab && onOpenPracticalTab && (
+        <button onClick={onOpenPracticalTab} className="btn btn-primary shrink-0">
+          <Terminal className="w-4 h-4" />
+          <span>Ouvrir le TP Réel Jour {dayNumber}</span>
+        </button>
+      )}
     </section>
   );
 }
@@ -312,7 +322,7 @@ function DiagnosticTable({ title, rows }) {
   );
 }
 
-export function Day1TheoryView({ onOpenConflictsTab }) {
+export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
   return (
     <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
       <div className="w-full space-y-10">
@@ -359,13 +369,13 @@ export function Day1TheoryView({ onOpenConflictsTab }) {
           ))}
         </section>
 
-        <UbuntuVmNotice dayNumber={1} />
+        <UbuntuVmNotice dayNumber={1} onOpenPracticalTab={onOpenPracticalTab} />
       </div>
     </div>
   );
 }
 
-export function Day1ConflictsView() {
+export function Day1ConflictsView({ onOpenPracticalTab }) {
   const c = GIT_CONFLICT_COURSE_FR;
 
   return (
@@ -462,7 +472,7 @@ export function Day1ConflictsView() {
           </div>
         </section>
 
-        <UbuntuVmNotice dayNumber={1} />
+        <UbuntuVmNotice dayNumber={1} onOpenPracticalTab={onOpenPracticalTab} />
       </div>
     </div>
   );
@@ -495,7 +505,7 @@ const DAY_THEORY_CONFIG = {
   },
 };
 
-export function StandardDayTheoryView({ dayId }) {
+export function StandardDayTheoryView({ dayId, onOpenPracticalTab }) {
   const cfg = DAY_THEORY_CONFIG[dayId];
   if (!cfg) return null;
 
@@ -508,7 +518,159 @@ export function StandardDayTheoryView({ dayId }) {
 
         <DiagnosticTable title={cfg.diagnosticTitle} rows={cfg.diagnostics} />
 
-        <UbuntuVmNotice dayNumber={cfg.dayNumber} />
+        <UbuntuVmNotice dayNumber={cfg.dayNumber} onOpenPracticalTab={onOpenPracticalTab} />
+      </div>
+    </div>
+  );
+}
+
+export function PracticalLabView({ dayId }) {
+  const lab = PRACTICAL_LABS_FR[dayId];
+  const [doneSteps, setDoneSteps] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('cicd-ubuntu-tp-steps') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  if (!lab) return null;
+
+  const toggleStep = (stepId) => {
+    setDoneSteps((prev) => {
+      const next = { ...prev, [stepId]: !prev[stepId] };
+      try {
+        localStorage.setItem('cicd-ubuntu-tp-steps', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const completedCount = lab.steps.filter((s) => doneSteps[s.id]).length;
+
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-8">
+        <section className="p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-mono text-xs text-[var(--accent-fg)] font-semibold">
+                {lab.environmentBadge}
+              </div>
+              <h2 className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
+                {lab.title}
+              </h2>
+            </div>
+            <div className="text-sm font-medium text-[var(--text-secondary)]">
+              Progression :{' '}
+              <span className="font-mono font-semibold text-[var(--text-primary)]">
+                {completedCount}/{lab.steps.length} étapes
+              </span>
+            </div>
+          </div>
+
+          <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">{lab.intro}</p>
+
+          <div className="pt-2 border-t border-[var(--border-muted)]">
+            <div className="text-sm font-semibold text-[var(--text-primary)] mb-1.5">
+              Prérequis VMware Workstation :
+            </div>
+            <ul className="list-disc list-inside space-y-1 text-sm text-[var(--text-secondary)]">
+              {lab.prerequisites.map((req, idx) => (
+                <li key={idx}>{req}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <div className="space-y-6">
+          {lab.steps.map((step) => {
+            const isDone = Boolean(doneSteps[step.id]);
+            return (
+              <section
+                key={step.id}
+                className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)]"
+              >
+                <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    onClick={() => toggleStep(step.id)}
+                    className="flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    {isDone ? (
+                      <CheckSquare className="w-5 h-5 text-[var(--success-fg)] shrink-0" />
+                    ) : (
+                      <Square className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
+                    )}
+                    <span
+                      className={`text-base font-semibold ${
+                        isDone
+                          ? 'line-through text-[var(--text-muted)]'
+                          : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+                  </button>
+                  <CopyButton text={step.commands} label="Copier les commandes" />
+                </div>
+
+                <div className="p-5 space-y-4">
+                  <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
+                    <strong className="text-[var(--text-primary)]">Objectif :</strong> {step.goal}
+                  </p>
+
+                  <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-sm overflow-x-auto leading-relaxed m-0">
+                    {step.commands}
+                  </pre>
+
+                  {step.note && (
+                    <div className="p-3.5 bg-[var(--bg-surface)] border-l-2 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md text-sm text-[var(--text-secondary)] leading-relaxed">
+                      <strong className="text-[var(--text-primary)]">Action manuelle :</strong>{' '}
+                      {step.note}
+                    </div>
+                  )}
+
+                  {step.followUpCommands && (
+                    <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+                      <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                        <span className="font-medium">Suite des commandes après édition</span>
+                        <CopyButton text={step.followUpCommands} />
+                      </div>
+                      <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-sm overflow-x-auto leading-relaxed m-0">
+                        {step.followUpCommands}
+                      </pre>
+                    </div>
+                  )}
+
+                  {step.expected && (
+                    <div className="text-sm text-[var(--text-secondary)]">
+                      <strong className="text-[var(--success-fg)]">Résultat attendu :</strong>{' '}
+                      <span className="font-mono text-[13px]">{step.expected}</span>
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+
+        {lab.checklist && (
+          <section className="p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md space-y-3">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+              Checklist de validation de fin de journée
+            </h3>
+            <ul className="space-y-1.5 text-[15px] text-[var(--text-secondary)]">
+              {lab.checklist.map((item, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-[var(--success-fg)] shrink-0 mt-1" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );
