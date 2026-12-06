@@ -1688,41 +1688,145 @@ bandit -r src/ -ll`
 
 export const CI_COMMAND_GROUPS_FR = [
   {
-    category: '1. Environnement Virtuel Python (.venv) & Dépendances Épinglées',
+    category: '1. Environnement Virtuel Python (.venv), Dépendances & Cache Offline (Wheels / Nexus)',
     commands: [
-      { cmd: 'python3 -m venv .venv && source .venv/bin/activate', description: 'Crée un environnement Python isolé (obligatoire sur Ubuntu 24.04) et l’active dans le terminal.' },
-      { cmd: 'pip install -r requirements.txt', description: 'Installe exactement les versions figées (==) utilisées par l’équipe et le serveur CI.' },
-      { cmd: 'pip freeze > requirements.txt', description: 'Exporte la liste exacte des paquets installés et leurs versions pour rendre la CI 100 % reproductible.' },
-      { cmd: 'deactivate', description: 'Quitte l’environnement virtuel Python actif.' }
-    ]
+      {
+        cmd: 'python3 -m venv .venv && source .venv/bin/activate',
+        description: 'Crée un environnement Python isolé (obligatoire sur Ubuntu 24.04 PEP 668) et l’active dans le terminal.',
+        example: 'python3 -m venv .venv && source .venv/bin/activate && which python',
+        output: '/home/ubuntu/bootcamp-cicd/pulse-order/.venv/bin/python'
+      },
+      {
+        cmd: 'pip install -r requirements.txt',
+        description: 'Installe exactement les versions figées (==) utilisées par l’équipe et le Runner CI.',
+        example: 'pip install -r requirements.txt',
+        output: 'Successfully installed tornado-6.4.2 pytest-8.3.4 ruff-0.9.6'
+      },
+      {
+        cmd: 'pip download -r requirements.txt -d ./wheels',
+        description: 'Télécharge tous les paquets .whl vérifiés dans un dossier local pour travailler 100 % hors-ligne.',
+        example: 'pip download -r requirements.txt -d ./wheels && ls ./wheels | head -n 3',
+        output: 'tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl'
+      },
+      {
+        cmd: 'pip install --no-index --find-links=./wheels -r requirements.txt',
+        description: 'Installe toute la stack à 0 octet Internet depuis le cache local (ou miroir interne Nexus :8081).',
+        example: 'pip install --no-index --find-links=./wheels -r requirements.txt',
+        output: 'Looking in links: ./wheels -> Installation hors-ligne réussie en 0,8s'
+      },
+      {
+        cmd: 'pip freeze > requirements.txt',
+        description: 'Exporte la liste exacte des paquets installés et leurs versions pour rendre la CI reproductible.',
+        example: 'pip freeze | grep -E "tornado|pytest|ruff"',
+        output: 'pytest==8.3.4   ruff==0.9.6   tornado==6.4.2'
+      }
+    ],
+    sessionTitle: 'Préparer une installation Python 100 % Air-Gapped (sans Internet) sur Ubuntu',
+    sessionCode: `python3 -m venv .venv && source .venv/bin/activate
+pip download -r requirements.txt -d ./wheels
+# Même câble réseau débranché, n'importe quel Runner CI installe tout instantanément :
+pip install --no-index --find-links=./wheels -r requirements.txt`
   },
   {
     category: '2. Analyse Statique & Formatage Ultra-Rapide (Ruff)',
     commands: [
-      { cmd: 'ruff check .', description: 'Vérifie tout le projet Python (syntaxe, imports inutilisés F401, variables non définies F821).' },
-      { cmd: 'ruff check --fix .', description: 'Corrige automatiquement les erreurs simples (ex : supprime les imports inutilisés).' },
-      { cmd: 'ruff format --check .', description: 'Vérifie que le formatage du code respecte les conventions d’équipe (utilisé en mode lecture seule dans la CI).' }
-    ]
+      {
+        cmd: 'ruff check .',
+        description: 'Vérifie tout le projet Python en < 50 ms (syntaxe, imports inutilisés F401, variables inconnues F821).',
+        example: 'ruff check src/ tests/',
+        output: 'All checks passed! (exit code 0)'
+      },
+      {
+        cmd: 'ruff check --fix .',
+        description: 'Corrige automatiquement les erreurs mécaniques simples (ex : nettoyage des imports morts).',
+        example: 'ruff check --fix src/pricing.py',
+        output: 'Found 1 error (1 fixed, 0 remaining).'
+      },
+      {
+        cmd: 'ruff format --check .',
+        description: 'Vérifie en lecture seule que la mise en page respecte le standard d’équipe (bloque en CI si mal formaté).',
+        example: 'ruff format --check src/',
+        output: '3 files already formatted'
+      }
+    ],
+    sessionTitle: 'Corriger une alerte Ruff avant de commiter',
+    sessionCode: `ruff check src/pricing.py          # -> src/pricing.py:2:8: F401 'os' imported but unused
+ruff check --fix src/pricing.py    # -> Supprime proprement l'import inutile
+ruff format src/ && ruff check .   # -> All checks passed!`
   },
   {
-    category: '3. Tests Unitaires, Intégration Tornado & Débogage (Pytest)',
+    category: '3. Tests Unitaires, Intégration Tornado & Débogage Rapide (Pytest)',
     commands: [
-      { cmd: 'pytest -v', description: 'Lance tous les tests (tests/test_*.py) avec le détail nominatif de chaque test réussi ou échoué.' },
-      { cmd: 'pytest -k "promo" -v', description: 'Exécute uniquement les tests dont le nom contient le mot-clé « promo » (ultra-pratique en dev).' },
-      { cmd: 'pytest -x', description: 'Mode Fail-Fast local : s’arrête immédiatement dès le 1er test en échec.' },
-      { cmd: 'pytest --lf', description: 'Relance uniquement les tests qui ont échoué lors de la dernière exécution (« last failed »).' },
-      { cmd: 'pytest -s tests/test_api_integration.py', description: 'Lance uniquement le fichier d’intégration Tornado en affichant les print() dans le terminal.' }
-    ]
+      {
+        cmd: 'pytest -v',
+        description: 'Lance toute la suite (tests/test_*.py) en affichant le verdict détaillé de chaque fonction de test.',
+        example: 'pytest -v',
+        output: 'tests/test_pricing.py::test_vip_discount PASSED [100%]'
+      },
+      {
+        cmd: 'pytest -k "<mot>" -v',
+        description: 'Exécute uniquement les tests dont le nom contient le mot-clé indiqué (gain de temps en développement).',
+        example: 'pytest -k "promo" -v',
+        output: '2 passed, 6 deselected in 0.04s'
+      },
+      {
+        cmd: 'pytest -x --lf',
+        description: 'S’arrête dès la 1re erreur (-x) et ne relance au tour suivant que les tests échoués (--lf = last failed).',
+        example: 'pytest -x --lf',
+        output: 'run-last-failure: rerun previous 1 failure first'
+      },
+      {
+        cmd: 'pytest -v tests/test_api_integration.py',
+        description: 'Démarre le vrai serveur Tornado en mémoire (AsyncHTTPTestCase) et teste /healthz et /api/quote.',
+        example: 'pytest -v tests/test_api_integration.py',
+        output: 'test_healthz_returns_200 PASSED  /  test_quote_valid PASSED'
+      }
+    ],
+    sessionTitle: 'Cycle TDD / Régression : isoler et réparer un test précis en 5 secondes',
+    sessionCode: `pytest -k "shipping" -v            # -> FAILED AssertionError: assert 12.0 == 0.0
+nano src/pricing.py                # -> Correction du seuil de livraison gratuite (>= 100)
+pytest --lf -v                     # -> Relance uniquement le test en échec : PASSED !`
   },
   {
-    category: '4. Couverture de Code, Sécurité (SAST/SCA) & Codes de Sortie UNIX',
+    category: '4. Couverture >= 80 %, Sécurité (Bandit / pip-audit / SonarQube) & Portail CI',
     commands: [
-      { cmd: 'pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80', description: 'Exige >= 80 % de couverture sur src/ et affiche les numéros exacts des lignes non testées (Missing).' },
-      { cmd: 'pip-audit -r requirements.txt', description: 'Scanner SCA : vérifie si une dépendance Python possède une vulnérabilité CVE connue.' },
-      { cmd: 'bandit -r src/ -ll', description: 'Scanner SAST : détecte les failles de sécurité dans le code source Python (eval, secrets, injections).' },
-      { cmd: 'echo $?', description: 'Affiche le code de sortie UNIX de la dernière commande exécutée (0 = SUCCÈS, != 0 = ÉCHEC).' },
-      { cmd: './scripts/ci-gate.sh', description: 'Lance en une commande le portail CI complet localement avant de faire git push.' }
-    ]
+      {
+        cmd: 'pytest --cov=src --cov-report=term-missing --cov-fail-under=80',
+        description: 'Exige >= 80 % de couverture sur src/ et affiche les numéros exacts des lignes oubliées (colonne Missing).',
+        example: 'pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80',
+        output: 'TOTAL coverage: 94.12% — Required test coverage of 80% reached.'
+      },
+      {
+        cmd: 'bandit -r src/ -ll',
+        description: 'Scanner SAST : analyse src/ pour bloquer les failles de sévérité moyenne/haute (secrets, eval, SQLi).',
+        example: 'bandit -r src/ -ll',
+        output: 'No issues identified. (0 High / 0 Medium)'
+      },
+      {
+        cmd: 'pip-audit -r requirements.txt',
+        description: 'Scanner SCA : confronte vos versions Python à la base publique des vulnérabilités CVE.',
+        example: 'pip-audit -r requirements.txt',
+        output: 'No known vulnerabilities found'
+      },
+      {
+        cmd: 'sonar-scanner -Dsonar.projectKey=pulse-order -Dsonar.host.url=http://127.0.0.1:9000',
+        description: 'Envoie le rapport de couverture coverage.xml au serveur SonarQube On-Premise (:9000) pour valider la Quality Gate.',
+        example: 'pytest --cov=src --cov-report=xml && sonar-scanner -Dsonar.projectKey=pulse-order',
+        output: 'QUALITY GATE STATUS: PASSED (0 Bugs, 0 Vulnerabilities, Cov 94%)'
+      },
+      {
+        cmd: './scripts/ci-gate.sh && echo $?',
+        description: 'Exécute l’intégralité du portail qualité local avant git push et vérifie le code retour UNIX (0 = VERT).',
+        example: './scripts/ci-gate.sh && echo "Code sortie : $?"',
+        output: '[CI GATE PASSED] -> Code sortie : 0'
+      }
+    ],
+    sessionTitle: 'Lancer tout le Portail Qualité local exactement comme le Runner CI',
+    sessionCode: `set -euo pipefail
+ruff check .
+bandit -r src/ -ll
+pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+echo "Verdict final CI : $?"       # -> 0 (prêt pour git push !)`
   }
 ];
 
@@ -1998,34 +2102,123 @@ docker pull localhost:5000/pulse-order-tornado:1.0.0
 
 export const DAY3_COMMAND_GROUPS_FR = [
   {
-    category: '1. Construire & Inspecter des Images Docker',
+    category: '1. Construire & Inspecter des Images Docker Durcies',
     commands: [
-      { cmd: 'docker build -t pulse-order-tornado:1.0.0 .', description: 'Construit une image immuable à partir du Dockerfile courant et lui pose un tag de version précis.' },
-      { cmd: 'docker build --no-cache -t pulse-order-tornado:1.0.0 .', description: 'Force une reconstruction complète sans utiliser le cache des couches précédentes.' },
-      { cmd: 'docker images', description: 'Liste toutes les images locales présentes sur votre VM Ubuntu avec leur taille et ID.' },
-      { cmd: 'docker history pulse-order-tornado:1.0.0', description: 'Affiche chaque couche de l’image, sa taille et la commande qui l’a créée (utile pour traquer les fuites ENV).' }
-    ]
+      {
+        cmd: 'docker build -t <nom>:<version> .',
+        description: 'Construit une image immuable à partir du Dockerfile courant avec un tag sémantique explicite.',
+        example: 'docker build -t pulse-order-tornado:1.0.0 .',
+        output: 'Successfully tagged pulse-order-tornado:1.0.0'
+      },
+      {
+        cmd: 'docker build --no-cache -t <nom>:<version> .',
+        description: 'Force la reconstruction intégrale de toutes les couches sans utiliser le cache local.',
+        example: 'docker build --no-cache -t pulse-order-tornado:1.0.0 .',
+        output: 'Reconstruit chaque étape RUN/COPY depuis zéro'
+      },
+      {
+        cmd: 'docker images [filtre]',
+        description: 'Liste les images présentes sur la VM Ubuntu avec leur tag, ID unique et poids réel sur disque.',
+        example: 'docker images pulse-order-tornado',
+        output: 'pulse-order-tornado   1.0.0   9c4a1f2e8b10   148MB'
+      },
+      {
+        cmd: 'docker history <image>',
+        description: 'Inspecte chaque couche empilée de l’image, sa taille et la commande qui l’a produite.',
+        example: 'docker history pulse-order-tornado:1.0.0',
+        output: 'Affiche l’empilement python:3.12.8-slim -> pip install -> COPY src/'
+      }
+    ],
+    sessionTitle: 'Vérifier l’efficacité du cache par couches lors d’une modification de code',
+    sessionCode: `docker build -t pulse-order-tornado:1.0.0 .   # 1er build : télécharge + pip install (~12s)
+# Modifiez une ligne dans src/app.py puis reconstruisez :
+docker build -t pulse-order-tornado:1.0.1 .   # 2e build : CACHED sur pip install -> terminé en 0,6s !`
   },
   {
-    category: '2. Lancer, Surveiller & Déboguer un Conteneur',
+    category: '2. Lancer, Surveiller & Déboguer un Conteneur Non-Root',
     commands: [
-      { cmd: 'docker run -d --name pulse-api -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0', description: 'Démarre le conteneur en arrière-plan (-d) et relie le port local 8888 de la VM au port 8888 du conteneur.' },
-      { cmd: 'docker ps -a', description: 'Liste tous les conteneurs (en cours d’exécution et arrêtés) avec leur statut HEALTHCHECK.' },
-      { cmd: 'docker logs -f pulse-api', description: 'Suit en direct les journaux stdout/stderr de votre serveur Tornado dans le conteneur.' },
-      { cmd: 'docker exec -it pulse-api /bin/sh', description: 'Ouvre un terminal interactif à l’intérieur du conteneur (pour tester whoami, ls, env).' },
-      { cmd: 'docker inspect --format "{{.State.Health.Status}}" pulse-api', description: 'Lit le verdict exact de la sonde HEALTHCHECK (starting, healthy ou unhealthy).' },
-      { cmd: 'docker stats --no-stream', description: 'Affiche la consommation réelle CPU, RAM et réseau de chaque conteneur.' }
-    ]
+      {
+        cmd: 'docker run -d --name <nom> -p 127.0.0.1:<hôte>:<conteneur> <image>',
+        description: 'Démarre le conteneur en arrière-plan en n’exposant le port qu’en local sur la VM Ubuntu.',
+        example: 'docker run -d --name pulse-api -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0',
+        output: 'Démarre le conteneur et écoute sur http://127.0.0.1:8888'
+      },
+      {
+        cmd: 'docker ps -a',
+        description: 'Liste les conteneurs actifs ou arrêtés ainsi que l’état temps réel de leur sonde HEALTHCHECK.',
+        example: 'docker ps -a --filter "name=pulse-api"',
+        output: 'Up 24 seconds (healthy)   127.0.0.1:8888->8888/tcp'
+      },
+      {
+        cmd: 'docker logs -f <conteneur>',
+        description: 'Suit en direct les journaux stdout/stderr émis par l’application Tornado.',
+        example: 'docker logs --tail 20 pulse-api',
+        output: 'PulseOrder Tornado listening on 0.0.0.0:8888 (version=1.0.0)'
+      },
+      {
+        cmd: 'docker exec <conteneur> <commande>',
+        description: 'Exécute une commande de diagnostic dans le conteneur (ex : prouver qu’il ne tourne pas en root !).',
+        example: 'docker exec pulse-api id',
+        output: 'uid=10001(appuser) gid=10001(appuser) -> Zéro privilège root !'
+      },
+      {
+        cmd: 'docker inspect --format "{{.State.Health.Status}}" <conteneur>',
+        description: 'Extrait proprement le statut exact de santé du conteneur pour un script d’automatisation.',
+        example: 'docker inspect --format "{{.State.Health.Status}}" pulse-api',
+        output: 'healthy'
+      },
+      {
+        cmd: 'docker stats --no-stream',
+        description: 'Mesure instantanément la consommation réelle RAM et CPU de vos conteneurs.',
+        example: 'docker stats --no-stream pulse-api',
+        output: 'CPU %: 0.08%   MEM USAGE: 28.4MiB / 3.8GiB'
+      }
+    ],
+    sessionTitle: 'Smoke Test complet d’une image fraîchement construite',
+    sessionCode: `docker run -d --name smoke-test -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0
+docker exec smoke-test whoami                  # -> appuser
+curl -fsS http://127.0.0.1:8888/healthz        # -> {"status":"ok","service":"pulse-order"}
+docker rm -f smoke-test`
   },
   {
-    category: '3. Registry, Nettoyage & Intégrité SHA-256',
+    category: '3. Registry Privé (:5000 / Harbor), Scan CVE Trivy Offline & SBOM SHA-256',
     commands: [
-      { cmd: 'docker rm -f pulse-api', description: 'Arrête et supprime immédiatement un conteneur par son nom.' },
-      { cmd: 'docker system prune -f', description: 'Libère l’espace disque en supprimant conteneurs arrêtés, réseaux inutilisés et couches orphelines.' },
-      { cmd: 'docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0 && docker push localhost:5000/pulse-order-tornado:1.0.0', description: 'Pousse l’image vers un Registry privé interne (localhost:5000, Harbor/Nexus en entreprise — zéro cloud requis).' },
-      { cmd: 'docker save pulse-order-tornado:1.0.0 -o pulse-order.tar && docker load -i pulse-order.tar', description: 'Exporte/importe une image Docker en archive .tar pour un transfert 100 % hors-ligne (réseau air-gapped).' },
-      { cmd: 'sha256sum dist/app.tar.gz > dist/sha256sums.txt && sha256sum -c dist/sha256sums.txt', description: 'Génère puis vérifie l’empreinte cryptographique SHA-256 d’un artefact.' }
-    ]
+      {
+        cmd: 'trivy image --severity CRITICAL,HIGH --exit-code 1 <image>',
+        description: 'Bloque le pipeline (exit 1) si l’image embarque une vulnérabilité système ou Python critique.',
+        example: 'trivy image --severity CRITICAL --exit-code 1 pulse-order-tornado:1.0.0',
+        output: 'Total: 0 (CRITICAL: 0) -> Image autorisée !'
+      },
+      {
+        cmd: 'trivy image --offline-scan --skip-db-update <image>',
+        description: 'Exécute le scan CVE Trivy en réseau 100 % isolé (Air-Gapped) à partir de la base CVE locale.',
+        example: 'trivy image --offline-scan --skip-db-update --format cyclonedx -o sbom.json pulse-order-tornado:1.0.0',
+        output: 'Génère l’inventaire réglementaire sbom.json hors-ligne'
+      },
+      {
+        cmd: 'docker tag <src> localhost:5000/<img:tag> && docker push ...',
+        description: 'Publie l’image validée dans votre Registry Docker privé interne (:5000 ou Harbor) sans passer par Internet.',
+        example: 'docker tag pulse-order-tornado:1.0.0 127.0.0.1:5000/pulse-order:1.0.0 && docker push 127.0.0.1:5000/pulse-order:1.0.0',
+        output: '1.0.0: digest: sha256:4e91c8b2... size: 948'
+      },
+      {
+        cmd: 'docker save <image> -o <archive.tar> && docker load -i <archive.tar>',
+        description: 'Exporte une image complète en fichier .tar scellé pour la transférer vers une zone haute sécurité.',
+        example: 'docker save pulse-order-tornado:1.0.0 -o dist/pulse-1.0.0.tar && sha256sum dist/pulse-1.0.0.tar',
+        output: '7f83b165...  dist/pulse-1.0.0.tar'
+      },
+      {
+        cmd: 'docker rm -f <nom> && docker system prune -f',
+        description: 'Supprime un conteneur de test et nettoie les couches orphelines pour garder le disque propre.',
+        example: 'docker rm -f pulse-api && docker image prune -f',
+        output: 'Total reclaimed space: 64.2MB'
+      }
+    ],
+    sessionTitle: 'Publier et vérifier son image sur le Registry Privé local (:5000)',
+    sessionCode: `docker run -d --name local-registry -p 127.0.0.1:5000:5000 registry:2
+docker tag pulse-order-tornado:1.0.0 127.0.0.1:5000/pulse-order:1.0.0
+docker push 127.0.0.1:5000/pulse-order:1.0.0
+curl -fsS http://127.0.0.1:5000/v2/_catalog    # -> {"repositories":["pulse-order"]}`
   }
 ];
 
@@ -2397,34 +2590,103 @@ jobs:
 
 export const DAY4_COMMAND_GROUPS_FR = [
   {
-    category: '1. (On-Premise Offline-First) Administrer Jenkins LTS sur VM Ubuntu (systemd :8090)',
+    category: '1. (On-Premise) Administrer Jenkins LTS Natif sur Ubuntu (systemd :8090)',
     commands: [
-      { cmd: 'sudo systemctl status jenkins --no-pager', description: 'Vérifie que votre serveur Jenkins LTS natif tourne bien sur votre VM Ubuntu (port 8090).' },
-      { cmd: 'sudo cat /var/lib/jenkins/secrets/initialAdminPassword', description: 'Affiche le mot de passe administrateur initial généré au 1er démarrage de Jenkins.' },
-      { cmd: 'sudo journalctl -u jenkins -f', description: 'Suit les journaux système du Controller Jenkins en direct.' }
-    ]
+      {
+        cmd: 'sudo systemctl status jenkins --no-pager',
+        description: 'Vérifie que le Controller Jenkins LTS tourne sur la VM Ubuntu et écoute sur le port 8090.',
+        example: 'sudo systemctl status jenkins --no-pager | head -n 5',
+        output: 'Active: active (running) — listening on :8090'
+      },
+      {
+        cmd: 'sudo cat /var/lib/jenkins/secrets/initialAdminPassword',
+        description: 'Lit le jeton d’initialisation unique demandé lors de l’ouverture initiale de http://127.0.0.1:8090.',
+        example: 'sudo cat /var/lib/jenkins/secrets/initialAdminPassword',
+        output: '9f4b2c8e1a704d3b8e110c92a4f5e6d7'
+      },
+      {
+        cmd: 'sudo usermod -aG docker jenkins && sudo systemctl restart jenkins',
+        description: 'Autorise l’utilisateur système jenkins à construire et tester des conteneurs Docker lors des builds.',
+        example: 'id jenkins',
+        output: 'uid=114(jenkins) groups=119(jenkins),998(docker)'
+      },
+      {
+        cmd: 'sudo journalctl -u jenkins -n 30 --no-pager',
+        description: 'Inspecte les journaux du démon Jenkins en cas d’erreur de port ou de plugin.',
+        example: 'sudo journalctl -u jenkins -n 10 --no-pager',
+        output: 'Jenkins is fully up and running'
+      }
+    ],
+    sessionTitle: 'Vérifier que Jenkins LTS répond en HTTP local sur :8090',
+    sessionCode: `sudo systemctl is-active jenkins               # -> active
+curl -sI http://127.0.0.1:8090/login | head -n 1
+# -> HTTP/1.1 200 OK`
   },
   {
-    category: '2. Valider la Syntaxe YAML en local (Offline — Ubuntu)',
+    category: '2. (On-Premise) Coffre-Fort de Secrets HashiCorp Vault (:8200)',
     commands: [
-      { cmd: 'yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml', description: 'Vérifie l’indentation (2 espaces, zéro Tab) et la syntaxe YAML en local sans aucun besoin d’Internet.' },
-      { cmd: 'python3 -c "import yaml; yaml.safe_load(open(\'.github/workflows/ci-pipeline.yml\'))"', description: 'Parseur Python rapide pour vérifier que le fichier YAML est 100 % valide.' }
-    ]
+      {
+        cmd: 'vault status',
+        description: 'Vérifie l’état de santé et de scellement (Sealed: false) du coffre-fort Vault local.',
+        example: 'VAULT_ADDR=http://127.0.0.1:8200 vault status',
+        output: 'Initialized: true   Sealed: false'
+      },
+      {
+        cmd: 'vault kv put secret/<app> <CLE>=<VALEUR>',
+        description: 'Chiffre et versionne (v1, v2...) un secret applicatif dans le moteur KV v2 de Vault.',
+        example: 'vault kv put secret/pulse-order API_KEY="sk_prod_99481" DB_PASS="P@ssInterne"',
+        output: '======= Metadata =======  version: 1   destroyed: false'
+      },
+      {
+        cmd: 'vault kv get -field=<CLE> secret/<app>',
+        description: 'Récupère uniquement la valeur d’un champ secret en mémoire vive (pour l’injecter dans un stage CI).',
+        example: 'vault kv get -field=API_KEY secret/pulse-order',
+        output: 'sk_prod_99481'
+      },
+      {
+        cmd: 'vault kv rollback -version=1 secret/<app>',
+        description: 'Revient instantanément à la version précédente d’un secret après une rotation erronée.',
+        example: 'vault kv rollback -version=1 secret/pulse-order',
+        output: 'Key version 3 restored from version 1'
+      }
+    ],
+    sessionTitle: 'Injecter un secret Vault en mémoire vive dans un test sans jamais l’écrire sur disque',
+    sessionCode: `export VAULT_ADDR="http://127.0.0.1:8200"
+vault kv put secret/pulse-order PAYMENT_TOKEN="tok_live_banque_42"
+# Injection éphémère uniquement pour ce processus :
+PAYMENT_TOKEN="$(vault kv get -field=PAYMENT_TOKEN secret/pulse-order)" pytest -q`
   },
   {
-    category: '3. (Option Cloud) Piloter & Déboguer GitHub Actions depuis le Terminal (GitHub CLI gh)',
+    category: '3. Valider la Syntaxe YAML & Piloter l’Option Cloud / Hybride',
     commands: [
-      { cmd: 'gh run list --limit 5', description: 'Affiche les 5 dernières exécutions du pipeline CI avec leur statut (completed/failure) et durée.' },
-      { cmd: 'gh run watch', description: 'Suit en direct l’exécution du pipeline dans votre terminal Ubuntu (comme dans l’onglet Actions).' },
-      { cmd: 'gh run view --log-failed', description: 'Affiche uniquement les lignes d’erreur du job qui a échoué (gain de temps énorme).' }
-    ]
-  },
-  {
-    category: '4. (Option Hybride) Gérer un Runner Auto-Hébergé GitHub sur VM Ubuntu (systemd)',
-    commands: [
-      { cmd: 'sudo ./svc.sh status', description: 'Vérifie que votre Self-Hosted Runner écoute bien GitHub en HTTPS sortant (statut active/running).' },
-      { cmd: 'sudo ./svc.sh restart', description: 'Redémarre proprement le service du Runner après une mise à jour de Docker ou Python sur la VM.' }
-    ]
+      {
+        cmd: 'yamllint .github/workflows/ci-pipeline.yml',
+        description: 'Valide hors-ligne l’indentation YAML (2 espaces stricts, zéro tabulation) avant tout commit.',
+        example: 'yamllint -d relaxed .github/workflows/ci-pipeline.yml',
+        output: '0 erreur de syntaxe ni d’indentation détectée'
+      },
+      {
+        cmd: 'python3 -c "import yaml; yaml.safe_load(open(\'...\'))"',
+        description: 'Vérifie avec Python que la structure du pipeline YAML se charge sans erreur.',
+        example: 'python3 -c "import yaml; print(list(yaml.safe_load(open(\'.github/workflows/ci-pipeline.yml\'))[\'jobs\']))"',
+        output: "['lint-and-security', 'unit-and-integration-tests', 'build-docker']"
+      },
+      {
+        cmd: 'gh run list --limit 5 / gh run view --log-failed',
+        description: '(Option GitHub Cloud) Liste les exécutions distantes et affiche directement les lignes d’erreur.',
+        example: 'gh run list --limit 3',
+        output: 'completed  success  feat: promo codes  ci-pipeline.yml  38s'
+      },
+      {
+        cmd: 'sudo ./svc.sh status',
+        description: '(Option Runner Hybride) Vérifie le démon systemd d’un Self-Hosted Runner installé sur la VM Ubuntu.',
+        example: 'sudo ./svc.sh status',
+        output: 'active (running) — Listening for Jobs'
+      }
+    ],
+    sessionTitle: 'Contrôler localement un fichier pipeline YAML avant de le commiter',
+    sessionCode: `python3 -c "import yaml, sys; data = yaml.safe_load(open('.github/workflows/ci-pipeline.yml')); print('Jobs détectés :', list(data['jobs'].keys()))"
+# -> Jobs détectés : ['lint-and-security', 'unit-and-integration-tests', 'build-docker']`
   }
 ];
 
@@ -2671,29 +2933,103 @@ export const DAY5_THEORY_CHAPTERS_FR = [
 
 export const DAY5_COMMAND_GROUPS_FR = [
   {
-    category: '1. Piloter Nginx en Production (Zero-Downtime & Logs)',
+    category: '1. Piloter Nginx en Production (Zero-Downtime & TLS Souverain)',
     commands: [
-      { cmd: 'sudo nginx -t && sudo systemctl reload nginx', description: 'Valide la syntaxe Nginx puis recharge la configuration SANS couper aucune connexion client active.' },
-      { cmd: 'sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log', description: 'Suit en temps réel les requêtes HTTP entrantes et les éventuelles erreurs 502/503.' },
-      { cmd: 'sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/pulse.key -out /etc/ssl/certs/pulse.crt -subj "/CN=pulse.local"', description: 'Génère un certificat TLS/HTTPS local 100 % offline pour Nginx (réseau interne / VM).' },
-      { cmd: 'sudo certbot --nginx -d api.mon-domaine.com', description: '(Option serveur public) Génère un certificat HTTPS Let’s Encrypt gratuit renouvelé automatiquement.' }
-    ]
+      {
+        cmd: 'sudo nginx -t && sudo systemctl reload nginx',
+        description: 'Teste d’abord la syntaxe de configuration, puis recharge les workers SANS couper un seul client connecté.',
+        example: 'sudo nginx -t && sudo systemctl reload nginx',
+        output: 'configuration file /etc/nginx/nginx.conf test is successful -> Reload 0ms'
+      },
+      {
+        cmd: 'sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log',
+        description: 'Suit en direct le trafic HTTP entrant et détecte immédiatement toute erreur 502/503.',
+        example: 'sudo tail -n 5 /var/log/nginx/access.log',
+        output: '127.0.0.1 - "GET /healthz HTTP/1.1" 200 64'
+      },
+      {
+        cmd: 'sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 ...',
+        description: 'Génère un certificat HTTPS interne pour chiffrer les flux sur un réseau privé d’entreprise.',
+        example: 'sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/pulse.key -out /etc/ssl/certs/pulse.crt -subj "/CN=pulse.interne"',
+        output: 'Crée la clé privée et le certificat X.509 local valable 1 an'
+      },
+      {
+        cmd: 'sudo certbot --nginx -d <domaine>',
+        description: '(Option serveur Internet public) Provisionne et renouvelle un certificat Let’s Encrypt public.',
+        example: 'sudo certbot --nginx -d api.pulse-order.fr',
+        output: 'Successfully deployed certificate for api.pulse-order.fr'
+      }
+    ],
+    sessionTitle: 'Modifier l’aiguillage amont de Nginx en toute sécurité sans jamais risquer une coupure',
+    sessionCode: `cat /etc/nginx/conf.d/pulse_upstream.inc       # -> server 127.0.0.1:8881;
+sudo nginx -t                                  # -> Toujours tester AVANT de recharger !
+sudo systemctl reload nginx                    # -> Bascule gracieuse des workers`
   },
   {
-    category: '2. Déploiement Blue/Green & Rollback Instantané (< 1 seconde)',
+    category: '2. Déploiement Blue/Green, Rollback < 1s & Automatisation Ansible',
     commands: [
-      { cmd: './scripts/deploy-blue-green.sh 1.1.0 true', description: 'Déploie v1.1.0 sur le slot inactif, vérifie /healthz + /api/quote, bascule Nginx et garde l’ancien slot en veille.' },
-      { cmd: './scripts/rollback-blue-green.sh', description: 'Rollback manuel en < 1 seconde : vérifie le slot standby et rebascule Nginx immédiatement sans redémarrage.' },
-      { cmd: 'curl -fsS http://127.0.0.1/healthz', description: 'Interroge la production derrière Nginx pour confirmer la version active et le statut HTTP 200.' }
-    ]
+      {
+        cmd: './scripts/deploy-blue-green.sh <version> true',
+        description: 'Démarre la nouvelle version sur le slot inactif (:8881 ou :8882), valide /healthz, puis bascule Nginx.',
+        example: './scripts/deploy-blue-green.sh 2.0.0 true',
+        output: '[OK] Slot green (:8882) healthy -> Trafic basculé vers v2.0.0 (blue en veille)'
+      },
+      {
+        cmd: './scripts/rollback-blue-green.sh',
+        description: 'Retour arrière d’urgence en < 1 seconde vers le slot précédent gardé chaud en Warm Standby.',
+        example: './scripts/rollback-blue-green.sh',
+        output: '[ROLLBACK OK] Trafic restauré sur slot blue (v1.0.0) en 0.2s !'
+      },
+      {
+        cmd: 'ansible-playbook -i inventory.ini deploy-pulse.yml',
+        description: 'Déploie de manière idempotente la nouvelle version sur 1 ou 50 serveurs Ubuntu en SSH sans agent.',
+        example: 'ansible-playbook -i ansible/inventory.ini ansible/deploy-pulse.yml',
+        output: 'PLAY RECAP : ok=5  changed=1  unreachable=0  failed=0'
+      },
+      {
+        cmd: 'ansible-playbook --check --diff -i inventory.ini deploy-pulse.yml',
+        description: 'Mode simulation Ansible (--check) : montre exactement ce qui changerait sur la prod sans rien modifier.',
+        example: 'ansible-playbook --check --diff -i ansible/inventory.ini ansible/deploy-pulse.yml',
+        output: 'Affiche le diff exact avant d’autoriser la mise en production'
+      }
+    ],
+    sessionTitle: 'Vivre une bascule v1.0.0 -> v2.0.0 suivie d’un Rollback instantané',
+    sessionCode: `./scripts/deploy-blue-green.sh 2.0.0 true
+curl -fsS http://127.0.0.1/healthz             # -> {"status":"ok","version":"2.0.0"}
+./scripts/rollback-blue-green.sh               # -> Retour immédiat en < 1s !
+curl -fsS http://127.0.0.1/healthz             # -> {"status":"ok","version":"1.0.0"}`
   },
   {
-    category: '3. Observabilité & Sécurité 12-Factor sur Ubuntu',
+    category: '3. Observabilité Temps Réel (Prometheus :9090 / Grafana :3001) & Sondes',
     commands: [
-      { cmd: 'docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"', description: 'Affiche proprement les slots pulse-blue et pulse-green actifs, leur santé et leurs ports.' },
-      { cmd: 'docker logs --tail 30 pulse-blue', description: 'Consulte les 30 dernières lignes de logs applicatifs du conteneur Tornado.' },
-      { cmd: 'chmod 600 .env && ls -la .env', description: 'Verrouille le fichier de secrets .env en lecture/écriture stricte pour le propriétaire uniquement (-rw-------).' }
-    ]
+      {
+        cmd: 'curl -fsS http://127.0.0.1/healthz',
+        description: 'Interroge la sonde Readiness de production derrière Nginx (200 OK = prêt ; 503 = isolé du trafic).',
+        example: 'curl -fsS http://127.0.0.1/healthz | jq .',
+        output: '{ "status": "ok", "version": "2.0.0", "slot": "green" }'
+      },
+      {
+        cmd: 'curl -fsS http://127.0.0.1:8881/metrics',
+        description: 'Lit les compteurs temps réel exposés au format Prometheus (requêtes totales, erreurs 5xx, latence).',
+        example: 'curl -fsS http://127.0.0.1:8881/metrics | grep pulse_',
+        output: 'pulse_http_requests_total{status="200"} 142   pulse_errors_total 0'
+      },
+      {
+        cmd: 'docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"',
+        description: 'Vue synthétique immédiate des deux slots Blue (:8881) et Green (:8882) sur le serveur.',
+        example: 'docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"',
+        output: 'pulse-green  Up 4m (healthy)  127.0.0.1:8882->8888/tcp'
+      },
+      {
+        cmd: 'chmod 600 .env && ls -la .env',
+        description: 'Restreint la lecture du fichier de configuration sensible au seul propriétaire du service.',
+        example: 'chmod 600 .env && ls -la .env',
+        output: '-rw------- 1 ubuntu ubuntu 84 .env'
+      }
+    ],
+    sessionTitle: 'Interroger Prometheus (:9090) en ligne de commande (PromQL) pour vérifier le taux d’erreur',
+    sessionCode: `curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="pulse-order"}' | jq '.data.result[0].value'
+# -> [ 1733500000, "1" ]  (1 = cible vivante et scrutée avec succès par Prometheus !)`
   }
 ];
 

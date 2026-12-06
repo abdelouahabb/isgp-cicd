@@ -126,8 +126,10 @@ function buildSearchIndex() {
           dayId,
           tab: 'theory',
           location: label,
-          title: c.cmd,
-          body: `${group.category} — ${c.description}`,
+          title: c.example || c.cmd,
+          body: [group.category, c.cmd, c.description, c.example, c.output, group.sessionTitle]
+            .filter(Boolean)
+            .join(' — '),
         });
       });
     });

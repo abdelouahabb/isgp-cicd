@@ -3,8 +3,8 @@
 
 export const DAY_QUIZZES_FR = {
   'day-01': {
-    title: 'Quiz de Validation Jour 1 — Git, Conflits, Internals & Forge Gitea',
-    passingScore: 8,
+    title: 'Quiz de Validation Jour 1 — Git, git config, Catastrophes, Internals & Forge Gitea',
+    passingScore: 10,
     questions: [
       {
         id: 'q1-1',
@@ -88,7 +88,7 @@ export const DAY_QUIZZES_FR = {
           'Let’s Encrypt'
         ],
         correctIndex: 0,
-        explanation: 'Gitea tourne dans un simple conteneur sur le port 3000 (~150 Mo RAM) et offre toute l’expérience GitHub (PR, revues, protection main, webhooks vers Jenkins) 100 % hors-ligne.'
+        explanation: 'Gitea s’exécute directement en binaire Linux léger sur le port 3000 (~150 Mo RAM, ou en conteneur dès le Jour 3) et offre toute l’expérience GitHub (PR, revues, protection main, webhooks vers Jenkins) 100 % hors-ligne.'
       },
       {
         id: 'q1-8',
@@ -125,6 +125,30 @@ export const DAY_QUIZZES_FR = {
         ],
         correctIndex: 1,
         explanation: 'Vérifiez d’abord qu’aucun processus git ne tourne encore (ps aux | grep git), puis supprimez le verrou orphelin avec rm -f .git/index.lock.'
+      },
+      {
+        id: 'q1-11',
+        question: 'Votre ~/.gitconfig (--global) contient votre email personnel, mais sur le projet d’une banque vous devez obligatoirement commiter avec votre email professionnel interne. Quelle commande exacte utilisez-vous dans ce dossier ?',
+        options: [
+          'git config --system user.email "prenom.nom@banque.interne"',
+          'git config --local user.email "prenom.nom@banque.interne" (stocké dans .git/config, prioritaire sur --global)',
+          'git commit --force-email "prenom.nom@banque.interne"',
+          'Modifier le fichier .gitignore avec son adresse email.'
+        ],
+        correctIndex: 1,
+        explanation: 'Dans la hiérarchie Git (--system < --global < --local), le niveau --local (.git/config) gagne toujours dans ce dépôt sans altérer vos autres projets personnels. Vérifiez-le à tout moment avec git config --list --show-origin --show-scope.'
+      },
+      {
+        id: 'q1-12',
+        question: 'Parmi ces 4 erreurs humaines fréquentes dans Git, laquelle est la SEULE qui entraîne une perte de code véritablement irréversible par Git ?',
+        options: [
+          'Exécuter git reset --hard HEAD~1 sur un commit validé il y a 5 minutes.',
+          'Supprimer par erreur une branche locale non fusionnée avec git branch -D feature/panier.',
+          'Exécuter git clean -fdx (ou git restore .) sur de nouveaux fichiers modifiés qui n’ont JAMAIS reçu ni git add ni git commit.',
+          'Commiter en mode HEAD détaché puis basculer sur main.'
+        ],
+        correctIndex: 2,
+        explanation: 'Tout commit (ou même un fichier passé par git add, via git fsck --lost-found) possède un objet dans .git/objects/ récupérable avec git reflog pendant 90 jours. En revanche, un fichier jamais indexé par git add n’existe nulle part dans .git/ : toujours simuler avec git clean -nd (--dry-run) avant -fd !'
       }
     ]
   },

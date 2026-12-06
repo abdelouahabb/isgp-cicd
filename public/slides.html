@@ -457,6 +457,113 @@
         background: var(--bg-canvas);
       }
 
+      /* Visual Conceptual Flow Strip (Pure Theory, Zero Code) */
+      .schema-strip {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+        flex-shrink: 0;
+        width: 100%;
+      }
+
+      .schema-node {
+        flex: 1;
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-default);
+        border-top: 3px solid var(--accent-fg);
+        border-radius: 4px;
+        padding: clamp(8px, 1.1vh, 14px) 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .schema-node-tag {
+        font-size: clamp(11px, 1.35vh, 14px);
+        font-weight: 700;
+        color: var(--accent-fg);
+      }
+
+      .schema-node-title {
+        font-size: clamp(14.5px, 1.85vh, 20px);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .schema-node-sub {
+        font-size: clamp(12.5px, 1.5vh, 16px);
+        color: var(--text-secondary);
+      }
+
+      .schema-arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 20px;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+
+      /* Print Deck (Hidden on screen, prints all 34 slides 1-per-landscape-page) */
+      .print-deck {
+        display: none;
+      }
+
+      @media print {
+        @page {
+          size: landscape;
+          margin: 12mm;
+        }
+        html,
+        body {
+          height: auto !important;
+          width: auto !important;
+          overflow: visible !important;
+          background: #ffffff !important;
+          color: #1f2328 !important;
+        }
+        .app-shell,
+        .grid-overlay {
+          display: none !important;
+        }
+        .print-deck {
+          display: block !important;
+        }
+        .print-page {
+          page-break-after: always;
+          break-after: page;
+          min-height: 175mm;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 12px;
+          padding-bottom: 8px;
+        }
+        .print-page:last-child {
+          page-break-after: auto;
+          break-after: auto;
+        }
+        .print-page .slide-title {
+          font-size: 26pt !important;
+          color: #1f2328 !important;
+        }
+        .print-page .slide-subtitle {
+          font-size: 13.5pt !important;
+          color: #59636e !important;
+        }
+        .print-page .def-list li {
+          background: #f6f8fa !important;
+          border: 1px solid #d0d7de !important;
+          border-left: 4px solid #0969da !important;
+          padding: 10px 14px !important;
+        }
+        .print-page .def-item-body {
+          font-size: 13pt !important;
+          color: #1f2328 !important;
+        }
+      }
+
       @media (max-width: 960px) {
         .stage {
           padding: 20px;
@@ -464,6 +571,12 @@
         }
         .split-2 {
           grid-template-columns: 1fr;
+        }
+        .schema-strip {
+          flex-direction: column;
+        }
+        .schema-arrow {
+          display: none;
         }
       }
     </style>
@@ -485,6 +598,9 @@
               <rect x="3" y="14" width="7" height="7" />
             </svg>
             <span>Plan (G)</span>
+          </button>
+          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 34 slides en PDF paysage (Touche P)">
+            <span>PDF (P)</span>
           </button>
           <button type="button" class="btn" id="btnTheme" title="Basculer Jour / Nuit (Touche T)">
             <span id="themeLabel">Mode Nuit</span>
@@ -539,6 +655,9 @@
       </div>
       <div class="grid-overlay-body" id="gridBody"></div>
     </div>
+
+    <!-- Full 34-Slide Print Container (populated automatically before print) -->
+    <div class="print-deck" id="printDeck"></div>
 
     <script>
       const DECKS = [
@@ -639,6 +758,12 @@
           kicker: 'Jour 1 · Architecture à 4 Niveaux',
           title: 'Définitions : Les 4 Zones Conceptuelles de Git',
           subtitle: 'Toute commande Git ne fait qu’une seule chose : déplacer de l’information entre quatre zones bien distinctes.',
+          schema: [
+            { tag: 'ZONE 1', title: 'Établi Local', sub: 'Working Directory' },
+            { tag: 'ZONE 2', title: 'Carton Ouvert', sub: 'Staging / Index' },
+            { tag: 'ZONE 3', title: 'Coffre Scellé', sub: 'Dépôt .git/ local' },
+            { tag: 'ZONE 4', title: 'Entrepôt Équipe', sub: 'Serveur Remote' },
+          ],
           bullets: [
             '<strong>1. Répertoire de Travail (Working Directory) :</strong> vos fichiers ordinaires visibles dans votre éditeur, où vous expérimentez librement sans que rien ne soit encore validé.',
             '<strong>2. Zone de Préparation (Staging Area / Index) :</strong> sas intermédiaire permettant de choisir chirurgicalement quelles modifications formeront le prochain lot logique.',
@@ -693,6 +818,7 @@
         },
         {
           deck: 'day-01',
+          targetHash: '#day-01/conflicts',
           kicker: 'Jour 1 · Ambiguïtés & Réversibilité',
           title: 'Définitions : Conflit de Fusion, Reset, Revert & Reflog',
           subtitle: 'Comprendre pourquoi un conflit n’est pas une erreur et comment annuler proprement selon que le code est privé ou public.',
@@ -707,6 +833,7 @@
         },
         {
           deck: 'day-01',
+          targetHash: '#day-01/conflicts',
           kicker: 'Jour 1 · Prévention des Risques Majeurs',
           title: 'Théorie des Accidents Git : Pourquoi Surviennent-ils en Entreprise ?',
           subtitle: 'Tous les grands accidents Git s’expliquent par quatre lois mécaniques simples.',
@@ -805,6 +932,12 @@
           kicker: 'Jour 2 · Architecture & Économie du Test',
           title: 'La Pyramide des Tests & La Loi du Coût Exponentiel d’un Bug',
           subtitle: 'Pourquoi on ne teste pas tout de la même manière, et pourquoi détecter tôt coûte cent fois moins cher.',
+          schema: [
+            { tag: 'BASE (~70 %)', title: 'Tests Unitaires', sub: 'Fonctions pures · < 5 ms' },
+            { tag: 'MILIEU (~20 %)', title: 'Tests d’Intégration', sub: 'API HTTP + Base · ~100 ms' },
+            { tag: 'SOMMET (~10 %)', title: 'Bout en Bout (E2E)', sub: 'Parcours complet · Secondes' },
+            { tag: 'ÉCONOMIE', title: 'Coût 1x -> 10x -> 100x', sub: 'Poste -> Revue -> Production' },
+          ],
           bullets: [
             '<strong>Tests Unitaires (Base ~70 %) :</strong> vérifient une seule fonction pure en isolation totale en quelques millisecondes.',
             '<strong>Tests d’Intégration (Milieu ~20 %) :</strong> vérifient que plusieurs briques assemblées (serveur HTTP, routes JSON, base de données) communiquent correctement.',
@@ -848,6 +981,13 @@
           kicker: 'Jour 3 · Isolation Système',
           title: 'Théorie : Machine Virtuelle (Hyperviseur) vs Conteneur Linux',
           subtitle: 'Deux niveaux d’isolation complémentaires qu’il est essentiel de distinguer clairement.',
+          schema: [
+            { tag: 'MACHINE VIRTUELLE', title: 'OS Invité + Noyau Dédié', sub: 'Go de RAM · Démarrage ~30s' },
+            { tag: 'CONTENEUR LINUX', title: 'Noyau Hôte Partagé', sub: 'Mo de RAM · Démarrage ~0,2s' },
+            { tag: 'NAMESPACES', title: 'Isolation de la Vue', sub: 'PID, Réseau, Fichiers privés' },
+            { tag: 'CGROUPS', title: 'Quotas Matériels', sub: 'Plafond strict CPU & RAM' },
+          ],
+          sortArrow: false,
           bullets: [
             '<strong>Machine Virtuelle (VM) :</strong> émule un ordinateur matériel complet avec son propre système d’exploitation et son propre noyau (lourd en mémoire, démarrage en dizaines de secondes).',
             '<strong>Conteneur :</strong> processus isolé s’exécutant directement sur le noyau Linux de la machine hôte, embarquant uniquement l’application et ses bibliothèques (léger, démarrage instantané).',
@@ -920,6 +1060,12 @@
           kicker: 'Jour 4 · Architecture Distribuée',
           title: 'Définitions : Architecture Contrôleur / Agents & Déclenchement par Webhook',
           subtitle: 'Pourquoi un orchestrateur professionnel ne fait jamais tourner les compilations lourdes sur son propre serveur principal.',
+          schema: [
+            { tag: 'ÉVÉNEMENT', title: 'Forge Git Interne', sub: 'Commit / Merge Request' },
+            { tag: 'WEBHOOK HTTP', title: 'Notification Temps Réel', sub: 'Zéro scrutation inutile' },
+            { tag: 'CERVEAU', title: 'Contrôleur CI/CD', sub: 'Droits, Secrets & Planning' },
+            { tag: 'MUSCLES', title: 'Agents Éphémères', sub: 'Tests & Builds isolés' },
+          ],
           bullets: [
             '<strong>Contrôleur (Controller / Master) :</strong> cerveau central qui gère l’interface web, les droits d’accès, la planification et l’archivage des résultats, sans exécuter lui-même le code non fiable.',
             '<strong>Agents (Workers / Runners) :</strong> machines ouvrières dédiées et remplaçables qui exécutent concrètement les tests et les constructions d’images en isolation.',
@@ -982,6 +1128,13 @@
           kicker: 'Jour 5 · Stratégies de Mise en Ligne',
           title: 'Comparatif Théorique des 4 Stratégies de Déploiement',
           subtitle: 'Choisir la méthode de transition adaptée au niveau de criticité métier.',
+          schema: [
+            { tag: '1. RECRÉATION', title: 'Éteindre puis Allumer', sub: 'Coupure visible clients' },
+            { tag: '2. ROLLING', title: 'Instance par Instance', sub: '0 coupure · Cohabitation' },
+            { tag: '3. BLUE / GREEN', title: '2 Pistes Parallèles', sub: '0 coupure · Rollback < 1s' },
+            { tag: '4. CANARY', title: '1 % -> 10 % -> 100 %', sub: 'Exposition progressive' },
+          ],
+          sortArrow: false,
           bullets: [
             '<strong>1. Recréation (Stop &amp; Start) :</strong> éteindre l’ancienne version puis démarrer la nouvelle — simple mais provoque une interruption totale de service.',
             '<strong>2. Remplacement Progressif (Rolling Update) :</strong> remplacer les instances une par une (standard Kubernetes) — sans coupure, mais deux versions cohabitent momentanément.',
@@ -1021,6 +1174,13 @@
           kicker: 'Jour 5 · Ingénierie de la Fiabilité (SRE)',
           title: 'Théorie de l’Observabilité : Sondes, SLI / SLO & Les 4 Signaux d’Or',
           subtitle: 'Un processus démarré n’est pas nécessairement un service fonctionnel : mesurer l’expérience réelle des utilisateurs.',
+          schema: [
+            { tag: 'SIGNAL 1', title: 'Latence (P95 / P99)', sub: 'Vitesse perçue client' },
+            { tag: 'SIGNAL 2', title: 'Trafic (Req / sec)', sub: 'Charge métier entrante' },
+            { tag: 'SIGNAL 3', title: 'Erreurs (5xx)', sub: 'Taux d’échec réel' },
+            { tag: 'SIGNAL 4', title: 'Saturation', sub: 'Mémoire, CPU, Disque' },
+          ],
+          sortArrow: false,
           bullets: [
             '<strong>Monitoring vs Observabilité :</strong> le monitoring vérifie des seuils connus (« le serveur répond-il ? ») ; l’observabilité permet de comprendre une panne inédite grâce aux <strong>Métriques, Journaux (Logs) et Traces</strong>.',
             '<strong>Sonde de Vie (Liveness) vs Sonde de Disponibilité (Readiness) :</strong> <em>Liveness</em> indique si le processus est bloqué et doit être redémarré ; <em>Readiness</em> indique s’il est prêt à recevoir des clients.',
@@ -1147,13 +1307,25 @@
           .replace(/>/g, '&gt;');
       }
 
-      function renderSlide() {
-        const s = SLIDES[currentIndex];
+      function buildSlideMarkup(s) {
         const deckObj = DECKS.find((d) => d.id === s.deck) || DECKS[0];
         const deckSlides = SLIDES.filter((x) => x.deck === s.deck);
         const posInDeck = deckSlides.indexOf(s) + 1;
 
-        renderTabs(s.deck);
+        const schemaHtml = s.schema
+          ? `<div class="schema-strip">${s.schema
+              .map(
+                (node, idx) => `
+                  ${idx > 0 && s.sortArrow !== false ? '<div class="schema-arrow">&rarr;</div>' : ''}
+                  <div class="schema-node">
+                    <div class="schema-node-tag mono">${node.tag}</div>
+                    <div class="schema-node-title">${node.title}</div>
+                    <div class="schema-node-sub">${node.sub}</div>
+                  </div>
+                `
+              )
+              .join('')}</div>`
+          : '';
 
         const bulletsHtml = s.bullets
           ? `<ul class="def-list">${s.bullets
@@ -1170,24 +1342,46 @@
 
         const takeawayHtml = s.takeaway ? `<div class="takeaway">${s.takeaway}</div>` : '';
 
-        slideFrameEl.innerHTML = `
-          <div class="slide-header">
-            <div class="slide-kicker">
-              <span>${s.kicker}</span>
-              <span class="slide-kicker-right mono">${deckObj.label} (${posInDeck}/${deckSlides.length})</span>
+        return {
+          deckObj,
+          html: `
+            <div class="slide-header">
+              <div class="slide-kicker">
+                <span>${s.kicker}</span>
+                <span class="slide-kicker-right mono">${deckObj.label} (${posInDeck}/${deckSlides.length})</span>
+              </div>
+              <h1 class="slide-title">${s.title}</h1>
+              <p class="slide-subtitle">${s.subtitle}</p>
             </div>
-            <h1 class="slide-title">${s.title}</h1>
-            <p class="slide-subtitle">${s.subtitle}</p>
-          </div>
-          ${bulletsHtml}
-          ${miniCodeHtml}
-          ${takeawayHtml}
-        `;
+            ${schemaHtml}
+            ${bulletsHtml}
+            ${miniCodeHtml}
+            ${takeawayHtml}
+          `,
+        };
+      }
+
+      function populatePrintDeck() {
+        const printDeckEl = document.getElementById('printDeck');
+        if (printDeckEl.childElementCount === SLIDES.length) return;
+        printDeckEl.innerHTML = SLIDES.map(
+          (s) => `<section class="print-page">${buildSlideMarkup(s).html}</section>`
+        ).join('');
+      }
+
+      window.addEventListener('beforeprint', populatePrintDeck);
+
+      function renderSlide() {
+        const s = SLIDES[currentIndex];
+        const { deckObj, html } = buildSlideMarkup(s);
+
+        renderTabs(s.deck);
+        slideFrameEl.innerHTML = html;
 
         slideCounterEl.textContent = `Slide ${String(currentIndex + 1).padStart(2, '0')} / ${SLIDES.length} · ${deckObj.label}`;
         progressFillEl.style.width = `${((currentIndex + 1) / SLIDES.length) * 100}%`;
 
-        btnOpenCourseEl.href = `/${deckObj.courseHash}`;
+        btnOpenCourseEl.href = `/${s.targetHash || deckObj.courseHash}`;
         btnOpenCourseEl.querySelector('span').textContent =
           s.deck === 'intro'
             ? 'Passer au Bootcamp'
@@ -1220,6 +1414,10 @@
       document.getElementById('btnNext').onclick = () => goToSlide(currentIndex + 1);
       document.getElementById('btnTheme').onclick = toggleTheme;
       document.getElementById('btnFullscreen').onclick = toggleFullscreen;
+      document.getElementById('btnPrint').onclick = () => {
+        populatePrintDeck();
+        window.print();
+      };
       document.getElementById('btnNotes').onclick = () => {
         showNotes = !showNotes;
         renderSlide();
@@ -1272,6 +1470,10 @@
         } else if (e.key === 'g' || e.key === 'G') {
           e.preventDefault();
           document.getElementById('btnGrid').click();
+        } else if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          populatePrintDeck();
+          window.print();
         }
       });
 
