@@ -1,0 +1,16 @@
+# .gitattributes — Normalisation multi-OS (Windows NTFS <-> Ubuntu ext4)
+# Garantit des fins de ligne Unix LF (\n) sur tous les scripts et fichiers CI/CD
+
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
+Jenkinsfile text eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.tar.gz binary

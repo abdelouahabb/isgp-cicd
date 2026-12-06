@@ -804,8 +804,9 @@ function OnPremToolTutorial({ tutorial }) {
             const isDone = Boolean(completed[step.id]);
             return (
               <div
+                id={step.id}
                 key={step.id}
-                className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)]"
+                className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)] scroll-mt-6"
               >
                 <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-4">
                   <button

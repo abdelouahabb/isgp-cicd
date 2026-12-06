@@ -1,0 +1,27 @@
+# Playbook Ansible On-Premise — Déploiement Idempotent & Vérification /healthz
+---
+- name: Déploiement et validation santé PulseOrder Tornado
+  hosts: prod_servers
+  vars:
+    app_version: "1.0.0"
+    app_port: 8881
+
+  tasks:
+    - name: Vérifier que Nginx est actif via systemd
+      ansible.builtin.command: systemctl is-active nginx
+      changed_when: false
+
+    - name: Déployer le conteneur PulseOrder Tornado v{{ app_version }}
+      ansible.builtin.shell: |
+        docker rm -f pulse-blue 2>/dev/null || true
+        docker run -d --name pulse-blue --restart unless-stopped \
+          -e APP_VERSION={{ app_version }} \
+          -p 127.0.0.1:{{ app_port }}:8888 \
+          pulse-order-tornado:{{ app_version }}
+
+    - name: Vérifier la sonde de santé /healthz (HTTP 200 attendu)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/healthz"
+        status_code: 200
+      retries: 5
+      delay: 2

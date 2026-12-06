@@ -1,5 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import mermaid from 'mermaid';
+
+let mermaidPromise = null;
+function loadMermaid() {
+  if (!mermaidPromise) {
+    mermaidPromise = import('mermaid').then((m) => m.default);
+  }
+  return mermaidPromise;
+}
 
 function getThemeVariables(isDark) {
   if (isDark) {
@@ -97,6 +104,8 @@ export function MermaidDiagram({ chart, caption }) {
     async function renderChart() {
       if (!chart) return;
       try {
+        const mermaid = await loadMermaid();
+        if (cancelled) return;
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',

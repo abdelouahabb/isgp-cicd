@@ -8,6 +8,8 @@ import {
   Square,
   ChevronDown,
   ChevronRight,
+  RotateCcw,
+  List,
 } from 'lucide-react';
 import {
   GIT_THEORY_CHAPTERS_FR,
@@ -88,9 +90,42 @@ function UbuntuVmNotice({ dayNumber, onOpenPracticalTab }) {
   );
 }
 
+function ChapterToc({ chapters }) {
+  if (!chapters || chapters.length < 3) return null;
+  const jumpTo = (id) => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <nav
+      aria-label="Sommaire du cours"
+      className="p-4 sm:p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md"
+    >
+      <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)] mb-3">
+        <List className="w-4 h-4 text-[var(--accent-fg)]" />
+        <span>Sommaire rapide du cours ({chapters.length} chapitres)</span>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-[15px]">
+        {chapters.map((ch) => (
+          <button
+            key={ch.id}
+            type="button"
+            onClick={() => jumpTo(ch.id)}
+            className="text-left text-[var(--text-secondary)] hover:text-[var(--accent-fg)] truncate py-0.5 cursor-pointer transition-colors"
+            title={ch.title}
+          >
+            {ch.title}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
 function ChapterBlock({ ch }) {
   return (
-    <section className="space-y-5">
+    <section id={ch.id} className="space-y-5 scroll-mt-6">
       <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
         {ch.title}
       </h2>
@@ -392,6 +427,8 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
+        <ChapterToc chapters={GIT_THEORY_CHAPTERS_FR} />
+
         {/* 1. Courte introduction à Git */}
         {introChapter && <ChapterBlock ch={introChapter} />}
 
@@ -528,7 +565,7 @@ const DAY_THEORY_CONFIG = {
     chapters: CI_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes CI (Python, .venv, Ruff, Pytest & Sécurité)',
     commandGroups: CI_COMMAND_GROUPS_FR,
-    diagnosticTitle: '8. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
+    diagnosticTitle: '9. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
     diagnostics: CI_DIAGNOSTIC_MATRIX_FR,
   },
   'day-03': {
@@ -536,15 +573,15 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY3_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes Docker, Registry & SHA-256',
     commandGroups: DAY3_COMMAND_GROUPS_FR,
-    diagnosticTitle: '6. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
+    diagnosticTitle: '7. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
     diagnostics: DAY3_DIAGNOSTIC_MATRIX_FR,
   },
   'day-04': {
     dayNumber: 4,
     chapters: DAY4_THEORY_CHAPTERS_FR,
-    cheatsheetTitle: 'Aide-Mémoire & Référence : Pipelines YAML, GitHub CLI, Jenkins & Runner',
+    cheatsheetTitle: 'Aide-Mémoire & Référence : Jenkins LTS, Pipelines YAML, GitHub CLI & Runner',
     commandGroups: DAY4_COMMAND_GROUPS_FR,
-    diagnosticTitle: '7. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
+    diagnosticTitle: '8. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
     diagnostics: DAY4_DIAGNOSTIC_MATRIX_FR,
   },
   'day-05': {
@@ -552,7 +589,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY5_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence Production : Nginx, Blue/Green, Rollback & Observabilité',
     commandGroups: DAY5_COMMAND_GROUPS_FR,
-    diagnosticTitle: '6. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
+    diagnosticTitle: '7. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
     diagnostics: DAY5_DIAGNOSTIC_MATRIX_FR,
   },
 };
@@ -566,6 +603,8 @@ export function StandardDayTheoryView({ dayId, onOpenPracticalTab }) {
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
+        <ChapterToc chapters={cfg.chapters} />
+
         {introChapter && <ChapterBlock ch={introChapter} />}
 
         {cfg.commandGroups && (
@@ -613,6 +652,22 @@ export function PracticalLabView({ dayId }) {
   };
 
   const completedCount = lab.steps.filter((s) => doneSteps[s.id]).length;
+  const pct = lab.steps.length > 0 ? Math.round((completedCount / lab.steps.length) * 100) : 0;
+
+  const resetDaySteps = () => {
+    setDoneSteps((prev) => {
+      const next = { ...prev };
+      lab.steps.forEach((s) => {
+        delete next[s.id];
+      });
+      try {
+        localStorage.setItem('cicd-ubuntu-tp-steps', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
@@ -627,12 +682,32 @@ export function PracticalLabView({ dayId }) {
                 {lab.title}
               </h2>
             </div>
-            <div className="text-[15px] font-medium text-[var(--text-secondary)]">
-              Progression :{' '}
-              <span className="font-mono font-semibold text-[var(--text-primary)]">
-                {completedCount}/{lab.steps.length} étapes
+            <div className="flex items-center gap-3 text-[15px] font-medium text-[var(--text-secondary)]">
+              <span>
+                Progression :{' '}
+                <span className="font-mono font-semibold text-[var(--text-primary)]">
+                  {completedCount}/{lab.steps.length} ({pct} %)
+                </span>
               </span>
+              {completedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={resetDaySteps}
+                  className="btn text-xs"
+                  title="Réinitialiser les cases cochées de ce TP"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Réinitialiser</span>
+                </button>
+              )}
             </div>
+          </div>
+
+          <div className="w-full h-2 bg-[var(--bg-subtle)] rounded overflow-hidden border border-[var(--border-muted)]">
+            <div
+              className="h-full bg-[var(--success-fg)] transition-all duration-200"
+              style={{ width: `${pct}%` }}
+            />
           </div>
 
           <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">{lab.intro}</p>
@@ -654,8 +729,9 @@ export function PracticalLabView({ dayId }) {
             const isDone = Boolean(doneSteps[step.id]);
             return (
               <section
+                id={step.id}
                 key={step.id}
-                className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)]"
+                className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)] scroll-mt-6"
               >
                 <div className="px-5 py-4 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
                   <button

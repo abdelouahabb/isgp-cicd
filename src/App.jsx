@@ -214,7 +214,20 @@ export default function App() {
     }
     setSearchOpen(false);
     setSearchQuery('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (result.anchorId) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          const el = document.getElementById(result.anchorId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        }, 60);
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   if (loading) {

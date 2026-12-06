@@ -63,13 +63,14 @@ function flattenChapter(ch) {
 function buildSearchIndex() {
   const docs = [];
 
-  const addDoc = ({ id, dayId, tab, subTab, location, title, body }) => {
+  const addDoc = ({ id, dayId, tab, subTab, anchorId, location, title, body }) => {
     const cleanBody = String(body || '').replace(/\s+/g, ' ').trim();
     docs.push({
       id,
       dayId,
       tab,
       subTab,
+      anchorId,
       location,
       title,
       body: cleanBody,
@@ -84,6 +85,7 @@ function buildSearchIndex() {
       id: `d1-ch-${ch.id}`,
       dayId: 'day-01',
       tab: 'theory',
+      anchorId: ch.id,
       location: 'Jour 1 · Cours Git',
       title: ch.title,
       body: flattenChapter(ch),
@@ -163,6 +165,7 @@ function buildSearchIndex() {
         id: `${dayId}-${ch.id}`,
         dayId,
         tab: 'theory',
+        anchorId: ch.id,
         location: label,
         title: ch.title,
         body: flattenChapter(ch),
@@ -188,6 +191,7 @@ function buildSearchIndex() {
         id: `tp-${dayId}-${st.id}`,
         dayId,
         tab: 'practical',
+        anchorId: st.id,
         location: `Jour ${dayNum} · TP Réel Ubuntu`,
         title: st.title,
         body: `${st.goal} ${st.commands} ${st.note || ''} ${st.followUpCommands || ''} ${st.expected || ''}`,
@@ -392,6 +396,7 @@ function buildSearchIndex() {
         dayId: 'addendum',
         tab: 'add-onprem',
         subTab: tut.id,
+        anchorId: step.id,
         location: `Addendum · TP ${tut.tabLabel}`,
         title: step.title,
         body: `${step.goal} ${step.commands} ${step.note || ''} ${step.expected || ''}`,
