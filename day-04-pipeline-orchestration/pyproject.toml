@@ -1,0 +1,15 @@
+# pyproject.toml — Configuration centralisée Ruff (Linter AST) & Pytest
+
+[tool.ruff]
+# Cible la syntaxe Python 3.12 d'Ubuntu 24.04 LTS
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+# E/F : erreurs PEP8 et Pyflakes | I : tri des imports | B : pièges fréquents | UP : syntaxe moderne
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+# Ajoute la racine du dépôt au PYTHONPATH pour importer "from src.pricing import ..."
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -1352,9 +1352,12 @@ curl -I http://127.0.0.1`,
       },
       {
         id: 'd5-s1',
-        title: 'Étape 1 — Ajouter APP_VERSION et la sonde CACHE_READY (/healthz) dans src/app.py',
-        goal: 'Permettre de voir quelle version répond en production et de tester un vrai échec HTTP 503 pour déclencher l’Auto-Rollback.',
+        title: 'Étape 1 — Vérifier le Dockerfile, mettre à jour src/app.py (APP_VERSION & CACHE_READY) et builder les images',
+        goal: 'S’assurer que le Dockerfile du Jour 3 est bien présent dans le dossier courant, ajouter la version et la sonde HTTP 503 dans src/app.py, puis construire les images 1.0.0, 1.1.0 et 2.0.0.',
         commands: `cd ~/bootcamp-cicd/pulse-order
+
+# Vérifier que Dockerfile et requirements.txt (créés aux Jours 2 et 3) sont bien présents ici :
+ls -la Dockerfile requirements.txt src/
 
 # Ouvrir src/app.py avec nano :
 nano src/app.py
@@ -1427,6 +1430,7 @@ if __name__ == "__main__":
 docker build -t pulse-order-tornado:1.0.0 .
 docker build -t pulse-order-tornado:1.1.0 .
 docker build -t pulse-order-tornado:2.0.0 .`,
+        note: 'Si vous attaquez directement le Jour 5 sans avoir fait le Jour 3 (Dockerfile manquant), ouvrez l’onglet "3. Fichiers Code" de ce Jour 5 : vous y trouverez le Dockerfile complet, requirements.txt et src/ (ou cliquez sur "Copier curl | tar -xz" pour récupérer tout le dossier autonome en 1 commande) !',
         expected: 'Les trois images Docker (1.0.0, 1.1.0 et 2.0.0) sont prêtes sur votre VM Ubuntu.'
       },
       {
