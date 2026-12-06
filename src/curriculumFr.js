@@ -556,9 +556,11 @@ export const CI_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ci-ch2',
-    title: '2. La Pyramide des Tests expliquée simplement',
+    title: '2. La Pyramide des Tests, Économie du Bug & Anti-Pattern du « Cône de Glace »',
     paragraphs: [
-      "Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde, d'autres prennent 30 secondes. En ingénierie DevOps, on équilibre ses tests selon la « Pyramide des Tests » : beaucoup de petits tests rapides à la base, quelques tests d'assemblage au milieu, et très peu de tests lourds au sommet."
+      "Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde et coûtent presque zéro, d'autres nécessitent un navigateur complet et prennent 30 secondes. En ingénierie logicielle, la « Pyramide des Tests » (popularisée par Mike Cohn) définit l'équilibre idéal : ~70 % de tests unitaires rapides à la base, ~20 % de tests d'intégration API au milieu, et ~10 % de tests End-to-End (E2E) au sommet.",
+      "Pourquoi cet équilibre est-il vital économiquement ? Plus un bug est découvert tard, plus il coûte cher : corrigé en 2 minutes sur le poste du développeur (1×), bloqué en CI sur la Pull Request (5×), repéré en recette/staging (20×), ou subi par les clients en production avec incident et rollback (100×).",
+      "L'erreur la plus fréquente en entreprise est l'anti-pattern du « Cône de Glace » (la pyramide inversée) : presque aucun test unitaire, mais une montagne de tests manuels ou E2E lents et fragiles qui cassent au moindre changement de bouton CSS. À l'inverse, une vraie culture CI applique aussi la règle du Test de Régression : dès qu'un bug réel est découvert, on commence par écrire le test automatisé qui reproduit ce bug (test ROUGE), puis on écrit le correctif (test VERT) — garantissant mathématiquement que ce bug ne reviendra jamais."
     ],
     mermaidDiagram: `flowchart TB
   E2E["Sommet (~10%) : Tests End-to-End (E2E)\nNavigateur complet · Lents"]
@@ -591,9 +593,11 @@ export const CI_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ci-ch3',
-    title: '3. Linter Ruff, Environnement .venv, Couverture & Codes de sortie UNIX (exit 0 vs exit 1)',
+    title: '3. Analyse Statique (AST), Environnement .venv, Couverture (Lignes vs Branches) & Exit Codes UNIX',
     paragraphs: [
-      "Comment le serveur CI sait-il si une étape a réussi ou échoué ? Il ne lit pas le français dans vos logs : il regarde uniquement le « code de sortie » (exit code, consultable sur Ubuntu avec echo $?) renvoyé par le programme. Convention universelle UNIX/Linux : 0 = SUCCÈS, 1 = erreur générale (test/lint échoué), 2 = mauvaise syntaxe de commande, 127 = outil introuvable. Dès qu'un code != 0 survient, le script Bash en mode strict (set -euo pipefail) s'arrête immédiatement (Fail-Fast)."
+      "Comment un outil d'analyse statique comme Ruff peut-il trouver des bugs en 20 millisecondes sans même exécuter votre programme ? Contrairement à une simple recherche texte (grep), un linter moderne lit votre code source et le transforme en AST (Abstract Syntax Tree — Arbre Syntaxique Abstrait) : une représentation structurée de chaque fonction, import, boucle et portée de variable. Il peut ainsi prouver mathématiquement qu'une variable n'est jamais définie ou qu'un import est mort, avant même qu'un seul test ne démarre.",
+      "De la même manière, la couverture de code (Code Coverage) possède deux niveaux qu'il faut distinguer : la couverture de LIGNES (Line Coverage : cette ligne a-t-elle été exécutée au moins une fois ?) et la couverture de BRANCHES (Branch Coverage, activée avec --cov-branch : pour un « if promo_code: », avons-nous testé le cas Vrai ET le cas Faux ?). Viser 80 %+ sur la logique métier (src/pricing.py) tout en gardant des assertions strictes est l'équilibre standard de l'industrie.",
+      "Enfin, comment le Runner CI sait-il si une étape a réussi ou échoué ? Il s'appuie sur le contrat des processus UNIX/Linux : tout programme écrit ses logs normaux sur stdout (flux 1), ses erreurs sur stderr (flux 2), et renvoie au noyau un entier entre 0 et 255 appelé Exit Code (consultable via echo $?). Par convention universelle : 0 = SUCCÈS, 1 = erreur applicative/test échoué, 2 = erreur d'argument, 127 = binaire introuvable. En mode strict Bash (set -euo pipefail), le moindre code != 0 interrompt immédiatement la chaîne (Fail-Fast)."
     ],
     subTopics: [
       {
@@ -652,9 +656,10 @@ class TestPulseOrderApi(AsyncHTTPTestCase):
   },
   {
     id: 'ci-ch5',
-    title: '5. Tests Avancés en Entreprise : Fixtures, Paramétrage (@pytest.mark.parametrize) & Mocks',
+    title: '5. Tests Avancés en Entreprise : Isolation, Fixtures, Paramétrage & Théorie des Mocks (Doublures)',
     paragraphs: [
-      "Quand votre projet grandit (50, 200, 1 000 tests), copier-coller le même test 10 fois avec des valeurs différentes devient impossible à maintenir. Trois outils Pytest sont utilisés au quotidien dans 100 % des équipes Python professionnelles :"
+      "Écrire 3 petits tests unitaires est facile ; maintenir une suite de 800 tests qui restent rapides, fiables et lisibles pendant 5 ans demande une vraie discipline d'architecture de test. Le principe fondamental est l'Isolation Totale (propriété FIRST : Fast, Independent, Repeatable, Self-Validating, Timely) : un test ne doit jamais dépendre de l'ordre d'exécution d'un autre test ni modifier un état global partagé.",
+      "En pratique, dès que votre code parle à une dépendance externe (API de paiement Stripe, serveur SMTP, horloge système, base PostgreSQL), vous utilisez des Doublures de Test (Test Doubles) : un Stub renvoie une réponse figée prédéfinie, un Mock vérifie en plus que la fonction a bien été appelée avec les bons arguments, et un Fake fournit une implémentation légère en mémoire (ex : SQLite :memory:). Attention toutefois au piège du sur-mocking (over-mocking) : si vous remplacez tellement de composants par des mocks que le test ne vérifie plus que vos propres fausses données, il restera vert même si la vraie intégration est cassée — d'où la nécessité de garder de vrais tests d'intégration Tornado !"
     ],
     subTopics: [
       {
@@ -699,10 +704,10 @@ def test_env_override_with_monkeypatch(monkeypatch):
   },
   {
     id: 'ci-ch6',
-    title: '6. Sécurité dans la CI (Shift-Left Security : SAST, Audit des Dépendances & Secrets)',
+    title: '6. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)',
     paragraphs: [
-      "Le « Shift-Left Security » consiste à déplacer les contrôles de sécurité le plus tôt possible (à gauche sur la frise), dès la Pull Request du développeur — plutôt que de découvrir une faille critique après la mise en production.",
-      "En plus du Linter (Ruff) et des tests (Pytest), une CI Python de production exécute systématiquement 3 catégories de scanners automatisés :"
+      "Historiquement, l'audit de sécurité avait lieu une fois par an, juste avant la mise en production — quand corriger une faille d'architecture coûtait des semaines de retard. Le « Shift-Left Security » (ou DevSecOps) renverse cette logique en exécutant des scanners automatisés à chaque Pull Request.",
+      "Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.4.2 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !)."
     ],
     comparisonTable: [
       {
@@ -733,13 +738,12 @@ bandit -r src/ -ll`
   },
   {
     id: 'ci-ch7',
-    title: '7. Anatomie d’un Portail CI Strict (Quality Gate) & Règles de Performance (< 5 min)',
+    title: '7. Culture CI d’Entreprise : Trunk-Based Development, « Stop the Line », Tests Flaky & Quality Gate',
     paragraphs: [
-      "En entreprise, une CI qui met 40 minutes à répondre ou qui échoue aléatoirement (tests flaky) finit par être contournée par les développeurs. Un bon portail CI (Quality Gate) respecte 4 règles d'ingénierie strictes :",
-      "• Rapide (< 5 minutes) : on place les contrôles les plus rapides en premier (Ruff en 0.2s -> Bandit en 1s -> Unitaires en 0.5s -> Intégration en 2s) grâce au principe Fail-Fast.",
-      "• Reproductible (100 % déterministe) : environnement vierge, versions figées dans requirements.txt, zéro appel réseau externe dans les tests unitaires.",
-      "• Bloquant sur main : relié aux Branch Protection Rules (Jour 1) afin qu'aucune PR rouge ne puisse être fusionnée.",
-      "• En mode strict Bash (set -euo pipefail) : si une seule étape renvoie exit != 0, le script scripts/ci-gate.sh s'arrête net et renvoie un code d'erreur au Runner CI."
+      "L'Intégration Continue n'est pas seulement un outil technique (Pytest ou GitHub Actions) : c'est d'abord une discipline d'équipe héritée du Lean Manufacturing (Toyota). Deux principes culturels font toute la différence entre une équipe qui livre sereinement 10 fois par jour et une équipe bloquée en permanence :",
+      "• Trunk-Based Development (petits lots fréquents) : Plutôt que de travailler 3 semaines sur une branche géante de 4 000 lignes (qui provoquera des conflits massifs et des revues impossibles), chaque développeur découpe son travail en petites Pull Requests fusionnées chaque jour sur main (le « tronc »). Si une fonctionnalité n'est pas finie, on la masque derrière un Feature Flag (variable booléenne) plutôt que de la laisser diverger hors de main.",
+      "• Le principe « Stop the Line » (la corde Andon) & Tolérance zéro aux tests Flaky : Si un build casse sur main, réparer la CI (ou faire git revert) devient la priorité N°1 de toute l'équipe avant d'ajouter la moindre nouvelle fonctionnalité. De même, un test « flaky » (qui échoue 1 fois sur 5 sans raison apparente) détruit la confiance dans la CI car les développeurs prennent l'habitude d'ignorer le rouge et de cliquer sur « Re-run » : un test flaky doit être immédiatement mis en quarantaine et rendu déterministe.",
+      "• Budgets de temps (< 5 minutes) : En plaçant les contrôles par ordre croissant de lenteur (Ruff 0.2s -> Bandit 1s -> Unitaires 0.5s -> Intégration Tornado 2s) dans un script strict (set -euo pipefail) relié aux Branch Protection Rules de main, le Quality Gate protège la production sans jamais ralentir les développeurs."
     ],
     mermaidDiagram: `flowchart LR
   PR["Pull Request"] --> G1["1. Ruff Lint\n(0.2s)"]
