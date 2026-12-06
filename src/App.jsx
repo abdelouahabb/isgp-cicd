@@ -319,10 +319,10 @@ export default function App() {
   const lineCount = fileContent ? fileContent.split('\n').length : 1;
 
   const renderSubTabs = () => (
-    <div className="flex flex-wrap items-center gap-5 mt-3">
+    <div className="flex flex-wrap items-center gap-6 mt-4">
       <button
         onClick={() => setActiveTab('guide')}
-        className={`pb-2 text-xs border-b-2 cursor-pointer ${
+        className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
           activeTab === 'guide'
             ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
             : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -338,7 +338,7 @@ export default function App() {
       {isDay2 && (
         <button
           onClick={() => setActiveTab('ci-lab')}
-          className={`pb-2 text-xs border-b-2 cursor-pointer ${
+          className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
             activeTab === 'ci-lab'
               ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -352,7 +352,7 @@ export default function App() {
         <>
           <button
             onClick={() => setActiveTab('conflicts')}
-            className={`pb-2 text-xs border-b-2 cursor-pointer ${
+            className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
               activeTab === 'conflicts'
                 ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -363,7 +363,7 @@ export default function App() {
 
           <button
             onClick={() => setActiveTab('live-git')}
-            className={`pb-2 text-xs border-b-2 cursor-pointer ${
+            className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
               activeTab === 'live-git'
                 ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -376,7 +376,7 @@ export default function App() {
 
       <button
         onClick={() => setActiveTab('editor')}
-        className={`pb-2 text-xs border-b-2 flex items-center gap-1.5 cursor-pointer ${
+        className={`pb-2.5 text-sm border-b-2 flex items-center gap-1.5 cursor-pointer ${
           activeTab === 'editor'
             ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
             : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -390,7 +390,7 @@ export default function App() {
             : '2. Éditeur de Code'}
         </span>
         {selectedFilePath && (
-          <code className="font-mono text-[11px] text-[var(--text-muted)]">
+          <code className="font-mono text-xs text-[var(--text-muted)]">
             ({selectedFilePath})
           </code>
         )}
@@ -407,18 +407,18 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* En-tête supérieur sobre */}
       <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-        <div className="h-12 px-4 flex items-center justify-between gap-4">
+        <div className="h-14 px-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-sm font-semibold tracking-tight truncate">
+            <span className="text-base font-semibold tracking-tight truncate">
               Bootcamp DevOps & CI/CD
             </span>
             <span className="text-[var(--border-default)] hidden sm:inline">/</span>
-            <span className="text-xs text-[var(--text-secondary)] hidden sm:inline truncate">
+            <span className="text-sm text-[var(--text-secondary)] hidden sm:inline truncate">
               Formation Pratique Débutants en 5 Jours
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-xs">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-sm">
             <div className="hidden lg:flex items-center gap-1.5 text-[var(--text-secondary)]">
               <span>Version en Prod :</span>
               <code className="font-mono font-semibold text-[var(--text-primary)]">
@@ -491,7 +491,7 @@ export default function App() {
                 <button
                   key={day.id}
                   onClick={() => handleSelectDay(day)}
-                  className={`flex items-center gap-2 px-3 py-2.5 text-xs border-b-2 transition cursor-pointer ${
+                  className={`flex items-center gap-2 px-3.5 py-3 text-sm border-b-2 transition cursor-pointer ${
                     isSelected
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
@@ -517,15 +517,15 @@ export default function App() {
       {/* Mode Pleine Largeur pour le Laboratoire Git en Direct */}
       {isFullWidthLiveGit ? (
         <div className="flex-1 flex flex-col">
-          <div className="px-5 pt-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-            <div className="text-xs text-[var(--text-secondary)] mb-0.5">
+          <div className="px-6 pt-5 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+            <div className="text-sm text-[var(--text-secondary)] mb-1">
               Jour 1 sur 5 · Dépôt réel :{' '}
-              <code className="font-mono">.sandbox/live-git-lab/student-repo</code>
+              <code className="font-mono text-[13px]">.sandbox/live-git-lab/student-repo</code>
             </div>
-            <h1 className="text-base font-semibold text-[var(--text-primary)]">
+            <h1 className="text-xl font-semibold text-[var(--text-primary)] tracking-tight">
               {displayedTitle}
             </h1>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">{displayedSubtitle}</p>
+            <p className="text-sm text-[var(--text-secondary)] mt-1">{displayedSubtitle}</p>
             {renderSubTabs()}
           </div>
 
@@ -607,14 +607,15 @@ export default function App() {
 
           {/* Panneau 2 (Principal) : Cours Théorique en Français ou Éditeur de Code */}
           <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
-            <div className="px-5 pt-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-              <div className="text-xs text-[var(--text-secondary)] mb-0.5">
-                Jour {currentDay.dayNumber} sur 5 · <code className="font-mono">{currentDay.folder}</code>
+            <div className="px-6 pt-5 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+              <div className="text-sm text-[var(--text-secondary)] mb-1">
+                Jour {currentDay.dayNumber} sur 5 ·{' '}
+                <code className="font-mono text-[13px]">{currentDay.folder}</code>
               </div>
-              <h1 className="text-base font-semibold text-[var(--text-primary)]">
+              <h1 className="text-xl font-semibold text-[var(--text-primary)] tracking-tight">
                 {displayedTitle}
               </h1>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">{displayedSubtitle}</p>
+              <p className="text-sm text-[var(--text-secondary)] mt-1">{displayedSubtitle}</p>
               {renderSubTabs()}
             </div>
 
@@ -657,8 +658,8 @@ export default function App() {
                 onRefreshCurriculum={fetchCurriculum}
               />
             ) : activeTab === 'guide' ? (
-              <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-                <div className="w-full space-y-7">
+              <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+                <div className="w-full space-y-8">
                   {dayFrMeta?.mermaidDiagram && (
                     <MermaidDiagram
                       chart={dayFrMeta.mermaidDiagram}
@@ -667,14 +668,14 @@ export default function App() {
                   )}
 
                   {dayFrMeta?.theorySections?.map((sec, idx) => (
-                    <section key={idx} className="space-y-2.5">
-                      <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+                    <section key={idx} className="space-y-3">
+                      <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
                         {sec.heading}
                       </h2>
                       {sec.paragraphs.map((p, pIdx) => (
                         <p
                           key={pIdx}
-                          className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
+                          className="text-base text-[var(--text-secondary)] leading-7"
                         >
                           {p}
                         </p>
@@ -682,15 +683,15 @@ export default function App() {
                     </section>
                   ))}
 
-                  <section className="space-y-2.5">
-                    <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+                  <section className="space-y-3">
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
                       Travaux Pratiques guidés pas-à-pas
                     </h2>
-                    <ol className="list-decimal list-inside space-y-2 text-xs text-[var(--text-primary)]">
+                    <ol className="list-decimal list-inside space-y-2.5 text-[15px] text-[var(--text-primary)]">
                       {(dayFrMeta?.exercisesFr || currentDay.exercises).map((step, i) => (
                         <li
                           key={i}
-                          className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
+                          className="px-4 py-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
                         >
                           {step}
                         </li>
@@ -893,7 +894,7 @@ export default function App() {
                   <div className="flex-1 flex min-h-[400px] overflow-auto bg-[var(--bg-canvas)]">
                     <div
                       aria-hidden="true"
-                      className="select-none py-3 px-2.5 text-right font-mono text-xs leading-5 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
+                      className="select-none py-3 px-2.5 text-right font-mono text-sm leading-6 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
                     >
                       {Array.from({ length: lineCount }, (_, idx) => (
                         <div key={idx + 1}>{idx + 1}</div>
@@ -903,7 +904,7 @@ export default function App() {
                       value={fileContent}
                       onChange={(e) => setFileContent(e.target.value)}
                       spellCheck={false}
-                      className="code-editor flex-1 w-full bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 text-xs leading-5 focus:outline-none resize-none"
+                      className="code-editor flex-1 w-full bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 text-sm leading-6 focus:outline-none resize-none"
                     />
                   </div>
                 )}
@@ -1001,7 +1002,7 @@ export default function App() {
                 )}
               </div>
 
-              <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-4 font-mono text-xs leading-relaxed overflow-y-auto min-h-[300px]">
+              <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-4 font-mono text-[13px] leading-relaxed overflow-y-auto min-h-[300px]">
                 {!runState ? (
                   <p className="font-sans text-xs text-[var(--text-muted)]">
                     Cliquez sur « Exécuter » ci-dessus pour lancer la vérification réelle dans{' '}

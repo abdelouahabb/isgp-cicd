@@ -14,18 +14,18 @@ import { MermaidDiagram } from './MermaidDiagram.jsx';
 
 export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
   return (
-    <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="w-full space-y-8">
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
         {CI_THEORY_CHAPTERS_FR.map((ch) => (
-          <section key={ch.id} className="space-y-3">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+          <section key={ch.id} className="space-y-4">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
               {ch.title}
             </h2>
 
             {ch.paragraphs?.map((p, idx) => (
               <p
                 key={idx}
-                className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed"
+                className="text-base text-[var(--text-secondary)] leading-7"
               >
                 {p}
               </p>
@@ -36,27 +36,27 @@ export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
             )}
 
             {ch.pyramidTable && (
-              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-xs">
+              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Niveau</th>
-                      <th className="px-3 py-2 font-medium">Vitesse</th>
-                      <th className="px-3 py-2 font-medium">Rôle concret</th>
-                      <th className="px-3 py-2 font-medium">Dans notre projet</th>
+                      <th className="px-4 py-2.5 font-semibold">Niveau</th>
+                      <th className="px-4 py-2.5 font-semibold">Vitesse</th>
+                      <th className="px-4 py-2.5 font-semibold">Rôle concret</th>
+                      <th className="px-4 py-2.5 font-semibold">Dans notre projet</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-muted)]">
                     {ch.pyramidTable.map((row) => (
                       <tr key={row.niveau}>
-                        <td className="px-3 py-2.5 font-semibold whitespace-nowrap">{row.niveau}</td>
-                        <td className="px-3 py-2.5 font-mono text-[11px] whitespace-nowrap">
+                        <td className="px-4 py-3 font-semibold whitespace-nowrap">{row.niveau}</td>
+                        <td className="px-4 py-3 font-mono text-[13px] whitespace-nowrap">
                           {row.vitesse}
                         </td>
-                        <td className="px-3 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                        <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
                           {row.role}
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--accent-fg)]">
+                        <td className="px-4 py-3 font-mono text-[13px] text-[var(--accent-fg)]">
                           {row.fichier}
                         </td>
                       </tr>
@@ -69,11 +69,11 @@ export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
             {ch.subTopics && (
               <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
                 {ch.subTopics.map((st, idx) => (
-                  <div key={idx} className="p-3.5 space-y-1.5">
-                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  <div key={idx} className="p-4 space-y-1.5">
+                    <div className="text-[15px] font-semibold text-[var(--text-primary)]">
                       {st.subtitle}
                     </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
                       {st.text}
                     </p>
                   </div>
@@ -82,7 +82,7 @@ export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
             )}
 
             {ch.codeExample && (
-              <pre className="p-3.5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-xs overflow-x-auto leading-relaxed">
+              <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-sm overflow-x-auto leading-relaxed">
                 {ch.codeExample}
               </pre>
             )}
@@ -90,42 +90,42 @@ export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
         ))}
 
         {/* Tableau de diagnostic CI */}
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-default)]">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               5. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »
             </h2>
             <div className="flex items-center gap-2">
               <button onClick={onRunCiGate} className="btn">
-                <Play className="w-3 h-3" />
+                <Play className="w-3.5 h-3.5" />
                 <span>Lancer le Portail CI</span>
               </button>
               <button onClick={onOpenScenariosTab} className="btn btn-primary">
-                <Bug className="w-3.5 h-3.5" />
+                <Bug className="w-4 h-4" />
                 <span>Passer à l’Atelier Casser & Réparer</span>
               </button>
             </div>
           </div>
 
-          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-xs">
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
             <table className="w-full text-left border-collapse">
               <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Symptôme dans les logs</th>
-                  <th className="px-3 py-2 font-medium">Cause probable</th>
-                  <th className="px-3 py-2 font-medium">Réflexe à adopter</th>
+                  <th className="px-4 py-2.5 font-semibold">Symptôme dans les logs</th>
+                  <th className="px-4 py-2.5 font-semibold">Cause probable</th>
+                  <th className="px-4 py-2.5 font-semibold">Réflexe à adopter</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-muted)]">
                 {CI_DIAGNOSTIC_MATRIX_FR.map((row, idx) => (
                   <tr key={idx}>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--danger-fg)]">
+                    <td className="px-4 py-3 font-mono text-[13px] text-[var(--danger-fg)]">
                       {row.symptome}
                     </td>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
                       {row.cause}
                     </td>
-                    <td className="px-3 py-2.5 text-[var(--text-primary)] leading-relaxed">
+                    <td className="px-4 py-3 text-[var(--text-primary)] leading-relaxed">
                       {row.action}
                     </td>
                   </tr>
@@ -197,14 +197,14 @@ export function Day2ScenariosView({
   };
 
   return (
-    <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="w-full space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border-default)]">
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-default)]">
           <div>
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               Atelier Pratique : Casser, Observer le Portail CI, puis Réparer
             </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+            <p className="text-sm text-[var(--text-secondary)] mt-1">
               Injectez un vrai défaut dans le code du Jour 2, exécutez le Portail CI à droite, puis
               réparez le bug dans l’éditeur.
             </p>
@@ -263,23 +263,23 @@ export function Day2ScenariosView({
         )}
 
         {/* Scénarios d'injection réelle */}
-        <section className="space-y-2.5">
-          <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+        <section className="space-y-3">
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">
             1. Choisir un scénario de panne réelle à injecter
           </h3>
           <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
             {DAY2_SCENARIOS.map((sc) => (
               <div
                 key={sc.id}
-                className="p-3.5 flex flex-wrap items-start justify-between gap-3 bg-[var(--bg-canvas)]"
+                className="p-4 flex flex-wrap items-start justify-between gap-4 bg-[var(--bg-canvas)]"
               >
-                <div className="space-y-1 flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--text-primary)]">{sc.title}</div>
-                  <div className="text-xs text-[var(--text-secondary)]">
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--text-primary)]">{sc.title}</div>
+                  <div className="text-sm text-[var(--text-secondary)]">
                     <strong>Modification :</strong> {sc.whatBreaks} (
-                    <code className="font-mono text-[11px]">{sc.file}</code>)
+                    <code className="font-mono text-[13px]">{sc.file}</code>)
                   </div>
-                  <div className="text-xs text-[var(--text-muted)]">
+                  <div className="text-sm text-[var(--text-muted)]">
                     <strong>Ce que vous allez observer :</strong> {sc.lesson}
                   </div>
                 </div>
@@ -301,14 +301,14 @@ export function Day2ScenariosView({
         </section>
 
         {/* Dernier rapport réel du Portail CI Jour 2 */}
-        <section className="space-y-2.5">
+        <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
               2. Résultat du dernier Portail CI (.artifacts/day-02/ci-report.json)
             </h3>
             {report && (
               <span
-                className={`text-xs font-mono font-semibold ${
+                className={`text-sm font-mono font-semibold ${
                   report.status === 'passed'
                     ? 'text-[var(--success-fg)]'
                     : 'text-[var(--danger-fg)]'
@@ -320,43 +320,43 @@ export function Day2ScenariosView({
           </div>
 
           {!report ? (
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-sm text-[var(--text-muted)]">
               Aucun rapport CI encore enregistré. Cliquez sur « Lancer le Portail CI (4 étapes) ».
             </p>
           ) : (
-            <div className="space-y-3">
-              <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
+            <div className="space-y-4">
+              <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-sm">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Étape du Portail CI</th>
-                      <th className="px-3 py-2 font-medium">Verdict</th>
-                      <th className="px-3 py-2 font-medium text-right">Durée</th>
+                      <th className="px-4 py-2.5 font-semibold">Étape du Portail CI</th>
+                      <th className="px-4 py-2.5 font-semibold">Verdict</th>
+                      <th className="px-4 py-2.5 font-semibold text-right">Durée</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-muted)]">
                     {report.stages.map((st) => (
                       <tr key={st.id}>
-                        <td className="px-3 py-2">{st.name}</td>
-                        <td className="px-3 py-2 font-mono font-semibold">
+                        <td className="px-4 py-2.5">{st.name}</td>
+                        <td className="px-4 py-2.5 font-mono text-[13px] font-semibold">
                           {st.status === 'passed' ? (
                             <span className="inline-flex items-center gap-1 text-[var(--success-fg)]">
-                              <Check className="w-3.5 h-3.5" />
+                              <Check className="w-4 h-4" />
                               RÉUSSI
                             </span>
                           ) : st.status === 'failed' ? (
                             <span className="inline-flex items-center gap-1 text-[var(--danger-fg)]">
-                              <X className="w-3.5 h-3.5" />
+                              <X className="w-4 h-4" />
                               ÉCHEC (exit {st.exitCode})
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
-                              <AlertTriangle className="w-3.5 h-3.5" />
+                              <AlertTriangle className="w-4 h-4" />
                               IGNORÉ (Fail-Fast)
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2 font-mono text-right">{st.durationMs}ms</td>
+                        <td className="px-4 py-2.5 font-mono text-[13px] text-right">{st.durationMs}ms</td>
                       </tr>
                     ))}
                   </tbody>
@@ -364,22 +364,22 @@ export function Day2ScenariosView({
               </div>
 
               {report.coverage && (
-                <div className="grid grid-cols-3 gap-3 text-xs">
-                  <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md">
+                <div className="grid grid-cols-3 gap-3 text-sm">
+                  <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md">
                     <div className="text-[var(--text-secondary)]">Couverture Lignes</div>
-                    <div className="font-mono text-sm font-semibold mt-0.5 text-[var(--success-fg)]">
+                    <div className="font-mono text-lg font-semibold mt-1 text-[var(--success-fg)]">
                       {report.coverage.linesPct}%
                     </div>
                   </div>
-                  <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md">
+                  <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md">
                     <div className="text-[var(--text-secondary)]">Couverture Branches</div>
-                    <div className="font-mono text-sm font-semibold mt-0.5 text-[var(--text-primary)]">
+                    <div className="font-mono text-lg font-semibold mt-1 text-[var(--text-primary)]">
                       {report.coverage.branchesPct}%
                     </div>
                   </div>
-                  <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md">
+                  <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md">
                     <div className="text-[var(--text-secondary)]">Couverture Fonctions</div>
-                    <div className="font-mono text-sm font-semibold mt-0.5 text-[var(--text-primary)]">
+                    <div className="font-mono text-lg font-semibold mt-1 text-[var(--text-primary)]">
                       {report.coverage.funcsPct}%
                     </div>
                   </div>

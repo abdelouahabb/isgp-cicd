@@ -38,27 +38,27 @@ const QUICK_GIT_COMMANDS = [
 
 export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunchScenario }) {
   return (
-    <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="w-full space-y-8">
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
         {/* Chapitres théoriques en français accessible */}
         {GIT_THEORY_CHAPTERS_FR.map((ch) => (
-          <section key={ch.id} className="space-y-3">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+          <section key={ch.id} className="space-y-4">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
               {ch.title}
             </h2>
 
             {ch.paragraphs?.map((p, idx) => (
-              <p key={idx} className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              <p key={idx} className="text-base text-[var(--text-secondary)] leading-7">
                 {p}
               </p>
             ))}
 
             {ch.callout && (
-              <div className="p-3.5 bg-[var(--bg-surface)] border-l-2 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md">
-                <div className="text-xs font-semibold text-[var(--text-primary)]">
+              <div className="p-4 bg-[var(--bg-surface)] border-l-2 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md">
+                <div className="text-[15px] font-semibold text-[var(--text-primary)]">
                   {ch.callout.title}
                 </div>
-                <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                <p className="text-[15px] text-[var(--text-secondary)] mt-1.5 leading-relaxed">
                   {ch.callout.body}
                 </p>
               </div>
@@ -69,27 +69,27 @@ export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunc
             )}
 
             {ch.areasTable && (
-              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-xs">
+              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Zone Git</th>
-                      <th className="px-3 py-2 font-medium">Image simple</th>
-                      <th className="px-3 py-2 font-medium">À quoi elle sert</th>
-                      <th className="px-3 py-2 font-medium">Commandes clés</th>
+                      <th className="px-4 py-2.5 font-semibold">Zone Git</th>
+                      <th className="px-4 py-2.5 font-semibold">Image simple</th>
+                      <th className="px-4 py-2.5 font-semibold">À quoi elle sert</th>
+                      <th className="px-4 py-2.5 font-semibold">Commandes clés</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-muted)]">
                     {ch.areasTable.map((row) => (
                       <tr key={row.zone}>
-                        <td className="px-3 py-2.5 font-semibold whitespace-nowrap">{row.zone}</td>
-                        <td className="px-3 py-2.5 text-[var(--text-primary)] whitespace-nowrap">
+                        <td className="px-4 py-3 font-semibold whitespace-nowrap">{row.zone}</td>
+                        <td className="px-4 py-3 text-[var(--text-primary)] whitespace-nowrap">
                           {row.analogie}
                         </td>
-                        <td className="px-3 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                        <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
                           {row.explication}
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-[11px]">{row.commandes}</td>
+                        <td className="px-4 py-3 font-mono text-[13px]">{row.commandes}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -98,25 +98,25 @@ export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunc
             )}
 
             {ch.comparisonTable && (
-              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-xs">
+              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                     <tr>
-                      <th className="px-3 py-2 font-medium w-48">Méthode</th>
-                      <th className="px-3 py-2 font-medium">Comment ça marche</th>
-                      <th className="px-3 py-2 font-medium">Quand l’utiliser</th>
+                      <th className="px-4 py-2.5 font-semibold w-56">Méthode</th>
+                      <th className="px-4 py-2.5 font-semibold">Comment ça marche</th>
+                      <th className="px-4 py-2.5 font-semibold">Quand l’utiliser</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-muted)]">
                     {ch.comparisonTable.map((row) => (
                       <tr key={row.methode}>
-                        <td className="px-3 py-2.5 font-mono font-semibold text-[var(--text-primary)]">
+                        <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[var(--text-primary)]">
                           {row.methode}
                         </td>
-                        <td className="px-3 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                        <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
                           {row.principe}
                         </td>
-                        <td className="px-3 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                        <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
                           {row.quand}
                         </td>
                       </tr>
@@ -129,11 +129,11 @@ export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunc
             {ch.subTopics && (
               <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
                 {ch.subTopics.map((st, idx) => (
-                  <div key={idx} className="p-3.5 space-y-1.5">
-                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  <div key={idx} className="p-4 space-y-1.5">
+                    <div className="text-[15px] font-semibold text-[var(--text-primary)]">
                       {st.subtitle}
                     </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
                       {st.text}
                     </p>
                   </div>
@@ -144,17 +144,17 @@ export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunc
         ))}
 
         {/* Boutons de passage rapide aux scénarios pratiques */}
-        <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span className="text-[var(--text-secondary)]">
+        <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="text-[var(--text-secondary)] font-medium">
             Prêt à tester ces notions sur le vrai dépôt Git interactif ?
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => onLaunchScenario('gitignore-leak')} className="btn">
-              <EyeOff className="w-3.5 h-3.5" />
+              <EyeOff className="w-4 h-4" />
               <span>Tester le piège .env / .gitignore</span>
             </button>
             <button onClick={() => onLaunchScenario('detached-head')} className="btn">
-              <Compass className="w-3.5 h-3.5" />
+              <Compass className="w-4 h-4" />
               <span>Tester HEAD détaché</span>
             </button>
             <button onClick={onOpenConflictTab} className="btn btn-primary">
@@ -164,27 +164,27 @@ export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunc
         </div>
 
         {/* Dictionnaire complet des commandes Git */}
-        <section className="space-y-4">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+        <section className="space-y-5">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
             6. Référence Complète des Commandes Git
           </h2>
           {GIT_COMMAND_GROUPS_FR.map((group) => (
-            <div key={group.category} className="space-y-1.5">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+            <div key={group.category} className="space-y-2">
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
                 {group.category}
               </h3>
-              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-xs">
+              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
                 <table className="w-full text-left border-collapse">
                   <tbody className="divide-y divide-[var(--border-muted)]">
                     {group.commands.map((c) => (
                       <tr key={c.cmd} className="hover:bg-[var(--bg-surface)]">
-                        <td className="px-3 py-2 font-mono font-medium text-[var(--text-primary)] whitespace-nowrap w-64">
+                        <td className="px-4 py-2.5 font-mono text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap w-72">
                           {c.cmd}
                         </td>
-                        <td className="px-3 py-2 text-[var(--text-secondary)] leading-relaxed">
+                        <td className="px-4 py-2.5 text-[var(--text-secondary)] leading-relaxed">
                           {c.description}
                         </td>
-                        <td className="px-3 py-2 text-right whitespace-nowrap w-28">
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap w-28">
                           <button
                             onClick={() => onRunCommandInLab(c.example)}
                             className="btn"
@@ -210,46 +210,46 @@ export function GitConflictsGuideView({ onLaunchScenario }) {
   const c = GIT_CONFLICT_COURSE_FR;
 
   return (
-    <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="w-full space-y-8">
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-default)]">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">{c.introTitle}</h2>
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">{c.introTitle}</h2>
             <button onClick={() => onLaunchScenario('trigger-conflict')} className="btn btn-primary">
-              <GitMerge className="w-3.5 h-3.5" />
+              <GitMerge className="w-4 h-4" />
               <span>Déclencher un vrai conflit dans le labo</span>
             </button>
           </div>
           {c.introParagraphs.map((p, i) => (
-            <p key={i} className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+            <p key={i} className="text-base text-[var(--text-secondary)] leading-7">
               {p}
             </p>
           ))}
         </section>
 
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
             Comment lire les balises d’un conflit ligne par ligne
           </h2>
-          <pre className="p-3.5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-xs overflow-x-auto leading-relaxed">
+          <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-sm overflow-x-auto leading-relaxed">
             {c.markerExample}
           </pre>
 
-          <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-xs">
+          <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-sm">
             <table className="w-full text-left border-collapse">
               <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                 <tr>
-                  <th className="px-3 py-2 font-medium w-52">Balise insérée par Git</th>
-                  <th className="px-3 py-2 font-medium">Signification concrète</th>
+                  <th className="px-4 py-2.5 font-semibold w-60">Balise insérée par Git</th>
+                  <th className="px-4 py-2.5 font-semibold">Signification concrète</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-muted)]">
                 {c.markerLegend.map((m) => (
                   <tr key={m.marker}>
-                    <td className="px-3 py-2 font-mono font-semibold text-[var(--danger-fg)]">
+                    <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[var(--danger-fg)]">
                       {m.marker}
                     </td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)] leading-relaxed">
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
                       {m.meaning}
                     </td>
                   </tr>
@@ -259,15 +259,15 @@ export function GitConflictsGuideView({ onLaunchScenario }) {
           </div>
         </section>
 
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
             La méthode en 5 étapes pour résoudre n’importe quel conflit
           </h2>
-          <ol className="list-decimal list-inside space-y-2 text-xs text-[var(--text-primary)]">
+          <ol className="list-decimal list-inside space-y-2.5 text-[15px] text-[var(--text-primary)]">
             {c.steps.map((step, idx) => (
               <li
                 key={idx}
-                className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
+                className="px-4 py-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
               >
                 {step}
               </li>
@@ -276,29 +276,29 @@ export function GitConflictsGuideView({ onLaunchScenario }) {
         </section>
 
         {/* Guide de Survie */}
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
             Guide de Survie : « Au secours, comment réparer ma bêtise dans Git ? »
           </h2>
-          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-xs">
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
             <table className="w-full text-left border-collapse">
               <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Situation rencontrée</th>
-                  <th className="px-3 py-2 font-medium">Commande exacte à taper</th>
-                  <th className="px-3 py-2 font-medium">Effet</th>
+                  <th className="px-4 py-2.5 font-semibold">Situation rencontrée</th>
+                  <th className="px-4 py-2.5 font-semibold">Commande exacte à taper</th>
+                  <th className="px-4 py-2.5 font-semibold">Effet</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-muted)]">
                 {c.rescueMatrix.map((row, idx) => (
                   <tr key={idx}>
-                    <td className="px-3 py-2.5 text-[var(--text-primary)] leading-relaxed">
+                    <td className="px-4 py-3 text-[var(--text-primary)] leading-relaxed">
                       {row.panic}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-[var(--accent-fg)]">
+                    <td className="px-4 py-3 font-mono text-[13px] text-[var(--accent-fg)]">
                       {row.fix}
                     </td>
-                    <td className="px-3 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
                       {row.note}
                     </td>
                   </tr>
@@ -881,7 +881,7 @@ export function LiveGitWorkbench({
           <div className="flex-1 flex min-h-[360px] overflow-auto bg-[var(--bg-canvas)]">
             <div
               aria-hidden="true"
-              className="select-none py-3 px-2.5 text-right font-mono text-xs leading-5 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
+              className="select-none py-3 px-2.5 text-right font-mono text-sm leading-6 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
             >
               {Array.from({ length: lineCount }, (_, idx) => (
                 <div key={idx + 1}>{idx + 1}</div>
@@ -897,7 +897,7 @@ export function LiveGitWorkbench({
                 }
               }}
               spellCheck={false}
-              className="code-editor flex-1 w-full bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 text-xs leading-5 focus:outline-none resize-none"
+              className="code-editor flex-1 w-full bg-[var(--bg-canvas)] text-[var(--text-primary)] p-3 text-sm leading-6 focus:outline-none resize-none"
             />
           </div>
         </div>
@@ -954,7 +954,7 @@ export function LiveGitWorkbench({
           </div>
 
           {/* Sortie terminal */}
-          <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-3 font-mono text-xs leading-relaxed overflow-y-auto min-h-[210px] max-h-[300px] border-b border-[var(--border-default)]">
+          <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-3 font-mono text-[13px] leading-relaxed overflow-y-auto min-h-[210px] max-h-[300px] border-b border-[var(--border-default)]">
             {transcript.length === 0 ? (
               <div className="text-[var(--text-muted)] font-sans leading-relaxed">
                 Tapez n’importe quelle commande <code>git</code> ci-dessus ou cliquez sur un bouton
@@ -995,7 +995,7 @@ export function LiveGitWorkbench({
               <span>Relié à origin.git</span>
             </span>
           </div>
-          <pre className="p-3 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-xs leading-5 overflow-auto min-h-[140px] max-h-[190px] m-0">
+          <pre className="p-3 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[13px] leading-6 overflow-auto min-h-[140px] max-h-[190px] m-0">
             {gitState.commitGraph || '(aucun commit)'}
           </pre>
         </div>

@@ -23,8 +23,8 @@ function getThemeVariables(isDark) {
       clusterBorder: '#30363d',
       edgeLabelBackground: '#0d1117',
       fontFamily:
-        '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
-      fontSize: '12px',
+        '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif',
+      fontSize: '14px',
       git0: '#2f81f7',
       git1: '#3fb950',
       git2: '#d29922',
