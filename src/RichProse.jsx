@@ -4,22 +4,30 @@ import React from 'react';
 // flags, ENV vars, endpoints, and code identifiers inside French prose with zero false positives.
 const INLINE_CODE_REGEX = new RegExp(
   [
-    // 1. Explicit DevOps CLI commands (strict subcommands/flags so French prose like "git est..." never matches)
+    // 1. Full URLs, SSH git remotes, and pinned GitHub Actions (never chopped on @ or /)
+    '(?:https?|file):\\/\\/[a-zA-Z0-9_.:/@~-]+',
+    '\\bssh\\s+-T\\s+[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+',
+    '\\bgit@[a-zA-Z0-9_.-]+:[a-zA-Z0-9_./-]+',
+    '\\bactions\\/[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+',
+    // 2. Explicit DevOps CLI commands (strict subcommands/flags so French prose never matches)
     '\\bgit\\s+(?:init|clone|status|add|commit|push|pull|fetch|switch|checkout|branch|merge|rebase|cherry-pick|stash|restore|reset|revert|reflog|rm|mv|tag|log|diff|show|blame|bisect|remote|config|gc|prune|cat-file|count-objects|update-index|filter-repo|lfs|rev-list)(?:\\s+[-a-zA-Z0-9_./:@*=+~<>]+){0,4}',
-    '\\bdocker\\s+(?:build|run|ps|logs|exec|inspect|stats|images|history|rm|tag|push|pull|login|system|compose)(?:\\s+[-a-zA-Z0-9_./:@*=+~<>]+){0,4}',
+    '\\bdocker\\s+(?:build|run|ps|logs|exec|inspect|stats|images|history|rm|tag|push|pull|login|system|compose|save|load)(?:\\s+[-a-zA-Z0-9_./:@*=+~<>]+){0,4}',
     '\\bkubectl\\s+(?:apply|get|describe|logs|exec|scale|rollout|set|patch|delete)(?:\\s+[-a-zA-Z0-9_./:@*=+~<>]+){0,4}',
     '\\bminikube\\s+(?:start|stop|status|service|image|docker-env|dashboard)(?:\\s+[-a-zA-Z0-9_./:@*=+~<>]+){0,3}',
-    '\\bsudo\\s+(?:apt|systemctl|nginx|certbot|tee|ss|ufw|chown|journalctl|usermod)(?:\\s+[-a-zA-Z0-9_./:@*=+~<>]+){0,4}',
-    '\\b(?:pytest|ruff|pip-audit|pip|bandit|python3?|chmod|curl|systemctl|nginx|certbot|sha256sum|ssh-keygen|yamllint)\\s+(?:[-a-zA-Z0-9_./:@*=+~]+)(?:\\s+[-a-zA-Z0-9_./:@*=+~]+){0,3}',
+    '\\bsudo\\s+(?:apt|systemctl|nginx|certbot|openssl|tee|ss|ufw|chown|journalctl|usermod)(?:\\s+[-a-zA-Z0-9_./:@*=+~<>]+){0,4}',
+    '\\b(?:pytest|ruff|pip-audit|pip|bandit|python3?|chmod|curl|systemctl|nginx|certbot|openssl|sha256sum|ssh-keygen|yamllint)\\s+(?:[-a-zA-Z0-9_./:@*=+~]+)(?:\\s+[-a-zA-Z0-9_./:@*=+~]+){0,3}',
     '\\b(?:set\\s+-[euo]+(?:\\s+-o\\s+pipefail)?|echo\\s+\\$\\?|rm\\s+-rf?\\s+[-a-zA-Z0-9_./]+|ps\\s+aux)\\b',
-    // 2. Decorators & Python function calls with parens
-    '@[a-zA-Z0-9_.]+|\\b[a-zA-Z_][a-zA-Z0-9_.]*\\([^()]{0,40}\\)',
-    // 3. Explicit paths, dotfiles, extensions, and API endpoints
-    '(?:~\\/|\\.\\/|\\/[a-zA-Z0-9_.-]+(?:\\/[a-zA-Z0-9_.*-]+)*|\\.[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_.*-]+)*|\\b[a-zA-Z0-9_-]+\\/(?:[a-zA-Z0-9_.*-]+\\/?)+|\\b(?:Dockerfile|Makefile|README\\.md|requirements\\.txt|pyproject\\.toml|[a-zA-Z0-9_-]+\\.(?:py|sh|yml|yaml|json|txt|gz|zip|onnx|mp4|log|inc|lock|pack|idx)))',
-    // 4. YAML keys/snippets, Git config keys, flags, IP:port, and UPPER_SNAKE_CASE constants/ENV vars
+    // 3. Decorators (only after whitespace/start) & Python function calls with balanced parens
+    '(?<=^|[\\s(«\'"`])@[a-zA-Z_][a-zA-Z0-9_.]*|\\b[a-zA-Z_][a-zA-Z0-9_.]*\\([^()]{0,45}\\)',
+    // 4. Home/relative paths, known Unix paths/API routes, real dotfiles, and explicit project files (strict boundaries so decimals like 24.04 or French word/word never match)
+    '(?<![a-zA-Z0-9À-ÿ_.:])(?:~\\/|\\.\\/)[a-zA-Z0-9_.-]+(?:\\/[a-zA-Z0-9_.*-]+)*',
+    '(?<=^|[\\s(«\'"`])\\/(?:etc|var|usr|home|tmp|opt|bin|healthz|api|metrics|dev)[a-zA-Z0-9_./-]*',
+    '(?<=^|[\\s(«\'"`])\\.(?:git|gitignore|gitattributes|env|venv|dockerignore|github|gitlab-ci\\.yml|ssh|tar\\.gz|whl|pyc|pack|idx)[a-zA-Z0-9_./-]*',
+    '(?<![a-zA-Z0-9À-ÿ_.:/])(?:(?:src|tests|scripts|dist|k8s)\\/[a-zA-Z0-9_.*-]+(?:\\/[a-zA-Z0-9_.*-]+)*|Dockerfile|Jenkinsfile|Makefile|README\\.md|requirements\\.txt|pyproject\\.toml|[a-zA-Z0-9_-]+\\.(?:py|sh|yml|yaml|json|txt|tar\\.gz|tar|gz|zip|onnx|mp4|log|inc|lock|crt|key))\\b',
+    // 5. YAML keys/snippets, Git config keys, flags, localhost/IP:port, and UPPER_SNAKE_CASE constants/ENV vars
     "python-version:\\s*'[^']+'|uses:\\s*[a-zA-Z0-9_./@-]+|run:\\s*\\||-\\s+(?:name|run):\\s*\\.{3}",
-    '\\b(?:needs:|runs-on:|steps:|jobs:|rules:|if:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|core\\.[a-z]+(?:\\s*=\\s*\\w+)?|gc\\.[a-zA-Z]+|Jenkinsfile|HTTP\\s+[2345]\\d\\d|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
-    '(?:^|\\s)(--[a-zA-Z0-9-]+(?:=[a-zA-Z0-9_./+-]+)?)',
+    '\\b(?:needs:|runs-on:|steps:|jobs:|rules:|if:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|core\\.[a-z]+(?:\\s*=\\s*\\w+)?|gc\\.[a-zA-Z]+|HTTP\\s+[2345]\\d\\d|localhost:\\d+|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
+    '(?<=^|[\\s(])--[a-zA-Z0-9-]+(?:=[a-zA-Z0-9_./+-]+)?',
     '\\b[A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)+\\b',
     '\\b(?:HEAD|SIGTERM|CRLF|LF|PID\\s+1|ValueError|AsyncHTTPTestCase|RequestHandler|OverlayFS|cgroups|ext4|NTFS|stdout|stderr)\\b',
   ].join('|'),
@@ -47,18 +55,21 @@ export function InlineCodeText({ text }) {
     let token = match[0];
     let start = match.index;
 
-    // Trim leading whitespace captured by flag branch
-    const leadingWs = token.match(/^\s+/);
-    if (leadingWs) {
-      start += leadingWs[0].length;
-      token = token.slice(leadingWs[0].length);
-    }
-
-    // Trim trailing sentence punctuation accidentally attached to a command/path
-    // Preserve intentional trailing colons on YAML keys (e.g. "steps:", "needs:", "runs-on:") and "..."
-    const trailingPunct = token.match(/[.,;!?)]+$/);
-    if (trailingPunct && !token.endsWith('()') && !token.endsWith('...)') && !token.endsWith('...')) {
-      token = token.slice(0, -trailingPunct[0].length);
+    // Trim trailing sentence punctuation accidentally attached to a command/URL/path
+    while (token.length > 0) {
+      if (/[.,;!?]$/.test(token) && !token.endsWith('...')) {
+        token = token.slice(0, -1);
+      } else if (token.endsWith(')')) {
+        const opens = (token.match(/\(/g) || []).length;
+        const closes = (token.match(/\)/g) || []).length;
+        if (closes > opens) {
+          token = token.slice(0, -1);
+        } else {
+          break;
+        }
+      } else {
+        break;
+      }
     }
 
     if (!token) continue;
