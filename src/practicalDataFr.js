@@ -234,34 +234,47 @@ git restore src/config.py`,
       },
       {
         id: 'd1-s9',
-        title: 'Étape 9 — Scénario 100 % Entreprise : Protéger main, Ouvrir une Pull Request & Approbation (Code Review)',
-        goal: 'Verrouiller main sur GitHub pour interdire les push directs, vivre le rejet « protected branch », puis suivre le vrai flux professionnel : branche feature -> Pull Request -> Relecture / Approbation -> Merge -> synchro locale.',
-        commands: `# 1. Sur GitHub : Settings -> Branches -> Add classic branch protection rule
-#    - Branch name pattern : main
-#    - Cochez : "Require a pull request before merging"
-#    - Cochez : "Require approvals" (1 reviewer) et "Do not allow bypassing the above settings"
-#
-# 2. Testez ce qui arrive si vous essayez de pousser directement sur main :
-git switch main
-echo "# test push direct interdit" >> README.md
-git add README.md
-git commit -m "test: tentative push direct sur main"
-git push origin main || echo "NORMAL : GitHub bloque tout push direct sur main !"
+        title: 'Étape 9 — Atelier Collectif 100 % Entreprise : 1 Dépôt Partagé, git clone, Pull Request & Approbation',
+        goal: 'Travailler TOUS ensemble sur le même dépôt partagé (créé et protégé par le formateur / Tech Lead) : cloner le dépôt, créer sa branche nominative, pousser, ouvrir une Pull Request pour approbation, puis récupérer le travail fusionné des autres collègues.',
+        commands: `# === CÔTÉ FORMATEUR / TECH LEAD (1 seule fois sur GitHub) ===
+# 1. Créer un dépôt partagé unique (ex: pulse-order-team) avec un README.md sur main.
+# 2. Inviter tous les participants : Settings -> Collaborators -> Add people (chaque élève accepte l'invitation).
+# 3. Protéger main : Settings -> Branches -> Add classic branch protection rule (pattern: main) :
+#    [x] Require a pull request before merging
+#    [x] Require approvals (1)
+#    [x] Do not allow bypassing the above settings
 
-# 3. Rattrapage propre en 2 secondes : déplacer le commit vers une branche feature !
-git switch -c feature/vip-discount
-git push -u origin feature/vip-discount
+# === CÔTÉ CHAQUE DÉVELOPPEUR / ÉTUDIANT (sur sa VM Ubuntu) ===
+# 1. Cloner le dépôt partagé (SSH ou HTTPS + Token PAT) — PAS de git init !
+cd ~/bootcamp-cicd
+git clone git@github.com:FORMATEUR/pulse-order-team.git
+# (ou en HTTPS : git clone https://github.com/FORMATEUR/pulse-order-team.git)
+cd pulse-order-team
 
-# Remettre votre branche main locale exactement comme origin/main :
-git switch main
-git reset --hard origin/main`,
-        note: 'Ouvrez maintenant GitHub -> onglet Pull Requests -> "Compare & pull request" (feature/vip-discount -> main). Assignez un binôme (Reviewer) pour qu’il relise le diff, laisse un commentaire ou clique sur "Approve", puis cliquez sur "Squash and merge" et supprimez la branche distante.',
-        followUpCommands: `# 4. Une fois la Pull Request approuvée et fusionnée sur GitHub, synchronisez votre VM Ubuntu :
+# 2. Vérifier que le push direct sur main est bien BLOQUÉ :
+echo "test" >> test-bloque.txt && git add test-bloque.txt && git commit -m "test: push direct"
+git push origin main || echo "PARFAIT : main est protégée !"
+git reset --hard origin/main
+
+# 3. Créer VOTRE branche personnelle (remplacez 'prenom' par votre prénom) et coder :
+git switch -c feature/prenom-contribution
+mkdir -p contributions
+echo "Contribution de PRENOM ($(date +%Y-%m-%d))" > contributions/prenom.txt
+git add contributions/prenom.txt
+git commit -m "feat(team): ajout de la contribution de prenom"
+
+# 4. Envoyer VOTRE branche vers le dépôt partagé :
+git push -u origin feature/prenom-contribution`,
+        note: 'Ouvrez le dépôt partagé sur GitHub -> cliquez sur "Compare & pull request" (feature/prenom-contribution -> main) -> assignez le Formateur (ou un binôme) dans "Reviewers". Attendez la relecture (si "Request Changes", poussez un commit correctif sur la MÊME branche). Une fois "Approved", la PR est fusionnée dans main !',
+        followUpCommands: `# 5. Après la fusion de votre PR (et celles des autres collègues !), synchronisez votre VM Ubuntu :
 git switch main
 git pull --rebase origin main
-git branch -d feature/vip-discount
-git log --oneline -n 5`,
-        expected: 'Le push direct sur main est rejeté par GitHub, la PR est approuvée puis fusionnée proprement dans main, et votre VM Ubuntu est synchronisée.'
+git branch -d feature/prenom-contribution
+
+# 6. Admirez le travail de toute l'équipe réuni dans votre dossier local :
+ls -la contributions/
+git log --oneline --graph -n 10`,
+        expected: 'Le push direct sur main est rejeté, votre PR est approuvée puis fusionnée, et git pull récupère automatiquement les fichiers de tous les autres membres de l’équipe !'
       }
     ],
     checklist: [

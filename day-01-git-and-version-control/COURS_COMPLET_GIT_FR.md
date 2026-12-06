@@ -55,9 +55,9 @@ Avec Git, on crée une **branche** (`git switch -c feature/nouveau-menu`) :
 - Vous pouvez y faire 1, 5 ou 20 commits, vous tromper, corriger… pendant ce temps, `main` reste intacte et stable.
 - Si un bug urgent survient en production, vous revenez sur `main` en un éclair (`git switch main`), corrigez le bug, puis retournez dans votre cuisine parallèle !
 
-### Comment fonctionne le travail en équipe : la Pull Request (PR) / Merge Request (MR)
-Dans une vraie entreprise DevOps, **personne n'a le droit de pousser directement sur `main`** (la branche est dite *protégée*). Voici le cycle quotidien d'un développeur :
-1. Je récupère la dernière version de `main` : `git switch main` puis `git pull origin main`.
+### Comment fonctionne le travail en équipe : 1 Dépôt Partagé + `git clone` + Pull Request (PR)
+Dans une vraie entreprise DevOps (et en atelier collectif), **tout le monde travaille sur un seul dépôt partagé** (créé par l'entreprise ou le Tech Lead, qui invite les développeurs dans *Settings -> Collaborators*) et **personne n'a le droit de pousser directement sur `main`** (branche *protégée*). Voici le cycle quotidien :
+1. Le premier jour, je récupère le dépôt partagé avec **`git clone <url-du-repo-partage>`** (on ne fait jamais `git init` sur un projet d'équipe existant). Chaque matin ensuite : `git switch main && git pull origin main`.
 2. Je crée ma branche dédiée : `git switch -c feature/code-promo`.
 3. Je code, je vérifie (`git status`, `git diff`), je prépare (`git add`) et je valide (`git commit -m "feat: ajout du code promo"`).
 4. J'envoie ma branche sur le serveur : `git push -u origin feature/code-promo`.

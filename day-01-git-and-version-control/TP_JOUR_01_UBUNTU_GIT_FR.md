@@ -241,38 +241,49 @@ git restore --staged src/config.py && git restore src/config.py
 
 ---
 
-## Étape 9 : Scénario 100 % Entreprise — Protéger `main`, Ouvrir une Pull Request & Approbation (Code Review)
+## Étape 9 : Atelier Collectif 100 % Entreprise — Un Seul Dépôt Partagé, `git clone`, Pull Request & Approbation
 
-Dans 100 % des vraies équipes DevOps, **`main` est protégée** : personne ne peut faire `git push origin main` directement. Chaque fusion exige une **Pull Request (PR)** relue et **approuvée** par un collègue.
+Dans 100 % des vraies équipes, tout le monde travaille sur **un seul dépôt partagé** (appartenant à l'entreprise ou au formateur). Personne ne fait `git init` : chacun **clone** le dépôt, pousse sa propre branche, et attend l'**approbation** d'un Reviewer avant la fusion dans `main`.
 
-1. Sur GitHub : **Settings -> Branches -> Add classic branch protection rule** (`main`) :
+### A. Côté Formateur / Tech Lead (une seule fois sur GitHub)
+1. Créer un dépôt partagé unique (ex : `pulse-order-team`) initialisé avec un `README.md` sur `main`.
+2. Ajouter les participants : **Settings -> Collaborators -> Add people** (chaque étudiant accepte l'invitation reçue).
+3. Verrouiller `main` : **Settings -> Branches -> Add classic branch protection rule** (`main`) :
    - Cochez **Require a pull request before merging**
    - Cochez **Require approvals** (`1`) et **Do not allow bypassing the above settings**
-2. Testez le blocage puis suivez le vrai cycle professionnel :
+
+### B. Côté chaque Développeur / Étudiant (sur sa VM Ubuntu)
 
 ```bash
-# 1. Tenter un push direct sur main -> GitHub rejette (protected branch hook declined)
-git switch main
-echo "# test push direct interdit" >> README.md
-git add README.md
-git commit -m "test: tentative push direct sur main"
-git push origin main || echo "NORMAL : GitHub bloque tout push direct sur main !"
+# 1. Cloner le dépôt partagé (SSH ou HTTPS+Token) — PAS de git init !
+cd ~/bootcamp-cicd
+git clone git@github.com:FORMATEUR/pulse-order-team.git
+# (ou en HTTPS : git clone https://github.com/FORMATEUR/pulse-order-team.git)
+cd pulse-order-team
 
-# 2. Déplacer proprement le commit sur une branche feature et pousser
-git switch -c feature/vip-discount
-git push -u origin feature/vip-discount
-
-# 3. Réaligner votre main locale sur origin/main
-git switch main
+# 2. Constater que le push direct sur main est interdit :
+echo "test" >> test-bloque.txt && git add test-bloque.txt && git commit -m "test: push direct"
+git push origin main || echo "PARFAIT : main est protégée !"
 git reset --hard origin/main
+
+# 3. Créer VOTRE branche personnelle et commiter votre fichier :
+git switch -c feature/prenom-contribution
+mkdir -p contributions
+echo "Contribution de PRENOM ($(date +%Y-%m-%d))" > contributions/prenom.txt
+git add contributions/prenom.txt
+git commit -m "feat(team): ajout de la contribution de prenom"
+
+# 4. Pousser VOTRE branche vers le dépôt partagé :
+git push -u origin feature/prenom-contribution
 ```
 
-3. Sur GitHub, ouvrez la **Pull Request** (`feature/vip-discount` -> `main`), demandez à un binôme de relire le diff (**Comment** / **Request Changes** / **Approve**), puis cliquez sur **Squash and merge**.
-4. Synchronisez enfin votre VM Ubuntu :
+5. Sur GitHub, ouvrez la **Pull Request** (`feature/prenom-contribution` -> `main`) et assignez le Formateur (ou un binôme) dans **Reviewers**. Une fois la PR **Approved** puis fusionnée (**Squash and merge**), synchronisez votre VM :
 
 ```bash
+# 5. Récupérer le main mis à jour avec les contributions de toute l'équipe :
 git switch main
 git pull --rebase origin main
-git branch -d feature/vip-discount
-git log --oneline -n 5
+git branch -d feature/prenom-contribution
+ls -la contributions/
+git log --oneline --graph -n 10
 ```

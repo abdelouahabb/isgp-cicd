@@ -152,25 +152,24 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch7',
-    title: '7. Scénario 100 % Entreprise : Branche main Protégée, Pull Request & Approbation (Code Review)',
+    title: '7. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
     paragraphs: [
-      "Dans 100 % des vraies équipes techniques, il est STRICTEMENT INTERDIT de faire un git push origin main directement. La branche main est verrouillée sur GitHub/GitLab grâce aux règles de protection de branche (Branch Protection Rules / Rulesets) : toute modification doit obligatoirement passer par une Pull Request (PR) — ou Merge Request (MR) sur GitLab — relue et approuvée par au moins un collègue (Reviewer) avant de pouvoir être fusionnée.",
-      "Ce mécanisme protège la production contre les erreurs individuelles, diffuse la connaissance dans l'équipe (deux paires d'yeux valent mieux qu'une) et oblige les tests automatiques CI à passer au vert avant que le bouton « Merge » ne devienne cliquable."
+      "Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).",
+      "Chaque développeur commence donc par un « git clone » de ce dépôt unique sur sa VM Ubuntu, crée SA propre branche (ex : feature/prenom-vip), pousse sa branche, puis ouvre une Pull Request (PR) vers main. Personne ne peut fusionner sans qu'un collègue ou le Tech Lead relise le code et clique sur « Approve »."
     ],
     mermaidDiagram: `sequenceDiagram
-  actor Dev as Développeur (VM Ubuntu)
-  participant GH as GitHub / GitLab (PR)
-  participant CI as Pipeline CI (Tests)
-  actor Rev as Collègue (Reviewer)
-  Dev->>GH: 1. git push -u origin feature/promo-vip
-  Dev->>GH: 2. Ouvre une Pull Request vers main
-  GH->>CI: 3. Lance Ruff + Pytest automatiquement
-  CI-->>GH: 4. Statut VERT (Checks passed)
-  Rev->>GH: 5. Relit le diff -> Request Changes (commentaire)
-  Dev->>GH: 6. Corrige et git push sur la MÊME branche
-  Rev->>GH: 7. Clique sur "Approve" (Approbation validée)
-  GH->>GH: 8. Bouton "Squash & Merge" débloqué -> fusion dans main !`,
-    mermaidCaption: 'Cycle réel en entreprise : aucune fusion dans main n’est possible sans Pull Request, CI verte et Approbation d’un collègue.',
+  actor Lead as Formateur / Tech Lead
+  participant GH as Dépôt Partagé Unique (GitHub)
+  actor Dev1 as Dev A (VM Ubuntu 1)
+  actor Dev2 as Dev B (VM Ubuntu 2)
+  Lead->>GH: 1. Crée le repo, protège main & invite les collaborateurs
+  Dev1->>GH: 2. git clone <url-repo-partage>
+  Dev2->>GH: 2. git clone <url-repo-partage>
+  Dev1->>GH: 3. git switch -c feature/devA && git push -u origin feature/devA
+  Dev1->>GH: 4. Ouvre une Pull Request vers main
+  Lead->>GH: 5. Relit le diff (Request Changes ou Approve) -> Merge dans main !
+  Dev2->>GH: 6. git switch main && git pull origin main (reçoit le code de Dev A !)`,
+    mermaidCaption: 'Vrai travail d’équipe sur un dépôt unique : 1 repo partagé, chacun clone, pousse sa branche, fait approuver sa PR, puis tout le monde fait git pull.',
     comparisonTable: [
       {
         methode: '1. Comment (Commentaire simple)',
@@ -190,7 +189,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
     ],
     callout: {
       title: 'Oups ! J’ai commité directement sur main et GitHub refuse mon push (protected branch hook declined)',
-      body: "Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/mon-correctif  (2) git push -u origin feature/mon-correctif  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main."
+      body: "Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/prenom-fix  (2) git push -u origin feature/prenom-fix  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main."
     }
   }
 ];
