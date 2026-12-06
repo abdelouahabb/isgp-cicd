@@ -44,6 +44,8 @@ const DAYS = [
   },
 ];
 
+const IGNORED_NAMES = new Set(['__pycache__', '.venv', '.pytest_cache', '.ruff_cache', 'node_modules']);
+
 function listFilesRecursive(baseDir, currentRel = '') {
   const results = [];
   const fullDir = path.join(baseDir, currentRel);
@@ -56,6 +58,9 @@ function listFilesRecursive(baseDir, currentRel = '') {
   });
 
   for (const entry of entries) {
+    if (IGNORED_NAMES.has(entry.name) || entry.name.endsWith('.pyc')) {
+      continue;
+    }
     const relPath = currentRel ? path.posix.join(currentRel, entry.name) : entry.name;
     if (entry.isDirectory()) {
       results.push(...listFilesRecursive(baseDir, relPath));
