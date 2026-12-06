@@ -246,7 +246,7 @@ git restore --staged src/config.py && git restore src/config.py
 Aucune étape n'est laissée au hasard : voici le déroulement exact clic par clic et commande par commande.
 
 ### A. Côté Chef de Projet / Formateur (une seule fois sur `github.com`)
-> **Attention** : Par défaut sur GitHub, **`main` n'est PAS protégée** ! Sur un compte GitHub Free, choisissez une visibilité **Public** pour que la protection de branche soit gratuite (sur un dépôt Privé, GitHub exige un plan Pro/Team/Education).
+> **Attention (zéro confusion)** : Même en mode **Public**, **`main` n'est PAS protégée automatiquement** ! Sur un compte GitHub Gratuit (Free), choisir **Public** sert uniquement à **débloquer le menu de protection** (sur un dépôt Privé gratuit, ce menu est grisé/payant) — vous devez ensuite activer la règle manuellement à l'étape 4.
 
 1. **Créer le dépôt partagé** : `+` (en haut à droite) -> **New repository** -> nom `pulse-order-team` -> **Public** -> cocher **Add a README file** -> **Create repository**.
 2. **Créer le fichier partagé `team-config.py` sur `main`** : **Add file -> Create new file** -> nom `team-config.py` -> coller :

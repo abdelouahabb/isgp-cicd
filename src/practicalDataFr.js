@@ -239,11 +239,11 @@ git restore src/config.py`,
         commands: `# ==============================================================================
 # PARTIE A — CHEF DE PROJET / FORMATEUR (sur github.com, 1 seule fois)
 # ==============================================================================
-# IMPORTANT : Par défaut sur GitHub, main N'EST PAS protégée (tout collaborateur peut push dessus).
+# IMPORTANT : Même en mode PUBLIC, main N'EST PAS protégée automatiquement par défaut !
 # 1. Créer le dépôt partagé : "+" (haut droite) -> New repository
 #    - Repository name : pulse-order-team
-#    - Visibilité : PUBLIC (sur GitHub Free, la protection de branche est gratuite sur les dépôts
-#      Publics ; sur un dépôt Privé, GitHub exige un plan Pro/Team/Education !)
+#    - Visibilité : PUBLIC (obligatoire sur un compte GitHub Gratuit uniquement pour DÉBLOQUER le menu
+#      de protection ci-dessous — sur un dépôt Privé gratuit, ce menu est grisé/payant)
 #    - Cocher : [x] Add a README file  -> Cliquer : Create repository
 #
 # 2. Ajouter le fichier de configuration partagé team-config.py sur main :
