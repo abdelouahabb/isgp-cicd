@@ -168,6 +168,7 @@ export default function App() {
   const currentDay = curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
   const isDay1 = currentDay?.id === 'day-01';
   const isAddendum = currentDay?.id === 'addendum';
+  const hasCodeFiles = Boolean(currentDay?.files?.length);
   const hasPracticalLab = currentDay ? Boolean(PRACTICAL_LABS_FR[currentDay.id]) : false;
   const dayHeader = currentDay ? DAY_HEADERS_FR[currentDay.id] : null;
   const lineCount = fileContent ? fileContent.split('\n').length : 1;
@@ -179,7 +180,13 @@ export default function App() {
     } else {
       setActiveTab('theory');
     }
-    loadDayFile(day.id, day.defaultFile);
+    if (day.defaultFile) {
+      loadDayFile(day.id, day.defaultFile);
+    } else {
+      setSelectedFilePath('');
+      setFileContent('');
+      setShowLeftSidebar(false);
+    }
   };
 
   const handleSelectFile = (relPath) => {
@@ -192,8 +199,12 @@ export default function App() {
     const targetDay = curriculum?.days?.find((d) => d.id === result.dayId);
     setSelectedDayId(result.dayId);
     setActiveTab(result.tab);
-    if (targetDay) {
+    if (targetDay?.defaultFile) {
       loadDayFile(targetDay.id, targetDay.defaultFile);
+    } else {
+      setSelectedFilePath('');
+      setFileContent('');
+      setShowLeftSidebar(false);
     }
     setSearchOpen(false);
     setSearchQuery('');
@@ -329,15 +340,17 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 text-[15px]">
-            <button
-              onClick={() => setShowLeftSidebar((v) => !v)}
-              aria-pressed={showLeftSidebar}
-              title="Afficher ou masquer les fichiers du dossier du jour"
-              className={`btn ${showLeftSidebar ? 'bg-[var(--bg-active)] font-semibold' : ''}`}
-            >
-              <PanelLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Fichiers du Dossier</span>
-            </button>
+            {hasCodeFiles && (
+              <button
+                onClick={() => setShowLeftSidebar((v) => !v)}
+                aria-pressed={showLeftSidebar}
+                title="Afficher ou masquer les fichiers code du dossier du jour"
+                className={`btn ${showLeftSidebar ? 'bg-[var(--bg-active)] font-semibold' : ''}`}
+              >
+                <PanelLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Fichiers Code</span>
+              </button>
+            )}
 
             <button
               onClick={toggleTheme}
@@ -387,7 +400,7 @@ export default function App() {
 
       {/* Corps pleine largeur + tiroir Fichiers optionnel à gauche */}
       <div className="flex-1 flex flex-col lg:flex-row min-w-0">
-        {showLeftSidebar && (
+        {showLeftSidebar && hasCodeFiles && (
           <aside className="w-full lg:w-80 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
             <div className="px-4 py-3.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
               <span className="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -490,16 +503,6 @@ export default function App() {
                 >
                   4. Glossaire DevOps A–Z
                 </button>
-                <button
-                  onClick={() => setActiveTab('files')}
-                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
-                    activeTab === 'files'
-                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
-                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  5. Fichiers Addendum
-                </button>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-7 mt-5">
@@ -540,27 +543,29 @@ export default function App() {
                   </button>
                 )}
 
-                <button
-                  onClick={() => setActiveTab('files')}
-                  className={`pb-3 text-[15px] border-b-2 flex items-center gap-1.5 cursor-pointer ${
-                    activeTab === 'files'
-                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
-                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <span>
-                    {isDay1
-                      ? '4. Fichiers du Dossier'
-                      : hasPracticalLab
-                      ? '3. Fichiers du Dossier'
-                      : '2. Fichiers du Dossier'}
-                  </span>
-                  {selectedFilePath && (
-                    <code className="font-mono text-sm text-[var(--text-muted)]">
-                      ({selectedFilePath})
-                    </code>
-                  )}
-                </button>
+                {hasCodeFiles && (
+                  <button
+                    onClick={() => setActiveTab('files')}
+                    className={`pb-3 text-[15px] border-b-2 flex items-center gap-1.5 cursor-pointer ${
+                      activeTab === 'files'
+                        ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span>
+                      {isDay1
+                        ? '4. Fichiers Code'
+                        : hasPracticalLab
+                        ? '3. Fichiers Code'
+                        : '2. Fichiers Code'}
+                    </span>
+                    {selectedFilePath && (
+                      <code className="font-mono text-sm text-[var(--text-muted)]">
+                        ({selectedFilePath})
+                      </code>
+                    )}
+                  </button>
+                )}
               </div>
             )}
           </div>

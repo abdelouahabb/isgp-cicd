@@ -10,37 +10,37 @@ const DAYS = [
     id: 'day-01',
     dayNumber: 1,
     folder: 'day-01-git-and-version-control',
-    defaultFile: 'COURS_COMPLET_GIT_FR.md',
+    defaultFile: 'src/config.py',
   },
   {
     id: 'day-02',
     dayNumber: 2,
     folder: 'day-02-continuous-integration',
-    defaultFile: 'COURS_COMPLET_CI_FR.md',
+    defaultFile: 'src/app.py',
   },
   {
     id: 'day-03',
     dayNumber: 3,
     folder: 'day-03-build-and-artifacts',
-    defaultFile: 'COURS_COMPLET_BUILD_DOCKER_FR.md',
+    defaultFile: 'Dockerfile',
   },
   {
     id: 'day-04',
     dayNumber: 4,
     folder: 'day-04-pipeline-orchestration',
-    defaultFile: 'COURS_COMPLET_PIPELINES_FR.md',
+    defaultFile: '.github/workflows/ci-pipeline.yml',
   },
   {
     id: 'day-05',
     dayNumber: 5,
     folder: 'day-05-cd-release-and-rollback',
-    defaultFile: 'COURS_COMPLET_CD_DEPLOIEMENT_FR.md',
+    defaultFile: 'scripts/deploy-blue-green.sh',
   },
   {
     id: 'addendum',
     dayNumber: 6,
     folder: 'addendum-companion-course',
-    defaultFile: '01_SCRIPTING_SHELL_BASH_FR.md',
+    defaultFile: '',
   },
 ];
 
@@ -58,7 +58,11 @@ function listFilesRecursive(baseDir, currentRel = '') {
   });
 
   for (const entry of entries) {
-    if (IGNORED_NAMES.has(entry.name) || entry.name.endsWith('.pyc')) {
+    if (
+      IGNORED_NAMES.has(entry.name) ||
+      entry.name.endsWith('.pyc') ||
+      entry.name.endsWith('.md')
+    ) {
       continue;
     }
     const relPath = currentRel ? path.posix.join(currentRel, entry.name) : entry.name;
