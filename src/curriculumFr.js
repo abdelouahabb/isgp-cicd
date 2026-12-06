@@ -904,7 +904,49 @@ export const DAY3_THEORY_CHAPTERS_FR = [
   PKG --> SHA["3. Scellé SHA-256\n+ SBOM (sbom.json)"]
   SHA --> STG["Pré-production\n(ENV=staging)"]
   SHA --> PRD["Production\n(ENV=production)"]`,
-    mermaidCaption: 'Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.'
+    mermaidCaption: 'Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.',
+    vocabTable: [
+      {
+        terme: 'Artefact Immuable',
+        analogie: 'Une boîte de conserve scellée et datée',
+        role: 'Paquet compilé/assemblé une seule fois (image Docker ou .tar.gz) qu’on ne modifie plus jamais entre Staging et Production.'
+      },
+      {
+        terme: 'Conteneur vs Machine Virtuelle (VM)',
+        analogie: 'Un appartement dans un immeuble vs une maison entière',
+        role: 'Une VM (VMware) embarque un OS complet + noyau (Go de RAM, 30s au démarrage). Un conteneur partage le noyau Linux de l’hôte (Mo de RAM, démarre en 0,2s).'
+      },
+      {
+        terme: 'Dockerfile',
+        analogie: 'La recette de cuisine écrite',
+        role: 'Fichier texte versionné dans Git listant les instructions exactes pour fabriquer l’image (FROM, COPY, RUN, USER, HEALTHCHECK, CMD).'
+      },
+      {
+        terme: 'Image Docker & Couches (Layers)',
+        analogie: 'Des calques transparents empilés en lecture seule',
+        role: 'Chaque instruction RUN/COPY crée une couche en cache. Si requirements.txt ne change pas, Docker réutilise la couche en 0,1s.'
+      },
+      {
+        terme: 'Volume Docker (-v)',
+        analogie: 'Un disque dur externe branché au conteneur',
+        role: 'Un conteneur est éphémère : ses fichiers internes disparaissent à docker rm. Un Volume persiste les données (ex : base PostgreSQL) sur l’hôte.'
+      },
+      {
+        terme: 'Registry (Docker Hub / GHCR)',
+        analogie: 'L’App Store privé de vos images',
+        role: 'Serveur central où la CI pousse vos images versionnées (docker push) et où la production les télécharge (docker pull).'
+      },
+      {
+        terme: 'Empreinte SHA-256 (Digest)',
+        analogie: 'L’ADN infalsifiable d’un fichier',
+        role: 'Signature mathématique de 64 caractères : si un seul octet change dans l’image ou l’archive, le SHA-256 change totalement.'
+      },
+      {
+        terme: 'SBOM',
+        analogie: 'La liste des ingrédients sur un emballage',
+        role: 'Inventaire complet (Software Bill of Materials) de tous les paquets embarqués dans l’image pour réagir vite face à une faille CVE.'
+      }
+    ]
   },
   {
     id: 'd3-ch2',
@@ -1013,6 +1055,70 @@ docker push ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
 
 # 4. Sur le serveur de production : télécharger et lancer exactement cette image
 docker pull ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0`
+  },
+  {
+    id: 'd3-ch5',
+    title: '5. Sous le Capot de Docker : Conteneur vs VM, Namespaces, cgroups, OverlayFS & Volumes',
+    paragraphs: [
+      "Beaucoup de débutants pensent qu'un conteneur Docker est « une petite machine virtuelle ». C'est faux — et comprendre la vraie différence change tout pour le débogage sur Ubuntu ! Un conteneur est en réalité un simple processus Linux normal (ici python -m src.app) isolé par deux mécanismes du noyau Linux :",
+      "• Linux Namespaces (l'isolation) : donne au conteneur l'illusion d'avoir sa propre table de processus (PID 1), son propre réseau IP virtuel (NET) et son propre système de fichiers racine / (MNT) — il ne peut ni voir ni tuer les processus de votre VM Ubuntu.",
+      "• Linux cgroups (les limites matérielles) : empêche un conteneur buggé de consommer 100 % du CPU ou toute la RAM de la VM (ex : docker run --memory=256m --cpus=0.5 ...).",
+      "• OverlayFS & Persistance (Volumes vs Bind Mounts) : une Image Docker est un empilement de couches en lecture seule. Quand vous lancez un conteneur, Docker pose une fine couche d'écriture éphémère par-dessus — dès que vous faites docker rm, cette couche disparaît ! Pour conserver des données (base de données, uploads) ou partager un dossier local, utilisez un Volume géré par Docker (-v pgdata:/var/lib/postgresql/data) ou un Bind Mount (-v $(pwd):/app)."
+    ],
+    comparisonTable: [
+      {
+        methode: 'Machine Virtuelle (VMware / Hyper-V)',
+        principe: 'Émule du matériel complet et démarre un noyau OS invité entier (Ubuntu/Windows) par VM.',
+        quand: 'Isolation maximale (multi-OS, noyau différent), mais lourd (2–4 Go RAM, 30s de boot).'
+      },
+      {
+        methode: 'Conteneur Docker (Namespaces + cgroups)',
+        principe: 'Partage le noyau Linux de l’hôte ; isole uniquement processus, réseau et fichiers.',
+        quand: 'Microservices et CI/CD : démarre en < 0,5s, consomme ~30 Mo RAM, identique du laptop à la prod.'
+      },
+      {
+        methode: 'Volume Docker (-v nom:/chemin)',
+        principe: 'Stockage persistant géré par Docker dans /var/lib/docker/volumes/ (survit à docker rm).',
+        quand: 'Indispensable en production pour toute base de données (PostgreSQL, Redis, fichiers clients).'
+      },
+      {
+        methode: 'Bind Mount (-v ./dossier:/app)',
+        principe: 'Monte directement un dossier de votre VM Ubuntu à l’intérieur du conteneur en temps réel.',
+        quand: 'Uniquement en développement local (hot-reload) ou pour injecter un fichier de config en lecture seule (:ro).'
+      }
+    ]
+  }
+];
+
+export const DAY3_COMMAND_GROUPS_FR = [
+  {
+    category: '1. Construire & Inspecter des Images Docker',
+    commands: [
+      { cmd: 'docker build -t pulse-order-tornado:1.0.0 .', description: 'Construit une image immuable à partir du Dockerfile courant et lui pose un tag de version précis.' },
+      { cmd: 'docker build --no-cache -t pulse-order-tornado:1.0.0 .', description: 'Force une reconstruction complète sans utiliser le cache des couches précédentes.' },
+      { cmd: 'docker images', description: 'Liste toutes les images locales présentes sur votre VM Ubuntu avec leur taille et ID.' },
+      { cmd: 'docker history pulse-order-tornado:1.0.0', description: 'Affiche chaque couche de l’image, sa taille et la commande qui l’a créée (utile pour traquer les fuites ENV).' }
+    ]
+  },
+  {
+    category: '2. Lancer, Surveiller & Déboguer un Conteneur',
+    commands: [
+      { cmd: 'docker run -d --name pulse-api -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0', description: 'Démarre le conteneur en arrière-plan (-d) et relie le port local 8888 de la VM au port 8888 du conteneur.' },
+      { cmd: 'docker ps -a', description: 'Liste tous les conteneurs (en cours d’exécution et arrêtés) avec leur statut HEALTHCHECK.' },
+      { cmd: 'docker logs -f pulse-api', description: 'Suit en direct les journaux stdout/stderr de votre serveur Tornado dans le conteneur.' },
+      { cmd: 'docker exec -it pulse-api /bin/sh', description: 'Ouvre un terminal interactif à l’intérieur du conteneur (pour tester whoami, ls, env).' },
+      { cmd: 'docker inspect --format "{{.State.Health.Status}}" pulse-api', description: 'Lit le verdict exact de la sonde HEALTHCHECK (starting, healthy ou unhealthy).' },
+      { cmd: 'docker stats --no-stream', description: 'Affiche la consommation réelle CPU, RAM et réseau de chaque conteneur.' }
+    ]
+  },
+  {
+    category: '3. Registry, Nettoyage & Intégrité SHA-256',
+    commands: [
+      { cmd: 'docker rm -f pulse-api', description: 'Arrête et supprime immédiatement un conteneur par son nom.' },
+      { cmd: 'docker system prune -f', description: 'Libère l’espace disque en supprimant conteneurs arrêtés, réseaux inutilisés et couches orphelines.' },
+      { cmd: 'docker tag pulse-order-tornado:1.0.0 ghcr.io/user/pulse-order-tornado:1.0.0', description: 'Prépare une image locale pour l’envoi vers un Registry distant (GHCR / Docker Hub).' },
+      { cmd: 'sha256sum dist/app.tar.gz > dist/sha256sums.txt && sha256sum -c dist/sha256sums.txt', description: 'Génère puis vérifie l’empreinte cryptographique SHA-256 d’un artefact.' }
+    ]
   }
 ];
 
@@ -1054,7 +1160,44 @@ export const DAY4_THEORY_CHAPTERS_FR = [
   J1 -->|"needs (exit 0)"| J2["Job 2 : Tests Unitaires\n& Intégration"]
   J1B -->|"needs (exit 0)"| J2
   J2 -->|"needs (exit 0)"| J3["Job 3 : Build Artefact\n& Push Registry"]`,
-    mermaidCaption: 'Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.'
+    mermaidCaption: 'Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.',
+    vocabTable: [
+      {
+        terme: 'Workflow / Pipeline',
+        analogie: 'La chaîne de montage complète',
+        role: 'Fichier YAML (.github/workflows/ci-pipeline.yml) décrivant toute l’automatisation déclenchée par un événement Git.'
+      },
+      {
+        terme: 'Webhook (Événement on:)',
+        analogie: 'La sonnette qui réveille le robot',
+        role: 'Notification HTTP envoyée instantanément par GitHub/GitLab dès qu’un push, une PR ou un tag survient.'
+      },
+      {
+        terme: 'Job & Step',
+        analogie: 'Un poste de travail (Job) et ses gestes (Steps)',
+        role: 'Chaque Job tourne sur sa propre VM isolée ; les Steps s’exécutent séquentiellement dans ce Job.'
+      },
+      {
+        terme: 'DAG & needs:',
+        analogie: 'L’ordre obligatoire des recettes',
+        role: 'Graphe Acyclique Dirigé : les Jobs sans needs: tournent en parallèle ; build-and-smoke attend needs: [lint, tests].'
+      },
+      {
+        terme: 'Matrice (strategy.matrix)',
+        analogie: 'Tester sur plusieurs tailles d’écran d’un coup',
+        role: 'Duplique automatiquement un Job sur plusieurs versions (ex : Python 3.11 et 3.12) sans copier-coller le YAML.'
+      },
+      {
+        terme: 'Runner (Cloud vs Self-Hosted)',
+        analogie: 'L’ouvrier Linux qui exécute les commandes',
+        role: 'VM Ubuntu éphémère louée dans le cloud GitHub (ubuntu-latest) ou agent installé sur votre propre VM Ubuntu VMware.'
+      },
+      {
+        terme: 'OIDC (Auth sans secret statique)',
+        analogie: 'Un badge visiteur valable 5 minutes',
+        role: 'Permet au Runner CI de s’authentifier vers Google Cloud / AWS via un jeton cryptographique éphémère au lieu de stocker une clé permanente.'
+      }
+    ]
   },
   {
     id: 'd4-ch2',
@@ -1236,9 +1379,34 @@ package-release:
         text: "Un job de tests n'a besoin que de lire le code ; ne lui donnez jamais les droits d'écriture ou de déploiement en production."
       },
       {
-        subtitle: 'Sécurité #3 : Ne jamais imprimer un secret dans la console',
-        text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe."
+        subtitle: 'Sécurité #3 : Ne jamais imprimer un secret dans la console (et préférer OIDC en prod)',
+        text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe. En production cloud (GCP/AWS/Azure), remplacez dès que possible les clés statiques par Workload Identity / OIDC : GitHub signe un jeton valable 5 minutes, éliminant tout risque de vol de clé permanente."
       }
+    ]
+  }
+];
+
+export const DAY4_COMMAND_GROUPS_FR = [
+  {
+    category: '1. Valider la Syntaxe YAML avant de Pousser (Ubuntu)',
+    commands: [
+      { cmd: 'yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml', description: 'Vérifie l’indentation (2 espaces, zéro Tab) et la syntaxe YAML en local avant git push.' },
+      { cmd: 'python3 -c "import yaml; yaml.safe_load(open(\'.github/workflows/ci-pipeline.yml\'))"', description: 'Parseur Python rapide pour vérifier que le fichier YAML est 100 % valide.' }
+    ]
+  },
+  {
+    category: '2. Piloter & Déboguer GitHub Actions depuis le Terminal (GitHub CLI gh)',
+    commands: [
+      { cmd: 'gh run list --limit 5', description: 'Affiche les 5 dernières exécutions du pipeline CI avec leur statut (completed/failure) et durée.' },
+      { cmd: 'gh run watch', description: 'Suit en direct l’exécution du pipeline dans votre terminal Ubuntu (comme dans l’onglet Actions).' },
+      { cmd: 'gh run view --log-failed', description: 'Affiche uniquement les lignes d’erreur du job qui a échoué (gain de temps énorme).' }
+    ]
+  },
+  {
+    category: '3. Gérer un Runner Auto-Hébergé sur VM Ubuntu (systemd)',
+    commands: [
+      { cmd: 'sudo ./svc.sh status', description: 'Vérifie que votre Self-Hosted Runner écoute bien GitHub en HTTPS sortant (statut active/running).' },
+      { cmd: 'sudo ./svc.sh restart', description: 'Redémarre proprement le service du Runner après une mise à jour de Docker ou Python sur la VM.' }
     ]
   }
 ];
@@ -1279,6 +1447,43 @@ export const DAY5_THEORY_CHAPTERS_FR = [
       "Arrivé au Jour 5, le code est testé et empaqueté automatiquement. Il reste l'étape la plus sensible : mettre l'application entre les mains des vrais utilisateurs sans jamais provoquer de panne visible.",
       "Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Delivery (Livraison Continue), chaque version verte est prête à être livrée à tout moment mais un humain clique sur le bouton final de mise en production ; en Continuous Deployment (Déploiement Continu), même ce clic disparaît et chaque changement validé part automatiquement en production.",
       "Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients)."
+    ],
+    vocabTable: [
+      {
+        terme: 'Delivery vs Deployment',
+        analogie: 'Colis prêt au clic vs livraison automatique',
+        role: 'Continuous Delivery : prêt à déployer à tout moment avec validation humaine ; Continuous Deployment : chaque commit vert part automatiquement en prod.'
+      },
+      {
+        terme: 'Reverse Proxy (Nginx)',
+        analogie: 'L’hôtesse d’accueil & aiguilleur réseau',
+        role: 'Reçoit les requêtes HTTPS (:443) des clients, gère le certificat TLS et relaie vers le bon port interne local (:8881 Bleu ou :8882 Vert).'
+      },
+      {
+        terme: 'Blue / Green + Warm Standby',
+        analogie: '2 pistes d’atterrissage parallèles',
+        role: 'v2 démarre sur le slot inactif, passe les sondes /healthz, Nginx bascule en 0 ms et l’ancien slot reste chaud en veille pour un rollback en 1 seconde.'
+      },
+      {
+        terme: 'Canary Release',
+        analogie: 'Tester l’eau avec 5 % des visiteurs',
+        role: 'Envoie 5 % du trafic réel sur v2 pour surveiller les erreurs 5xx avant d’ouvrir à 25 %, 50 % puis 100 %.'
+      },
+      {
+        terme: 'Sonde /healthz (Readiness)',
+        analogie: 'Le feu vert « prêt à servir »',
+        role: 'Route HTTP renvoyant 200 OK si la base/cache sont prêts, ou 503 Service Unavailable pour empêcher Nginx/K8s d’envoyer des clients.'
+      },
+      {
+        terme: 'Rollback (< 1 seconde)',
+        analogie: 'La marche arrière d’urgence',
+        role: 'Rebascule instantanément Nginx (ou le Service Kubernetes) vers la version précédente stable sans reconstruire ni redémarrer.'
+      },
+      {
+        terme: 'SLI / SLO',
+        analogie: 'La mesure réelle vs la promesse client',
+        role: 'SLI = taux réel mesuré (ex: 99,94 % de requêtes réussies) ; SLO = objectif contractuel minimal (ex: >= 99,9 %).'
+      }
     ]
   },
   {
@@ -1407,6 +1612,33 @@ export const DAY5_THEORY_CHAPTERS_FR = [
         subtitle: 'Culture DevOps : le Post-Mortem sans blâme (Blameless Post-Mortem)',
         text: "Quand une panne survient en production, une équipe DevOps mature ne cherche jamais « qui est le coupable ? ». Elle rédige un Post-Mortem factuel (chronologie, cause racine, impact) pour répondre à une seule question : « Quel test automatique, quelle sonde ou quelle protection manquait dans notre pipeline pour rendre cette erreur humaine impossible à l'avenir ? »."
       }
+    ]
+  }
+];
+
+export const DAY5_COMMAND_GROUPS_FR = [
+  {
+    category: '1. Piloter Nginx en Production (Zero-Downtime & Logs)',
+    commands: [
+      { cmd: 'sudo nginx -t && sudo systemctl reload nginx', description: 'Valide la syntaxe Nginx puis recharge la configuration SANS couper aucune connexion client active.' },
+      { cmd: 'sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log', description: 'Suit en temps réel les requêtes HTTP entrantes et les éventuelles erreurs 502/503.' },
+      { cmd: 'sudo certbot --nginx -d api.mon-domaine.com', description: 'Génère et configure automatiquement un certificat HTTPS Let’s Encrypt gratuit (renouvelé auto).' }
+    ]
+  },
+  {
+    category: '2. Déploiement Blue/Green & Rollback Instantané (< 1 seconde)',
+    commands: [
+      { cmd: './scripts/deploy-blue-green.sh 1.1.0 true', description: 'Déploie v1.1.0 sur le slot inactif, vérifie /healthz + /api/quote, bascule Nginx et garde l’ancien slot en veille.' },
+      { cmd: './scripts/rollback-blue-green.sh', description: 'Rollback manuel en < 1 seconde : vérifie le slot standby et rebascule Nginx immédiatement sans redémarrage.' },
+      { cmd: 'curl -fsS http://127.0.0.1/healthz', description: 'Interroge la production derrière Nginx pour confirmer la version active et le statut HTTP 200.' }
+    ]
+  },
+  {
+    category: '3. Observabilité & Sécurité 12-Factor sur Ubuntu',
+    commands: [
+      { cmd: 'docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"', description: 'Affiche proprement les slots pulse-blue et pulse-green actifs, leur santé et leurs ports.' },
+      { cmd: 'docker logs --tail 30 pulse-blue', description: 'Consulte les 30 dernières lignes de logs applicatifs du conteneur Tornado.' },
+      { cmd: 'chmod 600 .env && ls -la .env', description: 'Verrouille le fichier de secrets .env en lecture/écriture stricte pour le propriétaire uniquement (-rw-------).' }
     ]
   }
 ];

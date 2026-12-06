@@ -6,10 +6,13 @@ import {
   CI_COMMAND_GROUPS_FR,
   CI_DIAGNOSTIC_MATRIX_FR,
   DAY3_THEORY_CHAPTERS_FR,
+  DAY3_COMMAND_GROUPS_FR,
   DAY3_DIAGNOSTIC_MATRIX_FR,
   DAY4_THEORY_CHAPTERS_FR,
+  DAY4_COMMAND_GROUPS_FR,
   DAY4_DIAGNOSTIC_MATRIX_FR,
   DAY5_THEORY_CHAPTERS_FR,
+  DAY5_COMMAND_GROUPS_FR,
   DAY5_DIAGNOSTIC_MATRIX_FR,
 } from './curriculumFr.js';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
@@ -97,16 +100,23 @@ function buildSearchIndex() {
     });
   });
 
-  // Day 2 CI Commands
-  CI_COMMAND_GROUPS_FR.forEach((group, gi) => {
-    group.commands.forEach((c, ci) => {
-      addDoc({
-        id: `d2-cmd-${gi}-${ci}`,
-        dayId: 'day-02',
-        tab: 'theory',
-        location: 'Jour 2 · Commande CI',
-        title: c.cmd,
-        body: `${group.category} — ${c.description}`,
+  // Days 2-5 Command Cheatsheets
+  [
+    { dayId: 'day-02', label: 'Jour 2 · Commande CI', groups: CI_COMMAND_GROUPS_FR },
+    { dayId: 'day-03', label: 'Jour 3 · Commande Docker', groups: DAY3_COMMAND_GROUPS_FR },
+    { dayId: 'day-04', label: 'Jour 4 · Commande Pipeline', groups: DAY4_COMMAND_GROUPS_FR },
+    { dayId: 'day-05', label: 'Jour 5 · Commande Production', groups: DAY5_COMMAND_GROUPS_FR },
+  ].forEach(({ dayId, label, groups }) => {
+    groups.forEach((group, gi) => {
+      group.commands.forEach((c, ci) => {
+        addDoc({
+          id: `${dayId}-cmd-${gi}-${ci}`,
+          dayId,
+          tab: 'theory',
+          location: label,
+          title: c.cmd,
+          body: `${group.category} — ${c.description}`,
+        });
       });
     });
   });
