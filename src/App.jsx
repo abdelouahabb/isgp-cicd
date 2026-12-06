@@ -16,6 +16,7 @@ import {
   GitConflictsGuideView,
   LiveGitWorkbench,
 } from './GitLabWorkbench.jsx';
+import { Day2TheoryView, Day2ScenariosView } from './Day2CiViews.jsx';
 import { OTHER_DAYS_THEORY_FR } from './curriculumFr.js';
 
 const DAY_SHORT_LABELS_FR = {
@@ -128,6 +129,7 @@ export default function App() {
   const currentDay = curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
   const hasUnsavedChanges = fileContent !== savedContent;
   const isDay1 = currentDay?.id === 'day-01';
+  const isDay2 = currentDay?.id === 'day-02';
   const isFullWidthLiveGit = isDay1 && activeTab === 'live-git';
   const dayFrMeta = currentDay ? OTHER_DAYS_THEORY_FR[currentDay.id] : null;
 
@@ -142,7 +144,10 @@ export default function App() {
   const handleSelectDay = (day) => {
     setSelectedDayId(day.id);
     setStatusNotice(null);
-    if (day.id !== 'day-01' && (activeTab === 'conflicts' || activeTab === 'live-git')) {
+    if (
+      (day.id !== 'day-01' && (activeTab === 'conflicts' || activeTab === 'live-git')) ||
+      (day.id !== 'day-02' && activeTab === 'ci-lab')
+    ) {
       setActiveTab('guide');
     }
     loadDayFile(day.id, day.defaultFile);
@@ -317,8 +322,25 @@ export default function App() {
             : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
-        {isDay1 ? '1. Cours Théorique & Commandes Git' : '1. Cours Théorique & Travaux Pratiques'}
+        {isDay1
+          ? '1. Cours Théorique & Commandes Git'
+          : isDay2
+          ? '1. Cours Complet CI & Pyramide des Tests'
+          : '1. Cours Théorique & Travaux Pratiques'}
       </button>
+
+      {isDay2 && (
+        <button
+          onClick={() => setActiveTab('ci-lab')}
+          className={`pb-2 text-xs border-b-2 cursor-pointer ${
+            activeTab === 'ci-lab'
+              ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          2. Atelier Casser & Réparer (Scénarios CI)
+        </button>
+      )}
 
       {isDay1 && (
         <>
@@ -354,7 +376,13 @@ export default function App() {
             : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
-        <span>{isDay1 ? '4. Fichiers du Dossier Jour 1' : '2. Éditeur de Code'}</span>
+        <span>
+          {isDay1
+            ? '4. Fichiers du Dossier Jour 1'
+            : isDay2
+            ? '3. Éditeur de Code'
+            : '2. Éditeur de Code'}
+        </span>
         {selectedFilePath && (
           <code className="font-mono text-[11px] text-[var(--text-muted)]">
             ({selectedFilePath})
@@ -567,6 +595,25 @@ export default function App() {
                   setPendingGitAction({ type: 'scenario', value: scenarioId });
                   setActiveTab('live-git');
                 }}
+              />
+            ) : isDay2 && activeTab === 'guide' ? (
+              <Day2TheoryView
+                onOpenScenariosTab={() => setActiveTab('ci-lab')}
+                onRunCiGate={() => {
+                  const gateAction = currentDay.actions.find((a) => a.id === 'run-ci-gate');
+                  if (gateAction) handleRunAction(gateAction);
+                }}
+              />
+            ) : isDay2 && activeTab === 'ci-lab' ? (
+              <Day2ScenariosView
+                report={curriculum.telemetry?.day2Report}
+                running={Boolean(runningActionId)}
+                onRunCiGate={() => {
+                  const gateAction = currentDay.actions.find((a) => a.id === 'run-ci-gate');
+                  if (gateAction) handleRunAction(gateAction);
+                }}
+                onOpenFileInEditor={(relPath) => handleSelectFile(relPath)}
+                onRefreshCurriculum={fetchCurriculum}
               />
             ) : activeTab === 'guide' ? (
               <div className="p-6 overflow-y-auto text-sm leading-relaxed">

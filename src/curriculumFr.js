@@ -254,6 +254,119 @@ export const DEFAULT_TAX_RATE = 0.12;
   ]
 };
 
+export const CI_THEORY_CHAPTERS_FR = [
+  {
+    id: 'ci-ch1',
+    title: "1. C'est quoi l'Intégration Continue (CI) ? (La fin du « ça marche sur mon PC »)",
+    paragraphs: [
+      "Imaginez une usine automobile où 5 équipes fabriquent chacune une pièce dans leur atelier fermé pendant deux mois (moteur, freins, direction, phares, électronique). La veille du salon de l'auto, on essaie d'assembler la voiture pour la première fois : rien ne s'emboîte, les câbles sont trop courts, les freins bloquent le moteur. En informatique, on appelle ce cauchemar « l'enfer de l'intégration ».",
+      "L'Intégration Continue (CI) applique exactement l'inverse : dès qu'un développeur propose un petit changement sur Git, un robot démarre automatiquement dans une machine vierge et neutre (le Runner CI). Il télécharge le code, vérifie la qualité d'écriture, lance toute la batterie de tests et rend un verdict indiscutable en quelques secondes : VERT (fusion autorisée) ou ROUGE (fusion bloquée).",
+      "Grâce à ce banc d'essai neutre, l'excuse « pourtant ça marchait sur mon ordinateur ! » disparaît : si un fichier manque ou qu'un réglage local était oublié, le Runner CI le détecte immédiatement."
+    ],
+    asciiDiagram: `git push / PR  ──▶  [1. Linter Statique]  ──▶  [2. Tests Unitaires]  ──▶  [3. Tests Intégration API]  ──▶  [4. Couverture >= 80%]
+                          │ exit != 0                 │ exit != 0                 │ exit != 0                     │
+                          ▼                           ▼                           ▼                               ▼
+                     STOP (Fail-Fast)            STOP (Fail-Fast)            STOP (Fail-Fast)                 CI VERT (Prêt à fusionner)`
+  },
+  {
+    id: 'ci-ch2',
+    title: '2. La Pyramide des Tests expliquée simplement',
+    paragraphs: [
+      "Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde, d'autres prennent 30 secondes. En ingénierie DevOps, on équilibre ses tests selon la « Pyramide des Tests » : beaucoup de petits tests rapides à la base, quelques tests d'assemblage au milieu, et très peu de tests lourds au sommet."
+    ],
+    asciiDiagram: `              /\\
+             /  \\       End-to-End (E2E) ~10%   : Simule un vrai clic utilisateur dans Chrome (lent)
+            /----\\
+           /Intég.\\     Intégration ~20%        : Vérifie que 2 briques se parlent (ex: API HTTP + calcul)
+          /--------\\
+         /Unitaires \\   Tests Unitaires ~70%    : Vérifie 1 fonction pure isolée en < 5 ms`,
+    pyramidTable: [
+      {
+        niveau: '1. Tests Unitaires (Base)',
+        vitesse: 'Ultra-rapides (< 5 ms)',
+        role: 'Testent une seule fonction isolée (ex: calculateOrderSummary) avec des cas normaux et des cas pièges (panier vide, prix négatif).',
+        fichier: 'tests/orderPricing.test.js'
+      },
+      {
+        niveau: "2. Tests d'Intégration (Milieu)",
+        vitesse: 'Rapides (~50-200 ms)',
+        role: "Vérifient l'assemblage réel entre plusieurs composants : ici, démarrer notre vrai serveur HTTP et appeler POST /api/quote et GET /healthz.",
+        fichier: 'tests/api.integration.test.js'
+      },
+      {
+        niveau: '3. Tests End-to-End / E2E (Sommet)',
+        vitesse: 'Plus lents (secondes)',
+        role: "Pilotent un vrai navigateur complet du clic « Ajouter au panier » jusqu'à la confirmation de paiement.",
+        fichier: '(Utilisés en pré-production / Jour 5)'
+      }
+    ]
+  },
+  {
+    id: 'ci-ch3',
+    title: '3. Linter, Couverture de Code et Codes de sortie UNIX (exit 0 vs exit 1)',
+    paragraphs: [
+      "Comment le serveur CI sait-il si une étape a réussi ou échoué ? Il ne lit pas le français dans vos logs : il regarde uniquement le « code de sortie » (exit code) renvoyé par le programme à la fin de son exécution. Par convention universelle sous Linux/UNIX : 0 signifie SUCCÈS, tout autre nombre (1, 2, 127...) signifie ÉCHEC et déclenche l'arrêt immédiat (Fail-Fast)."
+    ],
+    subTopics: [
+      {
+        subtitle: "L'Analyse Statique (Linter) — le correcteur orthographique du code",
+        text: "Le Linter relit votre code SANS même l'exécuter. Il vérifie la syntaxe (node --check) et bloque les mauvaises pratiques dangereuses comme un point d'arrêt oublié (debugger;), un appel eval() faillible ou l'ancien mot-clé var."
+      },
+      {
+        subtitle: 'La Couverture de Code (Code Coverage) — et son piège classique !',
+        text: "La couverture indique quel pourcentage de vos lignes et conditions (if / else) ont effectivement été traversées pendant l'exécution des tests (notre portail exige >= 80 %). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient de vérifier le résultat calculé ! La couverture sert surtout à repérer les morceaux de code que personne n'a jamais testés."
+      }
+    ]
+  },
+  {
+    id: 'ci-ch4',
+    title: '4. Comment écrire un test propre : la règle des 3 A (Arrange, Act, Assert)',
+    paragraphs: [
+      "Un bon test automatisé se lit comme une petite histoire en 3 temps, appelée le modèle AAA :"
+    ],
+    codeExample: `test('applique DEVOPS20 et offre la livraison au-dessus de 100 €', () => {
+  // 1. ARRANGE (Préparer les données d'entrée)
+  const items = [{ name: 'Livre Cloud', price: 50, quantity: 3 }];
+
+  // 2. ACT (Exécuter exactement la fonction à tester)
+  const result = calculateOrderSummary(items, 'devops20', 0.08);
+
+  // 3. ASSERT (Vérifier que le résultat réel correspond au résultat attendu)
+  assert.equal(result.discountedSubtotal, 120);
+  assert.equal(result.shipping, 0);
+  assert.equal(result.total, 129.6);
+});`
+  }
+];
+
+export const CI_DIAGNOSTIC_MATRIX_FR = [
+  {
+    symptome: 'LINT ÉCHOUÉ (Étape 1 rouge, étapes 2-4 ignorées)',
+    cause: 'Faute de syntaxe JavaScript ou instruction interdite (debugger, eval, var) détectée avant les tests.',
+    action: "Ouvrez le fichier et la ligne indiqués par le linter, corrigez l'instruction et relancez."
+  },
+  {
+    symptome: 'AssertionError : Expected 0 to strictly equal 12 (Étape 2 rouge)',
+    cause: 'Régression métier ! Une formule de calcul (ex: seuil de port gratuit ou TVA) ne respecte plus le contrat.',
+    action: 'Comparez la valeur attendue (Expected) vs obtenue (Actual) et corrigez src/orderPricing.js.'
+  },
+  {
+    symptome: "Unitaires VERTS, mais Test d'Intégration ROUGE (HTTP 500 au lieu de 200)",
+    cause: 'La fonction de calcul est juste, mais la plomberie HTTP (route, statut ou format JSON dans apiServer.js) est cassée.',
+    action: "Inspectez src/apiServer.js : c'est la preuve concrète qu'il faut combiner tests unitaires ET intégration !"
+  },
+  {
+    symptome: 'SEUIL NON ATTEINT : Couverture lignes < 80% (Étape 4 rouge)',
+    cause: 'De nouvelles branches if/else ont été ajoutées sans écrire les tests correspondants.',
+    action: 'Ajoutez un test couvrant le nouveau cas dans tests/orderPricing.test.js ou tests/api.integration.test.js.'
+  },
+  {
+    symptome: 'Test « Flaky » (passe parfois au vert, échoue parfois au rouge sans rien changer)',
+    cause: "Le test dépend d'une donnée imprévisible : l'heure actuelle (Date.now()), Math.random() ou une API externe.",
+    action: 'Rendez le test déterministe en passant des valeurs fixes en paramètres (comme notre taxRate).'
+  }
+];
+
 export const OTHER_DAYS_THEORY_FR = {
   'day-02': {
     phaseFr: 'Intégration Continue (CI)',

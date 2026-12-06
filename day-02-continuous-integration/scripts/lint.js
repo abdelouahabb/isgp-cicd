@@ -7,21 +7,24 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dayDir = path.resolve(__dirname, '..');
 const filesToCheck = [
   path.join(dayDir, 'src', 'orderPricing.js'),
+  path.join(dayDir, 'src', 'apiServer.js'),
   path.join(dayDir, 'tests', 'orderPricing.test.js'),
+  path.join(dayDir, 'tests', 'api.integration.test.js'),
 ];
 
-console.log('[Static Linter] Inspecting Day 2 JavaScript modules...');
+console.log('[Linter Statique] Analyse des modules JavaScript du Jour 2...');
 
 let issues = 0;
 
 for (const filePath of filesToCheck) {
+  if (!fs.existsSync(filePath)) continue;
   const relName = path.relative(dayDir, filePath);
   const source = fs.readFileSync(filePath, 'utf8');
 
   try {
     execFileSync(process.execPath, ['--check', filePath], { stdio: 'pipe' });
   } catch (err) {
-    console.error(`  [ERROR] ${relName}: Syntax error:\n${err.stderr?.toString() || err.message}`);
+    console.error(`  [ERREUR] ${relName}: Faute de syntaxe :\n${err.stderr?.toString() || err.message}`);
     issues++;
     continue;
   }
@@ -32,25 +35,25 @@ for (const filePath of filesToCheck) {
     if (trimmed.startsWith('//')) return;
 
     if (/\bdebugger\b/.test(trimmed)) {
-      console.error(`  [ERROR] ${relName}:${idx + 1} Forbidden 'debugger' statement found.`);
+      console.error(`  [ERREUR] ${relName}:${idx + 1} Instruction 'debugger' interdite en production.`);
       issues++;
     }
     if (/\beval\s*\(/.test(trimmed)) {
-      console.error(`  [ERROR] ${relName}:${idx + 1} Unsafe 'eval()' call found.`);
+      console.error(`  [ERREUR] ${relName}:${idx + 1} Appel 'eval()' dangereux détecté.`);
       issues++;
     }
     if (/\bvar\s+/.test(trimmed)) {
-      console.error(`  [ERROR] ${relName}:${idx + 1} Legacy 'var' keyword found; use 'const' or 'let'.`);
+      console.error(`  [ERREUR] ${relName}:${idx + 1} Mot-clé obsolète 'var' détecté ; utilisez 'const' ou 'let'.`);
       issues++;
     }
   });
 
-  console.log(`  [OK] Checked ${relName} (${lines.length} lines)`);
+  console.log(`  [OK] ${relName} (${lines.length} lignes)`);
 }
 
 if (issues > 0) {
-  console.error(`\n[LINT FAILED] ${issues} policy violation(s) detected.`);
+  console.error(`\n[LINT ÉCHOUÉ] ${issues} violation(s) détectée(s).`);
   process.exit(1);
 }
 
-console.log('\n[LINT PASSED] Zero static analysis violations.');
+console.log('\n[LINT RÉUSSI] Zéro anomalie statique détectée.');

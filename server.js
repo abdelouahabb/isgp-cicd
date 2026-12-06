@@ -217,29 +217,45 @@ const DAYS = [
     ],
     actions: [
       {
+        id: 'run-ci-gate',
+        label: 'Lancer le Portail CI Complet (4 étapes)',
+        description: 'Exécute Linter -> Tests Unitaires -> Tests Intégration API -> Couverture (>= 80%).',
+        commandDisplay: 'bash day-02-continuous-integration/scripts/ci-gate.sh',
+        cmd: 'bash',
+        args: ['day-02-continuous-integration/scripts/ci-gate.sh'],
+        marksDayComplete: true,
+      },
+      {
         id: 'run-linter',
-        label: '1. Lancer le Linter Statique',
-        description: 'Vérifie la syntaxe et les règles de qualité du code du Jour 2.',
+        label: '1. Analyse Statique (Linter)',
+        description: 'Vérifie la syntaxe et interdit debugger, eval() et var.',
         commandDisplay: 'node day-02-continuous-integration/scripts/lint.js',
         cmd: process.execPath,
         args: ['day-02-continuous-integration/scripts/lint.js'],
       },
       {
         id: 'run-unit-tests',
-        label: '2. Lancer les Tests Unitaires',
-        description: 'Exécute les vérifications automatiques des prix, promos et cas limites.',
+        label: '2. Tests Unitaires (orderPricing)',
+        description: 'Vérifie les calculs de remise, TVA, port gratuit et erreurs.',
         commandDisplay: 'node --test day-02-continuous-integration/tests/orderPricing.test.js',
         cmd: process.execPath,
         args: ['--test', 'day-02-continuous-integration/tests/orderPricing.test.js'],
       },
       {
-        id: 'run-ci-gate',
-        label: 'Lancer le Portail CI Complet (Jour 2)',
-        description: 'Enchaîne Étape 1 (Linter) puis Étape 2 (Tests Unitaires).',
-        commandDisplay: 'bash day-02-continuous-integration/scripts/ci-gate.sh',
-        cmd: 'bash',
-        args: ['day-02-continuous-integration/scripts/ci-gate.sh'],
-        marksDayComplete: true,
+        id: 'run-integration-tests',
+        label: "3. Tests d'Intégration (API HTTP)",
+        description: 'Démarre apiServer.js et teste POST /api/quote et GET /healthz.',
+        commandDisplay: 'node --test day-02-continuous-integration/tests/api.integration.test.js',
+        cmd: process.execPath,
+        args: ['--test', 'day-02-continuous-integration/tests/api.integration.test.js'],
+      },
+      {
+        id: 'run-coverage',
+        label: '4. Mesure de Couverture (>= 80%)',
+        description: 'Calcule le % réel de lignes/branches couvertes par la suite de tests.',
+        commandDisplay: 'node day-02-continuous-integration/scripts/coverage-check.js',
+        cmd: process.execPath,
+        args: ['day-02-continuous-integration/scripts/coverage-check.js'],
       },
     ],
   },
@@ -498,6 +514,7 @@ function resolveSafePath(rootDir, relFilePath) {
 
 function getRuntimeTelemetry() {
   return {
+    day2Report: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-02', 'ci-report.json'), null),
     day3Manifest: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-03', 'build-manifest.json'), null),
     day4Report: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-04', 'pipeline-run-report.json'), null),
     day5Deployments: readJsonSafe(DAY5_STATE_FILE, { activeVersion: 'v1.0.0', history: [] }),
@@ -827,6 +844,84 @@ app.post('/api/days/:dayId/reset', (req, res) => {
     folder: day.folder,
     restoredAt: new Date().toISOString(),
   });
+});
+
+// Day 2 Classroom Bug-Injection Scenarios (Real file mutations for CI practice)
+app.post('/api/day2/scenario/:scenarioId', (req, res) => {
+  try {
+    const { scenarioId } = req.params;
+    const day2Folder = 'day-02-continuous-integration';
+    const baselineFolder = path.join(BASELINE_DIR, day2Folder);
+    const targetFolder = path.join(__dirname, day2Folder);
+
+    if (!fs.existsSync(baselineFolder)) {
+      return res.status(500).json({ error: 'Baseline Jour 2 introuvable' });
+    }
+
+    // Always start from clean Day 2 baseline so scenarios never collide
+    copyDirRecursive(baselineFolder, targetFolder);
+
+    const pricingPath = path.join(targetFolder, 'src', 'orderPricing.js');
+    const apiPath = path.join(targetFolder, 'src', 'apiServer.js');
+
+    if (scenarioId === 'restore-clean') {
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'src/orderPricing.js',
+        message: 'Code Jour 2 restauré à la version saine. Lancez le Portail CI pour vérifier les 4 étapes vertes.',
+      });
+    }
+
+    if (scenarioId === 'inject-lint-bug') {
+      const src = fs.readFileSync(pricingPath, 'utf8');
+      const mutated = src.replace(
+        'let subtotal = 0;',
+        'debugger; // Oubli volontaire injecté pour tester le Linter Fail-Fast\n  let subtotal = 0;'
+      );
+      fs.writeFileSync(pricingPath, mutated, 'utf8');
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'src/orderPricing.js',
+        message: "Instruction 'debugger;' injectée dans src/orderPricing.js — lancez le Portail CI pour observer le blocage immédiat (Fail-Fast) dès l'Étape 1 !",
+      });
+    }
+
+    if (scenarioId === 'inject-business-bug') {
+      const src = fs.readFileSync(pricingPath, 'utf8');
+      const mutated = src.replace(
+        'const FREE_SHIPPING_THRESHOLD = 100;',
+        'const FREE_SHIPPING_THRESHOLD = 500; // Régression métier injectée (attendu : 100)'
+      );
+      fs.writeFileSync(pricingPath, mutated, 'utf8');
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'src/orderPricing.js',
+        message: 'Seuil de livraison gratuite cassé (500 au lieu de 100) dans src/orderPricing.js — le Linter passe, mais le Test Unitaire va attraper la régression !',
+      });
+    }
+
+    if (scenarioId === 'inject-api-bug') {
+      const src = fs.readFileSync(apiPath, 'utf8');
+      const mutated = src.replace(
+        "res.writeHead(200, { 'Content-Type': 'application/json' });\n        res.end(JSON.stringify({ ok: true, quote: summary }));",
+        "res.writeHead(500, { 'Content-Type': 'application/json' }); // Bug HTTP injecté sur /api/quote\n        res.end(JSON.stringify({ ok: false, error: 'Simulated route regression' }));"
+      );
+      fs.writeFileSync(apiPath, mutated, 'utf8');
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'src/apiServer.js',
+        message: "Route POST /api/quote cassée (HTTP 500) dans src/apiServer.js — Linter et Tests Unitaires restent VERTS, seul le Test d'Intégration attrape la panne !",
+      });
+    }
+
+    return res.status(404).json({ error: `Scénario Jour 2 inconnu : ${scenarioId}` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Live Git Lab Endpoints (Day 1 Real Repository)
