@@ -356,12 +356,12 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
     title: '10. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
     paragraphs: [
       "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
-      "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul conteneur Docker vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
-      "• GitLab CE Self-Managed (grandes entreprises — 4 à 8 Go RAM) : Alternative tout-en-un auto-hébergée combinant Forge Git, Merge Requests, GitLab CI et Registry Docker."
+      "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
+      "• GitLab CE Self-Managed (grandes entreprises — 4 à 8 Go RAM) : Alternative tout-en-un auto-hébergée combinant Forge Git, Merge Requests, GitLab CI et Registry."
     ],
     callout: {
       title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
-      body: "À l'Étape 11 du TP Jour 1, vous démarrez Gitea en local sur votre VM Ubuntu. Pour aller plus loin (Organisations, Webhooks Jenkins avancés, sauvegardes gitea dump), consultez le module complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
+      body: "À l'Étape 11 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
     }
   }
 ];
@@ -1250,9 +1250,89 @@ export const DAY4_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'd4-ch2',
-    title: '2. Comprendre la syntaxe YAML en 3 minutes (Zéro prérequis)',
+    title: '2. Voie Souveraine On-Premise : Jenkins LTS, Architecture Controller/Agent & Jenkinsfile Déclaratif',
     paragraphs: [
-      "Beaucoup de débutants bloquent le Jour 4 non pas sur la logique DevOps, mais sur une simple erreur d'espace dans un fichier YAML ! YAML signifie « Yet Another Markup Language » : c'est un format de configuration conçu pour être lu facilement par des humains. Retenez seulement ces 4 règles :"
+      "Dans les grandes entreprises (banques, télécoms, industrie, défense) où le code ne quitte jamais le réseau interne, Jenkins LTS reste l'orchestrateur CI/CD open-source de référence. Savoir lire et écrire un Jenkinsfile est l'une des compétences les plus recherchées sur le marché.",
+      "• Architecture Controller / Agent : Le Jenkins Controller (interface web sur le port 8090) gère les webhooks Git, le coffre-fort de secrets (Credentials), les plugins et l'affichage des logs, mais en production il délègue les builds lourds à des machines ouvrières appelées Agents (VMs Linux, conteneurs Docker ou Pods Kubernetes).",
+      "• Jenkinsfile Déclaratif vs Freestyle : Autrefois, on configurait Jenkins en cliquant dans des formulaires web (jobs « Freestyle ») — impossible à versionner dans Git ! Aujourd'hui, on écrit un fichier texte nommé « Jenkinsfile » (syntaxe Groovy déclarative : pipeline, agent, stages, steps, post) commité à la racine du dépôt aux côtés du code.",
+      "• Gestion des secrets (withCredentials) : Les tokens et clés SSH sont stockés chiffrés dans Manage Jenkins -> Credentials (ou HashiCorp Vault), puis injectés temporairement dans un bloc withCredentials(...) sans jamais apparaître en clair dans le Jenkinsfile ni dans la console."
+    ],
+    mermaidDiagram: `flowchart LR
+  GIT["Dépôt Git Interne\n(Bare / Gitea + Jenkinsfile)"] -->|"Webhook HTTP"| CTRL["Jenkins Controller (:8090)\n(UI Web · Credentials · Orchestrateur)"]
+  CTRL -->|"Délègue les stages"| A1["Agent Linux 1\n(Ruff + Pytest)"]
+  CTRL -->|"Délègue le build"| A2["Agent Docker 2\n(Build + Smoke Test)"]
+  A1 -->|"Statut + Logs"| CTRL
+  A2 -->|"Image Push Registry"| REG["Registry Privé\n(localhost:5000 / Harbor)"]`,
+    mermaidCaption: 'Architecture Jenkins On-Premise : le Controller orchestre et délègue le travail réel aux Agents internes.',
+    codeLabel: 'Jenkinsfile complet et commenté pour PulseOrder (Python 3.12 + Tornado + Docker)',
+    codeExample: `// Jenkinsfile — Pipeline Déclaratif versionné à la racine du dépôt Git
+pipeline {
+    agent any   // Exécute sur un Agent Jenkins disponible (Linux / Docker)
+
+    environment {
+        APP_NAME = 'pulse-order-tornado'
+        IMAGE_TAG = "\${env.BUILD_NUMBER}"   // Numéro unique auto-incrémenté (#1, #2, #3...)
+    }
+
+    stages {
+        stage('1. Lint Ruff & Audit Dockerfile') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    python3 -m venv .venv && . .venv/bin/activate
+                    pip install --quiet -r requirements.txt
+                    ruff check .
+                    grep -qE '^USER appuser' Dockerfile
+                '''
+            }
+        }
+
+        stage('2. Tests Pytest + Couverture >= 80%') {
+            steps {
+                sh '.venv/bin/pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80'
+            }
+        }
+
+        stage('3. Build Docker & Smoke Test') {
+            when { branch 'main' }   // Jamais de build prod sur une simple Pull Request
+            steps {
+                sh '''
+                    set -euo pipefail
+                    docker build -t "\${APP_NAME}:\${IMAGE_TAG}" .
+                    docker run -d --name "jk-smoke-\${BUILD_NUMBER}" -p 127.0.0.1:8889:8888 "\${APP_NAME}:\${IMAGE_TAG}"
+                    sleep 2 && curl -fsS http://127.0.0.1:8889/healthz
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            // Nettoyage garanti même si un stage échoue !
+            sh 'docker rm -f "jk-smoke-\${BUILD_NUMBER}" 2>/dev/null || true'
+            cleanWs()
+        }
+    }
+}`
+  },
+  {
+    id: 'd4-ch3',
+    title: '3. Sécurité & Déclenchement On-Premise : Coffre-Fort HashiCorp Vault & Webhooks Gitea -> Jenkins',
+    paragraphs: [
+      "Pour passer d'un Jenkins de laboratoire à une vraie chaîne CI/CD bancaire, deux briques complètent votre orchestrateur :",
+      "• Webhooks Gitea -> Jenkins : Au lieu de cliquer manuellement sur « Build Now », votre forge interne Gitea (découverte au Jour 1) envoie un HTTP POST à Jenkins dès qu'un commit ou une Pull Request arrive.",
+      "• HashiCorp Vault / OpenBao (Port 8200) : Remplace les fichiers .env en clair et les secrets cloud (AWS Secrets Manager / GitHub Secrets). Vault chiffre vos mots de passe DB et clés API en KV v2, authentifie Jenkins via AppRole (token éphémère 15 min + Policy moindre privilège), et sert même d'Autorité de Certification (PKI) pour vos certificats HTTPS Nginx du Jour 5 !"
+    ],
+    callout: {
+      title: 'Pratique immédiate & Atelier Dédié (3h30)',
+      body: "Les Étapes 0 à 3 du TP Jour 4 déploient Jenkins LTS + HashiCorp Vault sur votre VM Ubuntu. Pour la session complète (AppRole, API REST, PKI HTTPS), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault."
+    }
+  },
+  {
+    id: 'd4-ch4',
+    title: '4. Option Équivalent YAML (GitLab CI / GitHub Actions) : Comprendre YAML en 3 minutes',
+    paragraphs: [
+      "Si votre entreprise utilise GitLab CI (en interne ou SaaS) ou GitHub Actions, votre pipeline s'écrit en YAML plutôt qu'en Groovy. Beaucoup de débutants bloquent non pas sur la logique DevOps, mais sur une simple erreur d'espace ! YAML signifie « Yet Another Markup Language » — retenez seulement ces 4 règles :"
     ],
     subTopics: [
       {
@@ -1289,15 +1369,15 @@ jobs:
           pytest -v`
   },
   {
-    id: 'd4-ch3',
-    title: '3. Anatomie d’un Pipeline & Runners (Cloud vs Auto-Hébergé sur VM Ubuntu)',
+    id: 'd4-ch5',
+    title: '5. Anatomie d’un Pipeline YAML & Runners (Auto-Hébergé sur VM Ubuntu vs Cloud)',
     paragraphs: [
-      "Un pipeline ne tourne pas par magie dans le vide : il s'exécute sur une vraie machine Linux appelée un Runner. Il existe deux façons de fournir cette machine :",
-      "• Le Runner Cloud (ex : runs-on: ubuntu-latest sur GitHub) : GitHub ou GitLab démarre pour vous une VM Ubuntu neuve dans le cloud, exécute vos commandes, puis la détruit immédiatement. Aucune maintenance, mais temps gratuit limité par mois et pas d'accès direct à votre réseau local d'entreprise.",
-      "• Le Runner Auto-Hébergé (Self-Hosted Runner — ex : installé sur votre propre VM Ubuntu VMware Workstation) : Vous installez un petit agent sur votre VM Ubuntu. Cet agent contacte GitHub/GitLab en HTTPS sortant (port 443) pour demander « Y a-t-il un job pour moi ? » — nul besoin d'ouvrir de port entrant dangereux sur votre pare-feu !"
+      "Comme pour les Agents Jenkins, un pipeline YAML s'exécute sur une machine Linux appelée un Runner. Il existe deux façons de fournir cette machine :",
+      "• Le Runner Auto-Hébergé (Self-Hosted Runner — ex : sur votre VM Ubuntu VMware) : Vous installez un agent sur votre serveur interne. Cet agent contacte GitLab interne ou GitHub en HTTPS sortant (port 443) pour demander « Y a-t-il un job pour moi ? » — zéro port entrant ouvert sur votre pare-feu !",
+      "• Le Runner Cloud (ex : runs-on: ubuntu-latest sur GitHub) : GitHub démarre une VM éphémère dans le cloud, exécute les commandes, puis la détruit. Aucune maintenance, mais inutilisable si votre politique sécurité interdit de sortir du réseau d'entreprise."
     ],
     mermaidDiagram: `flowchart LR
-  DEV["Développeur\n(git push)"] --> GIT["GitHub / GitLab\n(Dépôt & File d'attente)"]
+  DEV["Développeur\n(git push)"] --> GIT["GitLab Interne / GitHub\n(Dépôt & File d'attente)"]
   RUNNER["Runner Auto-Hébergé\n(Votre VM Ubuntu VMware)"] -->|"HTTPS sortant (443)\nRécupère les jobs"| GIT
   RUNNER --> EXEC["Exécute Lint, Tests\n& Docker Build localement"]
   EXEC -->|"Renvoie Logs\n& Statut Vert/Rouge"| GIT`,
@@ -1321,25 +1401,45 @@ jobs:
       {
         terme: 'Secrets (${{ secrets.TOKEN }})',
         analogie: 'Le coffre-fort chiffré',
-        role: 'Configurés dans GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret. Injectés en mémoire uniquement pendant le run et masqués automatiquement (***) dans les logs.'
+        role: 'Configurés dans Settings -> Secrets and variables (ou injectés depuis Vault). Masqués automatiquement (***) dans les logs.'
       }
     ],
     callout: {
       title: 'Relier le Pipeline du Jour 4 à la Protection de Branche du Jour 1 (Quality Gate obligatoire)',
-      body: "Une fois votre workflow GitHub Actions exécuté une première fois, retournez dans Settings -> Branches -> règle main -> cochez « Require status checks to pass before merging » et sélectionnez vos jobs (lint-and-docker-audit, tests-matrix). Désormais, même un administrateur ne pourra plus fusionner une Pull Request dont les tests sont ROUGES !"
+      body: "Dans Gitea, GitLab ou GitHub, activez « Require status checks to pass before merging » sur la branche main : désormais, même un administrateur ne pourra plus fusionner une Pull Request dont le build Jenkins ou YAML est ROUGE !"
     }
   },
   {
-    id: 'd4-ch4',
-    title: '4. Parallélisme, Matrices (matrix), Conditions (if:) & Équivalent GitLab CI',
+    id: 'd4-ch6',
+    title: '6. Parallélisme, Matrices (matrix), Conditions (if:) : GitLab CI vs GitHub Actions',
     paragraphs: [
       "Pour passer d'un pipeline basique à un pipeline d'entreprise rapide et sûr, trois mécanismes sont essentiels :",
       "• Parallélisme : Deux jobs qui n'ont pas de lien needs: entre eux démarrent exactement en même temps. Si Ruff/Docker-Audit prend 20s et Pytest prend 25s, les lancer en parallèle divise l'attente par deux.",
       "• Matrice (strategy.matrix) : Permet de tester automatiquement votre application Tornado sur Python 3.11 ET Python 3.12 sans copier-coller votre fichier YAML.",
       "• Conditions (if: / rules:) : On veut que les tests tournent sur TOUTES les Pull Requests, mais on veut interdire le build/déploiement final depuis une PR ! Grâce à if: github.event_name == 'push' && github.ref == 'refs/heads/main', seule la branche principale déclenche le packaging final."
     ],
-    codeLabel: 'Exemple A — GitHub Actions (.github/workflows/ci-pipeline.yml)',
-    codeExample: `name: PulseOrder Tornado CI/CD Pipeline
+    codeLabel: 'Exemple A — GitLab CI Auto-Hébergé ou SaaS (.gitlab-ci.yml)',
+    codeExample: `stages:
+  - test
+  - package
+
+tests-tornado:
+  stage: test
+  image: python:3.12.8-slim
+  script:
+    - pip install -r requirements.txt
+    - ruff check .
+    - pytest -v --cov=src --cov-fail-under=80
+
+package-release:
+  stage: package
+  needs: [tests-tornado]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - docker build -t pulse-order-tornado:1.0.0 .`,
+    secondaryCodeLabel: 'Exemple B — Équivalent sur GitHub Actions (.github/workflows/ci-pipeline.yml)',
+    secondaryCodeExample: `name: PulseOrder Tornado CI/CD Pipeline
 
 on:
   push:
@@ -1369,164 +1469,57 @@ jobs:
     needs: [tests-matrix]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      REGISTRY_TOKEN: \${{ secrets.REGISTRY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t pulse-order-tornado:1.0.0 .`,
-    secondaryCodeLabel: 'Exemple B — Exact équivalent sur GitLab CI (.gitlab-ci.yml)',
-    secondaryCodeExample: `stages:
-  - test
-  - package
-
-tests-tornado:
-  stage: test
-  image: python:3.12.8-slim
-  script:
-    - pip install -r requirements.txt
-    - ruff check .
-    - pytest -v --cov=src --cov-fail-under=80
-
-package-release:
-  stage: package
-  needs: [tests-tornado]
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-  script:
-    - docker build -t pulse-order-tornado:1.0.0 .`
+      - run: docker build -t pulse-order-tornado:1.0.0 .`
   },
   {
-    id: 'd4-ch5',
-    title: '5. GitHub Actions vs GitLab CI vs Jenkins & Sécurité de la Chaîne CI',
+    id: 'd4-ch7',
+    title: '7. Comparatif Jenkins vs GitLab CI vs GitHub Actions & Règles de Sécurité Supply Chain',
     paragraphs: [
-      "Comme vous venez de le voir dans les deux exemples ci-dessus, une fois les concepts compris, passer de GitHub Actions à GitLab CI ou Jenkins ne demande que quelques minutes d'adaptation :"
+      "Une fois les concepts compris, passer de Jenkins à GitLab CI ou GitHub Actions ne demande que quelques minutes d'adaptation :"
     ],
     comparisonTable: [
       {
-        methode: 'GitHub Actions',
-        principe: 'Fichiers YAML dans .github/workflows/. Immense marketplace d’actions prêtes à l’emploi.',
-        quand: 'Idéal si votre code est hébergé sur GitHub (startups, open-source, cloud moderne).'
+        methode: 'Jenkins LTS (On-Premise)',
+        principe: 'Serveur open-source 100 % souverain piloté par un Jenkinsfile (Groovy) et son écosystème de plugins.',
+        quand: 'Choix N°1 dans les banques, télécoms, industries et réseaux fermés sans cloud externe.'
       },
       {
-        methode: 'GitLab CI/CD',
-        principe: 'Un fichier .gitlab-ci.yml unique à la racine, nativement couplé au Container Registry GitLab et aux environnements.',
-        quand: 'Très répandu dans les entreprises européennes et les plateformes auto-hébergées.'
+        methode: 'GitLab CI/CD (Self-Managed / SaaS)',
+        principe: 'Un fichier .gitlab-ci.yml unique à la racine, nativement couplé à la forge GitLab et son Registry.',
+        quand: 'Très répandu dans les entreprises européennes voulant une plateforme auto-hébergée tout-en-un.'
       },
       {
-        methode: 'Jenkins',
-        principe: 'Serveur open-source auto-hébergé piloté par un Jenkinsfile (Groovy) et des centaines de plugins.',
-        quand: 'Très présent dans les grandes banques, télécoms et infrastructures historiques sur site.'
+        methode: 'GitHub Actions (Cloud)',
+        principe: 'Fichiers YAML dans .github/workflows/ avec une vaste marketplace d’actions communautaires.',
+        quand: 'Pertinent lorsque le code est autorisé à résider sur GitHub.com (open-source, startups cloud).'
       }
     ],
     subTopics: [
       {
-        subtitle: 'Sécurité #1 : Toujours épingler les actions externes (@v4 ou hash SHA complet)',
-        text: "N'utilisez jamais uses: actions/checkout@main. Si le dépôt externe change demain ou est compromis, votre pipeline exécutera du code inconnu sans prévenir."
+        subtitle: 'Sécurité #1 : Toujours épingler les actions et images externes (@v4 ou hash SHA complet)',
+        text: "N'utilisez jamais uses: actions/checkout@main ni FROM python:latest. Si le dépôt externe change demain ou est compromis, votre pipeline exécutera du code inconnu sans prévenir."
       },
       {
-        subtitle: 'Sécurité #2 : Appliquer le moindre privilège (permissions: contents: read)',
-        text: "Un job de tests n'a besoin que de lire le code ; ne lui donnez jamais les droits d'écriture ou de déploiement en production."
+        subtitle: 'Sécurité #2 : Appliquer le moindre privilège (AppRole Vault / permissions: contents: read)',
+        text: "Un job de tests n'a besoin que de lire le code ; ne lui donnez jamais un token root ni les droits d'écriture en production."
       },
       {
-        subtitle: 'Sécurité #3 : Ne jamais imprimer un secret dans la console (et préférer OIDC en prod)',
-        text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe. En production cloud (GCP/AWS/Azure), remplacez dès que possible les clés statiques par Workload Identity / OIDC : GitHub signe un jeton valable 5 minutes, éliminant tout risque de vol de clé permanente."
+        subtitle: 'Sécurité #3 : Ne jamais imprimer un secret dans la console (et préférer les tokens éphémères)',
+        text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe. Utilisez HashiCorp Vault AppRole (on-premise) ou OIDC (cloud) pour générer des jetons éphémères de 5 à 15 minutes."
       }
     ]
-  },
-  {
-    id: 'd4-ch6',
-    title: '6. Zoom Entreprise : Jenkins, Architecture Controller/Agent & Jenkinsfile Déclaratif',
-    paragraphs: [
-      "Même si GitHub Actions et GitLab CI dominent les projets cloud récents, Jenkins reste le moteur CI/CD open-source le plus répandu dans les grandes entreprises (banques, télécoms, industrie, serveurs on-premise). Savoir lire et écrire un Jenkinsfile est donc indispensable sur le marché du travail.",
-      "• Architecture Controller / Agent : Le Jenkins Controller (interface web sur le port 8080) gère les webhooks Git, le coffre-fort de secrets (Credentials), les plugins et l'affichage des logs, mais il ne doit pas exécuter les builds lourds lui-même. Il délègue l'exécution à des machines ouvrières appelées Agents (VMs Linux, conteneurs Docker ou Pods Kubernetes).",
-      "• Jenkinsfile Déclaratif vs Freestyle : Autrefois, on configurait Jenkins en cliquant dans des formulaires web (jobs « Freestyle ») — impossible à versionner dans Git ! Aujourd'hui, on écrit un fichier texte nommé « Jenkinsfile » (syntaxe Groovy déclarative : pipeline, agent, stages, steps, post) commité à la racine du dépôt aux côtés du code.",
-      "• Gestion des secrets (withCredentials) : Les tokens et clés SSH sont stockés chiffrés dans Manage Jenkins -> Credentials, puis injectés temporairement dans un bloc withCredentials(...) sans jamais apparaître en clair dans le Jenkinsfile ni dans la console."
-    ],
-    mermaidDiagram: `flowchart LR
-  GIT["Dépôt Git\n(Code + Jenkinsfile)"] -->|"Webhook HTTP"| CTRL["Jenkins Controller\n(UI Web · Credentials · Orchestrateur)"]
-  CTRL -->|"Délègue les stages"| A1["Agent Linux 1\n(Ruff + Pytest)"]
-  CTRL -->|"Délègue le build"| A2["Agent Docker 2\n(Build + Smoke Test)"]
-  A1 -->|"Statut + Logs"| CTRL
-  A2 -->|"Image Push Registry"| REG["Registry\n(GHCR / Harbor)"]`,
-    mermaidCaption: 'Architecture Jenkins de production : le Controller orchestre et délègue le travail réel aux Agents.',
-    codeLabel: 'Jenkinsfile complet et commenté pour PulseOrder (Python 3.12 + Tornado + Docker)',
-    codeExample: `// Jenkinsfile — Pipeline Déclaratif versionné à la racine du dépôt Git
-pipeline {
-    agent any   // Exécute sur un Agent Jenkins disponible (Linux / Docker)
-
-    environment {
-        APP_NAME = 'pulse-order-tornado'
-        IMAGE_TAG = "\${env.BUILD_NUMBER}"   // Numéro unique auto-incrémenté (#1, #2, #3...)
-    }
-
-    stages {
-        stage('1. Lint Ruff & Audit Dockerfile') {
-            steps {
-                sh '''
-                    set -euo pipefail
-                    python3 -m venv .venv && . .venv/bin/activate
-                    pip install --quiet ruff==0.9.6
-                    ruff check .
-                    grep -qE '^USER appuser' Dockerfile
-                '''
-            }
-        }
-
-        stage('2. Tests Pytest + Couverture >= 80%') {
-            steps {
-                sh '''
-                    set -euo pipefail
-                    . .venv/bin/activate
-                    pip install --quiet -r requirements.txt
-                    pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
-                '''
-            }
-        }
-
-        stage('3. Build Docker & Smoke Test') {
-            when { branch 'main' }   // Jamais de build prod sur une simple Pull Request
-            steps {
-                sh '''
-                    set -euo pipefail
-                    docker build -t "\${APP_NAME}:\${IMAGE_TAG}" .
-                    docker run -d --name "jk-smoke-\${BUILD_NUMBER}" -p 127.0.0.1:8889:8888 "\${APP_NAME}:\${IMAGE_TAG}"
-                    sleep 2 && curl -fsS http://127.0.0.1:8889/healthz
-                '''
-            }
-        }
-    }
-
-    post {
-        always {
-            // Nettoyage garanti même si un stage échoue !
-            sh 'docker rm -f "jk-smoke-\${BUILD_NUMBER}" 2>/dev/null || true'
-            cleanWs()
-        }
-    }
-}`
-  },
-  {
-    id: 'd4-ch7',
-    title: '7. Sécurité & Déclenchement On-Premise : Coffre-Fort HashiCorp Vault & Webhooks Gitea -> Jenkins',
-    paragraphs: [
-      "Pour passer d'un Jenkins de laboratoire à une vraie chaîne CI/CD bancaire, deux briques complètent votre orchestrateur :",
-      "• Webhooks Gitea -> Jenkins : Au lieu de cliquer manuellement sur « Build Now », votre forge interne Gitea (Jour 1) envoie un HTTP POST à Jenkins dès qu'un commit ou une Pull Request arrive.",
-      "• HashiCorp Vault / OpenBao (Port 8200) : Remplace les fichiers .env en clair et les secrets cloud (AWS Secrets Manager / GitHub Secrets). Vault chiffre vos mots de passe DB et clés API en KV v2, authentifie Jenkins via AppRole (token éphémère 15 min + Policy moindre privilège), et sert même d'Autorité de Certification (PKI) pour vos certificats HTTPS Nginx du Jour 5 !"
-    ],
-    callout: {
-      title: 'Pratique immédiate & Atelier Dédié (3h30)',
-      body: "L'Étape 6 du TP Jour 4 vous fait démarrer Vault sur votre VM Ubuntu et stocker votre premier secret chiffré PulseOrder. Pour la session complète (AppRole, API REST, PKI HTTPS), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault."
-    }
   }
 ];
 
 export const DAY4_COMMAND_GROUPS_FR = [
   {
-    category: '1. (On-Premise Offline-First) Lancer & Administrer Jenkins LTS sur VM Ubuntu',
+    category: '1. (On-Premise Offline-First) Administrer Jenkins LTS sur VM Ubuntu (systemd :8090)',
     commands: [
-      { cmd: 'docker run -d --name jenkins -p 8090:8080 -p 50000:50000 -v jenkins_home:/var/jenkins_home jenkins/jenkins:lts-jdk21', description: 'Démarre votre serveur Jenkins LTS souverain (persistant via jenkins_home) sur http://127.0.0.1:8090, zéro cloud requis.' },
-      { cmd: 'docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword', description: 'Affiche le mot de passe administrateur initial généré au 1er démarrage de Jenkins.' },
-      { cmd: 'docker logs -f jenkins', description: 'Suit les logs du Controller Jenkins en direct.' }
+      { cmd: 'sudo systemctl status jenkins --no-pager', description: 'Vérifie que votre serveur Jenkins LTS natif tourne bien sur votre VM Ubuntu (port 8090).' },
+      { cmd: 'sudo cat /var/lib/jenkins/secrets/initialAdminPassword', description: 'Affiche le mot de passe administrateur initial généré au 1er démarrage de Jenkins.' },
+      { cmd: 'sudo journalctl -u jenkins -f', description: 'Suit les journaux système du Controller Jenkins en direct.' }
     ]
   },
   {

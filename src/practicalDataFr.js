@@ -443,19 +443,19 @@ cat team-config.py`,
       },
       {
         id: 'd1-s11',
-        title: 'Étape 11 — (Cap On-Premise Souverain) Remplacer GitHub par Gitea en local (:3000)',
-        goal: 'Découvrir comment déployer votre propre forge Git privée (Pull Requests + Protection main 100 % hors-ligne, ~150 Mo RAM) — réutilisée avec Jenkins au Jour 4.',
-        commands: `# (Nécessite Docker Engine — installé dès le Jour 3, ou dès maintenant si déjà présent)
-docker rm -f gitea 2>/dev/null || true
-docker run -d --name gitea --restart unless-stopped \\
-  -p 3000:3000 -p 2222:2222 \\
-  -v gitea_data:/data \\
-  gitea/gitea:1.22
+        title: 'Étape 11 — (Cap On-Premise Souverain) Lancer Gitea en binaire natif sur Ubuntu (:3000, zéro Docker requis !)',
+        goal: 'Déployer votre propre forge Git privée (Pull Requests + Protection main 100 % hors-ligne, ~150 Mo RAM) avec un simple exécutable Linux, avant même de voir Docker au Jour 3 !',
+        commands: `# 1. Télécharger l'exécutable unique Gitea pour Linux x86_64 et le rendre exécutable
+mkdir -p ~/gitea && cd ~/gitea
+curl -fsSL -o gitea https://dl.gitea.com/gitea/1.22.6/gitea-1.22.6-linux-amd64
+chmod +x gitea
 
-# Vérifier que votre forge Git souveraine répond en local :
+# 2. Démarrer Gitea en arrière-plan sur le port 3000 et vérifier qu'il répond :
+nohup ./gitea web --port 3000 > ~/gitea/gitea.log 2>&1 &
+sleep 3
 curl -fsS -I http://127.0.0.1:3000 | head -n 5`,
-        note: 'Ouvrez http://127.0.0.1:3000 pour initialiser Gitea (SQLite par défaut), créez le dépôt pulse-order et poussez avec git push http://127.0.0.1:3000/admin/pulse-order.git main. (Pour l’atelier complet 3h00 avec Webhooks Jenkins et sauvegardes : Addendum -> 5. Stack On-Premise -> 1. Gitea.)',
-        expected: 'HTTP/1.1 200 OK : vous disposez de votre propre GitHub 100 % privé sur votre VM Ubuntu.'
+        note: 'Ouvrez http://127.0.0.1:3000 pour initialiser Gitea (SQLite3 par défaut, zéro base externe requise), créez le dépôt pulse-order et poussez avec git push http://127.0.0.1:3000/admin/pulse-order.git main ! (Une fois Docker maîtrisé au Jour 3, retrouvez l’atelier complet 3h00 avec Webhooks Jenkins dans Addendum -> 5. Stack On-Premise -> 1. Gitea.)',
+        expected: 'HTTP/1.1 200 OK : vous disposez dès le Jour 1 de votre propre GitHub 100 % privé sur votre VM Ubuntu, sans Docker !'
       }
     ],
     checklist: [
@@ -1058,8 +1058,14 @@ docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog
 
-# 3. Scanner l'image locale avec Trivy (si Trivy est installé — voir Addendum -> 3. SonarQube & Trivy) :
-command -v trivy >/dev/null && trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0 || echo "Astuce : installez Trivy via Addendum -> 5. Stack On-Premise -> 3. SonarQube & Trivy"`,
+# 3. Installer Trivy (si absent) et scanner les failles CVE de votre image Tornado :
+if ! command -v trivy >/dev/null 2>&1; then
+  sudo apt update && sudo apt install -y wget gnupg
+  wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
+  echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list > /dev/null
+  sudo apt update && sudo apt install -y trivy
+fi
+trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0`,
         expected: '{"repositories":["pulse-order-tornado"]} sur votre Registry privé local (localhost:5000).'
       }
     ],
@@ -1198,8 +1204,28 @@ git push origin main`,
       },
       {
         id: 'd4-s3',
-        title: 'Étape 3 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml',
-        goal: 'Savoir aussi traduire exactement le même pipeline en YAML déclaratif (GitHub Actions / GitLab CI) et le valider 100 % en local avec yamllint sans même avoir besoin d’Internet.',
+        title: 'Étape 3 — (On-Premise Souverain) Coffre-Fort de Secrets HashiCorp Vault (:8200)',
+        goal: 'Remplacer les fichiers .env en clair et les secrets cloud par votre propre serveur Vault local, prêt à être interrogé par Jenkins.',
+        commands: `# 1. Démarrer HashiCorp Vault localement sur le port 8200 (mode labo)
+docker rm -f vault 2>/dev/null || true
+docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
+  -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \\
+  -e VAULT_DEV_LISTEN_ADDRESS="0.0.0.0:8200" \\
+  hashicorp/vault:1.18
+sleep 2
+
+# 2. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
+  vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
+  vault kv get -field=DB_PASSWORD secret/pulse-order/prod`,
+        note: 'Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour la session complète (Policy moindre privilège, AppRole Jenkins et PKI HTTPS Nginx), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.',
+        expected: 'Vault stocke le secret en version 1 et retourne BankProdSecret!2026 à la demande.'
+      },
+      {
+        id: 'd4-s4',
+        title: 'Étape 4 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml',
+        goal: 'Savoir aussi traduire exactement le même pipeline en YAML déclaratif (GitLab CI / GitHub Actions) et le valider 100 % en local avec yamllint sans même avoir besoin d’Internet.',
         commands: `# 1. Installer le validateur YAML local sur Ubuntu
 sudo apt update && sudo apt install -y yamllint jq
 
@@ -1291,8 +1317,8 @@ yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workf
         expected: 'yamllint ne renvoie aucune erreur (code 0) : votre workflow YAML déclaratif est valide.'
       },
       {
-        id: 'd4-s4',
-        title: 'Étape 4 — (Option Cloud GitHub uniquement) Pousser le workflow et tester le blocage sur une Pull Request',
+        id: 'd4-s5',
+        title: 'Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow et tester le blocage sur une Pull Request',
         goal: 'Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) et le blocage d’une Pull Request en ligne.',
         commands: `cd ~/bootcamp-cicd/pulse-order
 git add .github/workflows/ci-pipeline.yml
@@ -1314,8 +1340,8 @@ git switch main`,
         expected: 'La PR repasse immédiatement au VERT sur GitHub Actions dès que le correctif est poussé.'
       },
       {
-        id: 'd4-s5',
-        title: 'Étape 5 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
+        id: 'd4-s6',
+        title: 'Étape 6 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
         goal: 'Pour les entreprises qui utilisent GitHub en ligne tout en gardant l’exécution des builds sur leurs serveurs internes (HTTPS sortant uniquement, zéro port pare-feu ouvert).',
         commands: `mkdir -p ~/actions-runner && cd ~/actions-runner
 curl -fsSL -o actions-runner-linux-x64.tar.gz \\
@@ -1330,34 +1356,14 @@ sudo ./svc.sh install
 sudo ./svc.sh start
 sudo ./svc.sh status`,
         expected: 'Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.'
-      },
-      {
-        id: 'd4-s6',
-        title: 'Étape 6 — (Cap On-Premise Souverain) Coffre-Fort de Secrets HashiCorp Vault (:8200)',
-        goal: 'Remplacer les fichiers .env en clair et les secrets cloud par votre propre serveur Vault local, prêt à être interrogé par Jenkins.',
-        commands: `# 1. Démarrer HashiCorp Vault localement sur le port 8200 (mode labo)
-docker rm -f vault 2>/dev/null || true
-docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
-  -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \\
-  -e VAULT_DEV_LISTEN_ADDRESS="0.0.0.0:8200" \\
-  hashicorp/vault:1.18
-sleep 2
-
-# 2. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
-docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
-  vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
-docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
-  vault kv get -field=DB_PASSWORD secret/pulse-order/prod`,
-        note: 'Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour la session complète (Policy moindre privilège, AppRole Jenkins et PKI HTTPS Nginx), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.',
-        expected: 'Vault stocke le secret en version 1 et retourne BankProdSecret!2026 à la demande.'
       }
     ],
     checklist: [
       'Serveur Jenkins LTS démarré en local sur la VM Ubuntu (http://127.0.0.1:8090, 100 % Offline-First).',
       'Jenkinsfile déclaratif versionné dans Git et exécuté depuis votre dépôt local ~/serveur-git/pulse-order.git.',
       'Blocage Fail-Fast vérifié en direct dans Jenkins (erreur Ruff -> ROUGE, correction -> VERT).',
-      'Équivalent YAML (.github/workflows/ci-pipeline.yml) créé et validé localement avec yamllint.',
-      '(On-Premise) Serveur HashiCorp Vault (:8200) testé avec stockage/lecture KV v2.'
+      'Coffre-fort HashiCorp Vault (:8200) démarré en local avec stockage/lecture KV v2.',
+      'Équivalent YAML (.github/workflows/ci-pipeline.yml) créé et validé localement avec yamllint.'
     ]
   },
 
@@ -1373,10 +1379,10 @@ docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vau
     steps: [
       {
         id: 'd5-s0',
-        title: 'Étape 0 — Installer et activer Nginx sur Ubuntu 24.04 LTS',
-        goal: 'Installer le Reverse Proxy Nginx et vérifier qu’il est géré par systemd.',
+        title: 'Étape 0 — Installer et activer Nginx (et jq) sur Ubuntu 24.04 LTS',
+        goal: 'Installer le Reverse Proxy Nginx + jq et vérifier que Nginx est géré par systemd.',
         commands: `sudo apt update
-sudo apt install -y nginx curl
+sudo apt install -y nginx curl jq
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
 curl -I http://127.0.0.1`,
