@@ -190,7 +190,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
     subTopics: [
       {
         subtitle: 'Rôle 1 — Ce que fait le Chef de Projet / Formateur (une seule fois sur GitHub)',
-        text: "1) Crée UN dépôt partagé (ex : pulse-order-team) avec README.md sur main.  2) Ajoute l'équipe dans Settings -> Collaborators -> Add people (rôle Write) ; chaque élève accepte l'invitation reçue par mail ou cloche GitHub.  3) Protège main dans Settings -> Branches -> Add classic branch protection rule (pattern : main) en cochant « Require a pull request before merging », « Require approvals (1) » et « Do not allow bypassing the above settings »."
+        text: "ATTENTION : Par défaut sur GitHub, la branche main N'EST PAS protégée ! 1) Crée UN dépôt partagé (ex : pulse-order-team) en mode PUBLIC (sur GitHub Free, la protection de branche n'est gratuite que sur les dépôts Publics — sur un dépôt Privé, il faut GitHub Pro/Team) avec README.md sur main.  2) Ajoute l'équipe dans Settings -> Collaborators -> Add people (rôle Write) ; chaque élève accepte l'invitation reçue par mail ou cloche GitHub.  3) Active la protection via l'interface moderne Settings -> Rules -> Rulesets -> New branch ruleset (cible : Default branch, Enforcement : Active, cocher « Require a pull request before merging » + « Required approvals : 1 ») OU via l'ancien menu Settings -> Branches -> Add classic branch protection rule (pattern : main)."
       },
       {
         subtitle: 'Rôle 2 — Ce que fait chaque Développeur pour proposer son code (Pull Request)',

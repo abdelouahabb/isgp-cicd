@@ -246,7 +246,9 @@ git restore --staged src/config.py && git restore src/config.py
 Aucune étape n'est laissée au hasard : voici le déroulement exact clic par clic et commande par commande.
 
 ### A. Côté Chef de Projet / Formateur (une seule fois sur `github.com`)
-1. **Créer le dépôt partagé** : `+` (en haut à droite) -> **New repository** -> nom `pulse-order-team` -> cocher **Add a README file** -> **Create repository**.
+> **Attention** : Par défaut sur GitHub, **`main` n'est PAS protégée** ! Sur un compte GitHub Free, choisissez une visibilité **Public** pour que la protection de branche soit gratuite (sur un dépôt Privé, GitHub exige un plan Pro/Team/Education).
+
+1. **Créer le dépôt partagé** : `+` (en haut à droite) -> **New repository** -> nom `pulse-order-team` -> **Public** -> cocher **Add a README file** -> **Create repository**.
 2. **Créer le fichier partagé `team-config.py` sur `main`** : **Add file -> Create new file** -> nom `team-config.py` -> coller :
    ```python
    REQUEST_TIMEOUT_MS = 5000
@@ -254,11 +256,9 @@ Aucune étape n'est laissée au hasard : voici le déroulement exact clic par cl
    ```
    -> **Commit changes...** -> **Commit directly to the `main` branch**.
 3. **Inviter tous les participants** : **Settings -> Collaborators -> Add people** -> saisir le pseudo GitHub de chaque étudiant. Chaque étudiant clique sur sa cloche GitHub (ou son email) -> **Accept invitation**.
-4. **Verrouiller `main`** : **Settings -> Branches -> Add classic branch protection rule** (`Branch name pattern: main`) :
-   - `[x]` **Require a pull request before merging**
-   - `[x]` **Require approvals** (`1`)
-   - `[x]` **Do not allow bypassing the above settings**
-   - Cliquer **Create**.
+4. **Verrouiller `main`** (deux chemins possibles selon l'interface GitHub) :
+   - **Option A (Moderne — Rulesets)** : **Settings -> Rules -> Rulesets -> New ruleset -> New branch ruleset** -> Enforcement : **Active** -> Target : **Default branch** -> cocher **Require a pull request before merging** (`Required approvals: 1`) -> **Create**.
+   - **Option B (Classique)** : **Settings -> Branches -> Add classic branch protection rule** (`main`) -> cocher **Require a pull request before merging**, **Require approvals (`1`)** et **Do not allow bypassing the above settings** -> **Create**.
 
 ### B. Côté chaque Développeur / Étudiant (sur sa VM Ubuntu)
 

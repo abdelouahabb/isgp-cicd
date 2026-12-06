@@ -239,8 +239,11 @@ git restore src/config.py`,
         commands: `# ==============================================================================
 # PARTIE A — CHEF DE PROJET / FORMATEUR (sur github.com, 1 seule fois)
 # ==============================================================================
+# IMPORTANT : Par défaut sur GitHub, main N'EST PAS protégée (tout collaborateur peut push dessus).
 # 1. Créer le dépôt partagé : "+" (haut droite) -> New repository
 #    - Repository name : pulse-order-team
+#    - Visibilité : PUBLIC (sur GitHub Free, la protection de branche est gratuite sur les dépôts
+#      Publics ; sur un dépôt Privé, GitHub exige un plan Pro/Team/Education !)
 #    - Cocher : [x] Add a README file  -> Cliquer : Create repository
 #
 # 2. Ajouter le fichier de configuration partagé team-config.py sur main :
@@ -254,13 +257,14 @@ git restore src/config.py`,
 #    - Settings -> Collaborators -> Add people -> saisir son pseudo GitHub
 #    - Chaque étudiant clique sur la cloche GitHub (ou son email) -> "Accept invitation"
 #
-# 4. Verrouiller la branche main (interdire tout push direct) :
-#    - Settings -> Branches -> Add classic branch protection rule
-#    - Branch name pattern : main
-#    - [x] Require a pull request before merging
-#    - [x] Require approvals  (Required number of approvals : 1)
-#    - [x] Do not allow bypassing the above settings
-#    - Cliquer : Create (en bas de page)
+# 4. Verrouiller la branche main (2 menus possibles selon votre interface GitHub) :
+#    - Option A (Interface moderne recommandée) : Settings -> Rules -> Rulesets -> New ruleset
+#      -> New branch ruleset -> Enforcement status : Active -> Target branches : Add default branch
+#      -> [x] Require a pull request before merging (Required approvals : 1) -> Create
+#    - Option B (Menu classique) : Settings -> Branches -> Add classic branch protection rule
+#      -> Branch name pattern : main
+#      -> [x] Require a pull request before merging -> [x] Require approvals (1)
+#      -> [x] Do not allow bypassing the above settings -> Create
 
 # ==============================================================================
 # PARTIE B — CHAQUE DÉVELOPPEUR / ÉTUDIANT (sur sa VM Ubuntu)
