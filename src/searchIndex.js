@@ -382,9 +382,9 @@ function buildSearchIndex() {
       dayId: 'addendum',
       tab: 'add-onprem',
       subTab: tut.id,
-      location: `Addendum · Tutoriel ${tut.tabLabel}`,
+      location: `Addendum · Session ${tut.tabLabel}`,
       title: tut.title,
-      body: `${tut.intro} ${tut.vocabTable.map((v) => `${v.terme} ${v.role}`).join(' ')}`,
+      body: `${tut.intro} ${(tut.deepConcepts || []).map((c) => `${c.subtitle} ${c.text}`).join(' ')} ${tut.vocabTable.map((v) => `${v.terme} ${v.role}`).join(' ')}`,
     });
     tut.steps.forEach((step) => {
       addDoc({

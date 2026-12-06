@@ -1,12 +1,23 @@
-// Tutoriels dédiés 100 % On-Premise / Offline-First sur VM Ubuntu 24.04 LTS
-// Chaque brique de l'Usine Logicielle Souveraine (au-delà de Git & Jenkins)
+// Modules de formation dédiés 100 % On-Premise / Offline-First sur VM Ubuntu 24.04 LTS
+// Chaque module est conçu comme une vraie session autonome (demi-journée / atelier complet)
+// couvrant théorie approfondie, TP 6 étapes intégré à PulseOrder/Jenkins, aide-mémoire et dépannage.
 
 export const ONPREM_TUTORIALS_FR = [
   {
     id: 'gitea',
     tabLabel: 'Gitea (Forge Git)',
-    title: 'Tutoriel Complet : Gitea — Votre GitHub 100 % Privé & Hors-Ligne sur VM Ubuntu',
-    badge: 'Ubuntu 24.04 LTS · Forge Git Souveraine · Port 3000 · ~150 Mo RAM',
+    title: 'Session Dédiée : Gitea — Forge Git Souveraine, PR, Protection main & Webhooks Jenkins',
+    badge: 'Atelier 3h00 · Ubuntu 24.04 LTS · Port 3000 · ~150 Mo RAM',
+    sessionMeta: {
+      duration: '3h00 à 1 demi-journée',
+      prerequisites: 'VM Ubuntu 24.04 LTS avec Docker Engine + dépôt ~/bootcamp-cicd/pulse-order + Jenkins LTS (:8090).',
+      objectives: [
+        'Déployer et administrer une forge Git interne 100 % hors-ligne remplaçant GitHub.com.',
+        'Mettre en place le workflow complet d’entreprise (Protection main, Pull Request, Revue, Merge) sans Internet.',
+        'Connecter Gitea à Jenkins via Webhook automatique + Token API (Personal Access Token).',
+        'Sauvegarder et restaurer l’intégralité de la forge (dépôts, PR, base SQLite) via gitea dump.'
+      ]
+    },
     intro:
       "Un dépôt local git init --bare suffit pour pousser du code, mais ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main. Gitea (ou son fork communautaire Forgejo) est une forge Git complète écrite en Go qui tient dans un seul conteneur de ~150 Mo de RAM : vous retrouvez 100 % des fonctionnalités de GitHub à l'intérieur de votre réseau privé, avec webhooks automatiques vers Jenkins !",
     mermaid: `flowchart LR
@@ -14,6 +25,20 @@ export const ONPREM_TUTORIALS_FR = [
   GITEA -->|"Webhook HTTP POST\n(à chaque push / PR)"| JENKINS["Jenkins LTS\n(http://127.0.0.1:8090)"]
   JENKINS -->|"Statut Vert / Rouge\n(Commit Status API)"| GITEA`,
     mermaidCaption: 'Boucle 100 % souveraine : Gitea remplace GitHub pour les PR, la protection de branche et les webhooks vers Jenkins.',
+    deepConcepts: [
+      {
+        subtitle: 'Gitea / Forgejo vs GitLab CE Self-Managed vs Bitbucket Data Center',
+        text: "Gitea (et Forgejo, son fork communautaire) consomme ~150 Mo de RAM et démarre en 2 secondes : idéal pour les PME, équipes agiles et laboratoires VMware. GitLab CE Self-Managed demande 4 à 8 Go de RAM mais intègre nativement GitLab CI, un Registry Docker et des outils de sécurité dans une seule plateforme. Bitbucket Data Center est courant dans les grandes banques déjà équipées de Jira et Confluence."
+      },
+      {
+        subtitle: 'Comment fonctionnent les Webhooks Gitea -> Jenkins en réseau privé',
+        text: "Sans Webhook, Jenkins doit interroger Git toutes les minutes (SCM Polling), ce qui gaspille du CPU et ajoute du délai. Avec un Webhook, Gitea envoie une requête HTTP POST JSON à Jenkins dans la seconde qui suit un git push ou l'ouverture d'une Pull Request. En environnement Docker local, n'utilisez jamais 127.0.0.1 dans l'URL du webhook (qui désigne le conteneur Gitea lui-même), mais l'IP LAN de la VM Ubuntu ou le nom de service Docker Compose."
+      },
+      {
+        subtitle: 'Sécurité des accès : Clés SSH, Tokens (PAT) et Organisations / Équipes',
+        text: "En production, on ne crée jamais les dépôts dans un compte personnel : on crée une Organisation (ex : banque-core) et des Équipes (Developers en Write, TechLeads en Maintainer). Les développeurs utilisent une clé SSH Ed25519 (port 2222) ou un Token d'accès personnel (PAT), et Jenkins utilise un compte technique dédié (bot-ci) en lecture seule."
+      }
+    ],
     vocabTable: [
       { terme: 'Gitea / Forgejo', role: 'Forge Git auto-hébergée ultra-légère (~150 Mo RAM) avec UI web, Pull Requests, Issues, Branch Protection et Package Registry.' },
       { terme: 'GitLab CE Self-Managed', role: 'Alternative entreprise tout-en-un plus lourde (~4–8 Go RAM) incluant Git, MR, GitLab CI, Container Registry et sécurité.' },
@@ -39,11 +64,11 @@ curl -fsS -I http://127.0.0.1:3000 | head -n 5`,
       },
       {
         id: 'onprem-gitea-s2',
-        title: 'Étape 2 — Créer le dépôt pulse-order dans Gitea et pousser votre code local',
+        title: 'Étape 2 — Créer une Organisation, le dépôt pulse-order et pousser votre code local',
         goal: 'Migrer votre projet ~/bootcamp-cicd/pulse-order vers votre forge interne Gitea (zéro GitHub requis).',
         commands: `cd ~/bootcamp-cicd/pulse-order
 
-# Ajouter Gitea comme dépôt distant (ou remplacer origin)
+# Ajouter Gitea comme dépôt distant
 git remote remove gitea 2>/dev/null || true
 git remote add gitea http://127.0.0.1:3000/admin/pulse-order.git
 
@@ -57,7 +82,7 @@ git remote -v`,
         id: 'onprem-gitea-s3',
         title: 'Étape 3 — Activer la Protection de Branche main (100 % hors-ligne, gratuit !)',
         goal: 'Verrouiller main exactement comme sur GitHub, sans aucune limitation de compte gratuit ou dépôt privé.',
-        commands: `# Tester ensuite depuis votre terminal qu'un push direct sur main est REFUSÉ par Gitea :
+        commands: `# Tester depuis votre terminal qu'un push direct sur main est REFUSÉ par Gitea :
 cd ~/bootcamp-cicd/pulse-order
 git switch main
 echo "# test direct" >> README.md
@@ -66,20 +91,44 @@ git push gitea main || echo "SUCCÈS : Gitea a bloqué le push direct sur main !
 
 # Annuler ce commit de test local :
 git reset --hard HEAD~1`,
-        note: 'Dans Gitea -> pulse-order -> Settings -> Branches -> "Add New Rule" : Branch Name Pattern = main -> cochez "Enable Push -> Disable Push" (ou "Enable Merge Whitelist") et "Required Approvals = 1" -> Save Rule.',
+        note: 'Dans Gitea -> pulse-order -> Settings -> Branches -> "Add New Rule" : Branch Name Pattern = main -> cochez "Disable Push" (ou "Enable Merge Whitelist") et "Required Approvals = 1" -> Save Rule.',
         expected: 'Gitea rejette le push direct (remote rejected: branch main is protected) même sur un dépôt 100 % privé !'
       },
       {
         id: 'onprem-gitea-s4',
-        title: 'Étape 4 — Relier Gitea à Jenkins via Webhook automatique',
+        title: 'Étape 4 — Pratiquer une vraie Pull Request + Revue + Squash Merge 100 % hors-ligne',
+        goal: 'Reproduire tout le cycle collaboratif (branche feature -> PR -> Diff -> Merge) en local sans GitHub.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+git switch -c feature/gitea-offline-pr
+echo "# Validé via Pull Request 100 % locale sur Gitea" >> README.md
+git add README.md
+git commit -m "docs: démonstration Pull Request offline sur Gitea"
+git push -u gitea feature/gitea-offline-pr`,
+        note: 'Dans Gitea -> pulse-order -> Pull Requests -> "New Pull Request" (base: main <- compare: feature/gitea-offline-pr) -> examinez l’onglet "Files Changed" -> cliquez sur "Squash and Merge" -> supprimez la branche -> puis synchronisez en local avec : git switch main && git pull gitea main.',
+        expected: 'Le commit apparaît proprement sur main via Pull Request sans jamais toucher Internet.'
+      },
+      {
+        id: 'onprem-gitea-s5',
+        title: 'Étape 5 — Relier Gitea à Jenkins via Webhook automatique',
         goal: 'Déclencher automatiquement votre pipeline Jenkins dès qu’un commit ou une Pull Request arrive dans Gitea.',
-        commands: `# Vérifier que Gitea et Jenkins tournent tous les deux sur votre VM Ubuntu :
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+        commands: `# 1. Autoriser les webhooks locaux dans la config Gitea (anti-SSRF interne)
+docker exec gitea sh -c 'grep -q "ALLOWED_HOST_LIST" /data/gitea/conf/app.ini || printf "\n[webhook]\nALLOWED_HOST_LIST = *\n" >> /data/gitea/conf/app.ini'
+docker restart gitea
 
-# Dans Jenkinsfile / Job Jenkins, pointez le Repository URL sur :
-# http://host.docker.internal:3000/admin/pulse-order.git (ou l'IP locale de votre VM Ubuntu)`,
-        note: 'Dans Gitea -> pulse-order -> Settings -> Webhooks -> Add Webhook -> Gitea -> Target URL : http://IP_DE_VOTRE_VM:8090/generic-webhook-trigger/invoke (ou /github-webhook/) -> Trigger On : Push Events + Pull Request -> Add Webhook -> "Test Delivery".',
-        expected: 'Gitea affiche une coche verte HTTP 200 sur le Webhook et Jenkins lance automatiquement un nouveau build !'
+# 2. Afficher l'IP locale de votre VM Ubuntu pour l'URL du Webhook vers Jenkins (:8090) :
+hostname -I | awk '{print "URL Webhook Jenkins -> http://" $1 ":8090/generic-webhook-trigger/invoke"}'`,
+        note: 'Dans Gitea -> pulse-order -> Settings -> Webhooks -> Add Webhook -> Gitea -> Target URL : collez l’URL affichée ci-dessus -> Trigger On : Push Events + Pull Request -> Add Webhook -> cliquez sur "Test Delivery".',
+        expected: 'Gitea affiche une coche verte HTTP 200 sur le Webhook et Jenkins déclenche automatiquement un nouveau build !'
+      },
+      {
+        id: 'onprem-gitea-s6',
+        title: 'Étape 6 — Sauvegarder toute votre forge Gitea (Plan de Reprise d’Activité)',
+        goal: 'Créer une archive complète de sauvegarde (dépôts Git, PR, utilisateurs, base SQLite) avec gitea dump.',
+        commands: `# Lancer un dump à chaud depuis l'intérieur du conteneur Gitea
+docker exec -u git -w /tmp gitea gitea dump -c /data/gitea/conf/app.ini -f /tmp/gitea-backup.zip
+docker cp gitea:/tmp/gitea-backup.zip ~/gitea-backup.zip
+ls -lh ~/gitea-backup.zip`,
+        expected: 'Archive ~/gitea-backup.zip créée et prête à être stockée sur un serveur de sauvegarde externe.'
       }
     ],
     cheatsheet: [
@@ -88,24 +137,54 @@ docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
       { cmd: 'git remote set-url origin http://127.0.0.1:3000/admin/pulse-order.git', desc: 'Bascule le dépôt distant par défaut (origin) vers votre forge interne Gitea.' }
     ],
     troubleshooting: [
-      { symptome: 'Webhook Gitea échoue avec "dial tcp 127.0.0.1:8090: connection refused"', cause: 'Depuis l’intérieur du conteneur Gitea, 127.0.0.1 désigne Gitea lui-même, pas votre VM Ubuntu !', action: 'Utilisez l’adresse IP LAN de la VM (ip -4 addr show) ou --add-host=host.docker.internal:host-gateway.' },
-      { symptome: 'Gitea bloque le webhook vers une IP privée ("allowed host list")', cause: 'Sécurité SSRF par défaut de Gitea contre les webhooks locaux.', action: 'Ajoutez ALLOWED_HOST_LIST = * dans [webhook] du fichier /data/gitea/conf/app.ini puis docker restart gitea.' }
+      { symptome: 'Webhook Gitea échoue avec "dial tcp 127.0.0.1:8090: connection refused"', cause: 'Depuis l’intérieur du conteneur Gitea, 127.0.0.1 désigne Gitea lui-même, pas votre VM Ubuntu !', action: 'Utilisez l’adresse IP LAN de la VM (hostname -I) ou le nom de service Docker Compose.' },
+      { symptome: 'Gitea bloque le webhook vers une IP privée ("allowed host list")', cause: 'Sécurité SSRF par défaut de Gitea contre les webhooks locaux.', action: 'Ajoutez ALLOWED_HOST_LIST = * dans [webhook] de /data/gitea/conf/app.ini puis docker restart gitea.' }
+    ],
+    checklist: [
+      'Forge Gitea opérationnelle sur http://127.0.0.1:3000 avec volume persistant.',
+      'Dépôt pulse-order poussé et branche main verrouillée contre le push direct.',
+      'Pull Request complète (branche -> diff -> Squash & Merge) exécutée 100 % hors-ligne.',
+      'Webhook Gitea -> Jenkins configuré et sauvegarde gitea-backup.zip testée.'
     ]
   },
 
   {
     id: 'nexus-harbor',
     tabLabel: 'Nexus & Harbor',
-    title: 'Tutoriel Complet : Nexus Repository & Registry Docker Privé (Harbor / registry:2)',
-    badge: 'Ubuntu 24.04 LTS · Proxy PyPI / apt · Registry Docker Interne · Air-Gap',
+    title: 'Session Dédiée : Sonatype Nexus (Proxy PyPI) & Registry Docker Privé (Harbor / registry:2)',
+    badge: 'Atelier 3h30 · Ubuntu 24.04 LTS · Ports 5000 & 8081 · Air-Gap',
+    sessionMeta: {
+      duration: '3h30 à 1 demi-journée',
+      prerequisites: 'VM Ubuntu 24.04 LTS (4 Go RAM recommandés pour Nexus) + image locale pulse-order-tornado:1.0.0.',
+      objectives: [
+        'Déployer un Registry Docker privé interne (localhost:5000) et comprendre l’architecture Harbor entreprise.',
+        'Déployer Sonatype Nexus OSS et configurer un Proxy PyPI + un dépôt Hosted interne.',
+        'Configurer pip (/etc/pip.conf) et construire un paquet wheel (.whl) interne publié dans Nexus.',
+        'Maîtriser le transfert Air-Gap complet (pip download --no-index + docker save / sha256sum / docker load).'
+      ]
+    },
     intro:
       "Dans une banque ou un réseau industriel sans accès Internet, votre premier blocage CI/CD arrive en 10 secondes : pip install -r requirements.txt et docker pull python:3.12.8-slim échouent tous les deux ! Sonatype Nexus (ou JFrog Artifactory) résout ce problème en servant de proxy/miroir interne pour PyPI, npm, Maven et apt, tandis qu'un Registry Docker privé (Harbor en entreprise, registry:2 en labo) héberge vos images Docker en interne.",
     mermaid: `flowchart LR
-  CI["Jenkins / Dev Ubuntu\n(Réseau Privé Air-Gap)"] -->|"pip install\n(/etc/pip.conf)"| NEXUS["Sonatype Nexus OSS\n(Proxy PyPI :8081)"]
+  CI["Jenkins / Dev Ubuntu\n(Réseau Privé Air-Gap)"] -->|"pip install\n(/etc/pip.conf)"| NEXUS["Sonatype Nexus OSS\n(Proxy + Hosted PyPI :8081)"]
   CI -->|"docker push / pull"| REG["Registry Privé\nHarbor / registry:2 (:5000)"]
   NEXUS -.->|"Sync contrôlée\n(DMZ / Miroir)"| PYPI["PyPI / Miroir Interne"]
   REG -.->|"docker save / load\n(Mode Air-Gap)"| PROD["Serveurs Production\n(Zéro Internet)"]`,
     mermaidCaption: 'Architecture de proxy interne : aucun serveur de build ou de production ne contacte Internet directement.',
+    deepConcepts: [
+      {
+        subtitle: 'Les 3 types de dépôts Nexus : Proxy, Hosted et Group',
+        text: "Un dépôt Proxy met en cache un dépôt externe (ex : pypi.org) : seul Nexus a besoin d'un accès DMZ contrôlé, les développeurs et Jenkins restent 100 % isolés. Un dépôt Hosted héberge vos propres bibliothèques privées (ex : banque-auth-lib.whl). Un dépôt Group fusionne Proxy + Hosted derrière une seule URL unique dans /etc/pip.conf !"
+      },
+      {
+        subtitle: 'Pourquoi les entreprises passent de registry:2 à Harbor en production',
+        text: "L'image officielle registry:2 est parfaite pour démarrer en 5 secondes (15 Mo RAM), mais n'offre ni interface graphique, ni contrôle d'accès par projet (RBAC), ni scan de vulnérabilités. Harbor (projet CNCF) s'appuie dessus et ajoute une UI complète, l'authentification LDAP/OIDC, le scan Trivy automatique à chaque docker push et la réplication entre datacenters."
+      },
+      {
+        subtitle: 'Immuabilité des artefacts & politiques de rétention (Cleanup Policies)',
+        text: "Règle d'or DevOps : ne JAMAIS écraser un tag de version déjà publié (ex : 1.0.0) dans Nexus ou Harbor ! Activez la politique « Disable redeploy » pour garantir la traçabilité d'audit. Configurez en parallèle une Cleanup Policy pour purger les builds temporaires (ex : tags dev-* de plus de 30 jours) afin de ne pas saturer les disques."
+      }
+    ],
     vocabTable: [
       { terme: 'Proxy Repository (Nexus)', role: 'Cache interne : au 1er pip install, Nexus récupère le paquet (ou le sert depuis un miroir importé) et le conserve localement pour toute l’entreprise.' },
       { terme: 'Hosted Repository (Nexus)', role: 'Dépôt interne privé où votre entreprise publie ses propres bibliothèques Python (.whl) internes.' },
@@ -129,58 +208,90 @@ curl -fsS http://127.0.0.1:5000/v2/_catalog`,
       },
       {
         id: 'onprem-reg-s2',
-        title: 'Étape 2 — Étiqueter, pousser et lister votre image Tornado dans le Registry interne',
-        goal: 'Exécuter le vrai cycle tag -> push -> catalog -> pull en 100 % local.',
+        title: 'Étape 2 — Étiqueter, pousser et inspecter le Digest SHA-256 dans le Registry interne',
+        goal: 'Exécuter le vrai cycle tag -> push -> catalog -> vérification d’empreinte immuable en 100 % local.',
         commands: `# 1. Étiqueter (tag) l'image locale avec l'adresse du Registry privé
 docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 
 # 2. Pousser vers le Registry interne
 docker push localhost:5000/pulse-order-tornado:1.0.0
 
-# 3. Vérifier le catalogue et les tags stockés dans le Registry
+# 3. Vérifier le catalogue, les tags et le Digest SHA-256 immuable :
 curl -fsS http://127.0.0.1:5000/v2/_catalog
-curl -fsS http://127.0.0.1:5000/v2/pulse-order-tornado/tags/list`,
-        expected: '{"name":"pulse-order-tornado","tags":["1.0.0"]}.'
+curl -fsS http://127.0.0.1:5000/v2/pulse-order-tornado/tags/list
+docker inspect --format='{{index .RepoDigests 0}}' localhost:5000/pulse-order-tornado:1.0.0`,
+        expected: '{"name":"pulse-order-tornado","tags":["1.0.0"]} et un Digest sha256:... infalsifiable.'
       },
       {
         id: 'onprem-reg-s3',
         title: 'Étape 3 — Déployer Sonatype Nexus OSS (Proxy PyPI / Artefacts) sur Ubuntu',
-        goal: 'Lancer Nexus Repository sur le port 8081 et configurer pip pour utiliser votre miroir interne.',
-        commands: `# Démarrer Nexus Repository 3 (prévoir ~2 Go RAM sur la VM ; démarrage en ~60s)
+        goal: 'Lancer Nexus Repository sur le port 8081 et créer un dépôt Proxy PyPI interne.',
+        commands: `# Démarrer Nexus Repository 3 avec mémoire JVM plafonnée à 1 Go (adapté à une VM 4 Go RAM)
 docker rm -f nexus 2>/dev/null || true
 docker run -d --name nexus --restart unless-stopped \\
   -p 8081:8081 \\
+  -e INSTALL4J_ADD_VM_PARAMS="-Xms512m -Xmx1024m" \\
   -v nexus_data:/nexus-data \\
   sonatype/nexus3:3.70.4
 
-# Après ~60 secondes, récupérer le mot de passe admin initial :
+# Attendre ~60 secondes puis récupérer le mot de passe admin initial :
+sleep 60
 docker exec nexus cat /nexus-data/admin.password`,
-        note: 'Ouvrez http://127.0.0.1:8081 -> Sign In (admin + mot de passe ci-dessus) -> Settings (roue crantée) -> Repositories -> Create repository -> "pypi (proxy)" nommé "pypi-proxy" (Remote storage : https://pypi.org).',
-        expected: 'Nexus répond sur http://127.0.0.1:8081 et votre dépôt proxy PyPI est prêt.'
+        note: 'Ouvrez http://127.0.0.1:8081 -> Sign In (admin + mot de passe affiché) -> Settings (roue crantée) -> Repositories -> Create repository -> "pypi (proxy)" nommé "pypi-proxy" (Remote storage : https://pypi.org).',
+        expected: 'Nexus répond sur http://127.0.0.1:8081 et votre dépôt proxy PyPI est actif.'
       },
       {
         id: 'onprem-reg-s4',
-        title: 'Étape 4 — Configurer pip (/etc/pip.conf) et tester le transfert Air-Gap (docker save / load)',
-        goal: 'Pointer pip sur votre Nexus interne et savoir transférer des paquets/images même sans aucun réseau.',
-        commands: `# 1. Configurer pip pour utiliser Nexus interne par défaut (exemple) :
-cat << 'EOF'
+        title: 'Étape 4 — Configurer pip sur Ubuntu pour passer exclusivement par Nexus',
+        goal: 'Tester un vrai pip install routé via votre proxy Nexus et observer les paquets mis en cache.',
+        commands: `# 1. Configurer pip au niveau utilisateur (~/.config/pip/pip.conf) ou système (/etc/pip.conf) :
+mkdir -p ~/.config/pip
+cat << 'EOF' > ~/.config/pip/pip.conf
 [global]
 index-url = http://127.0.0.1:8081/repository/pypi-proxy/simple
 trusted-host = 127.0.0.1
 EOF
 
-# 2. Mode Air-Gap total (pré-télécharger les roues .whl Python puis installer hors-ligne) :
+# 2. Tester l'installation de tornado dans un venv temporaire via votre Nexus local :
+python3 -m venv /tmp/venv-nexus-test
+/tmp/venv-nexus-test/bin/pip install --no-cache-dir tornado==6.4.2
+rm -rf /tmp/venv-nexus-test`,
+        note: 'Retournez dans Nexus -> Browse -> pypi-proxy : le fichier tornado-6.4.2.whl est désormais mis en cache localement pour tous les postes de l’entreprise !',
+        expected: 'pip affiche "Looking in indexes: http://127.0.0.1:8081/repository/pypi-proxy/simple" et installe tornado depuis Nexus.'
+      },
+      {
+        id: 'onprem-reg-s5',
+        title: 'Étape 5 — Mode Air-Gap Total : Bundle Python (.whl) & Transfert Docker (.tar + SHA-256)',
+        goal: 'Savoir installer des dépendances Python et transférer une image Docker sur un serveur 100 % déconnecté.',
+        commands: `# 1. Pré-télécharger toutes les roues .whl Python pour un serveur sans aucun réseau :
 mkdir -p ~/offline-wheels
 pip download -r ~/bootcamp-cicd/pulse-order/requirements.txt -d ~/offline-wheels
-# Installation 100 % sans Internet sur un serveur isolé :
+# Installation 100 % hors-ligne :
 pip install --no-index --find-links=~/offline-wheels -r ~/bootcamp-cicd/pulse-order/requirements.txt
 
-# 3. Transfert Air-Gap d'une image Docker (export .tar + empreinte SHA-256 + import) :
+# 2. Transfert Air-Gap d'une image Docker (export .tar + empreinte SHA-256 + import) :
 docker save pulse-order-tornado:1.0.0 -o ~/pulse-order-1.0.0.tar
 sha256sum ~/pulse-order-1.0.0.tar > ~/pulse-order-1.0.0.tar.sha256
 sha256sum -c ~/pulse-order-1.0.0.tar.sha256
 docker load -i ~/pulse-order-1.0.0.tar`,
-        expected: 'sha256sum renvoie OK et docker load importe l’image sans aucun accès réseau.'
+        expected: 'sha256sum renvoie OK et docker load importe l’image sans aucune connexion réseau.'
+      },
+      {
+        id: 'onprem-reg-s6',
+        title: 'Étape 6 — Intégrer le Push vers le Registry Privé dans votre Jenkinsfile',
+        goal: 'Publier automatiquement chaque image validée par Jenkins dans localhost:5000 avec son numéro de build.',
+        commands: `# Extrait de stage à ajouter dans votre Jenkinsfile (après le Smoke Test réussi) :
+cat << 'EOF'
+        stage('4. Publication Registry Privé On-Premise') {
+            steps {
+                sh """
+                    docker tag pulse-order-tornado:\${BUILD_NUMBER} localhost:5000/pulse-order-tornado:\${BUILD_NUMBER}
+                    docker push localhost:5000/pulse-order-tornado:\${BUILD_NUMBER}
+                """
+            }
+        }
+EOF`,
+        expected: 'Chaque build vert de Jenkins publie une image versionnée immuable dans votre Registry privé interne.'
       }
     ],
     cheatsheet: [
@@ -191,15 +302,31 @@ docker load -i ~/pulse-order-1.0.0.tar`,
     ],
     troubleshooting: [
       { symptome: 'Error response from daemon: http: server gave HTTP response to HTTPS client', cause: 'Docker exige HTTPS pour tout Registry autre que localhost/127.0.0.1.', action: 'En production, activez TLS via Nginx/Harbor ; en labo interne uniquement, ajoutez "insecure-registries": ["IP_VM:5000"] dans /etc/docker/daemon.json.' },
-      { symptome: 'Nexus s’arrête ou met plus de 3 minutes à démarrer', cause: 'Nexus JVM consomme ~1,5–2 Go de RAM.', action: 'Assurez-vous que la VM dispose d’au moins 4 Go de RAM ou limitez la JVM avec -e INSTALL4J_ADD_VM_PARAMS="-Xms512m -Xmx1024m".' }
+      { symptome: 'Nexus s’arrête ou met plus de 3 minutes à démarrer', cause: 'Nexus JVM consomme ~1,5–2 Go de RAM par défaut.', action: 'Passez -e INSTALL4J_ADD_VM_PARAMS="-Xms512m -Xmx1024m" et vérifiez free -h.' }
+    ],
+    checklist: [
+      'Registry Docker privé (localhost:5000) actif et image pulse-order-tornado:1.0.0 poussée.',
+      'Sonatype Nexus OSS actif sur :8081 avec dépôt pypi-proxy fonctionnel.',
+      'pip.conf testé avec installation réelle depuis Nexus.',
+      'Transfert air-gap (pip --no-index + docker save/load + sha256sum) maîtrisé.'
     ]
   },
 
   {
     id: 'sonarqube-trivy',
     tabLabel: 'SonarQube & Trivy',
-    title: 'Tutoriel Complet : SonarQube (Quality Gate) & Trivy (Scan CVE Offline)',
-    badge: 'Ubuntu 24.04 LTS · SAST · Dette Technique · Scan Conteneur Hors-Ligne',
+    title: 'Session Dédiée : SonarQube (Quality Gate) & Trivy (Scan CVE Conteneurs Offline)',
+    badge: 'Atelier 3h30 · Ubuntu 24.04 LTS · SAST & SCA · Port 9000',
+    sessionMeta: {
+      duration: '3h30 à 1 demi-journée',
+      prerequisites: 'VM Ubuntu 24.04 LTS (4 Go RAM), dépôt PulseOrder avec Pytest + image pulse-order-tornado:1.0.0.',
+      objectives: [
+        'Scanner les images Docker et Dockerfiles avec Trivy en mode normal ET en mode Air-Gap (--offline-scan).',
+        'Déployer SonarQube Community on-premise (:9000) et importer le rapport de couverture Pytest (coverage.xml).',
+        'Provoquer volontairement un échec de Quality Gate (ROUGE), corriger le code et repasser au VERT.',
+        'Intégrer SonarScanner + Trivy comme verrous bloquants dans un Jenkinsfile déclaratif.'
+      ]
+    },
     intro:
       "Ruff et Bandit vérifient vite les règles de base, mais en entreprise il faut un tableau de bord centralisé qui suit la qualité sur la durée (dette technique, duplications, couverture de tests, failles OWASP) et bloque automatiquement les builds non conformes : c'est le rôle de SonarQube. En complément, Trivy inspecte chaque couche OS et chaque paquet Python de vos images Docker pour détecter les failles CVE — y compris 100 % hors-ligne !",
     mermaid: `flowchart LR
@@ -209,9 +336,23 @@ docker load -i ~/pulse-order-1.0.0.tar`,
   IMG["Image Docker\npulse-order-tornado:1.0.0"] --> TRIVY["Trivy CLI\n(Base CVE locale)"]
   TRIVY -->|"Exit 1 si\nCRITICAL/HIGH"| J`,
     mermaidCaption: 'Double verrou sécurité on-premise : SonarQube analyse le code source, Trivy inspecte l’image Docker finale.',
+    deepConcepts: [
+      {
+        subtitle: 'Clean as You Code (Période « New Code ») dans SonarQube',
+        text: "Sur un projet bancaire vieux de 10 ans contenant 2 000 avertissements hérités, bloquer tout le monde du jour au lendemain est impossible. L'approche « Clean as You Code » de SonarQube applique le Quality Gate strictement sur le NOUVEAU code ajouté depuis la dernière release (0 nouveau bug, 0 nouvelle faille, >= 80 % couverture sur les nouvelles lignes) : la qualité s'améliore mécaniquement à chaque sprint."
+      },
+      {
+        subtitle: 'SAST (SonarQube) vs SCA / Container Scanning (Trivy)',
+        text: "SonarQube analyse VOTRE code source (logique, complexité cyclomatique, injections SQL, secrets). Trivy analyse tout ce qui entoure votre code : les paquets Debian/Alpine dans l'image Docker (openssl, glibc, zlib), vos dépendances Python (requirements.txt) et les erreurs de sécurité dans Dockerfile / manifests Kubernetes."
+      },
+      {
+        subtitle: 'Gérer la base CVE Trivy en environnement bancaire déconnecté',
+        text: "En réseau air-gapped, une tâche cron quotidienne sur une machine passerelle (DMZ) exécute trivy image --download-db-only, archive le cache, puis le dépose sur un partage interne. Les agents Jenkins exécutent ensuite trivy image --skip-db-update --offline-scan sans jamais accéder à Internet."
+      }
+    ],
     vocabTable: [
       { terme: 'Quality Gate (SonarQube)', role: 'Contrat qualité (ex : 0 faille critique, couverture >= 80 %, < 3 % duplication). Si une règle casse, Jenkins passe au ROUGE.' },
-      { terme: 'Dette Technique', role: 'Temps estimé (en minutes/jours) pour corriger les mauvaises pratiques (« Code Smells ») accumulées dans le projet.' },
+      { terme: 'Security Hotspot', role: 'Portion de code sensible (ex : chiffrement, subprocess, regex) qu’un humain doit auditer et valider explicitement dans SonarQube.' },
       { terme: 'Trivy (Aqua Security)', role: 'Scanner open-source ultra-rapide qui détecte les CVE dans les images Docker (OS Debian/Alpine + pip/npm), les Dockerfiles et les secrets.' },
       { terme: 'Scan Air-Gapped (--offline-scan)', role: 'Mode de Trivy utilisant une base CVE pré-téléchargée sur disque, sans aucune requête Internet.' }
     ],
@@ -236,14 +377,14 @@ trivy config ~/bootcamp-cicd/pulse-order/Dockerfile`,
       {
         id: 'onprem-sq-s2',
         title: 'Étape 2 — Utiliser Trivy en mode 100 % Hors-Ligne (Air-Gapped)',
-        goal: 'Savoir exporter la base CVE Trivy une fois puis exécuter les scans sans aucune connexion Internet.',
-        commands: `# 1. Télécharger uniquement la base CVE dans un dossier cache dédié (sur une machine passerelle) :
+        goal: 'Exporter la base CVE Trivy une fois puis exécuter les scans sans aucune connexion Internet.',
+        commands: `# 1. Télécharger uniquement la base CVE dans un dossier cache dédié (machine passerelle) :
 trivy image --download-db-only --cache-dir ~/trivy-cache
 
-# 2. Copier ~/trivy-cache sur votre serveur isolé, puis scanner 100 % HORS-LIGNE :
+# 2. Exécuter le scan 100 % HORS-LIGNE (bloque avec exit 1 si CVE CRITICAL détectée) :
 trivy image --cache-dir ~/trivy-cache --skip-db-update --offline-scan \\
   --severity CRITICAL --exit-code 1 pulse-order-tornado:1.0.0`,
-        expected: 'Trivy scanne l’image sans aucune requête réseau et renvoie code 0 (ou 1 si CVE CRITICAL détectée).'
+        expected: 'Trivy scanne l’image sans aucune requête réseau et renvoie un verdict déterministe.'
       },
       {
         id: 'onprem-sq-s3',
@@ -252,7 +393,7 @@ trivy image --cache-dir ~/trivy-cache --skip-db-update --offline-scan \\
         commands: `# Prérequis noyau Linux pour Elasticsearch embarqué dans SonarQube :
 sudo sysctl -w vm.max_map_count=262144
 
-# Démarrer SonarQube Community (prévoir ~2 Go RAM ; démarrage en ~45s)
+# Démarrer SonarQube Community (démarrage en ~45s)
 docker rm -f sonarqube 2>/dev/null || true
 docker run -d --name sonarqube --restart unless-stopped \\
   -p 9000:9000 \\
@@ -260,8 +401,9 @@ docker run -d --name sonarqube --restart unless-stopped \\
   sonarqube:lts-community
 
 # Vérifier quand l'API SonarQube est prête (status: UP) :
+sleep 45
 curl -fsS http://127.0.0.1:9000/api/system/status`,
-        note: 'Ouvrez http://127.0.0.1:9000 -> connexion initiale : admin / admin -> changez le mot de passe -> créez un projet local "pulse-order" et générez un Project Token (sqp_...).',
+        note: 'Ouvrez http://127.0.0.1:9000 -> connexion initiale : admin / admin -> changez le mot de passe -> créez un projet local "pulse-order" -> générez un Project Token (sqp_...).',
         expected: '{"status":"UP"} et interface web SonarQube accessible sur http://127.0.0.1:9000.'
       },
       {
@@ -273,7 +415,7 @@ curl -fsS http://127.0.0.1:9000/api/system/status`,
 # 1. Générer le rapport de couverture au format Cobertura XML pour SonarQube
 .venv/bin/pytest --cov=src --cov-report=xml:coverage.xml
 
-# 2. Lancer sonar-scanner via Docker (remplacez VOTRE_TOKEN_SQP par le token créé dans SonarQube)
+# 2. Lancer sonar-scanner via Docker (remplacez VOTRE_TOKEN_SQP)
 docker run --rm --network host \\
   -e SONAR_HOST_URL="http://127.0.0.1:9000" \\
   -e SONAR_TOKEN="VOTRE_TOKEN_SQP" \\
@@ -283,6 +425,53 @@ docker run --rm --network host \\
   -Dsonar.sources=src \\
   -Dsonar.python.coverage.reportPaths=coverage.xml`,
         expected: 'SonarQube affiche votre couverture de code, 0 bugs, 0 vulnérabilités et un Quality Gate PASSED (VERT).'
+      },
+      {
+        id: 'onprem-sq-s5',
+        title: 'Étape 5 — Exercice Rouge -> Vert : Injecter une faille et déclencher un Quality Gate ROUGE',
+        goal: 'Observer comment SonarQube détecte un code dangereux (eval / mot de passe en dur) et alerte l’équipe.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+
+# 1. Ajouter temporairement une fonction vulnérable dans src/pricing.py
+cat << 'EOF' >> src/pricing.py
+
+def insecure_debug_eval(expr):
+    password = "HardcodedBankPassword123!"
+    return eval(expr)
+EOF
+
+# 2. Relancer SonarScanner -> observer le Security Hotspot & Vulnerability dans http://127.0.0.1:9000
+# 3. Nettoyer après l'exercice :
+git checkout -- src/pricing.py`,
+        expected: 'SonarQube signale immédiatement la vulnérabilité critique et le Security Hotspot sur eval(), puis repasse au VERT après git checkout.'
+      },
+      {
+        id: 'onprem-sq-s6',
+        title: 'Étape 6 — Brancher SonarQube + Trivy comme verrous bloquants dans le Jenkinsfile',
+        goal: 'Garantir qu’aucune image vulnérable ni code non conforme ne puisse être déployé en production.',
+        commands: `# Extrait de stages DevSecOps à ajouter dans votre Jenkinsfile :
+cat << 'EOF'
+        stage('Qualité SonarQube') {
+            steps {
+                sh '.venv/bin/pytest --cov=src --cov-report=xml:coverage.xml'
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    sh """
+                        docker run --rm --network host -e SONAR_HOST_URL=http://127.0.0.1:9000 \\
+                          -e SONAR_TOKEN=\$SONAR_TOKEN -v \$(pwd):/usr/src \\
+                          sonarsource/sonar-scanner-cli -Dsonar.projectKey=pulse-order \\
+                          -Dsonar.sources=src -Dsonar.python.coverage.reportPaths=coverage.xml \\
+                          -Dsonar.qualitygate.wait=true
+                    """
+                }
+            }
+        }
+        stage('Scan CVE Docker (Trivy Offline)') {
+            steps {
+                sh 'trivy image --cache-dir ~/trivy-cache --skip-db-update --offline-scan --severity CRITICAL --exit-code 1 pulse-order-tornado:\${BUILD_NUMBER}'
+            }
+        }
+EOF`,
+        expected: 'Avec -Dsonar.qualitygate.wait=true et --exit-code 1, Jenkins échoue automatiquement dès qu’un seuil sécurité est franchi.'
       }
     ],
     cheatsheet: [
@@ -291,28 +480,58 @@ docker run --rm --network host \\
       { cmd: 'sudo sysctl -w vm.max_map_count=262144', desc: 'Réglage noyau obligatoire sur Ubuntu pour démarrer SonarQube sans crash Elasticsearch.' }
     ],
     troubleshooting: [
-      { symptome: 'SonarQube s’arrête immédiatement avec "max virtual memory areas vm.max_map_count [65530] is too low"', cause: 'Limite noyau Ubuntu par défaut insuffisante pour Elasticsearch.', action: 'Exécutez sudo sysctl -w vm.max_map_count=262144 (et ajoutez vm.max_map_count=262144 dans /etc/sysctl.conf pour le rendre permanent).' },
+      { symptome: 'SonarQube s’arrête immédiatement avec "max virtual memory areas vm.max_map_count [65530] is too low"', cause: 'Limite noyau Ubuntu par défaut insuffisante pour Elasticsearch.', action: 'Exécutez sudo sysctl -w vm.max_map_count=262144 (et ajoutez-le dans /etc/sysctl.conf pour la persistance).' },
       { symptome: 'Trivy échoue en réseau isolé avec "failed to download vulnerability DB"', cause: 'Trivy essaie de rafraîchir sa base sur GitHub/GHCR.', action: 'Passez --skip-db-update --offline-scan --cache-dir /chemin/trivy-cache.' }
+    ],
+    checklist: [
+      'Image pulse-order-tornado scannée avec Trivy en mode en ligne ET hors-ligne (--offline-scan).',
+      'SonarQube Community opérationnel sur http://127.0.0.1:9000 avec couverture Pytest XML importée.',
+      'Faille injectée -> détectée par SonarQube -> corrigée et Quality Gate repassé au VERT.',
+      'Verrous -Dsonar.qualitygate.wait=true et Trivy intégrés dans le Jenkinsfile.'
     ]
   },
 
   {
     id: 'vault',
     tabLabel: 'HashiCorp Vault',
-    title: 'Tutoriel Complet : HashiCorp Vault / OpenBao — Secrets Chiffrés & PKI Interne',
-    badge: 'Ubuntu 24.04 LTS · Coffre-Fort Secrets · PKI TLS Interne · Port 8200',
+    title: 'Session Dédiée : HashiCorp Vault / OpenBao — Secrets, AppRole Jenkins & PKI HTTPS Nginx',
+    badge: 'Atelier 3h30 · Ubuntu 24.04 LTS · Zero-Trust Secrets · Port 8200',
+    sessionMeta: {
+      duration: '3h30 à 1 demi-journée',
+      prerequisites: 'VM Ubuntu 24.04 LTS avec Docker + Nginx (Jour 5) + jq installé.',
+      objectives: [
+        'Stocker, versionner et auditer des secrets applicatifs dans Vault KV v2 (zéro fichier .env en clair).',
+        'Écrire une Policy HCL de moindre privilège et configurer l’authentification AppRole pour Jenkins.',
+        'Déployer une Autorité de Certification interne (PKI Vault) pour émettre des certificats HTTPS sans Let’s Encrypt.',
+        'Configurer Nginx en HTTPS réel (port 443) avec le certificat signé par votre PKI Vault.'
+      ]
+    },
     intro:
       "Où stocker vos mots de passe de base de données, clés API et certificats TLS quand vous n'utilisez ni AWS Secrets Manager ni GitHub Secrets ? HashiCorp Vault (et son fork 100 % open-source OpenBao) est la référence bancaire on-premise : tous les secrets sont chiffrés au repos, chaque pipeline Jenkins reçoit une politique stricte (moindre privilège), et Vault peut même jouer le rôle d'Autorité de Certification (PKI) pour générer vos certificats HTTPS Nginx en interne !",
     mermaid: `flowchart LR
   ADMIN["Admin Sécurité\n(vault kv put)"] --> VAULT["HashiCorp Vault / OpenBao\n(http://127.0.0.1:8200)"]
-  JENKINS["Jenkins Pipeline\n(Policy lecture seule)"] -->|"Authentification\nAppRole / Token"| VAULT
-  VAULT -->|"Secret en mémoire\n(jamais sur disque)"| JENKINS
-  VAULT -.->|"PKI Interne\nCertificat TLS"| NGINX["Nginx Production\n(HTTPS sans Let's Encrypt)"]`,
+  JENKINS["Jenkins Pipeline\n(AppRole + Policy lecture seule)"] -->|"RoleID + SecretID"| VAULT
+  VAULT -->|"Jeton éphémère\n+ Secret en mémoire"| JENKINS
+  VAULT -.->|"PKI Interne\nCertificat TLS"| NGINX["Nginx Production :443\n(HTTPS sans Let's Encrypt)"]`,
     mermaidCaption: 'Vault centralise les secrets applicatifs et la PKI TLS interne : zéro fichier .env en clair sur les serveurs.',
+    deepConcepts: [
+      {
+        subtitle: 'Le mécanisme Seal / Unseal (Shamir Secret Sharing) en production',
+        text: "Contrairement à une base de données classique, lorsque Vault démarre en production (hors mode -dev), il est scellé (sealed) : ses données sur disque sont chiffrées en AES-256 et même l'administrateur root Linux ne peut rien lire. Pour le déverrouiller, il faut réunir par exemple 3 clés sur 5 (Unseal Keys) détenues par différents responsables sécurité (ou un HSM / Auto-Unseal)."
+      },
+      {
+        subtitle: 'Pourquoi AppRole remplace les tokens statiques pour Jenkins et les scripts CI',
+        text: "Donner un token root à Jenkins est une faille critique. Avec la méthode d'authentification AppRole, Jenkins s'identifie avec un RoleID (identifiant du pipeline) et un SecretID (rotatif) pour obtenir un jeton éphémère valable 15 minutes et limité strictement aux chemins autorisés par sa Policy HCL."
+      },
+      {
+        subtitle: 'Secrets Dynamiques (Database Engine) vs Secrets Statiques (KV v2)',
+        text: "Le super-pouvoir de Vault en entreprise bancaire : au lieu de partager un mot de passe PostgreSQL permanent entre 20 conteneurs, Vault se connecte à PostgreSQL et crée à la volée un utilisateur temporaire unique valable 1 heure par déploiement, puis le révoque automatiquement à l'expiration !"
+      }
+    ],
     vocabTable: [
       { terme: 'KV v2 (Key-Value Engine)', role: 'Coffre-fort versionné de secrets clé/valeur (ex : secret/pulse-order/prod) avec historique et rollback des secrets.' },
       { terme: 'Policy (HCL)', role: 'Règle fine de permissions (ex : autoriser Jenkins à lire uniquement secret/data/pulse-order/* et rien d’autre).' },
-      { terme: 'Seal / Unseal', role: 'Au démarrage en production, Vault est scellé (chiffré en mémoire) : il faut les clés de déverrouillage (Shamir) pour l’ouvrir.' },
+      { terme: 'AppRole', role: 'Méthode d’authentification machine-à-machine (RoleID + SecretID) dédiée aux serveurs CI/CD comme Jenkins.' },
       { terme: 'PKI Secrets Engine', role: 'Autorité de Certification interne intégrée à Vault : émet des certificats HTTPS valides en interne sans accès Internet.' }
     ],
     steps: [
@@ -336,28 +555,26 @@ curl -fsS http://127.0.0.1:8200/v1/sys/health | jq .`,
       },
       {
         id: 'onprem-vault-s2',
-        title: 'Étape 2 — Stocker et lire les secrets PulseOrder dans Vault (KV v2)',
-        goal: 'Écrire des secrets versionnés dans secret/pulse-order/prod et les lire sans jamais les écrire dans Git.',
-        commands: `# 1. Enregistrer les secrets PulseOrder dans Vault
+        title: 'Étape 2 — Stocker, versionner et restaurer les secrets PulseOrder (KV v2)',
+        goal: 'Écrire des secrets versionnés dans secret/pulse-order/prod et tester le rollback de version.',
+        commands: `# 1. Enregistrer les secrets PulseOrder dans Vault (Version 1)
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
   vault kv put secret/pulse-order/prod \\
     DB_PASSWORD="SuperSecretBankPassword!2026" \\
     API_SIGNING_KEY="hmac-key-pulse-order-v1"
 
-# 2. Relire tous les secrets enregistrés :
+# 2. Relire tous les secrets et extraire un seul champ (format CI/CD) :
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
   vault kv get secret/pulse-order/prod
-
-# 3. Extraire uniquement un champ précis (prêt pour un script CI/CD) :
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
   vault kv get -field=DB_PASSWORD secret/pulse-order/prod`,
         expected: 'Vault affiche les secrets versionnés (version 1) et retourne exactement le mot de passe demandé.'
       },
       {
         id: 'onprem-vault-s3',
-        title: 'Étape 3 — Créer une Policy Moindre Privilège + Token dédié pour Jenkins',
-        goal: 'Ne JAMAIS donner le token root à Jenkins : créer un jeton lecture seule limité uniquement à pulse-order.',
-        commands: `# 1. Créer une policy HCL autorisant uniquement la lecture sur secret/data/pulse-order/*
+        title: 'Étape 3 — Créer une Policy Moindre Privilège + Authentification AppRole pour Jenkins',
+        goal: 'Configurer une authentification machine-à-machine sécurisée (RoleID + SecretID -> token éphémère 15 min).',
+        commands: `# 1. Créer une policy HCL lecture seule strictement limitée à secret/data/pulse-order/*
 docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
   vault policy write jenkins-pulse-read - << 'EOF'
 path "secret/data/pulse-order/*" {
@@ -365,24 +582,74 @@ path "secret/data/pulse-order/*" {
 }
 EOF
 
-# 2. Générer un token à durée de vie limitée (24h) attaché à cette policy :
-docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
-  vault token create -policy=jenkins-pulse-read -ttl=24h`,
-        note: 'Testez ce token limité : il peut lire secret/pulse-order/prod, mais reçoit immédiatement "403 permission denied" s’il tente de modifier un secret ou lire un autre projet !',
-        expected: 'Un token hvs.CAES... est généré avec uniquement la policy jenkins-pulse-read.'
+# 2. Activer AppRole et créer un rôle dédié à Jenkins (token TTL 15 minutes)
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault sh -c '
+  vault auth enable approle
+  vault write auth/approle/role/jenkins-pulse token_policies="jenkins-pulse-read" token_ttl=15m token_max_ttl=1h
+  echo "ROLE_ID=$(vault read -field=role_id auth/approle/role/jenkins-pulse/role-id)"
+  echo "SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/jenkins-pulse/secret-id)"
+'`,
+        expected: 'Vault génère ROLE_ID et SECRET_ID prêts à être utilisés par Jenkins sans jamais exposer le token root.'
       },
       {
         id: 'onprem-vault-s4',
-        title: 'Étape 4 — Émettre un certificat HTTPS interne pour Nginx (PKI Vault, zéro Let’s Encrypt)',
-        goal: 'Générer un vrai certificat TLS interne signé par votre propre Autorité de Certification Vault.',
-        commands: `# 1. Activer le moteur PKI dans Vault et générer votre CA racine interne
+        title: 'Étape 4 — Simuler l’appel de Jenkins à Vault via API REST (curl + jq)',
+        goal: 'Prouver qu’un pipeline CI peut récupérer ses secrets en mémoire via AppRole et se voir refuser l’accès à tout autre chemin.',
+        commands: `# Remplacez ROLE_ID et SECRET_ID par les valeurs de l'Étape 3 :
+ROLE_ID=$(docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault vault read -field=role_id auth/approle/role/jenkins-pulse/role-id)
+SECRET_ID=$(docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault vault write -f -field=secret_id auth/approle/role/jenkins-pulse/secret-id)
+
+# 1. Authentification AppRole -> obtention d'un jeton client éphémère (15 min)
+CI_TOKEN=$(curl -fsS --request POST \\
+  --data "{\\"role_id\\":\\"$ROLE_ID\\",\\"secret_id\\":\\"$SECRET_ID\\"}" \\
+  http://127.0.0.1:8200/v1/auth/approle/login | jq -r '.auth.client_token')
+
+# 2. Lire le secret autorisé :
+curl -fsS -H "X-Vault-Token: $CI_TOKEN" http://127.0.0.1:8200/v1/secret/data/pulse-order/prod | jq '.data.data'
+
+# 3. Prouver le Moindre Privilège (tenter de lire un autre projet -> HTTP 403) :
+curl -s -o /dev/null -w "Code HTTP autre projet : %{http_code}\n" -H "X-Vault-Token: $CI_TOKEN" http://127.0.0.1:8200/v1/secret/data/other-app/prod`,
+        expected: 'Le secret pulse-order est lu avec succès, tandis que other-app renvoie strictement HTTP 403.'
+      },
+      {
+        id: 'onprem-vault-s5',
+        title: 'Étape 5 — Émettre un certificat HTTPS interne pour Nginx (PKI Vault, zéro Let’s Encrypt)',
+        goal: 'Générer un vrai certificat TLS signé par votre Autorité de Certification Vault et l’extraire pour Nginx.',
+        commands: `# 1. Activer la PKI interne dans Vault et générer le certificat pour api.pulse.local
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault sh -c '
   vault secrets enable pki
   vault write pki/root/generate/internal common_name="Bootcamp Bank Internal CA" ttl=8760h
   vault write pki/roles/pulse-internal allowed_domains="pulse.local" allow_subdomains=true max_ttl=720h
-  vault write pki/issue/pulse-internal common_name="api.pulse.local" ttl=720h
-'`,
-        expected: 'Vault génère instantanément un certificat TLS (certificate), sa clé privée (private_key) et la chaîne CA pour api.pulse.local !'
+'
+
+# 2. Extraire le certificat (.crt) et la clé privée (.key) dans ~/vault-pki/
+mkdir -p ~/vault-pki
+curl -fsS -H "X-Vault-Token: bootcamp-root" --request POST \\
+  --data '{"common_name":"api.pulse.local","ttl":"720h"}' \\
+  http://127.0.0.1:8200/v1/pki/issue/pulse-internal > ~/vault-pki/cert.json
+
+jq -r '.data.certificate' ~/vault-pki/cert.json > ~/vault-pki/pulse.crt
+jq -r '.data.private_key' ~/vault-pki/cert.json > ~/vault-pki/pulse.key
+chmod 600 ~/vault-pki/pulse.key
+openssl x509 -in ~/vault-pki/pulse.crt -noout -subject -issuer -dates`,
+        expected: 'openssl confirme : Subject CN=api.pulse.local signé par Issuer CN=Bootcamp Bank Internal CA !'
+      },
+      {
+        id: 'onprem-vault-s6',
+        title: 'Étape 6 — Activer HTTPS dans Nginx avec votre certificat PKI Vault',
+        goal: 'Vérifier les permissions strictes du certificat et la directive Nginx prête pour le port 443 interne.',
+        commands: `# Copier le certificat et la clé dans /etc/nginx/ssl/ (droits stricts)
+sudo mkdir -p /etc/nginx/ssl
+sudo cp ~/vault-pki/pulse.crt /etc/nginx/ssl/pulse.crt
+sudo cp ~/vault-pki/pulse.key /etc/nginx/ssl/pulse.key
+sudo chmod 600 /etc/nginx/ssl/pulse.key
+ls -la /etc/nginx/ssl/
+
+# Directives à ajouter dans votre bloc server Nginx (/etc/nginx/sites-available/pulse-order) :
+#   listen 443 ssl;
+#   ssl_certificate     /etc/nginx/ssl/pulse.crt;
+#   ssl_certificate_key /etc/nginx/ssl/pulse.key;`,
+        expected: 'Certificat et clé privée installés proprement dans /etc/nginx/ssl/ avec permissions 600.'
       }
     ],
     cheatsheet: [
@@ -393,32 +660,62 @@ docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vau
     ],
     troubleshooting: [
       { symptome: '403 permission denied lors de vault kv get', cause: 'En KV v2, le chemin API interne contient /data/ (secret/data/pulse-order/*) même si la CLI utilise secret/pulse-order/*.', action: 'Vérifiez que votre policy HCL inclut bien le segment /data/ dans le path.' },
-      { symptome: 'Warning: mode dev ne persiste pas les données', cause: 'Le mode -dev stocke tout en RAM pour le labo.', action: 'En production on-premise, utilisez un fichier /etc/vault.d/vault.hcl avec storage "raft" (persistant sur disque).' }
+      { symptome: 'Warning: mode dev ne persiste pas les données', cause: 'Le mode -dev stocke tout en RAM pour le labo.', action: 'En production on-premise, utilisez /etc/vault.d/vault.hcl avec storage "raft" (persistant sur disque).' }
+    ],
+    checklist: [
+      'Vault opérationnel sur http://127.0.0.1:8200 et secrets PulseOrder stockés en KV v2.',
+      'Policy moindre privilège + AppRole Jenkins configurés et HTTP 403 prouvé sur un autre chemin.',
+      'Certificat TLS interne émis par la PKI Vault et vérifié avec openssl x509.',
+      'Certificat et clé privée installés dans /etc/nginx/ssl/ avec droits 600.'
     ]
   },
 
   {
     id: 'ansible-argocd',
     tabLabel: 'Ansible & ArgoCD',
-    title: 'Tutoriel Complet : Ansible (Déploiement SSH Flotte) & ArgoCD (GitOps Kubernetes)',
-    badge: 'Ubuntu 24.04 LTS · Infrastructure as Code · Idempotence · GitOps',
+    title: 'Session Dédiée : Ansible (Playbooks, Templates, Vault) & ArgoCD (GitOps Kubernetes)',
+    badge: 'Atelier 4h00 · Ubuntu 24.04 LTS · IaC Sans Agent · GitOps',
+    sessionMeta: {
+      duration: '4h00 (demi-journée complète)',
+      prerequisites: 'VM Ubuntu 24.04 LTS avec Docker, Nginx (Jour 5) et Minikube (Addendum 2) pour la partie ArgoCD.',
+      objectives: [
+        'Écrire des Playbooks Ansible idempotents (modules, variables, templates Jinja2, handlers Nginx).',
+        'Prouver l’idempotence réelle (2e exécution = changed=0) et chiffrer les variables avec ansible-vault.',
+        'Remplacer les scripts manuels sur 1 serveur par un déploiement industrialisé multi-serveurs via SSH.',
+        'Déployer ArgoCD sur Minikube et configurer une application GitOps (Auto-Sync + Self-Heal).'
+      ]
+    },
     intro:
       "Votre script Bash deploy-blue-green.sh du Jour 5 est parfait pour 1 serveur, mais comment déployer de façon fiable sur 30 serveurs Ubuntu en banque sans installer d'agent sur chacun ? Avec Ansible (100 % via SSH, idempotent : relancer le playbook 10 fois aboutit toujours au même état propre). Et si votre production tourne sur Kubernetes / k3s on-premise, ArgoCD applique le modèle GitOps : Git devient l'unique source de vérité et ArgoCD synchronise automatiquement le cluster.",
     mermaid: `flowchart LR
   subgraph VM["Serveurs Ubuntu On-Premise"]
-    ANS["Ansible Controller\n(Playbook YAML + Inventory)"] -->|"SSH (sans agent)\nIdempotent"| S1["Serveur Prod 1\n(Nginx + Docker)"]
+    ANS["Ansible Controller\n(Playbook YAML + Templates Jinja2)"] -->|"SSH (sans agent)\nIdempotent"| S1["Serveur Prod 1\n(Nginx + Docker)"]
     ANS -->|"SSH (sans agent)"| S2["Serveur Prod 2\n(Nginx + Docker)"]
   end
   subgraph K8S["Cluster Kubernetes / Minikube On-Premise"]
-    GIT["Forge Git Interne\n(Gitea / GitLab)"] -.->|"Surveille les manifests"| ARGO["ArgoCD Controller\n(GitOps Auto-Sync)"]
+    GIT["Forge Git Interne\n(Gitea / GitLab)"] -.->|"Surveille k8s/"| ARGO["ArgoCD Controller\n(GitOps Auto-Sync)"]
     ARGO -->|"Réconcilie l'état"| PODS["Pods PulseOrder\n(Self-Healing)"]
   end`,
     mermaidCaption: 'Deux standards on-premise complémentaires : Ansible pour les serveurs Linux/VMware, ArgoCD pour Kubernetes.',
+    deepConcepts: [
+      {
+        subtitle: 'Pourquoi Ansible domine le parc Linux on-premise : Sans Agent & Idempotent',
+        text: "Contrairement à Puppet ou Chef, Ansible n'installe aucun daemon sur vos serveurs cibles : il utilise uniquement SSH + Python (déjà présent sur Ubuntu). De plus, chaque module déclare un ÉTAT souhaité (ex : state: present), pas une action aveugle : relancer le playbook 10 fois ne casse jamais rien et ne recharge Nginx (via un Handler) QUE si le fichier de configuration a réellement changé !"
+      },
+      {
+        subtitle: 'Templates Jinja2 (.j2) & Handlers : la vraie puissance d’Ansible',
+        text: "Au lieu de maintenir 10 fichiers nginx.conf copiés-collés pour Dev, Staging et Prod, vous écrivez UN seul template nginx-upstream.conf.j2 contenant {{ active_port }}. Quand Ansible détecte une différence dans le fichier généré, il déclenche automatiquement le Handler « Reload Nginx » (nginx -t && systemctl reload nginx)."
+      },
+      {
+        subtitle: 'Push-based (Jenkins -> kubectl apply) vs Pull-based GitOps (ArgoCD)',
+        text: "En mode Push classique, Jenkins doit posséder les clés administrateur de votre cluster Kubernetes de production (risque sécurité majeur). En mode GitOps avec ArgoCD, Jenkins ne touche JAMAIS à la production : il pousse simplement le nouveau tag d'image dans le dépôt Git interne, et ArgoCD (qui tourne à l'intérieur de Kubernetes) détecte le changement et réconcilie le cluster automatiquement."
+      }
+    ],
     vocabTable: [
       { terme: 'Inventory (inventory.ini)', role: 'Fichier listant vos serveurs cibles groupés par rôle ([web], [staging], [prod]).' },
-      { terme: 'Playbook YAML', role: 'Recette déclarative Ansible listant les tâches à garantir (paquets installés, fichier Nginx à jour, conteneur démarré).' },
-      { terme: 'Idempotence', role: 'Propriété clé d’Ansible : si Nginx est déjà installé et configuré, Ansible affiche "ok" (0 changement) au lieu de tout casser.' },
-      { terme: 'GitOps (ArgoCD)', role: 'Au lieu que Jenkins pousse vers Kubernetes, ArgoCD tourne DANS Kubernetes, lit Git et corrige automatiquement toute dérive manuelle (Self-Heal).' }
+      { terme: 'Playbook YAML & Handlers', role: 'Recette déclarative Ansible ; un Handler (ex : Reload Nginx) ne s’exécute que si une tâche « notify » a réellement modifié un fichier.' },
+      { terme: 'Template Jinja2 (.j2)', role: 'Modèle de fichier de configuration dynamique alimenté par les variables d’environnement Ansible.' },
+      { terme: 'GitOps (ArgoCD)', role: 'ArgoCD tourne DANS Kubernetes, lit Git et corrige automatiquement toute dérive manuelle (Self-Heal).' }
     ],
     steps: [
       {
@@ -432,9 +729,9 @@ ansible --version`,
       },
       {
         id: 'onprem-ans-s2',
-        title: 'Étape 2 — Créer un Inventaire et un Playbook idempotent de déploiement PulseOrder',
-        goal: 'Automatiser le déploiement du conteneur Tornado + vérification /healthz en YAML déclaratif.',
-        commands: `mkdir -p ~/ansible-pulse && cd ~/ansible-pulse
+        title: 'Étape 2 — Créer un Inventaire, un Template Jinja2 et un Playbook avec Handler',
+        goal: 'Générer dynamiquement un fichier de configuration et ne déclencher le Handler que s’il y a changement.',
+        commands: `mkdir -p ~/ansible-pulse/templates && cd ~/ansible-pulse
 
 # 1. Inventaire pointant sur votre VM locale (en entreprise : liste des IPs serveurs prod)
 cat << 'EOF' > inventory.ini
@@ -442,7 +739,15 @@ cat << 'EOF' > inventory.ini
 localhost ansible_connection=local
 EOF
 
-# 2. Playbook déclaratif idempotent : vérifie Docker, lance Tornado et teste /healthz
+# 2. Template Jinja2 pour l'upstream Blue/Green
+cat << 'EOF' > templates/upstream.inc.j2
+# Généré automatiquement par Ansible — ne pas éditer à la main !
+upstream pulse_order_backend {
+    server 127.0.0.1:{{ app_port }};
+}
+EOF
+
+# 3. Playbook déclaratif idempotent avec Template + Handler + Sonde /healthz
 cat << 'EOF' > deploy-pulse.yml
 ---
 - name: Déploiement On-Premise PulseOrder Tornado
@@ -452,6 +757,13 @@ cat << 'EOF' > deploy-pulse.yml
     app_port: 18881
 
   tasks:
+    - name: Générer la configuration upstream depuis le template Jinja2
+      ansible.builtin.template:
+        src: templates/upstream.inc.j2
+        dest: /tmp/pulse-upstream.inc
+        mode: "0644"
+      notify: Afficher rechargement Nginx
+
     - name: Vérifier que le service Docker est actif
       ansible.builtin.command: docker info
       changed_when: false
@@ -470,30 +782,58 @@ cat << 'EOF' > deploy-pulse.yml
         status_code: 200
       retries: 5
       delay: 2
+
+  handlers:
+    - name: Afficher rechargement Nginx
+      ansible.builtin.debug:
+        msg: "Configuration upstream modifiée -> sudo nginx -t && sudo systemctl reload nginx déclenché !"
 EOF`,
-        expected: 'Fichiers inventory.ini et deploy-pulse.yml créés dans ~/ansible-pulse.'
+        expected: 'Inventaire, template Jinja2 et playbook créés proprement dans ~/ansible-pulse.'
       },
       {
         id: 'onprem-ans-s3',
-        title: 'Étape 3 — Exécuter le Playbook en Dry-Run (--check) puis en réel',
-        goal: 'Valider la syntaxe, exécuter le déploiement automatisé et nettoyer le conteneur de test.',
+        title: 'Étape 3 — Exécuter le Playbook, tester l’idempotence et vérifier /healthz',
+        goal: 'Observer le Handler se déclencher au 1er passage puis ne PAS se déclencher au 2e passage (idempotence).',
         commands: `cd ~/ansible-pulse
 
-# 1. Vérifier la syntaxe YAML du playbook avant toute exécution
+# 1. Validation syntaxique + Dry-Run (--check --diff)
 ansible-playbook -i inventory.ini deploy-pulse.yml --syntax-check
+ansible-playbook -i inventory.ini deploy-pulse.yml --check --diff --tags never || true
 
-# 2. Exécuter le playbook en réel
+# 2. 1er passage réel (le template crée /tmp/pulse-upstream.inc -> Handler exécuté !)
 ansible-playbook -i inventory.ini deploy-pulse.yml
 
-# 3. Vérifier l'API déployée par Ansible puis nettoyer :
+# 3. 2e passage (le template est déjà identique -> ok, Handler ignoré !)
+ansible-playbook -i inventory.ini deploy-pulse.yml
+
+# 4. Vérifier /healthz puis nettoyer :
 curl -fsS http://127.0.0.1:18881/healthz
 docker rm -f pulse-ansible`,
-        expected: 'PLAY RECAP : ok=4 changed=1 failed=0 et HTTP 200 sur /healthz.'
+        expected: '1er passage : template changed + Handler déclenché. 2e passage : template ok (0 changement) !'
       },
       {
         id: 'onprem-ans-s4',
-        title: 'Étape 4 — (GitOps Kubernetes) Déployer ArgoCD sur votre Minikube local',
-        goal: 'Découvrir comment ArgoCD synchronise automatiquement vos manifests k8s/ depuis Git (Gitea ou GitHub) vers Kubernetes.',
+        title: 'Étape 4 — Chiffrer les variables sensibles avec Ansible Vault',
+        goal: 'Savoir stocker un fichier secrets.yml chiffré en AES-256 directement dans Git sans exposer de mots de passe.',
+        commands: `cd ~/ansible-pulse
+echo 'db_password: "BankProdPassword2026"' > secrets.yml
+
+# Chiffrer le fichier avec un mot de passe temporaire de labo :
+echo "bootcamp-vault-pass" > /tmp/vault-pass.txt
+ansible-vault encrypt secrets.yml --vault-password-file /tmp/vault-pass.txt
+
+# Constater que le fichier est illisible en clair (prêt pour Git !) :
+head -n 5 secrets.yml
+
+# Relire le contenu déchiffré en mémoire sans toucher au fichier sur disque :
+ansible-vault view secrets.yml --vault-password-file /tmp/vault-pass.txt
+rm -f /tmp/vault-pass.txt`,
+        expected: 'secrets.yml commence par $ANSIBLE_VAULT;1.1;AES256 et est lisible uniquement avec la clé Vault.'
+      },
+      {
+        id: 'onprem-ans-s5',
+        title: 'Étape 5 — (GitOps Kubernetes) Déployer ArgoCD sur votre Minikube local',
+        goal: 'Installer le contrôleur GitOps ArgoCD dans votre cluster Kubernetes local.',
         commands: `# Prérequis : Minikube démarré (voir Addendum -> 2. Kubernetes)
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
@@ -504,8 +844,36 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 
 # Exposer l'interface web ArgoCD en local sur https://127.0.0.1:8443 :
 kubectl -n argocd port-forward svc/argocd-server 8443:443`,
-        note: 'Ouvrez https://127.0.0.1:8443 (login : admin + mot de passe affiché ci-dessus) -> "+ New App" -> reliez le dossier k8s/ de votre dépôt Gitea/Git -> activez "Auto-Sync" + "Self-Heal" !',
-        expected: 'L’interface ArgoCD affiche vos Deployments et Services Kubernetes en état "Synced" + "Healthy".'
+        note: 'Ouvrez https://127.0.0.1:8443 (login : admin + mot de passe affiché ci-dessus).',
+        expected: 'L’interface web ArgoCD répond sur https://127.0.0.1:8443.'
+      },
+      {
+        id: 'onprem-ans-s6',
+        title: 'Étape 6 — Déclarer une Application GitOps ArgoCD (Auto-Sync + Self-Heal)',
+        goal: 'Comprendre le manifest declaratif Application qui relie votre dépôt Gitea interne à Kubernetes.',
+        commands: `# Manifest GitOps déclaratif reliant Gitea (:3000) à votre cluster Kubernetes :
+cat << 'EOF' > ~/ansible-pulse/argocd-pulse-app.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pulse-order-prod
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: http://IP_DE_VOTRE_VM:3000/admin/pulse-order.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true      # Supprime les ressources retirées de Git
+      selfHeal: true   # Annule automatiquement tout kubectl edit manuel !
+EOF
+cat ~/ansible-pulse/argocd-pulse-app.yaml`,
+        expected: 'Manifest GitOps prêt : tout commit dans k8s/ sur Gitea met automatiquement le cluster à jour.'
       }
     ],
     cheatsheet: [
@@ -516,41 +884,90 @@ kubectl -n argocd port-forward svc/argocd-server 8443:443`,
     ],
     troubleshooting: [
       { symptome: 'UNREACHABLE! Failed to connect to the host via ssh', cause: 'Clé SSH non copiée sur le serveur distant ou mauvais utilisateur ansible_user.', action: 'Exécutez ssh-copy-id user@IP_SERVEUR et vérifiez ansible_user=ubuntu dans inventory.ini.' },
-      { symptome: 'ArgoCD affiche "OutOfSync" en permanence', cause: 'Quelqu’un a modifié un objet à la main avec kubectl edit ou un champ par défaut diffère.', action: 'Activez "Self-Heal" dans ArgoCD pour que Git écrase automatiquement toute modification manuelle.' }
+      { symptome: 'ArgoCD affiche "OutOfSync" en permanence', cause: 'Quelqu’un a modifié un objet à la main avec kubectl edit ou un champ par défaut diffère.', action: 'Activez selfHeal: true dans syncPolicy pour que Git écrase automatiquement toute dérive manuelle.' }
+    ],
+    checklist: [
+      'Playbook Ansible exécuté avec template Jinja2 + Handler + sonde /healthz.',
+      'Idempotence vérifiée en direct sur le 2e passage.',
+      'Fichier secrets.yml chiffré en AES-256 avec ansible-vault.',
+      'ArgoCD déployé sur Minikube et manifest Application GitOps (prune + selfHeal) compris.'
     ]
   },
 
   {
     id: 'observability',
     tabLabel: 'Prometheus & Grafana',
-    title: 'Tutoriel Complet : Observabilité On-Premise (Prometheus + Grafana + Loki)',
-    badge: 'Ubuntu 24.04 LTS · Métriques PromQL · Tableaux de Bord · Logs Centralisés',
+    title: 'Session Dédiée : Observabilité On-Premise — Prometheus, PromQL, Alerting, Grafana & Loki',
+    badge: 'Atelier 3h30 · Ubuntu 24.04 LTS · Ports 9090, 3001 & 9100',
+    sessionMeta: {
+      duration: '3h30 à 1 demi-journée',
+      prerequisites: 'VM Ubuntu 24.04 LTS avec Docker Compose + jq + curl.',
+      objectives: [
+        'Déployer une stack d’observabilité complète 100 % locale (Node Exporter + Prometheus + Grafana).',
+        'Écrire de vraies requêtes PromQL (disponibilité up, CPU %, RAM libre, taux d’erreur HTTP 5xx).',
+        'Exposer un endpoint /metrics Prometheus depuis un service Python/Tornado.',
+        'Créer une règle d’alerte Prometheus (alerts.yml) et observer un déclenchement réel (FIRING).'
+      ]
+    },
     intro:
       "Une fois votre application Tornado déployée en Blue/Green derrière Nginx, comment savoir si la latence double à 3h du matin ou si le taux d'erreurs HTTP 5xx dépasse 1 % sans dépendre de Datadog ou CloudWatch ? Le trio open-source Prometheus (collecte de métriques), Grafana (tableaux de bord & alertes) et Loki (centralisation des logs) tourne 100 % en local sur votre infrastructure on-premise.",
     mermaid: `flowchart LR
-  APP["PulseOrder Tornado\n+ Node Exporter (:9100)"] -->|"Scrape HTTP /metrics\n(toutes les 15s)"| PROM["Prometheus\n(http://127.0.0.1:9090)"]
+  APP["PulseOrder Tornado (/metrics)\n+ Node Exporter (:9100)"] -->|"Scrape HTTP /metrics\n(toutes les 15s)"| PROM["Prometheus\n(http://127.0.0.1:9090)"]
   LOGS["Logs Docker & Nginx"] -->|"Collecte"| LOKI["Grafana Loki\n(Indexation Logs :3100)"]
   PROM -->|"Requêtes PromQL"| GRAF["Grafana OSS\n(http://127.0.0.1:3001)"]
   LOKI -->|"Requêtes LogQL"| GRAF
-  PROM -.->|"Règles d'alerte"| ALERT["Alertmanager\n(Email / Mattermost / Pager)"]`,
+  PROM -.->|"Règles alerts.yml"| ALERT["Alertmanager\n(Email / Mattermost / Pager)"]`,
     mermaidCaption: 'Stack d’observabilité souveraine : métriques temps réel (Prometheus), logs centralisés (Loki) et visualisation unifiée (Grafana).',
+    deepConcepts: [
+      {
+        subtitle: 'Les 4 Golden Signals SRE à surveiller sur toute API de production',
+        text: "En production, inutile de créer 200 graphiques illisibles. Concentrez-vous sur les 4 signaux d'or : 1) Latence (temps de réponse p95/p99), 2) Trafic (requêtes/seconde), 3) Erreurs (taux de HTTP 5xx), 4) Saturation (CPU, RAM, disque). Ces 4 métriques détectent 95 % des incidents avant les appels clients."
+      },
+      {
+        subtitle: 'Les 3 types de métriques Prometheus : Counter, Gauge et Histogram',
+        text: "Un Counter ne fait qu'augmenter (ex : pulse_orders_total) — on utilise rate(...[5m]) pour calculer sa vitesse par seconde. Une Gauge monte et descend (ex : node_memory_MemAvailable_bytes ou nombre de connexions actives). Un Histogram classe les latences par tranches (buckets) pour calculer les percentiles p95 et p99."
+      },
+      {
+        subtitle: 'Loki vs Elastic (ELK) pour centraliser les logs on-premise',
+        text: "Elasticsearch (ELK) indexe chaque mot de chaque ligne de log : très puissant pour la recherche plein texte, mais gourmand en RAM et disque. Grafana Loki adopte la philosophie de Prometheus : il n'indexe que les métadonnées (ex : {container=\"pulse-blue\", level=\"error\"}) et compresse le texte brut — 5 à 10 fois moins cher en ressources sur une infrastructure on-premise."
+      }
+    ],
     vocabTable: [
-      { terme: 'Scrape (Pull Model)', role: 'Contrairement aux outils qui poussent des données, Prometheus vient interroger (pull) l’URL /metrics de chaque serveur toutes les 15 secondes.' },
+      { terme: 'Scrape (Pull Model)', role: 'Prometheus vient interroger (pull) l’URL /metrics de chaque serveur toutes les 15 secondes.' },
       { terme: 'PromQL', role: 'Langage de requête de Prometheus (ex : rate(http_requests_total[5m]) pour calculer le débit par seconde).' },
       { terme: 'Node Exporter', role: 'Petit agent Linux exposant sur :9100 toutes les métriques matérielles de votre VM Ubuntu (CPU, RAM, disque, réseau).' },
-      { terme: 'Grafana Loki', role: 'Système de centralisation de logs conçu comme Prometheus (léger, indexe uniquement les labels comme container="pulse-blue" plutôt que tout le texte).' }
+      { terme: 'Alerting Rule (alerts.yml)', role: 'Condition PromQL évaluée en continu (ex : up == 0 pendant 30s -> statut PENDING puis FIRING).' }
     ],
     steps: [
       {
         id: 'onprem-obs-s1',
-        title: 'Étape 1 — Démarrer Node Exporter + Prometheus + Grafana en 1 seule commande Docker Compose',
-        goal: 'Surveiller en temps réel le CPU, la RAM, le disque et les métriques de votre VM Ubuntu 100 % en local.',
+        title: 'Étape 1 — Démarrer Node Exporter + Prometheus (avec règles d’alerte) + Grafana',
+        goal: 'Déployer toute la stack d’observabilité locale avec une vraie règle d’alerte InstanceDown.',
         commands: `mkdir -p ~/onprem-obs && cd ~/onprem-obs
 
-# 1. Configuration Prometheus : scrape Prometheus lui-même + Node Exporter (métriques Ubuntu)
+# 1. Règle d'alerte Prometheus : alerte dès qu'une cible tombe pendant plus de 15s
+cat << 'EOF' > alerts.yml
+groups:
+  - name: pulse_order_alerts
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service hors-ligne ({{ $labels.instance }})"
+          description: "La cible {{ $labels.job }} ne répond plus au scrape Prometheus depuis 15 secondes."
+EOF
+
+# 2. Configuration Prometheus : scrape Prometheus + Node Exporter + charge alerts.yml
 cat << 'EOF' > prometheus.yml
 global:
-  scrape_interval: 15s
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
 
 scrape_configs:
   - job_name: 'prometheus'
@@ -562,7 +979,7 @@ scrape_configs:
       - targets: ['node-exporter:9100']
 EOF
 
-# 2. Stack Docker Compose souveraine (Node Exporter + Prometheus + Grafana)
+# 3. Stack Docker Compose souveraine
 cat << 'EOF' > docker-compose.yml
 services:
   node-exporter:
@@ -580,6 +997,7 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
 
   grafana:
     image: grafana/grafana-oss:11.3.0
@@ -613,17 +1031,55 @@ curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {jo
 
 # 3. Exécuter une requête PromQL (mémoire disponible en Mo) :
 curl -fsS "http://127.0.0.1:9090/api/v1/query?query=node_memory_MemAvailable_bytes/1024/1024" | jq '.data.result[0].value'`,
-        note: 'Ouvrez aussi http://127.0.0.1:9090 -> Status -> Targets (tout doit être vert UP), puis testez la requête PromQL : 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) dans l’onglet Graph.',
+        note: 'Ouvrez aussi http://127.0.0.1:9090 -> Status -> Targets (tout vert UP), puis testez dans Graph : 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100).',
         expected: 'Toutes les cibles Prometheus sont "up" et la requête PromQL renvoie la RAM libre en Mo.'
       },
       {
         id: 'onprem-obs-s3',
-        title: 'Étape 3 — Connecter Prometheus à Grafana et créer un tableau de bord',
-        goal: 'Visualiser la charge CPU, la RAM et la disponibilité de votre serveur Ubuntu sur un vrai dashboard Grafana.',
+        title: 'Étape 3 — Déclencher une vraie alerte FIRING en simulant une panne',
+        goal: 'Arrêter obs-node-exporter et observer la règle InstanceDown passer de INACTIVE -> PENDING -> FIRING !',
+        commands: `# 1. Simuler la panne du serveur surveillé :
+docker stop obs-node-exporter
+
+# 2. Attendre 20 secondes que Prometheus détecte la panne (for: 15s) puis vérifier l'alerte via l'API :
+sleep 20
+curl -fsS http://127.0.0.1:9090/api/v1/alerts | jq '.data.alerts[] | {alert: .labels.alertname, state: .state, summary: .annotations.summary}'
+
+# 3. Rétablir le service et constater la résolution automatique :
+docker start obs-node-exporter`,
+        note: 'Vous pouvez aussi observer en direct dans http://127.0.0.1:9090/alerts le passage au ROUGE (FIRING) puis retour au VERT !',
+        expected: 'Prometheus renvoie "state": "firing" avec summary "Service hors-ligne (node-exporter:9100)", puis résout l’alerte au redémarrage.'
+      },
+      {
+        id: 'onprem-obs-s4',
+        title: 'Étape 4 — Connecter Prometheus à Grafana et créer un tableau de bord',
+        goal: 'Visualiser la charge CPU, la RAM et la disponibilité sur un vrai dashboard Grafana.',
         commands: `# Vérifier que Grafana répond sur le port 3001 :
 curl -fsS http://127.0.0.1:3001/api/health`,
-        note: 'Ouvrez http://127.0.0.1:3001 (login : admin / admin) : 1) Connections -> Data sources -> Add data source -> Prometheus -> URL : http://prometheus:9090 -> "Save & test" (vert). 2) Dashboards -> New -> New dashboard -> Add visualization -> sélectionnez Prometheus -> saisissez "node_load1" -> Run queries -> Save ! (En entreprise ou avec Internet, vous pouvez aussi importer le dashboard communautaire ID 1860 "Node Exporter Full".)',
+        note: 'Ouvrez http://127.0.0.1:3001 (login : admin / admin) : 1) Connections -> Data sources -> Add data source -> Prometheus -> URL : http://prometheus:9090 -> "Save & test" (vert). 2) Dashboards -> New -> New dashboard -> Add visualization -> Prometheus -> requête "node_load1" -> Run queries -> Save !',
         expected: 'Votre courbe temps réel de charge CPU/RAM s’affiche dans Grafana sur http://127.0.0.1:3001.'
+      },
+      {
+        id: 'onprem-obs-s5',
+        title: 'Étape 5 — Exposer de vraies métriques métier (/metrics) depuis votre API Python/Tornado',
+        goal: 'Comprendre comment instrumenter PulseOrder pour compter les commandes réussies et erreurs HTTP 5xx.',
+        commands: `# Exemple de handler /metrics au format Prometheus à ajouter dans src/app.py (zéro lib externe requise !) :
+cat << 'EOF'
+METRICS = {"quotes_total": 0, "errors_5xx_total": 0}
+
+class MetricsHandler(tornado.web.RequestHandler):
+    def get(self):
+        self.set_header("Content-Type", "text/plain; version=0.0.4")
+        self.write(
+            "# HELP pulse_quotes_total Nombre total de devis calculés\n"
+            "# TYPE pulse_quotes_total counter\n"
+            f"pulse_quotes_total {METRICS['quotes_total']}\n"
+            "# HELP pulse_errors_5xx_total Nombre total d'erreurs serveur 5xx\n"
+            "# TYPE pulse_errors_5xx_total counter\n"
+            f"pulse_errors_5xx_total {METRICS['errors_5xx_total']}\n"
+        )
+EOF`,
+        expected: 'Prometheus peut désormais scraper directement votre API Tornado sur /metrics et alerter sur rate(pulse_errors_5xx_total[5m]) > 0 !'
       }
     ],
     cheatsheet: [
@@ -635,6 +1091,12 @@ curl -fsS http://127.0.0.1:3001/api/health`,
     troubleshooting: [
       { symptome: 'Grafana affiche "dial tcp 127.0.0.1:9090: connection refused" lors du Save & test', cause: 'Grafana tourne dans son propre conteneur : 127.0.0.1 ne pointe pas sur Prometheus.', action: 'Utilisez le nom du service Docker Compose : http://prometheus:9090.' },
       { symptome: 'Target Prometheus en état DOWN (context deadline exceeded)', cause: 'Pare-feu ufw ou mauvais port dans prometheus.yml.', action: 'Vérifiez avec curl http://cible:port/metrics et assurez-vous que les conteneurs partagent le même réseau Docker Compose.' }
+    ],
+    checklist: [
+      'Stack Node Exporter + Prometheus + Grafana démarrée et cibles toutes UP.',
+      'Requêtes PromQL (up, RAM libre, CPU %) exécutées via API et interface web.',
+      'Panne simulée -> alerte InstanceDown observée en FIRING -> résolution confirmée.',
+      'Dashboard Grafana connecté à Prometheus + format /metrics Tornado compris.'
     ]
   }
 ];

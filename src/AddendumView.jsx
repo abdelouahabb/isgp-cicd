@@ -721,8 +721,45 @@ function OnPremToolTutorial({ tutorial }) {
         <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
           <InlineCodeText text={tutorial.intro} />
         </p>
+
+        {tutorial.sessionMeta && (
+          <div className="p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md space-y-3 text-base">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[15px] text-[var(--text-secondary)]">
+              <span>
+                <strong className="text-[var(--text-primary)]">Durée conseillée :</strong>{' '}
+                {tutorial.sessionMeta.duration}
+              </span>
+              <span>
+                <strong className="text-[var(--text-primary)]">Prérequis :</strong>{' '}
+                <InlineCodeText text={tutorial.sessionMeta.prerequisites} />
+              </span>
+            </div>
+            <div className="pt-2 border-t border-[var(--border-muted)]">
+              <div className="font-semibold text-[var(--text-primary)] mb-1.5">
+                Objectifs pédagogiques de la session :
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-[var(--text-secondary)]">
+                {tutorial.sessionMeta.objectives.map((obj, idx) => (
+                  <li key={idx}>
+                    <InlineCodeText text={obj} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
         <MermaidDiagram chart={tutorial.mermaid} caption={tutorial.mermaidCaption} />
       </section>
+
+      {tutorial.deepConcepts && tutorial.deepConcepts.length > 0 && (
+        <section className="space-y-4">
+          <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            Concepts & Architecture d’Entreprise
+          </h3>
+          <SubTopicList items={tutorial.deepConcepts} />
+        </section>
+      )}
 
       <section className="space-y-4">
         <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
@@ -884,6 +921,23 @@ function OnPremToolTutorial({ tutorial }) {
           </table>
         </div>
       </section>
+
+      {tutorial.checklist && tutorial.checklist.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            Checklist de validation de la session
+          </h3>
+          <div className="p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md">
+            <ul className="list-disc pl-5 space-y-2 text-base text-[var(--text-primary)]">
+              {tutorial.checklist.map((item, idx) => (
+                <li key={idx}>
+                  <InlineCodeText text={item} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
