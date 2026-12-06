@@ -241,95 +241,137 @@ git restore --staged src/config.py && git restore src/config.py
 
 ---
 
-## Étape 9 : Atelier Collectif 100 % Entreprise — Un Seul Dépôt Partagé, `git clone`, Pull Request & Approbation
+## Étape 9 : Scénario Complet 100 % Entreprise — Dépôt Partagé, Protection `main`, `Request Changes` & Approbation
 
-Dans 100 % des vraies équipes, tout le monde travaille sur **un seul dépôt partagé** (appartenant à l'entreprise ou au formateur). Personne ne fait `git init` : chacun **clone** le dépôt, pousse sa propre branche, et attend l'**approbation** d'un Reviewer avant la fusion dans `main`.
+Aucune étape n'est laissée au hasard : voici le déroulement exact clic par clic et commande par commande.
 
-### A. Côté Formateur / Tech Lead (une seule fois sur GitHub)
-1. Créer un dépôt partagé unique (ex : `pulse-order-team`) initialisé avec un `README.md` sur `main`.
-2. Ajouter les participants : **Settings -> Collaborators -> Add people** (chaque étudiant accepte l'invitation reçue).
-3. Verrouiller `main` : **Settings -> Branches -> Add classic branch protection rule** (`main`) :
-   - Cochez **Require a pull request before merging**
-   - Cochez **Require approvals** (`1`) et **Do not allow bypassing the above settings**
+### A. Côté Chef de Projet / Formateur (une seule fois sur `github.com`)
+1. **Créer le dépôt partagé** : `+` (en haut à droite) -> **New repository** -> nom `pulse-order-team` -> cocher **Add a README file** -> **Create repository**.
+2. **Créer le fichier partagé `team-config.py` sur `main`** : **Add file -> Create new file** -> nom `team-config.py` -> coller :
+   ```python
+   REQUEST_TIMEOUT_MS = 5000
+   MAX_RETRIES = 3
+   ```
+   -> **Commit changes...** -> **Commit directly to the `main` branch**.
+3. **Inviter tous les participants** : **Settings -> Collaborators -> Add people** -> saisir le pseudo GitHub de chaque étudiant. Chaque étudiant clique sur sa cloche GitHub (ou son email) -> **Accept invitation**.
+4. **Verrouiller `main`** : **Settings -> Branches -> Add classic branch protection rule** (`Branch name pattern: main`) :
+   - `[x]` **Require a pull request before merging**
+   - `[x]` **Require approvals** (`1`)
+   - `[x]` **Do not allow bypassing the above settings**
+   - Cliquer **Create**.
 
 ### B. Côté chaque Développeur / Étudiant (sur sa VM Ubuntu)
 
 ```bash
-# 1. Cloner le dépôt partagé (SSH ou HTTPS+Token) — PAS de git init !
+# 1. Cloner le dépôt partagé (JAMAIS git init sur un projet d'équipe !)
 cd ~/bootcamp-cicd
 git clone git@github.com:FORMATEUR/pulse-order-team.git
-# (ou en HTTPS : git clone https://github.com/FORMATEUR/pulse-order-team.git)
+# (ou HTTPS+Token : git clone https://github.com/FORMATEUR/pulse-order-team.git)
 cd pulse-order-team
 
-# 2. Constater que le push direct sur main est interdit :
-echo "test" >> test-bloque.txt && git add test-bloque.txt && git commit -m "test: push direct"
-git push origin main || echo "PARFAIT : main est protégée !"
+# 2. Prouver que le push direct sur main est REFUSÉ :
+echo "# essai interdit" >> README.md
+git add README.md
+git commit -m "test: push direct sur main"
+git push origin main || echo "OK : GitHub rejette (protected branch hook declined) !"
 git reset --hard origin/main
 
-# 3. Créer VOTRE branche personnelle et commiter votre fichier :
-git switch -c feature/prenom-contribution
+# 3. Créer VOTRE branche nominative et commiter votre fiche :
+git switch -c feature/prenom-profil
 mkdir -p contributions
-echo "Contribution de PRENOM ($(date +%Y-%m-%d))" > contributions/prenom.txt
+echo "Nom : PRENOM" > contributions/prenom.txt
 git add contributions/prenom.txt
-git commit -m "feat(team): ajout de la contribution de prenom"
+git commit -m "feat(team): ajout de la fiche de prenom"
 
 # 4. Pousser VOTRE branche vers le dépôt partagé :
-git push -u origin feature/prenom-contribution
+git push -u origin feature/prenom-profil
 ```
 
-5. Sur GitHub, ouvrez la **Pull Request** (`feature/prenom-contribution` -> `main`) et assignez le Formateur (ou un binôme) dans **Reviewers**. Une fois la PR **Approved** puis fusionnée (**Squash and merge**), synchronisez votre VM :
+### C. Ouverture PR -> `Request Changes` -> Correction -> `Approve` -> `Squash and merge`
+1. **Étudiant (GitHub)** : Ouvrir `pulse-order-team` -> cliquer sur le bandeau jaune **Compare & pull request** -> vérifier `base: main <- compare: feature/prenom-profil` -> à droite dans **Reviewers**, sélectionner le Formateur -> **Create pull request**.
+2. **Chef de Projet (GitHub)** : Ouvrir la PR -> onglet **Files changed** -> cliquer sur le **`+`** bleu de la ligne 1 -> écrire *« Ajoute ton rôle DevOps sur la ligne 2 STP »* -> **Start a review** -> **Finish your review** -> cocher **Request changes** -> **Submit review** *(le bouton Merge est bloqué !)*.
+3. **Étudiant (VM Ubuntu)** — Corriger et pousser sur la **MÊME branche** *(ne jamais ouvrir une 2e PR !)* :
 
 ```bash
-# 5. Récupérer le main mis à jour avec les contributions de toute l'équipe :
+git branch --show-current   # doit afficher feature/prenom-profil
+echo "Rôle : Ingénieur DevOps Junior" >> contributions/prenom.txt
+git add contributions/prenom.txt
+git commit -m "fix(team): ajout du rôle DevOps suite à la code review"
+git push origin feature/prenom-profil
+```
+
+4. **Chef de Projet (GitHub)** : Recharger la PR -> onglet **Files changed** -> **Review changes** -> cocher **Approve** -> **Submit review** -> onglet **Conversation** -> **Squash and merge** -> **Confirm squash and merge** -> **Delete branch**.
+5. **Tous les étudiants (VM Ubuntu)** — Synchroniser `main` :
+
+```bash
 git switch main
 git pull --rebase origin main
-git branch -d feature/prenom-contribution
+git branch -d feature/prenom-profil
 ls -la contributions/
 git log --oneline --graph -n 10
 ```
 
 ---
 
-## Étape 10 : Atelier Collectif — Conflit Réel sur Pull Request entre 2 Développeurs
+## Étape 10 : Conflit Réel sur Pull Request — Pas-à-Pas Complet (Dev A, Dev B & Chef de Projet)
 
-Une fois que tout le monde a réussi une PR simple à l'Étape 9, provoquons le **vrai conflit d'entreprise** sur le dépôt partagé :
-
-1. **Dev A** et **Dev B** partent tous les deux du même `main` à jour (`git switch main && git pull origin main`).
-2. Chacun modifie **la même ligne** de `team-config.txt` sur sa propre branche et ouvre une Pull Request vers `main` :
+1. **Dev A** et **Dev B** synchronisent tous les deux `main` (`git switch main && git pull origin main`) et vérifient `cat team-config.py` (`REQUEST_TIMEOUT_MS = 5000`).
+2. **En parallèle**, chacun crée sa branche et modifie **la ligne 1** différemment :
 
 ```bash
-# Côté Dev A :
+# Côté Dev A (VM Ubuntu 1) :
 git switch -c feature/devA-timeout
-echo "REQUEST_TIMEOUT_MS = 2500" > team-config.txt
-git add team-config.txt
-git commit -m "perf: timeout à 2500ms (Dev A)"
+cat << 'EOF' > team-config.py
+REQUEST_TIMEOUT_MS = 2500
+MAX_RETRIES = 3
+EOF
+git add team-config.py
+git commit -m "perf(config): réduction du timeout à 2500ms (Dev A)"
 git push -u origin feature/devA-timeout
 
-# Côté Dev B (en parallèle) :
+# Côté Dev B (VM Ubuntu 2, en même temps) :
 git switch -c feature/devB-timeout
-echo "REQUEST_TIMEOUT_MS = 8000" > team-config.txt
-git add team-config.txt
-git commit -m "feat: timeout à 8000ms (Dev B)"
+cat << 'EOF' > team-config.py
+REQUEST_TIMEOUT_MS = 8000
+MAX_RETRIES = 3
+EOF
+git add team-config.py
+git commit -m "feat(config): augmentation du timeout à 8000ms (Dev B)"
 git push -u origin feature/devB-timeout
 ```
 
-3. Le Formateur **approuve et fusionne la PR de Dev A** en premier.
-4. Aussitôt, la **PR de Dev B passe en conflit sur GitHub** (*« This branch has conflicts that must be resolved »*).
-5. **Dev B résout le conflit proprement sur sa VM Ubuntu** :
+3. **Dev A** ouvre **PR #1** et **Dev B** ouvre **PR #2** sur GitHub (les deux sont vertes au départ).
+4. **Le Chef de Projet** approuve et fusionne **PR #1 (Dev A)** en premier (**Approve -> Squash and merge**).
+5. **Aussitôt, PR #2 (Dev B) passe au ROUGE sur GitHub** : *« This branch has conflicts that must be resolved — Conflicting files: `team-config.py` »*.
+6. **Dev B résout le conflit ligne par ligne sur sa VM Ubuntu** :
 
 ```bash
+# 1. Rapatrier origin/main dans la branche de Dev B -> déclenche le conflit localement :
 git fetch origin
 git switch feature/devB-timeout
 git merge origin/main
-# -> CONFLICT (content): Merge conflict in team-config.txt
 
-# Ouvrez team-config.txt, supprimez les balises <<<<<<<, =======, >>>>>>>
-# et conservez la valeur décidée ensemble (ex : REQUEST_TIMEOUT_MS = 5000)
-nano team-config.txt
+# 2. Observer les 3 balises insérées par Git dans team-config.py :
+git status -s
+cat team-config.py
+#   <<<<<<< HEAD
+#   REQUEST_TIMEOUT_MS = 8000
+#   =======
+#   REQUEST_TIMEOUT_MS = 2500
+#   >>>>>>> origin/main
+#   MAX_RETRIES = 3
 
-git add team-config.txt
-git commit -m "fix: résolution du conflit team-config avec origin/main (5000ms)"
+# 3. Trancher ensemble (valeur retenue : 5000ms) et supprimer toutes les balises :
+cat << 'EOF' > team-config.py
+REQUEST_TIMEOUT_MS = 5000
+MAX_RETRIES = 3
+EOF
+
+# 4. Vérifier qu'il ne reste 0 balise, puis commiter et pousser :
+grep -rnE '^(<<<<<<<|=======|>>>>>>>)' team-config.py || echo "PROPRE : 0 balise restante !"
+git add team-config.py
+git commit -m "fix(config): résolution du conflit timeout avec origin/main (5000ms)"
 git push origin feature/devB-timeout
 ```
 
-6. Retournez sur GitHub : la PR de Dev B repasse instantanément au **VERT**, prête à être **Approved & Merged** !
+7. **Sur GitHub**, **PR #2 (Dev B)** repasse instantanément au **VERT** (*« This branch has no conflicts »*). Le Chef de Projet clique **Approve -> Squash and merge -> Delete branch**, puis toute l'équipe lance `git switch main && git pull --rebase origin main`.

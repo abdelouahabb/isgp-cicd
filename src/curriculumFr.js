@@ -187,6 +187,20 @@ export const GIT_THEORY_CHAPTERS_FR = [
         quand: 'Une fois que la CI est verte ET que le nombre requis d’approbations (souvent 1 ou 2) est atteint.'
       }
     ],
+    subTopics: [
+      {
+        subtitle: 'Rôle 1 — Ce que fait le Chef de Projet / Formateur (une seule fois sur GitHub)',
+        text: "1) Crée UN dépôt partagé (ex : pulse-order-team) avec README.md sur main.  2) Ajoute l'équipe dans Settings -> Collaborators -> Add people (rôle Write) ; chaque élève accepte l'invitation reçue par mail ou cloche GitHub.  3) Protège main dans Settings -> Branches -> Add classic branch protection rule (pattern : main) en cochant « Require a pull request before merging », « Require approvals (1) » et « Do not allow bypassing the above settings »."
+      },
+      {
+        subtitle: 'Rôle 2 — Ce que fait chaque Développeur pour proposer son code (Pull Request)',
+        text: "Le développeur fait git clone <url> (jamais git init), crée sa branche (git switch -c feature/prenom), commite et pousse (git push -u origin feature/prenom). Sur GitHub, il clique sur « Compare & pull request », vérifie que « base: main <- compare: feature/prenom », choisit le Chef de Projet dans « Reviewers » à droite, puis clique sur « Create pull request »."
+      },
+      {
+        subtitle: 'Rôle 3 — Comment le Chef de Projet demande une correction puis approuve',
+        text: "Dans la PR, le Chef de Projet ouvre l'onglet « Files changed », clique sur le « + » bleu d'une ligne pour commenter -> « Start a review » -> « Finish your review » -> « Request changes ». Le développeur corrige sur sa VM Ubuntu et fait simplement git add / git commit / git push sur la MÊME branche (on ne recrée JAMAIS une 2e PR !). Le Chef de Projet revient dans « Files changed » -> « Review changes » -> « Approve » -> puis onglet « Conversation » -> « Squash and merge » -> « Delete branch »."
+      }
+    ],
     callout: {
       title: 'Oups ! J’ai commité directement sur main et GitHub refuse mon push (protected branch hook declined)',
       body: "Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/prenom-fix  (2) git push -u origin feature/prenom-fix  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main."
