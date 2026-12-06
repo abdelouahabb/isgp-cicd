@@ -419,6 +419,7 @@ nano team-config.py
 REQUEST_TIMEOUT_MS = 5000
 MAX_RETRIES = 3
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 4. Vérifier qu'AUCUNE balise de conflit ne subsiste (la commande ne doit rien afficher !) :
 grep -rnE '^(<<<<<<<|=======|>>>>>>>)' team-config.py || echo "PROPRE : 0 balise restante !"
 cat team-config.py
@@ -793,6 +794,7 @@ pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
 
 echo "==> [CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !"
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 chmod +x scripts/ci-gate.sh
 ./scripts/ci-gate.sh`,
         expected: '6 passed, couverture totale ~90%+ (>= 80%), et "[CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !".'
@@ -990,7 +992,7 @@ docker rm -f pulse-order-test`,
         id: 'd3-s4',
         title: 'Étape 4 — Exporter l’Artefact .tar.gz, calculer SHA-256 et générer le SBOM',
         goal: 'Produire un artefact binaire transportable accompagné de son empreinte SHA-256 et de la liste exacte des paquets Python embarqués (sbom.json).',
-        commands: `mkdir -p dist
+        commands: `mkdir -p dist scripts
 docker save pulse-order-tornado:1.0.0 | gzip > dist/pulse-order-tornado-1.0.0.tar.gz
 sha256sum dist/pulse-order-tornado-1.0.0.tar.gz > dist/sha256sums.txt
 cat dist/sha256sums.txt
@@ -1085,28 +1087,39 @@ command -v trivy >/dev/null && trivy image --severity HIGH,CRITICAL pulse-order-
     steps: [
       {
         id: 'd4-s0',
-        title: 'Étape 0 — (Voie Souveraine On-Premise) Démarrer Jenkins LTS en local sur votre VM Ubuntu',
-        goal: 'Déployer votre propre serveur Jenkins LTS localement (http://127.0.0.1:8090) avec un volume persistant jenkins_home — 100 % autonome, zéro compte GitHub ni cloud externe requis.',
-        commands: `# 1. Démarrer Jenkins LTS sur le port 8090 (volume persistant jenkins_home)
-docker rm -f jenkins 2>/dev/null || true
-docker run -d --name jenkins --restart unless-stopped \\
-  -p 8090:8080 -p 50000:50000 \\
-  -v jenkins_home:/var/jenkins_home \\
-  jenkins/jenkins:lts-jdk21
+        title: 'Étape 0 — (Voie Souveraine On-Premise) Installer & Démarrer Jenkins LTS sur votre VM Ubuntu (:8090)',
+        goal: 'Installer Jenkins LTS en service systemd natif sur le port 8090 avec accès direct à Python 3.12, Docker Engine et votre dépôt Git local ~/serveur-git/pulse-order.git (zéro cloud externe requis).',
+        commands: `# 1. Installer OpenJDK 21 et le dépôt officiel Jenkins LTS sur Ubuntu 24.04
+sudo apt update && sudo apt install -y fontconfig openjdk-21-jre python3-venv curl wget
+sudo wget -qO /usr/share/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
+sudo apt update && sudo apt install -y jenkins
 
-# 2. Attendre ~20 secondes que Jenkins s'initialise, puis récupérer le mot de passe admin initial :
-sleep 20
-docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`,
-        note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : collez le mot de passe initial -> cliquez sur "Install suggested plugins" -> créez votre compte administrateur local. (Pour une installation native systemd avec accès direct à Docker et Python sur l’hôte, consultez le tutoriel complet dans Addendum -> 3. Jenkins.)',
-        expected: 'L’interface web Jenkins LTS s’ouvre sur http://127.0.0.1:8090 et affiche le tableau de bord.'
+# 2. Configurer Jenkins sur le port 8090 + autoriser les dépôts Git locaux (file://) + accès Docker :
+sudo mkdir -p /etc/systemd/system/jenkins.service.d
+sudo nano /etc/systemd/system/jenkins.service.d/override.conf
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+[Service]
+Environment="JENKINS_PORT=8090"
+Environment="JAVA_OPTS=-Djava.awt.headless=true -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true"
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+sudo usermod -aG docker jenkins
+chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
+sudo systemctl daemon-reload && sudo systemctl restart jenkins
+
+# 3. Récupérer le mot de passe administrateur initial :
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword`,
+        note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : collez le mot de passe initial -> cliquez sur "Install suggested plugins" -> créez votre compte administrateur local.',
+        expected: 'L’interface web Jenkins LTS répond sur http://127.0.0.1:8090 avec accès direct à Python, Docker et votre dépôt Git local.'
       },
       {
         id: 'd4-s1',
         title: 'Étape 1 — (On-Premise) Créer votre Jenkinsfile déclaratif et exécuter le pipeline depuis votre dépôt Git local',
-        goal: 'Versionner la chaîne CI/CD (Lint Ruff + Tests Pytest >= 80 % + Build Docker + Smoke Test) dans un Jenkinsfile à la racine du dépôt, puis le lancer depuis Jenkins en pointant sur votre dépôt local ~/serveur-git/pulse-order.git.',
+        goal: 'Versionner la chaîne CI/CD (création .venv + Lint Ruff + Tests Pytest >= 80 % + Build Docker + Smoke Test) dans un Jenkinsfile et le lancer depuis ~/serveur-git/pulse-order.git.',
         commands: `cd ~/bootcamp-cicd/pulse-order
 
-# Créer un Jenkinsfile déclaratif (Pipeline-as-Code 100 % souverain)
+# Créer un Jenkinsfile déclaratif autonome (Pipeline-as-Code 100 % souverain)
 # Ouvrir Jenkinsfile avec nano :
 nano Jenkinsfile
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
@@ -1120,11 +1133,17 @@ pipeline {
     }
 
     stages {
-        stage('1. Lint & Sécurité (Ruff + Dockerfile)') {
+        stage('1. Environnement .venv, Lint Ruff & Sécurité Dockerfile') {
             steps {
-                sh 'ruff check .'
-                sh 'grep -qE "^USER appuser" Dockerfile'
-                sh 'grep -qE "^HEALTHCHECK" Dockerfile'
+                sh '''
+                    set -euo pipefail
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    pip install --quiet -r requirements.txt
+                    ruff check .
+                    grep -qE "^USER appuser" Dockerfile
+                    grep -qE "^HEALTHCHECK" Dockerfile
+                '''
             }
         }
         stage('2. Tests Pytest & Couverture >= 80%') {
@@ -1154,9 +1173,10 @@ pipeline {
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git add Jenkinsfile
 git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
-git push origin main`,
-        note: 'Dans Jenkins (http://127.0.0.1:8090) : "New Item" -> "pulse-order-pipeline" -> "Pipeline" -> OK -> section Pipeline -> "Pipeline script from SCM" -> Git -> Repository URL : file:///home/VOTRE_USER/serveur-git/pulse-order.git (ou votre forge interne GitLab/Gitea, aucun besoin de GitHub !) -> Branch : */main -> Script Path : Jenkinsfile -> Save -> "Build Now".',
-        expected: 'Le Jenkinsfile est versionné dans Git et les étapes du pipeline apparaissent dans la Stage View de Jenkins.'
+git push origin main
+echo "URL locale exacte à coller dans Jenkins -> file://$HOME/serveur-git/pulse-order.git"`,
+        note: 'Dans Jenkins (http://127.0.0.1:8090) : "New Item" -> "pulse-order-pipeline" -> "Pipeline" -> OK -> section Pipeline -> "Pipeline script from SCM" -> Git -> Repository URL : collez l’URL file:///home/... affichée ci-dessus (aucun besoin de GitHub !) -> Branches to build : */main -> Script Path : Jenkinsfile -> Save -> "Build Now".',
+        expected: 'Les 3 stages du Jenkinsfile passent au VERT dans la Stage View de Jenkins dès le premier "Build Now" !'
       },
       {
         id: 'd4-s2',
@@ -1485,7 +1505,8 @@ curl -s http://127.0.0.1/healthz && echo ""`,
         id: 'd5-s3',
         title: 'Étape 3 — Écrire les Scripts Blue/Green (Déploiement Warm Standby + Rollback en 1 seconde)',
         goal: 'Automatiser la bascule Nginx zéro-coupure en gardant l’ancien slot chaud en veille (Warm Standby), et créer rollback-blue-green.sh pour revenir en arrière en < 1 seconde.',
-        commands: `# Ouvrir scripts/deploy-blue-green.sh avec nano :
+        commands: `mkdir -p scripts
+# Ouvrir scripts/deploy-blue-green.sh avec nano :
 nano scripts/deploy-blue-green.sh
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
@@ -1558,6 +1579,7 @@ echo "proxy_pass http://127.0.0.1:\${STANDBY_PORT};" | sudo tee "\${UPSTREAM_FIL
 sudo nginx -t && sudo systemctl reload nginx
 curl -fsS http://127.0.0.1/healthz && echo ""
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 chmod +x scripts/deploy-blue-green.sh scripts/rollback-blue-green.sh`,
         expected: 'Scripts deploy-blue-green.sh et rollback-blue-green.sh prêts et exécutables.'
       },

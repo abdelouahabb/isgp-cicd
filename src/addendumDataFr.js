@@ -583,9 +583,12 @@ sudo systemctl status jenkins --no-pager`,
       commands: `# 1. Afficher le mot de passe administrateur initial généré au 1er démarrage
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 
-# 2. Autoriser l'utilisateur Linux 'jenkins' à exécuter Docker (évite Permission denied sur docker.sock)
+# 2. Autoriser l'utilisateur Linux 'jenkins' à exécuter Docker + lire les dépôts Git locaux (file://)
 sudo usermod -aG docker jenkins
-sudo systemctl restart jenkins
+chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
+sudo mkdir -p /etc/systemd/system/jenkins.service.d
+printf '[Service]\nEnvironment="JENKINS_PORT=8090"\nEnvironment="JAVA_OPTS=-Djava.awt.headless=true -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true"\n' | sudo tee /etc/systemd/system/jenkins.service.d/override.conf > /dev/null
+sudo systemctl daemon-reload && sudo systemctl restart jenkins
 
 # 3. Vérifier que les outils Python/Git/Docker sont bien accessibles sur la VM
 sudo -u jenkins bash -c "python3 --version && git --version && docker --version"`,
