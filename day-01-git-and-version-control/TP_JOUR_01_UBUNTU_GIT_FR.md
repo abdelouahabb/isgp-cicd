@@ -287,3 +287,49 @@ git branch -d feature/prenom-contribution
 ls -la contributions/
 git log --oneline --graph -n 10
 ```
+
+---
+
+## Étape 10 : Atelier Collectif — Conflit Réel sur Pull Request entre 2 Développeurs
+
+Une fois que tout le monde a réussi une PR simple à l'Étape 9, provoquons le **vrai conflit d'entreprise** sur le dépôt partagé :
+
+1. **Dev A** et **Dev B** partent tous les deux du même `main` à jour (`git switch main && git pull origin main`).
+2. Chacun modifie **la même ligne** de `team-config.txt` sur sa propre branche et ouvre une Pull Request vers `main` :
+
+```bash
+# Côté Dev A :
+git switch -c feature/devA-timeout
+echo "REQUEST_TIMEOUT_MS = 2500" > team-config.txt
+git add team-config.txt
+git commit -m "perf: timeout à 2500ms (Dev A)"
+git push -u origin feature/devA-timeout
+
+# Côté Dev B (en parallèle) :
+git switch -c feature/devB-timeout
+echo "REQUEST_TIMEOUT_MS = 8000" > team-config.txt
+git add team-config.txt
+git commit -m "feat: timeout à 8000ms (Dev B)"
+git push -u origin feature/devB-timeout
+```
+
+3. Le Formateur **approuve et fusionne la PR de Dev A** en premier.
+4. Aussitôt, la **PR de Dev B passe en conflit sur GitHub** (*« This branch has conflicts that must be resolved »*).
+5. **Dev B résout le conflit proprement sur sa VM Ubuntu** :
+
+```bash
+git fetch origin
+git switch feature/devB-timeout
+git merge origin/main
+# -> CONFLICT (content): Merge conflict in team-config.txt
+
+# Ouvrez team-config.txt, supprimez les balises <<<<<<<, =======, >>>>>>>
+# et conservez la valeur décidée ensemble (ex : REQUEST_TIMEOUT_MS = 5000)
+nano team-config.txt
+
+git add team-config.txt
+git commit -m "fix: résolution du conflit team-config avec origin/main (5000ms)"
+git push origin feature/devB-timeout
+```
+
+6. Retournez sur GitHub : la PR de Dev B repasse instantanément au **VERT**, prête à être **Approved & Merged** !

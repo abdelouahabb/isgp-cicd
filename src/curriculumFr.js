@@ -259,47 +259,52 @@ export const GIT_COMMAND_GROUPS_FR = [
 export const GIT_CONFLICT_COURSE_FR = {
   introTitle: "Comprendre les Conflits Git sans stress : ce n'est PAS une erreur !",
   introParagraphs: [
-    "Quand le terminal affiche « CONFLICT (content): Merge conflict in src/config.js », le premier réflexe d'un débutant est de croire qu'il a tout cassé. Rassurez-vous : rien n'est cassé, et aucun travail n'est perdu.",
+    "Quand le terminal affiche « CONFLICT (content): Merge conflict in src/config.py » — ou quand GitHub affiche « This branch has conflicts that must be resolved » sur votre Pull Request — le premier réflexe d'un débutant est de croire qu'il a tout cassé. Rassurez-vous : rien n'est cassé, et aucun travail n'est perdu.",
     "Dans 95 % des cas, même si deux développeurs modifient le même fichier (l'un en haut à la ligne 5, l'autre en bas à la ligne 60), Git est assez intelligent pour combiner les deux changements automatiquement.",
-    "Le conflit survient uniquement dans un cas précis : deux branches ont modifié exactement LA MÊME LIGNE différemment depuis qu'elles se sont séparées. Par exemple, sur main le délai maximum a été réglé à 2500 ms, tandis que sur la branche feature/regional-tax un collègue l'a réglé à 8000 ms. Git refuse de choisir au hasard à votre place : il met la fusion en pause et vous demande de décider humainement."
+    "Le scénario classique en entreprise (sur un dépôt partagé) : Dev A et Dev B partent tous les deux de la même version de main et ouvrent chacun une Pull Request en modifiant LA MÊME LIGNE de src/config.py (ex : REQUEST_TIMEOUT_MS = 2500 vs 8000). La PR de Dev A est approuvée et fusionnée en premier dans main. Aussitôt, la PR de Dev B passe en conflit sur GitHub ! Dev B doit alors rapatrier le nouveau main sur sa branche (git fetch origin && git merge origin/main), trancher humainement, commiter et faire git push : sa PR repasse immédiatement au VERT pour approbation."
   ],
   markerExample: `<<<<<<< HEAD
-export const REQUEST_TIMEOUT_MS = 2500;
-export const DEFAULT_TAX_RATE = 0.09;
+REQUEST_TIMEOUT_MS = 8000
+DEFAULT_TAX_RATE = 0.12
 =======
-export const REQUEST_TIMEOUT_MS = 8000;
-export const DEFAULT_TAX_RATE = 0.12;
->>>>>>> feature/regional-tax`,
+REQUEST_TIMEOUT_MS = 2500
+DEFAULT_TAX_RATE = 0.09
+>>>>>>> origin/main`,
   markerLegend: [
     {
       marker: '<<<<<<< HEAD',
-      meaning: 'Début de VOTRE version actuelle (celle présente sur la branche où vous étiez quand vous avez lancé git merge, ici main).'
+      meaning: 'Début de VOTRE version actuelle (celle présente sur votre branche feature au moment où vous lancez git merge origin/main).'
     },
     {
       marker: '=======',
-      meaning: 'La ligne de séparation au milieu : au-dessus se trouve votre version, en dessous se trouve la version entrante.'
+      meaning: 'La ligne de séparation au milieu : au-dessus se trouve votre version, en dessous se trouve la version qui vient d’arriver sur origin/main.'
     },
     {
-      marker: '>>>>>>> feature/regional-tax',
-      meaning: "Fin de la version ENTRANTE (celle qui provient de l'autre branche que vous cherchez à fusionner)."
+      marker: '>>>>>>> origin/main',
+      meaning: "Fin de la version ENTRANTE (le travail du collègue qui vient d'être approuvé et fusionné dans main)."
     }
   ],
   steps: [
-    "Repérer les fichiers concernés : tapez git status. Tout fichier marqué « both modified » (ou UU en affichage court) contient un conflit à trancher.",
-    "Ouvrir le fichier dans l'éditeur de code et discuter au besoin avec son collègue : faut-il garder 2500, garder 8000, ou mettre une nouvelle valeur convenue ensemble comme 5000 ?",
-    "Nettoyer complètement les balises Git : supprimez les lignes <<<<<<< HEAD, ======= et >>>>>>> feature/... pour qu'il ne reste que du code JavaScript valide.",
-    "Enregistrer le fichier puis taper git add src/config.js : dans Git, faire git add sur un fichier en conflit veut dire « J'ai résolu ce fichier, il est prêt ! ».",
-    "Terminer la fusion avec git commit -m \"fix: résolution du conflit de configuration\" (ou si vous préférez tout annuler avant le commit : git merge --abort)."
+    "Si le conflit apparaît sur une Pull Request GitHub : sur votre VM Ubuntu, récupérez le nouveau main et fusionnez-le dans VOTRE branche (git fetch origin && git merge origin/main).",
+    "Repérez les fichiers concernés avec git status (marqués « both modified » / UU), puis ouvrez le fichier dans nano ou VS Code et décidez avec votre collègue quelle valeur finale garder.",
+    "Nettoyez complètement les 3 lignes de balises Git (<<<<<<< HEAD, ======= et >>>>>>> origin/main) pour qu'il ne reste que du code Python valide.",
+    "Enregistrez puis tapez git add src/config.py : dans Git, git add sur un fichier en conflit signifie « J'ai résolu ce fichier, il est prêt ! ».",
+    "Finalisez avec git commit -m \"fix: résolution du conflit avec main\" puis git push origin <votre-branche> : la Pull Request repasse aussitôt au VERT sur GitHub !"
   ],
   rescueMatrix: [
     {
+      panic: "Ma Pull Request sur GitHub dit « This branch has conflicts that must be resolved » après la fusion d'un collègue !",
+      fix: 'git fetch origin && git merge origin/main -> résoudre -> git add . && git commit && git push',
+      note: 'Rapatrie le nouveau main dans votre branche, résout le conflit localement et débloque la PR.'
+    },
+    {
       panic: "J'ai modifié un fichier dans mon éditeur, c'est n'importe quoi, je veux revenir au propre.",
-      fix: 'git restore src/config.js',
+      fix: 'git restore src/config.py',
       note: 'Annule vos modifications non préparées sur ce fichier.'
     },
     {
       panic: "J'ai fait git add trop vite sur un fichier que je ne voulais pas commiter.",
-      fix: 'git restore --staged src/config.js',
+      fix: 'git restore --staged src/config.py',
       note: 'Sort le fichier du carton sans effacer votre code.'
     },
     {
