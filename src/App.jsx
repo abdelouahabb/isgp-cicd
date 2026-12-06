@@ -19,6 +19,7 @@ import {
 import {
   AddendumShellView,
   AddendumKubernetesView,
+  AddendumJenkinsView,
   AddendumLinuxView,
   AddendumGlossaryView,
 } from './AddendumView.jsx';
@@ -52,9 +53,9 @@ const DAY_HEADERS_FR = {
     subtitle: 'Blue/Green, Canary, sondes /healthz, rollback automatique et surveillance en production.',
   },
   addendum: {
-    tabLabel: 'Addendum : Shell, K8s & Linux',
-    title: 'Addendum : Cours Compagnon DevOps (Bash, Kubernetes Minikube, Linux & Glossaire)',
-    subtitle: 'Ressources dédiées pour approfondir le scripting Shell, orchestrer Tornado sur Minikube et maîtriser Ubuntu.',
+    tabLabel: 'Addendum : Shell, K8s & Jenkins',
+    title: 'Addendum : Cours Compagnon DevOps (Bash, Kubernetes Minikube, Jenkins, Linux & Glossaire)',
+    subtitle: 'Tutoriels complets dédiés au scripting Shell, Kubernetes (Minikube), Jenkins CI/CD et administration Ubuntu.',
   },
 };
 
@@ -484,6 +485,16 @@ export default function App() {
                   2. Kubernetes (Minikube)
                 </button>
                 <button
+                  onClick={() => setActiveTab('add-jenkins')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'add-jenkins'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  3. Jenkins (Tutoriel Complet)
+                </button>
+                <button
                   onClick={() => setActiveTab('add-linux')}
                   className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'add-linux'
@@ -491,7 +502,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  3. Linux, Réseau & Docker Compose
+                  4. Linux, Réseau & Docker Compose
                 </button>
                 <button
                   onClick={() => setActiveTab('add-glossary')}
@@ -501,7 +512,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  4. Glossaire DevOps A–Z
+                  5. Glossaire DevOps A–Z
                 </button>
               </div>
             ) : (
@@ -574,6 +585,8 @@ export default function App() {
             <AddendumShellView />
           ) : isAddendum && activeTab === 'add-k8s' ? (
             <AddendumKubernetesView />
+          ) : isAddendum && activeTab === 'add-jenkins' ? (
+            <AddendumJenkinsView />
           ) : isAddendum && activeTab === 'add-linux' ? (
             <AddendumLinuxView />
           ) : isAddendum && activeTab === 'add-glossary' ? (

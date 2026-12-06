@@ -19,6 +19,7 @@ import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import {
   SHELL_COURSE_FR,
   K8S_COURSE_FR,
+  JENKINS_COURSE_FR,
   LINUX_COMPANION_FR,
   DEVOPS_GLOSSARY_FR,
 } from './addendumDataFr.js';
@@ -271,6 +272,50 @@ function buildSearchIndex() {
       location: 'Addendum · Commande kubectl',
       title: c.cmd,
       body: c.desc,
+    });
+  });
+
+  // Addendum — Jenkins (Tutoriel Complet)
+  addDoc({
+    id: 'add-jenkins-intro',
+    dayId: 'addendum',
+    tab: 'add-jenkins',
+    location: 'Addendum · Jenkins',
+    title: 'Tutoriel Complet Jenkins : Architecture Controller / Agent, Jenkinsfile & Ubuntu 24.04',
+    body: [
+      JENKINS_COURSE_FR.intro,
+      ...JENKINS_COURSE_FR.vocabTable.map((v) => `${v.terme} ${v.analogie} ${v.role}`),
+      ...JENKINS_COURSE_FR.comparisonTable.map((c) => `${c.methode} ${c.principe} ${c.quand}`),
+    ].join(' '),
+  });
+  JENKINS_COURSE_FR.steps.forEach((step) => {
+    addDoc({
+      id: `add-jenkins-${step.id}`,
+      dayId: 'addendum',
+      tab: 'add-jenkins',
+      location: 'Addendum · TP Jenkins Ubuntu',
+      title: step.title,
+      body: `${step.goal} ${step.commands} ${step.note || ''} ${step.expected}`,
+    });
+  });
+  JENKINS_COURSE_FR.cheatsheet.forEach((row, i) => {
+    addDoc({
+      id: `add-jenkins-cmd-${i}`,
+      dayId: 'addendum',
+      tab: 'add-jenkins',
+      location: 'Addendum · Commande Jenkins',
+      title: row.cmd,
+      body: row.desc,
+    });
+  });
+  JENKINS_COURSE_FR.troubleshootingTable.forEach((row, i) => {
+    addDoc({
+      id: `add-jenkins-diag-${i}`,
+      dayId: 'addendum',
+      tab: 'add-jenkins',
+      location: 'Addendum · Diagnostic Jenkins',
+      title: row.symptome,
+      body: `${row.cause} ${row.action}`,
     });
   });
 

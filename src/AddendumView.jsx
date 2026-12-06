@@ -3,12 +3,13 @@ import { Copy, Check, CheckSquare, Square } from 'lucide-react';
 import {
   SHELL_COURSE_FR,
   K8S_COURSE_FR,
+  JENKINS_COURSE_FR,
   LINUX_COMPANION_FR,
   DEVOPS_GLOSSARY_FR,
 } from './addendumDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
-import { SubTopicList } from './RichProse.jsx';
+import { SubTopicList, InlineCodeText } from './RichProse.jsx';
 
 function CopyBtn({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -403,6 +404,220 @@ export function AddendumKubernetesView() {
             </div>
           </section>
         )}
+      </div>
+    </div>
+  );
+}
+
+export function AddendumJenkinsView() {
+  const [doneSteps, setDoneSteps] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('cicd-jenkins-tp-steps') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleStep = (id) => {
+    setDoneSteps((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem('cicd-jenkins-tp-steps', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
+      <div className="w-full space-y-12">
+        <section className="space-y-4">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+            1. C’est quoi Jenkins ? (Architecture Controller / Agent & Vocabulaire)
+          </h2>
+          <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
+            <InlineCodeText text={JENKINS_COURSE_FR.intro} />
+          </p>
+          <MermaidDiagram
+            chart={JENKINS_COURSE_FR.mermaidDiagram}
+            caption={JENKINS_COURSE_FR.mermaidCaption}
+          />
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold w-56">Notion Jenkins</th>
+                  <th className="px-4 py-3 font-semibold w-64">Image simple</th>
+                  <th className="px-4 py-3 font-semibold">Rôle technique</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {JENKINS_COURSE_FR.vocabTable.map((row) => (
+                  <tr key={row.terme}>
+                    <td className="px-4 py-3.5 font-mono text-[15px] font-semibold text-[var(--text-primary)]">
+                      {row.terme}
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-primary)]">{row.analogie}</td>
+                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                      <InlineCodeText text={row.role} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+            2. Freestyle vs Declarative Pipeline vs Scripted Pipeline
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold w-64">Mode Jenkins</th>
+                  <th className="px-4 py-3 font-semibold">Comment ça marche</th>
+                  <th className="px-4 py-3 font-semibold">Quand l’utiliser</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {JENKINS_COURSE_FR.comparisonTable.map((row) => (
+                  <tr key={row.methode}>
+                    <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)]">
+                      {row.methode}
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                      <InlineCodeText text={row.principe} />
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                      <InlineCodeText text={row.quand} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-6">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+            3. TP Réel Complet sur VM Ubuntu 24.04 : Installer Jenkins & Exécuter un Jenkinsfile
+          </h2>
+          <div className="space-y-6">
+            {JENKINS_COURSE_FR.steps.map((step) => {
+              const isDone = Boolean(doneSteps[step.id]);
+              return (
+                <div
+                  key={step.id}
+                  className="border border-[var(--border-default)] rounded-md overflow-hidden"
+                >
+                  <div className="px-5 py-4 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      onClick={() => toggleStep(step.id)}
+                      className="flex items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      {isDone ? (
+                        <CheckSquare className="w-5 h-5 text-[var(--success-fg)] shrink-0" />
+                      ) : (
+                        <Square className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
+                      )}
+                      <span
+                        className={`text-lg font-semibold ${
+                          isDone
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {step.title}
+                      </span>
+                    </button>
+                    <CopyBtn text={step.commands} label="Copier les commandes" />
+                  </div>
+                  <div className="p-5 sm:p-6 space-y-4">
+                    <p className="text-base text-[var(--text-secondary)] leading-7">
+                      <strong className="text-[var(--text-primary)]">Objectif :</strong>{' '}
+                      <InlineCodeText text={step.goal} />
+                    </p>
+                    <CodePre
+                      code={step.commands}
+                      className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7 m-0"
+                    />
+                    {step.note && (
+                      <div className="p-4 bg-[var(--bg-surface)] border-l-3 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md text-base text-[var(--text-secondary)] leading-7">
+                        <strong className="text-[var(--text-primary)]">Action / Astuce :</strong>{' '}
+                        <InlineCodeText text={step.note} />
+                      </div>
+                    )}
+                    <div className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
+                      <strong className="text-[var(--success-fg)]">Résultat attendu :</strong>{' '}
+                      <span className="font-mono text-[15px]">{step.expected}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+            4. Aide-Mémoire des Commandes d’Administration Jenkins (Ubuntu)
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+            <table className="w-full text-left border-collapse">
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {JENKINS_COURSE_FR.cheatsheet.map((row) => (
+                  <tr key={row.cmd} className="hover:bg-[var(--bg-surface)]">
+                    <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
+                      {row.cmd}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                      {row.desc}
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap w-28">
+                      <CopyBtn text={row.cmd} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+            5. Guide de Diagnostic Jenkins (Erreurs Fréquentes sur Ubuntu)
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Erreur rencontrée</th>
+                  <th className="px-4 py-3 font-semibold">Cause probable</th>
+                  <th className="px-4 py-3 font-semibold">Commande / Réflexe</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {JENKINS_COURSE_FR.troubleshootingTable.map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--danger-fg)]">
+                      {row.symptome}
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                      {row.cause}
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-primary)] leading-relaxed">
+                      <InlineCodeText text={row.action} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
   );

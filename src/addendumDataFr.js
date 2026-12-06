@@ -484,6 +484,286 @@ curl -s "\${BG_URL}/healthz" && echo ""    # -> "version": "1.0.0-blue"`,
   ]
 };
 
+export const JENKINS_COURSE_FR = {
+  intro:
+    "Jenkins est le serveur d'automatisation CI/CD open-source historique le plus demandé en entreprise (banques, télécoms, industrie, clouds privés). Contrairement à GitHub Actions qui tourne dans le cloud GitHub, Jenkins s'installe directement sur votre propre serveur Ubuntu (ou Kubernetes) : vous gardez un contrôle total sur vos builds, vos secrets et vos machines d'exécution.",
+  mermaidDiagram: `flowchart LR
+  DEV["Développeur\n(git push)"] --> GIT["Dépôt Git\n(Code + Jenkinsfile)"]
+  GIT -->|"Webhook / Poll SCM"| CTRL["Jenkins Controller\n(Ubuntu :8080 / :8090\nUI Web · Credentials · Plugins)"]
+  CTRL -->|"Exécute les Stages"| WORK["Workspace & Agent Linux\n1. Ruff Lint\n2. Pytest + Cov >= 80%\n3. Docker Build + Smoke"]
+  WORK -->|"Logs + Verdict"| UI["Stage View\nVERT ou ROUGE"]`,
+  mermaidCaption: 'Cycle complet Jenkins : chaque push déclenche la lecture du Jenkinsfile et l’exécution des stages sur l’Agent Linux.',
+  vocabTable: [
+    {
+      terme: 'Controller (ex-Master)',
+      analogie: 'Le chef d’orchestre web',
+      role: 'Processus Java principal servant l’interface web, stockant les plugins, le coffre-fort de secrets et planifiant les builds.'
+    },
+    {
+      terme: 'Agent (ou Node)',
+      analogie: 'La machine ouvrière',
+      role: 'Serveur Linux, conteneur Docker ou Pod Kubernetes qui exécute réellement les commandes sh (sur une petite VM, le Controller peut aussi jouer le rôle d’Agent).'
+    },
+    {
+      terme: 'Workspace',
+      analogie: 'L’établi temporaire du build',
+      role: 'Dossier dédié (ex: /var/lib/jenkins/workspace/mon-job) où Jenkins clone votre dépôt Git avant de lancer les tests.'
+    },
+    {
+      terme: 'Jenkinsfile (Déclaratif)',
+      analogie: 'La recette Pipeline as Code',
+      role: 'Fichier texte en syntaxe Groovy déclarative commité à la racine de Git (pipeline { agent; stages; post }). Remplace les anciens jobs cliqués « Freestyle ».'
+    },
+    {
+      terme: 'Stage & Step',
+      analogie: 'Les colonnes du tableau de bord',
+      role: 'Un Stage représente une phase logique (Lint, Tests, Docker Build) affichée en colonne dans Stage View ; les Steps sont les commandes (sh, git) à l’intérieur.'
+    },
+    {
+      terme: 'Credentials Vault',
+      analogie: 'Le coffre-fort chiffré',
+      role: 'Stocke mots de passe, tokens GitHub (PAT) et clés SSH chiffrés, injectés en mémoire via withCredentials(...) et masqués (****) dans Console Output.'
+    },
+    {
+      terme: 'Plugin & Stage View',
+      analogie: 'Les extensions du serveur',
+      role: 'Jenkins dispose de 1 800+ plugins (Git, Pipeline, Docker, Credentials, Slack) pour se connecter à presque tous les outils du marché.'
+    }
+  ],
+  comparisonTable: [
+    {
+      methode: 'Job Freestyle (Ancien)',
+      principe: 'Configuration 100 % par clics dans des formulaires web sur l’interface Jenkins.',
+      quand: 'À éviter aujourd’hui : impossible à relire en Pull Request, impossible à versionner dans Git.'
+    },
+    {
+      methode: 'Declarative Pipeline (Recommandé)',
+      principe: 'Fichier Jenkinsfile structuré (pipeline { agent; stages; when; post }) versionné dans Git.',
+      quand: 'Standard moderne en entreprise : lisible, validé avant exécution, et portable entre serveurs.'
+    },
+    {
+      methode: 'Scripted Pipeline (Groovy pur)',
+      principe: 'Code Groovy impératif (node { stage(...) { ... } }) avec boucles/fonctions libres.',
+      quand: 'Uniquement pour des logiques dynamiques très complexes ou des Shared Libraries d’entreprise.'
+    }
+  ],
+  steps: [
+    {
+      id: 'jk-s0',
+      title: 'Étape 0 — Installer Jenkins LTS nativement sur Ubuntu 24.04 (Java 21 + systemd)',
+      goal: 'Installer Jenkins en service Linux natif sur votre VM Ubuntu afin qu’il puisse utiliser directement python3, git et docker sans problème de Docker-in-Docker.',
+      commands: `# 1. Installer Java 21 (requis par Jenkins LTS moderne)
+sudo apt update
+sudo apt install -y fontconfig openjdk-21-jre curl ca-certificates
+java -version
+
+# 2. Ajouter la clé GPG et le dépôt officiel Jenkins LTS
+sudo wget -O /usr/share/keyrings/jenkins-keyring.asc \\
+  https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+
+echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | \\
+  sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
+
+# 3. Installer et démarrer Jenkins via systemd
+sudo apt update
+sudo apt install -y jenkins
+sudo systemctl enable --now jenkins
+sudo systemctl status jenkins --no-pager`,
+      note: 'Si le port 8080 est déjà pris sur votre VM (par exemple par cette application bootcamp !), changez le port Jenkins à 8090 : sudo systemctl edit jenkins -> ajoutez [Service] puis Environment="JENKINS_PORT=8090" -> sudo systemctl daemon-reload && sudo systemctl restart jenkins. (Alternative rapide Docker : docker run -d --name jenkins -p 8090:8080 -v jenkins_home:/var/jenkins_home jenkins/jenkins:lts-jdk21)',
+      expected: 'Active: active (running) et Jenkins accessible sur http://127.0.0.1:8080 (ou :8090).'
+    },
+    {
+      id: 'jk-s1',
+      title: 'Étape 1 — Déverrouiller Jenkins, Installer les Plugins & Autoriser Docker',
+      goal: 'Récupérer le mot de passe initial, installer les plugins recommandés et donner à l’utilisateur système jenkins le droit de lancer docker build.',
+      commands: `# 1. Afficher le mot de passe administrateur initial généré au 1er démarrage
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+
+# 2. Autoriser l'utilisateur Linux 'jenkins' à exécuter Docker (évite Permission denied sur docker.sock)
+sudo usermod -aG docker jenkins
+sudo systemctl restart jenkins
+
+# 3. Vérifier que les outils Python/Git/Docker sont bien accessibles sur la VM
+sudo -u jenkins bash -c "python3 --version && git --version && docker --version"`,
+      note: 'Ouvrez http://127.0.0.1:8080 (ou :8090) dans Firefox/Chrome sur votre VM Ubuntu : 1) Collez le mot de passe initial -> Continue. 2) Cliquez sur "Install suggested plugins" (installe Git, Pipeline, Stage View, Credentials). 3) Créez votre compte Admin -> Save and Finish -> Start using Jenkins.',
+      expected: 'Le tableau de bord Jenkins s’ouvre et la commande sudo -u jenkins affiche les versions de Python, Git et Docker.'
+    },
+    {
+      id: 'jk-s2',
+      title: 'Étape 2 — Configurer le Coffre-Fort Credentials (Token GitHub / Clé SSH)',
+      goal: 'Stocker votre Token GitHub (PAT) ou clé SSH de façon chiffrée dans Jenkins afin de ne JAMAIS écrire de secret dans un Jenkinsfile.',
+      commands: `# Aucune commande terminal requise ici — configuration sécurisée dans l'UI Jenkins :
+# 1. Menu de gauche : Manage Jenkins -> Credentials
+# 2. Cliquer sur "(global)" sous Stores scoped to Jenkins -> "Add Credentials"
+# 3. Pour un dépôt privé HTTPS + Token PAT :
+#      - Kind     : Username with password
+#      - Username : votre pseudo GitHub
+#      - Password : votre Fine-grained Personal Access Token (github_pat_...)
+#      - ID       : github-pat-creds
+# 4. Pour un secret texte (ex: token Registry GHCR) :
+#      - Kind     : Secret text
+#      - Secret   : votre token
+#      - ID       : registry-token
+# 5. Cliquer : Create`,
+      expected: 'Vos identifiants apparaissent dans Global credentials avec les IDs github-pat-creds / registry-token (valeurs masquées).'
+    },
+    {
+      id: 'jk-s3',
+      title: 'Étape 3 — Écrire et Commiter un vrai Jenkinsfile Déclaratif pour PulseOrder',
+      goal: 'Créer le fichier Jenkinsfile à la racine de ~/bootcamp-cicd/pulse-order avec 3 stages (Lint Ruff, Tests Pytest + Couverture >= 80%, Docker Build + Smoke Test) et un bloc post de nettoyage garanti.',
+      commands: `cd ~/bootcamp-cicd/pulse-order
+
+cat << 'EOF' > Jenkinsfile
+// Jenkinsfile — Pipeline Déclaratif versionné dans Git (Python 3.12 + Tornado + Docker)
+pipeline {
+    // Exécute les stages sur l'Agent Linux disponible
+    agent any
+
+    environment {
+        APP_NAME = 'pulse-order-tornado'
+        IMAGE_TAG = "build-\${env.BUILD_NUMBER}"   // Tag unique par build (#1, #2, #3...)
+    }
+
+    stages {
+        stage('1. Analyse Statique (Ruff) & Audit Dockerfile') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    pip install --quiet ruff==0.9.6
+                    ruff check .
+                    grep -qE '^USER appuser' Dockerfile
+                    grep -qE '^HEALTHCHECK' Dockerfile
+                '''
+            }
+        }
+
+        stage('2. Tests Unitaires, Intégration Tornado & Couverture >= 80%') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    . .venv/bin/activate
+                    pip install --quiet -r requirements.txt
+                    pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+                '''
+            }
+        }
+
+        stage('3. Build Docker & Smoke Test HTTP') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    docker build -t "\${APP_NAME}:\${IMAGE_TAG}" .
+                    docker run -d --name "jk-smoke-\${BUILD_NUMBER}" -p 127.0.0.1:8889:8888 "\${APP_NAME}:\${IMAGE_TAG}"
+                    sleep 2
+                    curl -fsS http://127.0.0.1:8889/healthz
+                '''
+            }
+        }
+    }
+
+    // Bloc post : s'exécute TOUJOURS à la fin (succès ou échec) pour nettoyer le conteneur smoke
+    post {
+        always {
+            sh 'docker rm -f "jk-smoke-\${BUILD_NUMBER}" 2>/dev/null || true'
+        }
+        success {
+            echo "[JENKINS VERT] Build #\${env.BUILD_NUMBER} validé -> \${APP_NAME}:\${IMAGE_TAG}"
+        }
+        failure {
+            echo "[JENKINS ROUGE] Build #\${env.BUILD_NUMBER} échoué -> ouvrez Console Output !"
+        }
+    }
+}
+EOF
+
+git add Jenkinsfile
+git commit -m "ci(jenkins): ajout du Jenkinsfile déclaratif Python/Tornado + Docker"
+git push origin main`,
+      expected: 'Fichier Jenkinsfile commité à la racine du dépôt et poussé sur origin.'
+    },
+    {
+      id: 'jk-s4',
+      title: 'Étape 4 — Créer le Job Pipeline dans Jenkins & Lancer votre 1er Build',
+      goal: 'Connecter Jenkins à votre dépôt Git via "Pipeline script from SCM", observer le Stage View passer au vert et lire Console Output.',
+      commands: `# Dans l'interface web Jenkins (http://127.0.0.1:8080 ou :8090) :
+# 1. Cliquer : "+ New Item" (en haut à gauche)
+# 2. Enter an item name : pulse-order-ci
+# 3. Sélectionner : "Pipeline" -> Cliquer : OK
+# 4. Descendre jusqu'à la section "Pipeline" :
+#      - Definition : Pipeline script from SCM
+#      - SCM        : Git
+#      - Repository URL : https://github.com/VOTRE_PSEUDO/pulse-order.git
+#        (ou chemin local sur la VM : /home/VOTRE_USER/bootcamp-cicd/pulse-order)
+#      - Credentials : sélectionner github-pat-creds (si dépôt privé)
+#      - Branch Specifier : */main
+#      - Script Path : Jenkinsfile
+# 5. Cliquer : Save
+# 6. Cliquer : "Build Now" (menu de gauche) !`,
+      note: 'Cliquez sur le numéro du build (#1) puis sur "Console Output" pour voir en temps réel Ruff, Pytest (6 passed, >= 80%) et docker build tourner ! Retournez sur la page du job pour voir les 3 colonnes VERTES dans Stage View.',
+      expected: 'Build #1 terminé en SUCCESS (pastille verte) avec les 3 stages verts dans Stage View.'
+    },
+    {
+      id: 'jk-s5',
+      title: 'Étape 5 — Déclenchement Automatique (Poll SCM / Webhook) & Test Fail-Fast',
+      goal: 'Faire en sorte que Jenkins détecte automatiquement chaque git push et constater qu’un code cassé fait passer le Stage 1 au ROUGE sans lancer Docker.',
+      commands: `# 1. Dans Jenkins -> pulse-order-ci -> Configure -> Triggers :
+#    - Cocher : "Poll SCM"
+#    - Schedule : H/2 * * * *   (vérifie automatiquement Git toutes les 2 minutes !)
+#    (En production publique, on utilise un Webhook GitHub -> http://IP_JENKINS/github-webhook/)
+#    - Cliquer : Save
+
+# 2. Test Fail-Fast : introduire volontairement un import inutilisé et pousser
+cd ~/bootcamp-cicd/pulse-order
+sed -i '1i import os' src/pricing.py
+git add src/pricing.py
+git commit -m "test(jenkins): vérifier le blocage Fail-Fast sur Ruff"
+git push origin main
+
+# -> Attendez ~2 min (ou cliquez Build Now) : Build #2 échoue au Stage 1 (ROUGE) !
+#    Les Stages 2 et 3 ne sont même pas lancés !
+
+# 3. Réparer immédiatement et repousser :
+sed -i '1d' src/pricing.py
+git add src/pricing.py
+git commit -m "fix(jenkins): suppression import inutilisé"
+git push origin main`,
+      expected: 'Build #2 passe au ROUGE sur le Stage 1 (Ruff), puis Build #3 repasse automatiquement au VERT.'
+    }
+  ],
+  cheatsheet: [
+    { cmd: 'sudo systemctl status jenkins', desc: 'Vérifier que le service Controller Jenkins tourne correctement sur Ubuntu.' },
+    { cmd: 'sudo systemctl restart jenkins', desc: 'Redémarrer Jenkins (ex: après ajout au groupe docker ou changement de port).' },
+    { cmd: 'sudo journalctl -u jenkins -n 50 --no-pager', desc: 'Lire les 50 dernières lignes de logs système du Controller Jenkins.' },
+    { cmd: 'sudo cat /var/lib/jenkins/secrets/initialAdminPassword', desc: 'Afficher le mot de passe administrateur initial au 1er démarrage.' },
+    { cmd: 'sudo usermod -aG docker jenkins && sudo systemctl restart jenkins', desc: 'Autoriser Jenkins à exécuter docker build / docker run sur la VM Ubuntu.' },
+    { cmd: 'ls -la /var/lib/jenkins/workspace/', desc: 'Inspecter les dossiers de travail (Workspaces) clonés par vos jobs Jenkins.' }
+  ],
+  troubleshootingTable: [
+    {
+      symptome: 'permission denied while trying to connect to /var/run/docker.sock',
+      cause: 'L’utilisateur système jenkins n’appartient pas au groupe docker (ou le service n’a pas été redémarré après usermod).',
+      action: 'Exécutez : sudo usermod -aG docker jenkins && sudo systemctl restart jenkins.'
+    },
+    {
+      symptome: 'Address already in use : 8080 (Jenkins refuse de démarrer)',
+      cause: 'Un autre serveur (ex: cette application bootcamp) occupe déjà le port 8080.',
+      action: 'Configurez JENKINS_PORT=8090 via sudo systemctl edit jenkins puis sudo systemctl restart jenkins.'
+    },
+    {
+      symptome: 'python3-venv missing / ensurepip is not available',
+      cause: 'Le paquet Ubuntu python3-venv n’est pas installé sur l’Agent Linux.',
+      action: 'Installez-le sur la VM : sudo apt install -y python3-venv python3-pip.'
+    },
+    {
+      symptome: 'stderr: Host key verification failed (git clone SSH)',
+      cause: 'L’utilisateur jenkins ne connaît pas encore l’empreinte SSH de github.com dans son ~/.ssh/known_hosts.',
+      action: 'Exécutez : sudo -u jenkins ssh-keyscan github.com >> /var/lib/jenkins/.ssh/known_hosts (ou utilisez HTTPS + Token PAT).'
+    }
+  ]
+};
+
 export const LINUX_COMPANION_FR = {
   intro:
     "Pour être à l'aise sur une VM Ubuntu en entreprise, voici la boîte à outils système, permissions octales, réseau, SSH et Docker Compose qui accompagne les 5 jours du bootcamp.",
