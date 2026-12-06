@@ -29,7 +29,7 @@ import {
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
-import { ParagraphList, SubTopicList } from './RichProse.jsx';
+import { ParagraphList, SubTopicList, InlineCodeText } from './RichProse.jsx';
 
 function CopyButton({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -100,10 +100,10 @@ function ChapterBlock({ ch }) {
       {ch.callout && (
         <div className="p-5 bg-[var(--bg-surface)] border-l-3 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md">
           <div className="text-[17px] font-semibold text-[var(--text-primary)]">
-            {ch.callout.title}
+            <InlineCodeText text={ch.callout.title} />
           </div>
           <p className="text-base text-[var(--text-secondary)] mt-2 leading-7">
-            {ch.callout.body}
+            <InlineCodeText text={ch.callout.body} />
           </p>
         </div>
       )}
@@ -682,7 +682,8 @@ export function PracticalLabView({ dayId }) {
 
                 <div className="p-5 sm:p-6 space-y-4">
                   <p className="text-base text-[var(--text-secondary)] leading-7">
-                    <strong className="text-[var(--text-primary)]">Objectif :</strong> {step.goal}
+                    <strong className="text-[var(--text-primary)]">Objectif :</strong>{' '}
+                    <InlineCodeText text={step.goal} />
                   </p>
 
                   <CodePre
@@ -693,7 +694,7 @@ export function PracticalLabView({ dayId }) {
                   {step.note && (
                     <div className="p-4 bg-[var(--bg-surface)] border-l-3 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md text-base text-[var(--text-secondary)] leading-7">
                       <strong className="text-[var(--text-primary)]">Action manuelle :</strong>{' '}
-                      {step.note}
+                      <InlineCodeText text={step.note} />
                     </div>
                   )}
 
