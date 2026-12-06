@@ -709,5 +709,397 @@ git push origin main --tags`,
       'Artefact .tar.gz exporté avec sha256sums.txt, SBOM généré et test d’altération détecté.',
       'Dockerfile et .dockerignore commités et taggés v1.0.0 dans Git.'
     ]
+  },
+
+  'day-04': {
+    title: 'TP Jour 4 : Pipelines CI/CD en Code (GitHub Actions, yamllint & Runner Ubuntu)',
+    environmentBadge: 'Ubuntu 24.04 LTS · GitHub Actions YAML · yamllint · Self-Hosted Runner',
+    intro:
+      'Vous automatisez aujourd’hui les contrôles des Jours 2 et 3 dans un vrai workflow .github/workflows/ci-pipeline.yml, validez sa syntaxe avec yamllint, testez le Fail-Fast sur une Pull Request, puis connectez un Runner auto-hébergé sur votre VM Ubuntu.',
+    prerequisites: [
+      'Avoir terminé les TPs Jours 1 à 3 (dépôt ~/bootcamp-cicd/pulse-order poussé sur GitHub avec Dockerfile et tests).',
+      'VM Ubuntu 24.04 LTS connectée à Internet (mode NAT).'
+    ],
+    steps: [
+      {
+        id: 'd4-s0',
+        title: 'Étape 0 — Installer yamllint et jq sur Ubuntu 24.04 LTS',
+        goal: 'Disposer d’un validateur YAML local pour détecter toute erreur d’indentation avant même de pousser sur GitHub.',
+        commands: `sudo apt update
+sudo apt install -y yamllint jq
+yamllint --version`,
+        expected: 'yamllint 1.35.x (ou équivalent Ubuntu 24.04).'
+      },
+      {
+        id: 'd4-s1',
+        title: 'Étape 1 — Créer le workflow GitHub Actions (.github/workflows/ci-pipeline.yml)',
+        goal: 'Orchestrer 2 jobs parallèles (Ruff + Audit Dockerfile et Matrice Pytest Python 3.11/3.12), puis un job conditionnel Docker Build + Smoke Test réservé à la branche main.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+mkdir -p .github/workflows
+
+cat << 'EOF' > .github/workflows/ci-pipeline.yml
+name: PulseOrder Tornado CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-docker-audit:
+    name: Analyse Statique (Ruff) & Audit Dockerfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installation Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Vérification Ruff
+        run: |
+          pip install ruff==0.9.6
+          ruff check .
+
+      - name: Vérification des règles de sécurité Dockerfile
+        run: |
+          grep -qE '^FROM python:[0-9]+\.[0-9]+' Dockerfile
+          grep -qE '^USER appuser' Dockerfile
+          grep -qE '^HEALTHCHECK' Dockerfile
+
+  tests-matrix:
+    name: Tests Unitaires & Intégration Tornado
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installation Python \${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: \${{ matrix.python-version }}
+          cache: 'pip'
+
+      - name: Installation des dépendances
+        run: pip install -r requirements.txt
+
+      - name: Exécution Pytest + Couverture >= 80%
+        run: pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+
+  build-and-smoke:
+    name: Build Docker & Smoke Test HTTP
+    needs: [lint-and-docker-audit, tests-matrix]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Construction image Docker
+        run: docker build -t pulse-order-tornado:\${{ github.sha }} .
+
+      - name: Smoke Test du conteneur Tornado
+        run: |
+          docker run -d --name ci-smoke -p 8888:8888 pulse-order-tornado:\${{ github.sha }}
+          sleep 2
+          curl -fsS http://127.0.0.1:8888/healthz
+          docker rm -f ci-smoke
+EOF`,
+        expected: 'Fichier .github/workflows/ci-pipeline.yml créé proprement.'
+      },
+      {
+        id: 'd4-s2',
+        title: 'Étape 2 — Valider le YAML localement avec yamllint et pousser sur GitHub',
+        goal: 'S’assurer qu’aucune tabulation ni faute d’indentation ne casse le pipeline, puis déclencher la première exécution réelle sur GitHub Actions.',
+        commands: `yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml
+
+git add .github/workflows/ci-pipeline.yml
+git commit -m "ci: ajout workflow GitHub Actions Python/Tornado + matrice + Docker"
+git push origin main`,
+        note: 'Ouvrez votre dépôt sur GitHub -> onglet Actions pour observer les 2 jobs parallèles suivis du job build-and-smoke.',
+        expected: 'yamllint ne renvoie aucune erreur (code 0) et le workflow passe au VERT sur GitHub Actions.'
+      },
+      {
+        id: 'd4-s3',
+        title: 'Étape 3 — Tester le blocage Fail-Fast sur une vraie Pull Request',
+        goal: 'Constater que le pipeline bloque automatiquement une PR contenant une erreur Ruff et n’exécute pas le build final.',
+        commands: `git switch -c feature/test-pr-gate
+sed -i '1i import os' src/pricing.py
+git add src/pricing.py
+git commit -m "test: vérification blocage CI sur PR"
+git push -u origin feature/test-pr-gate`,
+        note: 'Ouvrez la Pull Request sur GitHub et observez le statut ROUGE. Ensuite, corrigez la branche avec les commandes ci-dessous :',
+        followUpCommands: `sed -i '1d' src/pricing.py
+git add src/pricing.py
+git commit -m "fix: suppression import inutilisé"
+git push origin feature/test-pr-gate
+git switch main`,
+        expected: 'La PR repasse immédiatement au VERT dès que le correctif est poussé.'
+      },
+      {
+        id: 'd4-s4',
+        title: 'Étape 4 — (Bonus Avancé) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
+        goal: 'Relier votre propre VM Ubuntu VMware à GitHub Actions en HTTPS sortant (sans ouvrir aucun port pare-feu).',
+        commands: `mkdir -p ~/actions-runner && cd ~/actions-runner
+curl -fsSL -o actions-runner-linux-x64.tar.gz \
+  https://github.com/actions/runner/releases/download/v2.322.0/actions-runner-linux-x64-2.322.0.tar.gz
+tar xzf actions-runner-linux-x64.tar.gz
+
+# Récupérez votre token dans GitHub -> Settings -> Actions -> Runners -> New self-hosted runner
+./config.sh --url https://github.com/VOTRE_PSEUDO/pulse-order --token VOTRE_TOKEN_EPHEMERE
+
+# Installer et démarrer le runner en service systemd
+sudo ./svc.sh install
+sudo ./svc.sh start
+sudo ./svc.sh status`,
+        expected: 'Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.'
+      }
+    ],
+    checklist: [
+      'yamllint installé sur Ubuntu et workflow .github/workflows/ci-pipeline.yml validé.',
+      'Jobs parallèles (Ruff + Matrice Python 3.11/3.12) et job conditionnel Docker exécutés au vert sur GitHub Actions.',
+      'Blocage Fail-Fast observé en direct sur une Pull Request puis corrigé.',
+      '(Bonus) Runner auto-hébergé configuré en service systemd sur la VM Ubuntu.'
+    ]
+  },
+
+  'day-05': {
+    title: 'TP Jour 5 : Déploiement Blue/Green Zero-Downtime avec Nginx, Docker Tornado & Auto-Rollback',
+    environmentBadge: 'Ubuntu 24.04 LTS · Nginx Reverse Proxy · Docker Blue/Green · Observabilité',
+    intro:
+      'Vous transformez votre VM Ubuntu en serveur de production : Nginx (port 80) route le trafic vers deux conteneurs Tornado (Bleu :8881 et Vert :8882), avec bascule sans coupure, sondes /healthz, rollback automatique et inspection des logs/métriques.',
+    prerequisites: [
+      'Avoir terminé le TP Jour 3 (Docker Engine actif + Dockerfile Tornado dans ~/bootcamp-cicd/pulse-order).',
+      'Droits sudo sur la VM Ubuntu 24.04 pour installer et recharger Nginx.'
+    ],
+    steps: [
+      {
+        id: 'd5-s0',
+        title: 'Étape 0 — Installer et activer Nginx sur Ubuntu 24.04 LTS',
+        goal: 'Installer le Reverse Proxy Nginx et vérifier qu’il est géré par systemd.',
+        commands: `sudo apt update
+sudo apt install -y nginx curl
+sudo systemctl enable --now nginx
+sudo systemctl status nginx --no-pager
+curl -I http://127.0.0.1`,
+        expected: 'Active: active (running) et HTTP/1.1 200 OK.'
+      },
+      {
+        id: 'd5-s1',
+        title: 'Étape 1 — Ajouter APP_VERSION et la sonde CACHE_READY (/healthz) dans src/app.py',
+        goal: 'Permettre de voir quelle version répond en production et de tester un vrai échec HTTP 503 pour déclencher l’Auto-Rollback.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+
+cat << 'EOF' > src/app.py
+import json
+import os
+import tornado.ioloop
+import tornado.web
+from src.config import SERVICE_NAME
+from src.pricing import calculate_order_summary
+
+APP_VERSION = os.environ.get("APP_VERSION", "1.0.0")
+CACHE_READY = os.environ.get("CACHE_READY", "true").lower() == "true"
+
+
+class HealthHandler(tornado.web.RequestHandler):
+    def get(self):
+        self.set_header("Content-Type", "application/json")
+        if not CACHE_READY:
+            self.set_status(503)
+            self.write({
+                "status": "unhealthy",
+                "service": SERVICE_NAME,
+                "version": APP_VERSION,
+                "error": "Cache non initialisé (CACHE_READY=false)",
+            })
+            return
+        self.set_status(200)
+        self.write({"status": "ok", "service": SERVICE_NAME, "version": APP_VERSION})
+
+
+class QuoteHandler(tornado.web.RequestHandler):
+    def post(self):
+        self.set_header("Content-Type", "application/json")
+        if not CACHE_READY:
+            self.set_status(503)
+            self.write({"ok": False, "error": "Service indisponible"})
+            return
+        try:
+            payload = json.loads(self.request.body.decode("utf-8") or "{}")
+            summary = calculate_order_summary(
+                payload.get("items"),
+                payload.get("promo_code"),
+                payload.get("tax_rate", 0.08),
+            )
+            self.set_status(200)
+            self.write({"ok": True, "version": APP_VERSION, "quote": summary})
+        except (ValueError, json.JSONDecodeError) as exc:
+            self.set_status(400)
+            self.write({"ok": False, "error": str(exc)})
+
+
+def make_app():
+    return tornado.web.Application(
+        [
+            (r"/healthz", HealthHandler),
+            (r"/api/quote", QuoteHandler),
+        ]
+    )
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8888"))
+    app = make_app()
+    app.listen(port, address="0.0.0.0")
+    print(f"Tornado {SERVICE_NAME} v{APP_VERSION} sur http://0.0.0.0:{port}")
+    tornado.ioloop.IOLoop.current().start()
+EOF
+
+docker build -t pulse-order-tornado:1.0.0 .
+docker build -t pulse-order-tornado:1.1.0 .
+docker build -t pulse-order-tornado:2.0.0 .`,
+        expected: 'Les trois images Docker (1.0.0, 1.1.0 et 2.0.0) sont prêtes sur votre VM Ubuntu.'
+      },
+      {
+        id: 'd5-s2',
+        title: 'Étape 2 — Démarrer le Slot Bleu (:8881) et configurer Nginx Reverse Proxy',
+        goal: 'Relier le port public 80 de Nginx au conteneur Tornado Bleu sur 127.0.0.1:8881 avec redémarrage automatique (--restart unless-stopped).',
+        commands: `docker rm -f pulse-blue pulse-green 2>/dev/null || true
+docker run -d --name pulse-blue --restart unless-stopped \
+  -p 127.0.0.1:8881:8888 \
+  -e APP_VERSION=1.0.0 \
+  pulse-order-tornado:1.0.0
+
+echo "proxy_pass http://127.0.0.1:8881;" | sudo tee /etc/nginx/conf.d/pulse-upstream.inc > /dev/null
+
+sudo tee /etc/nginx/sites-available/pulse-order > /dev/null << 'EOF'
+server {
+    listen 80 default_server;
+    server_name _;
+
+    location / {
+        include /etc/nginx/conf.d/pulse-upstream.inc;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+EOF
+
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo ln -sf /etc/nginx/sites-available/pulse-order /etc/nginx/sites-enabled/pulse-order
+sudo nginx -t
+sudo systemctl reload nginx
+
+curl -s http://127.0.0.1/healthz && echo ""`,
+        expected: '{"status": "ok", "service": "pulse-order", "version": "1.0.0"} servi directement par Nginx sur le port 80.'
+      },
+      {
+        id: 'd5-s3',
+        title: 'Étape 3 — Écrire le Contrôleur Blue/Green avec Sondes & Auto-Rollback',
+        goal: 'Automatiser le démarrage sur le slot inactif, les sondes /healthz + /api/quote, la bascule Nginx zéro-coupure, ou le Rollback automatique en cas d’échec.',
+        commands: `cat << 'EOF' > scripts/deploy-blue-green.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+VERSION="\${1:?Usage: $0 <version> [cache_ready:true|false]}"
+CACHE_READY="\${2:-true}"
+UPSTREAM_FILE="/etc/nginx/conf.d/pulse-upstream.inc"
+
+if grep -q "8881" "\${UPSTREAM_FILE}"; then
+  ACTIVE_SLOT="blue"; ACTIVE_PORT="8881"
+  NEXT_SLOT="green";  NEXT_PORT="8882"
+else
+  ACTIVE_SLOT="green"; ACTIVE_PORT="8882"
+  NEXT_SLOT="blue";    NEXT_PORT="8881"
+fi
+
+echo "==> Production active : \${ACTIVE_SLOT} (:\${ACTIVE_PORT})"
+echo "==> Déploiement candidate v\${VERSION} sur slot \${NEXT_SLOT} (:\${NEXT_PORT})..."
+
+docker rm -f "pulse-\${NEXT_SLOT}" 2>/dev/null || true
+docker run -d --name "pulse-\${NEXT_SLOT}" --restart unless-stopped \
+  -p "127.0.0.1:\${NEXT_PORT}:8888" \
+  -e "APP_VERSION=\${VERSION}" \
+  -e "CACHE_READY=\${CACHE_READY}" \
+  "pulse-order-tornado:\${VERSION}" >/dev/null
+
+sleep 2
+
+echo "==> Sondes /healthz et Smoke Test POST /api/quote sur :\${NEXT_PORT}..."
+if curl -fsS "http://127.0.0.1:\${NEXT_PORT}/healthz" && \
+   curl -fsS -X POST "http://127.0.0.1:\${NEXT_PORT}/api/quote" \
+     -H "Content-Type: application/json" \
+     -d '{"items":[{"name":"SmokeTest","price":50,"quantity":2}]}' >/dev/null; then
+  echo ""
+  echo "[SONDES VERTES] Bascule zéro-coupure de Nginx vers \${NEXT_SLOT} (:\${NEXT_PORT})..."
+  echo "proxy_pass http://127.0.0.1:\${NEXT_PORT};" | sudo tee "\${UPSTREAM_FILE}" >/dev/null
+  sudo nginx -t && sudo systemctl reload nginx
+  docker rm -f "pulse-\${ACTIVE_SLOT}" 2>/dev/null || true
+  echo "[SUCCÈS] Production désormais servie par v\${VERSION} (\${NEXT_SLOT})."
+else
+  echo ""
+  echo "[ALERTE] La candidate v\${VERSION} a échoué les sondes ! Auto-Rollback immédiat..."
+  docker rm -f "pulse-\${NEXT_SLOT}" 2>/dev/null || true
+  echo "[ROLLBACK OK] Trafic 100% préservé sur \${ACTIVE_SLOT} (:\${ACTIVE_PORT})."
+  exit 1
+fi
+EOF
+
+chmod +x scripts/deploy-blue-green.sh`,
+        expected: 'Script scripts/deploy-blue-green.sh prêt et exécutable.'
+      },
+      {
+        id: 'd5-s4',
+        title: 'Étape 4 — Exécuter une Bascule Zero-Downtime (v1.1.0) puis un Auto-Rollback (v2.0.0 cassée)',
+        goal: 'Observer en direct la promotion sans coupure de v1.1.0, le blocage automatique de v2.0.0 défectueuse, puis la promotion réussie de v2.0.0 saine.',
+        commands: `# 1. Promouvoir v1.1.0 (Bleu -> Vert sans coupure)
+./scripts/deploy-blue-green.sh 1.1.0 true
+curl -s http://127.0.0.1/healthz && echo ""
+
+# 2. Tenter de déployer v2.0.0 cassée (HTTP 503 -> Auto-Rollback automatique !)
+./scripts/deploy-blue-green.sh 2.0.0 false || echo "Production protégée !"
+curl -s http://127.0.0.1/healthz && echo ""
+
+# 3. Corriger et déployer v2.0.0 saine (Vert -> Bleu)
+./scripts/deploy-blue-green.sh 2.0.0 true
+curl -s http://127.0.0.1/healthz && echo ""`,
+        expected: 'Après le test cassé, http://127.0.0.1/healthz renvoie toujours "version": "1.1.0", puis passe à "2.0.0" après correction.'
+      },
+      {
+        id: 'd5-s5',
+        title: 'Étape 5 — Observabilité en Production (Logs, Métriques Docker & Permissions .env)',
+        goal: 'Savoir inspecter les journaux Tornado, les logs d’accès Nginx, la consommation CPU/RAM et verrouiller les permissions Linux du fichier .env.',
+        commands: `# 1. Conteneur actif + Logs applicatifs Tornado + Logs d'accès Nginx
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+docker logs --tail 20 "$(docker ps --filter 'name=pulse-' --format '{{.Names}}' | head -n 1)"
+sudo tail -n 15 /var/log/nginx/access.log
+
+# 2. Métriques CPU / Mémoire temps réel
+docker stats --no-stream
+
+# 3. Hygiène 12-Factor : protéger .env (lecture/écriture propriétaire uniquement)
+chmod 600 .env
+ls -la .env`,
+        expected: 'Logs HTTP visibles dans Nginx, métriques CPU/RAM affichées et .env protégé en -rw------- (600).'
+      }
+    ],
+    checklist: [
+      'Nginx installé, activé via systemd et configuré en Reverse Proxy sur le port 80.',
+      'Conteneur Tornado Bleu démarré avec --restart unless-stopped et servi par Nginx.',
+      'Script Blue/Green avec sondes /healthz et /api/quote écrit et testé.',
+      'Bascule sans coupure v1.0.0 -> v1.1.0 et Auto-Rollback sur v2.0.0 (HTTP 503) vérifiés.',
+      'Logs Tornado/Nginx, métriques docker stats et permissions chmod 600 .env maîtrisés.'
+    ]
   }
 };
