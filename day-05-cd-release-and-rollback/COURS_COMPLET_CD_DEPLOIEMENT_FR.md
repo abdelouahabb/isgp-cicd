@@ -1,38 +1,31 @@
-# Cours Complet Jour 5 : Déploiement Continu (CD), Stratégies Zero-Downtime & Observabilité
+# Cours Complet Jour 5 : Déploiement Continu (CD), Architecture Ubuntu Production & Observabilité
 
-Bienvenue dans la cinquième et dernière journée du Bootcamp DevOps & CI/CD. Notre pipeline construit et valide automatiquement nos artefacts ; aujourd'hui nous voyons comment **livrer en production sans jamais interrompre le service**, surveiller l'application en temps réel et revenir en arrière en quelques secondes si un incident survient.
-
----
-
-## 1. Continuous Delivery vs Continuous Deployment
-Le sigle **CD** désigne deux niveaux de maturité :
-- **Continuous Delivery (Livraison Continue)** : Chaque commit validé produit un artefact prêt à partir en production, mais un humain valide manuellement le déclenchement final (bouton « Déployer en prod »).
-- **Continuous Deployment (Déploiement Continu)** : Aucune intervention humaine : dès que tous les tests et contrôles sont verts, la nouvelle version est déployée automatiquement en production.
-
-### Les 3 Environnements Standards
-1. **Développement (`dev`)** : Poste local / VM du développeur pour coder et tester librement.
-2. **Pré-production (`staging` / `recette`)** : Copie quasi identique de la production pour valider la nouvelle version avec les vrais réglages avant les clients.
-3. **Production (`prod`)** : Les vrais serveurs utilisés par les utilisateurs finaux.
+Bienvenue dans la cinquième journée du Bootcamp DevOps & CI/CD. Aujourd'hui, nous voyons comment une application passe réellement en production sur un serveur Linux/Ubuntu sans coupure de service, comment gérer la base de données et les secrets, et comment surveiller la production.
 
 ---
 
-## 2. Les 4 Stratégies de Déploiement
-1. **Recreate (Arrêt / Redémarrage)** : On coupe l'ancienne version puis on démarre la nouvelle. Simple, mais provoque une coupure visible pour les utilisateurs.
-2. **Rolling Update (Mise à jour progressive)** : On remplace les serveurs un par un (serveur 1, puis 2, puis 3). Zéro coupure, mais deux versions cohabitent brièvement.
-3. **Blue / Green (Bleu / Vert)** : On démarre la nouvelle version (« Vert ») à côté de l'ancienne (« Bleu ») qui continue de servir 100 % des clients. Une fois les sondes vertes, le routeur bascule le trafic instantanément. En cas de bug, on rebascule sur « Bleu » en 1 seconde !
-4. **Canary Release (Canari)** : On envoie d'abord 5 % du trafic réel sur la nouvelle version (comme le canari dans les mines). Si les métriques d'erreurs restent à 0 %, on monte à 25 %, 50 %, puis 100 %.
+## 1. Continuous Delivery vs Continuous Deployment & Les 3 Environnements
+- **Livraison Continue (*Delivery*)** : Artefact prêt à tout moment, validation humaine finale pour la production.
+- **Déploiement Continu (*Deployment*)** : Chaque commit 100 % vert part automatiquement en production.
+- **3 Environnements** : `Dev` (poste/VM locale) -> `Staging / Pré-prod` (sosie de la prod) -> `Production` (vrais utilisateurs).
 
----
+## 2. Architecture Réelle d'un Serveur Ubuntu de Production
+On n'expose jamais Node.js directement sur Internet :
+- **Nginx (Reverse Proxy sur ports 80 / 443)** : Reçoit les connexions HTTPS (certificats TLS Let's Encrypt), gère la compression, la sécurité et aiguille le trafic vers le port interne de l'application (`127.0.0.1:3001` ou `3002`).
+- **Gestionnaire de processus (`systemd` ou Docker `--restart unless-stopped`)** : Relance automatiquement l'application si elle plante ou si la VM Ubuntu redémarre.
 
-## 3. Sondes de Santé, Smoke Tests & Rollback Automatique
-- **Sonde de vivacité (*Liveness* `/healthz`)** : Vérifie que le processus répond encore (sinon redémarrage automatique).
-- **Sonde de disponibilité (*Readiness* `/readyz`)** : Vérifie que la base de données et le cache sont prêts avant d'envoyer du trafic utilisateur.
-- **Smoke Tests (Tests de fumée)** : Quelques requêtes HTTP réelles post-déploiement validant les parcours vitaux. Si une sonde renvoie `HTTP 500/503`, le déploiement s'interrompt et déclenche un **Rollback** vers la dernière version saine.
+## 3. Les 4 Stratégies de Déploiement (*Zero-Downtime*)
+1. **Recreate** : Arrêt de v1 puis démarrage de v2 (coupure courte).
+2. **Rolling Update** : Remplacement progressif serveur par serveur.
+3. **Blue / Green** : v1 (Bleu) et v2 (Vert) tournent en parallèle ; Nginx bascule 100 % du trafic d'un coup, rollback en 1 seconde.
+4. **Canary Release** : 5 % du trafic testé sur v2 avant passage progressif à 100 %.
 
----
+## 4. Sondes (`/healthz`, `/readyz`), Migrations Base de Données & 12-Factor App
+- **Sondes & Auto-Rollback** : Si `/healthz` renvoie `HTTP 503`, la bascule est annulée automatiquement.
+- **Règle d'Or des Migrations SQL (*Expand-and-Contract*)** : Pendant un déploiement sans coupure, v1 et v2 tournent ensemble. Ne supprimez/renommez jamais une colonne encore lue par v1 ! Ajoutez d'abord la nouvelle colonne, déployez v2, puis nettoyez l'ancienne dans une étape ultérieure.
+- **Configuration 12-Factor** : Zéro secret dans le code ; variables injectées par environnement (`.env` protégé en `chmod 600` ou coffre-fort).
 
-## 4. Les 3 Piliers de l'Observabilité (Tableau de bord de la production)
-Déployer ne suffit pas : il faut **voir ce qui se passe en production** (comme le tableau de bord d'une voiture) :
-1. **Logs (Journaux)** : Le récit détaillé des événements (« Erreur SQL à 14h02 sur /api/orders »).
-2. **Métriques (Chiffres dans le temps)** : CPU, mémoire RAM, nombre de requêtes/seconde, taux d'erreur HTTP 5xx, latence p95.
-3. **Traces distribuées** : Le chemin complet d'une requête utilisateur à travers plusieurs microservices pour trouver exactement où elle ralentit.
+## 5. Observabilité (Logs, Métriques, Traces), SLI/SLO & Post-Mortem sans Blâme
+- **3 Piliers** : Logs structurés (quoi/pourquoi), Métriques (CPU, RAM, erreurs 5xx, latence p95), Traces distribuées (où la requête ralentit).
+- **SLI / SLO** : Objectif mesurable de fiabilité (ex : 99,9 % des requêtes HTTP réussies en < 300 ms).
+- **Post-Mortem sans blâme (*Blameless*)** : Après un incident, on ne punit pas la personne qui a déployé ; on renforce le pipeline et les tests pour que l'erreur devienne impossible.

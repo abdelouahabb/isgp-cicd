@@ -1,29 +1,28 @@
-# Cours Complet Jour 4 : Orchestration de Pipelines en Code (YAML)
+# Cours Complet Jour 4 : Orchestration de Pipelines en Code (YAML — GitHub Actions & GitLab CI)
 
-Bienvenue dans la quatrième journée du Bootcamp DevOps & CI/CD. Nous savons désormais gérer nos versions avec **Git** (Jour 1), vérifier le code automatiquement en **CI** (Jour 2), et fabriquer des **Conteneurs Docker / Artefacts sécurisés** (Jour 3). Aujourd'hui, nous voyons comment un **Pipeline CI/CD** orchestre toutes ces étapes automatiquement dans un fichier **YAML**.
+Bienvenue dans la quatrième journée du Bootcamp DevOps & CI/CD. Aujourd'hui, nous relions Git (Jour 1), les tests CI (Jour 2) et le build Docker sécurisé (Jour 3) dans une chaîne de montage entièrement automatisée écrite en **YAML**.
 
 ---
 
-## 1. De l'artisanat à l'usine automatisée : « Pipeline as Code »
-Si un développeur doit se rappeler de lancer manuellement le linter, les tests unitaires, les tests d'intégration, l'audit Docker puis le build à chaque modification, un jour de stress il en oubliera une étape.
+## 1. De l'artisanat à la chaîne de montage : « Pipeline as Code »
+Un **Pipeline CI/CD** est le chef d'orchestre automatique qui exécute vos contrôles dès qu'un commit arrive dans Git. La recette est rangée directement dans le dépôt sous forme de fichier YAML (`.github/workflows/ci-pipeline.yml` ou `.gitlab-ci.yml`).
 
-Un **Pipeline CI/CD** est la chaîne de montage automatisée qui enchaîne ces vérifications à chaque événement Git (`push`, `pull_request`, `tag`). La recette de cette chaîne est écrite dans un fichier texte au format **YAML** versionné directement dans le dépôt Git (`.github/workflows/ci-pipeline.yml` sur GitHub Actions ou `.gitlab-ci.yml` sur GitLab CI) : c'est le principe **Pipeline as Code**.
+## 2. Comprendre la syntaxe YAML en 3 minutes
+- **Indentation stricte par 2 espaces** (les tabulations sont interdites et font échouer le parseur).
+- **Paires `clé: valeur`** (`node-version: '22'`).
+- **Listes avec tiret `- `** (chaque étape sous `steps:`).
+- **Commandes multi-lignes avec `|`** pour exécuter plusieurs commandes bash d'affilée.
+- **Commentaires avec `#`**.
 
-## 2. Anatomie d'un Pipeline YAML
-Un pipeline repose sur 5 briques universelles :
-1. **Déclencheurs (`on:` / `rules:`)** : Quel événement Git démarre le pipeline (`push` sur `main`, ouverture de Pull Request, création d'un tag `v*`).
-2. **Runners (`runs-on: ubuntu-latest`)** : La machine virtuelle ou le conteneur Linux vierge qui exécute les commandes.
-3. **Jobs & Dépendances (`needs:`)** : Les étapes de la chaîne organisées en graphe dirigé (DAG). Un job aval attend que ses dépendances soient 100 % vertes (*Fail-Fast*).
-4. **Artefacts & Cache** : Transmettre un fichier construit (`.tar.gz`, rapport de tests) d'un job au suivant, et accélérer les builds en mettant `node_modules` en cache.
-5. **Secrets chiffrés (`${{ secrets.NOM }}`)** : Injecter des clés ou mots de passe en mémoire uniquement au moment d'exécution, sans jamais les écrire en clair dans le fichier YAML.
+## 3. Runners Cloud vs Runners Auto-Hébergés (VM Ubuntu)
+Un **Runner** est la machine Linux qui exécute réellement les commandes du pipeline :
+- **Runner Cloud (`runs-on: ubuntu-latest`)** : Machine virtuelle vierge fournie par GitHub/GitLab, détruite dès la fin du job.
+- **Runner Auto-Hébergé (*Self-Hosted Runner*)** : Un agent léger installé sur votre propre serveur/VM Ubuntu (par exemple sur VMware Workstation). Il contacte GitHub/GitLab en **HTTPS sortant** pour récupérer les tâches — aucun port entrant à ouvrir sur le pare-feu !
 
-## 3. GitHub Actions vs GitLab CI vs Jenkins
-Les noms des mots-clés varient légèrement selon l'outil utilisé en entreprise, mais **l'architecture mentale est identique partout** :
-- **GitHub Actions** : Fichiers dans `.github/workflows/*.yml`, écosystème immense d'actions prêtes à l'emploi (`actions/checkout@v4`).
-- **GitLab CI/CD** : Fichier unique `.gitlab-ci.yml` à la racine, très intégré avec son propre Registry Docker et ses environnements.
-- **Jenkins** : Serveur auto-hébergé historique piloté par un `Jenkinsfile` (Groovy), encore très présent dans les grandes banques et industries.
+## 4. Parallélisme, Matrices (`matrix`) & Conditions (`if:` / `rules:`)
+- **Jobs en parallèle** : Lancer le Linter et l'Audit Sécurité en même temps divise le temps d'attente par deux.
+- **Matrice (`strategy.matrix`)** : Exécuter automatiquement les tests sur plusieurs versions (`node: [20, 22]`) sans dupliquer le fichier YAML.
+- **Conditions (`if:`)** : Exécuter les tests sur les Pull Requests, mais n'autoriser le déploiement **que** sur la branche `main` ou un tag `v*`.
 
-## 4. Sécurité d'un Pipeline CI/CD
-- **Épingler les versions des actions externes** (`actions/checkout@v4` ou un hash de commit exact, jamais `@main`).
-- **Principe du moindre privilège** (`permissions: contents: read`).
-- **Ne jamais afficher un secret dans les logs** (`echo $SECRET` est à bannir).
+## 5. GitHub Actions vs GitLab CI vs Jenkins & Sécurité
+Les concepts sont 100 % transférables d'un outil à l'autre. En sécurité CI : épinglez toujours vos actions (`@v4` ou SHA), appliquez le moindre privilège (`permissions: contents: read`) et n'imprimez jamais un secret dans les logs.

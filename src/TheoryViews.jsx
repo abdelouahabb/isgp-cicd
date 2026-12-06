@@ -252,11 +252,23 @@ function ChapterBlock({ ch }) {
       {ch.codeExample && (
         <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
           <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>Exemple de code</span>
+            <span className="font-medium">{ch.codeLabel || 'Exemple de code'}</span>
             <CopyButton text={ch.codeExample} />
           </div>
           <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-sm overflow-x-auto leading-relaxed m-0">
             {ch.codeExample}
+          </pre>
+        </div>
+      )}
+
+      {ch.secondaryCodeExample && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+          <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
+            <span className="font-medium">{ch.secondaryCodeLabel || 'Exemple alternatif'}</span>
+            <CopyButton text={ch.secondaryCodeExample} />
+          </div>
+          <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-sm overflow-x-auto leading-relaxed m-0">
+            {ch.secondaryCodeExample}
           </pre>
         </div>
       )}
@@ -472,13 +484,13 @@ const DAY_THEORY_CONFIG = {
   'day-04': {
     dayNumber: 4,
     chapters: DAY4_THEORY_CHAPTERS_FR,
-    diagnosticTitle: '5. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline YAML',
+    diagnosticTitle: '6. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline YAML',
     diagnostics: DAY4_DIAGNOSTIC_MATRIX_FR,
   },
   'day-05': {
     dayNumber: 5,
     chapters: DAY5_THEORY_CHAPTERS_FR,
-    diagnosticTitle: '5. Guide de Diagnostic en Production : Sondes, Reverse Proxy & Rollback',
+    diagnosticTitle: '6. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
     diagnostics: DAY5_DIAGNOSTIC_MATRIX_FR,
   },
 };

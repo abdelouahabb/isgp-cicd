@@ -530,18 +530,67 @@ export const DAY4_THEORY_CHAPTERS_FR = [
       "La recette complète de ce pipeline est écrite dans un fichier texte au format YAML (par exemple .github/workflows/ci-pipeline.yml ou .gitlab-ci.yml) rangé dans Git aux côtés du code : c'est le principe « Pipeline as Code »."
     ],
     mermaidDiagram: `flowchart LR
-  EVT["Événement Git\n(push / Pull Request)"] --> J1["Job 1 : Sécurité\n& Linter Statique"]
-  J1 -->|"needs (exit 0)"| J2["Job 2 : Tests\nUnitaires & Intégration"]
-  J2 -->|"needs (exit 0)"| J3["Job 3 : Audit\nDockerfile (6 règles)"]
-  J3 -->|"needs (exit 0)"| J4["Job 4 : Build Artefact\n& Push Registry"]`,
-    mermaidCaption: 'Graphe de dépendances (DAG) : chaque job aval attend que le précédent réussisse (Fail-Fast).'
+  EVT["Événement Git\n(push / Pull Request)"] --> J1["Job 1a : Linter\n& Secrets"]
+  EVT --> J1B["Job 1b : Audit\nDockerfile"]
+  J1 -->|"needs (exit 0)"| J2["Job 2 : Tests Unitaires\n& Intégration"]
+  J1B -->|"needs (exit 0)"| J2
+  J2 -->|"needs (exit 0)"| J3["Job 3 : Build Artefact\n& Push Registry"]`,
+    mermaidCaption: 'Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.'
   },
   {
     id: 'd4-ch2',
-    title: '2. Anatomie d’un fichier Pipeline YAML (les 5 briques universelles)',
+    title: '2. Comprendre la syntaxe YAML en 3 minutes (Zéro prérequis)',
     paragraphs: [
-      "Même si vous n'avez jamais lu de YAML, sa structure repose simplement sur l'indentation par espaces (jamais de tabulations !). Un pipeline CI/CD contient toujours 5 éléments :"
+      "Beaucoup de débutants bloquent le Jour 4 non pas sur la logique DevOps, mais sur une simple erreur d'espace dans un fichier YAML ! YAML signifie « Yet Another Markup Language » : c'est un format de configuration conçu pour être lu facilement par des humains. Retenez seulement ces 4 règles :"
     ],
+    subTopics: [
+      {
+        subtitle: 'Règle 1 : Indentation stricte par 2 espaces (JAMAIS de touche Tab !)',
+        text: "En YAML, c'est le décalage vers la droite (2 espaces par niveau) qui indique ce qui appartient à quoi. Une seule tabulation cachée fait rejeter tout le fichier par le parseur."
+      },
+      {
+        subtitle: 'Règle 2 : Les paires « clé: valeur » (toujours un espace après les deux-points)',
+        text: "Écrivez node-version: '22' et jamais node-version:'22'. Les commentaires commencent par le symbole #."
+      },
+      {
+        subtitle: 'Règle 3 : Les listes commencent par un tiret suivi d’un espace (- )',
+        text: "Chaque étape sous steps: commence par - name: ... ou - run: ..., exactement comme une liste à puces."
+      },
+      {
+        subtitle: 'Règle 4 : Le symbole barre verticale (|) pour plusieurs commandes bash',
+        text: "Si une étape doit exécuter 3 commandes d'affilée, écrivez run: | puis passez à la ligne avec 2 espaces supplémentaires pour chaque commande."
+      }
+    ],
+    codeLabel: 'Mini-exemple YAML commenté',
+    codeExample: `# Ceci est un commentaire ignoré par le robot CI
+name: Mon Premier Pipeline
+
+on: [push, pull_request]   # Liste courte sur une ligne
+
+jobs:
+  verification:            # Indenté de 2 espaces sous jobs
+    runs-on: ubuntu-latest # Indenté de 4 espaces
+    steps:
+      - name: Vérifier Node et lancer les tests
+        run: |             # Bloc multi-lignes
+          node --version
+          npm ci
+          npm test`
+  },
+  {
+    id: 'd4-ch3',
+    title: '3. Anatomie d’un Pipeline & Runners (Cloud vs Auto-Hébergé sur VM Ubuntu)',
+    paragraphs: [
+      "Un pipeline ne tourne pas par magie dans le vide : il s'exécute sur une vraie machine Linux appelée un Runner. Il existe deux façons de fournir cette machine :",
+      "• Le Runner Cloud (ex : runs-on: ubuntu-latest sur GitHub) : GitHub ou GitLab démarre pour vous une VM Ubuntu neuve dans le cloud, exécute vos commandes, puis la détruit immédiatement. Aucune maintenance, mais temps gratuit limité par mois et pas d'accès direct à votre réseau local d'entreprise.",
+      "• Le Runner Auto-Hébergé (Self-Hosted Runner — ex : installé sur votre propre VM Ubuntu VMware Workstation) : Vous installez un petit agent sur votre VM Ubuntu. Cet agent contacte GitHub/GitLab en HTTPS sortant (port 443) pour demander « Y a-t-il un job pour moi ? » — nul besoin d'ouvrir de port entrant dangereux sur votre pare-feu !"
+    ],
+    mermaidDiagram: `flowchart LR
+  DEV["Développeur\n(git push)"] --> GIT["GitHub / GitLab\n(Dépôt & File d'attente)"]
+  RUNNER["Runner Auto-Hébergé\n(Votre VM Ubuntu VMware)"] -->|"HTTPS sortant (443)\nRécupère les jobs"| GIT
+  RUNNER --> EXEC["Exécute Lint, Tests\n& Docker Build localement"]
+  EXEC -->|"Renvoie Logs\n& Statut Vert/Rouge"| GIT`,
+    mermaidCaption: 'Fonctionnement d’un Runner auto-hébergé sur VM Ubuntu : connexion sortante sécurisée sans ouvrir de pare-feu.',
     vocabTable: [
       {
         terme: 'Déclencheurs (on: / rules:)',
@@ -549,26 +598,32 @@ export const DAY4_THEORY_CHAPTERS_FR = [
         role: 'Indique quel événement Git lance le pipeline : un push sur main, une Pull Request, un tag v1.0.0 ou une tâche planifiée (cron).'
       },
       {
-        terme: 'Runner (runs-on: ubuntu-latest)',
-        analogie: 'L’établi neuf jetable',
-        role: 'Une machine virtuelle Linux vierge (comme nos VMs Ubuntu !) démarrée à la volée pour exécuter le job puis détruite à la fin.'
-      },
-      {
         terme: 'Jobs & needs: (DAG)',
         analogie: 'Les postes de la chaîne',
-        role: 'Permet de lancer des tâches en parallèle (pour aller plus vite) ou en séquence stricte grâce à needs:.'
+        role: 'Permet de lancer des tâches en parallèle (vitesse) ou en séquence stricte grâce à needs: (Fail-Fast).'
       },
       {
         terme: 'Artefacts & Cache',
         analogie: 'Le tapis roulant entre postes',
-        role: 'Les artefacts transmettent un fichier construit (ex: .tar.gz, rapport de couverture) d’un job à l’autre ; le cache évite de retélécharger node_modules à chaque fois.'
+        role: 'Les artefacts transmettent un fichier construit (.tar.gz, rapport) d’un job à l’autre ; le cache évite de retélécharger node_modules.'
       },
       {
         terme: 'Secrets (${{ secrets.TOKEN }})',
         analogie: 'Le coffre-fort chiffré',
-        role: 'Stocke mots de passe, clés SSH et tokens de déploiement hors de Git, injectés en mémoire uniquement pendant l’exécution.'
+        role: 'Stocke mots de passe, clés SSH et tokens hors de Git, injectés en mémoire uniquement pendant l’exécution.'
       }
+    ]
+  },
+  {
+    id: 'd4-ch4',
+    title: '4. Parallélisme, Matrices (matrix), Conditions (if:) & Équivalent GitLab CI',
+    paragraphs: [
+      "Pour passer d'un pipeline basique à un pipeline d'entreprise rapide et sûr, trois mécanismes sont essentiels :",
+      "• Parallélisme : Deux jobs qui n'ont pas de lien needs: entre eux démarrent exactement en même temps. Si le Linter prend 30s et l'audit Docker prend 30s, les lancer en parallèle divise l'attente par deux.",
+      "• Matrice (strategy.matrix) : Permet de tester automatiquement votre application sur Node 20 ET Node 22 sans copier-coller votre fichier YAML.",
+      "• Conditions (if: / rules:) : On veut que les tests tournent sur TOUTES les Pull Requests, mais on veut interdire le déploiement depuis une PR ! Grâce à if: github.ref == 'refs/heads/main', seule la branche principale déclenche le packaging final."
     ],
+    codeLabel: 'Exemple A — GitHub Actions (.github/workflows/ci-pipeline.yml)',
     codeExample: `name: PulseOrder CI/CD Pipeline
 
 on:
@@ -581,35 +636,58 @@ permissions:
   contents: read
 
 jobs:
-  lint-and-tests:
+  tests-matrix:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ['20', '22']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: \${{ matrix.node-version }}
       - run: npm ci
       - run: npm test
 
   package-release:
-    needs: [lint-and-tests]
+    needs: [tests-matrix]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       REGISTRY_TOKEN: \${{ secrets.REGISTRY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t pulse-order-api:1.0.0 .`
+      - run: docker build -t pulse-order-api:1.0.0 .`,
+    secondaryCodeLabel: 'Exemple B — Exact équivalent sur GitLab CI (.gitlab-ci.yml)',
+    secondaryCodeExample: `stages:
+  - test
+  - package
+
+tests-unitaires:
+  stage: test
+  image: node:22.14.0-alpine
+  script:
+    - npm ci
+    - npm test
+
+package-release:
+  stage: package
+  needs: [tests-unitaires]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - docker build -t pulse-order-api:1.0.0 .`
   },
   {
-    id: 'd4-ch3',
-    title: '3. GitHub Actions vs GitLab CI vs Jenkins : lequel choisir ?',
+    id: 'd4-ch5',
+    title: '5. GitHub Actions vs GitLab CI vs Jenkins & Sécurité de la Chaîne CI',
     paragraphs: [
-      "Bonne nouvelle pour les débutants : une fois que vous maîtrisez les concepts d'un pipeline (déclencheurs, runners, jobs, needs, secrets), vous savez utiliser tous les outils du marché ! Seule la syntaxe YAML change légèrement :"
+      "Comme vous venez de le voir dans les deux exemples ci-dessus, une fois les concepts compris, passer de GitHub Actions à GitLab CI ou Jenkins ne demande que quelques minutes d'adaptation :"
     ],
     comparisonTable: [
       {
         methode: 'GitHub Actions',
-        principe: 'Fichiers YAML dans .github/workflows/. Très grand catalogue d’actions communautaires prêtes à l’emploi.',
+        principe: 'Fichiers YAML dans .github/workflows/. Immense marketplace d’actions prêtes à l’emploi.',
         quand: 'Idéal si votre code est hébergé sur GitHub (startups, open-source, cloud moderne).'
       },
       {
@@ -619,28 +697,21 @@ jobs:
       },
       {
         methode: 'Jenkins',
-        principe: 'Serveur open-source auto-hébergé piloté par un Jenkinsfile (langage Groovy) et des centaines de plugins.',
+        principe: 'Serveur open-source auto-hébergé piloté par un Jenkinsfile (Groovy) et des centaines de plugins.',
         quand: 'Très présent dans les grandes banques, télécoms et infrastructures historiques sur site.'
       }
-    ]
-  },
-  {
-    id: 'd4-ch4',
-    title: '4. Sécurité de la Chaîne CI (Supply Chain Security)',
-    paragraphs: [
-      "Le serveur CI a souvent accès à votre code source et à vos clés de déploiement : c'est une cible privilégiée. Trois réflexes suffisent à éviter 90 % des incidents :"
     ],
     subTopics: [
       {
-        subtitle: '1. Toujours épingler les actions externes (@v4 ou hash SHA complet)',
+        subtitle: 'Sécurité #1 : Toujours épingler les actions externes (@v4 ou hash SHA complet)',
         text: "N'utilisez jamais uses: actions/checkout@main. Si le dépôt externe change demain ou est compromis, votre pipeline exécutera du code inconnu sans prévenir."
       },
       {
-        subtitle: '2. Appliquer le moindre privilège (permissions: contents: read)',
+        subtitle: 'Sécurité #2 : Appliquer le moindre privilège (permissions: contents: read)',
         text: "Un job de tests n'a besoin que de lire le code ; ne lui donnez jamais les droits d'écriture ou de déploiement en production."
       },
       {
-        subtitle: '3. Ne jamais imprimer un secret dans la console',
+        subtitle: 'Sécurité #3 : Ne jamais imprimer un secret dans la console',
         text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe."
       }
     ]
@@ -651,7 +722,7 @@ export const DAY4_DIAGNOSTIC_MATRIX_FR = [
   {
     symptome: 'YAML Syntax Error / Mapping values are not allowed here',
     cause: "Problème d'indentation dans le fichier YAML (tabulation utilisée au lieu d'espaces, ou niveau mal aligné).",
-    action: 'Utilisez strictement 2 espaces par niveau et vérifiez le fichier avec un validateur YAML.'
+    action: 'Utilisez strictement 2 espaces par niveau (zéro Tab) et vérifiez les espaces après chaque « : ».'
   },
   {
     symptome: "Job 'package-release' depends on unknown job 'test'",
@@ -662,6 +733,11 @@ export const DAY4_DIAGNOSTIC_MATRIX_FR = [
     symptome: 'Unpinned action @main detected',
     cause: 'Une action tierce pointe sur une branche mobile (@main ou @master) au lieu d’une version figée.',
     action: 'Remplacez par un tag de version précis (@v4) ou un SHA de commit.'
+  },
+  {
+    symptome: 'Job bloqué en attente « Waiting for a runner to pick up this job »',
+    cause: 'Le Runner auto-hébergé sur la VM Ubuntu est arrêté ou son étiquette (tag) ne correspond pas à runs-on:.',
+    action: 'Vérifiez le service du runner sur la VM Ubuntu (systemctl status) et les labels configurés.'
   },
   {
     symptome: 'Secret vide ou 401 Unauthorized lors du push Registry',
@@ -682,7 +758,23 @@ export const DAY5_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'd5-ch2',
-    title: '2. Les 4 Stratégies de Déploiement sans coupure (Zero-Downtime)',
+    title: '2. Architecture Réelle d’un Serveur Ubuntu de Production (Nginx + TLS + systemd/Docker)',
+    paragraphs: [
+      "Comment une vraie application web tourne-t-elle sur un serveur Ubuntu en production ? On n'expose presque jamais Node.js (ou Python/Java) directement sur le port 80/443 d'Internet. On place toujours un Reverse Proxy (comme Nginx) devant l'application :",
+      "• Nginx (ports 80 / 443) : C'est l'hôtesse d'accueil sécurisée. Elle chiffre la connexion HTTPS (certificat TLS Let's Encrypt), absorbe les attaques réseau, sert les fichiers statiques très vite, et redirige le trafic vers le port interne local de votre application (ex : 127.0.0.1:3001 pour le Slot Bleu ou 127.0.0.1:3002 pour le Slot Vert).",
+      "• Gestionnaire de processus (systemd ou Docker --restart unless-stopped) : Si vous lancez simplement node server.js dans un terminal, l'application meurt dès que vous fermez le terminal ou si la VM redémarre ! systemd (ou Docker) garantit que le service démarre automatiquement avec Ubuntu et redémarre tout seul en cas de crash."
+    ],
+    mermaidDiagram: `flowchart LR
+  CLIENT["Navigateur Client\n(HTTPS :443)"] --> NGINX["Nginx Reverse Proxy\n(TLS / Routage)"]
+  NGINX -->|"Trafic Actif\n(127.0.0.1:3001)"| BLUE["Conteneur / Service Bleu\nv1.1.0 (systemd/Docker)"]
+  NGINX -.->|"Bascule Blue/Green\n(127.0.0.1:3002)"| GREEN["Conteneur / Service Vert\nv2.0.0 (Candidate)"]
+  BLUE --> DB[("Base de Données\n& Cache")]
+  GREEN --> DB`,
+    mermaidCaption: 'Architecture type sur VM Ubuntu : Nginx gère le HTTPS et aiguille le trafic entre les slots applicatifs.'
+  },
+  {
+    id: 'd5-ch3',
+    title: '3. Les 4 Stratégies de Déploiement sans coupure (Zero-Downtime)',
     paragraphs: [
       "Éteindre le serveur de production pendant 2 minutes pour copier la nouvelle version affiche une page d'erreur à vos clients. Les équipes DevOps choisissent l'une de ces 4 stratégies selon leur criticité :"
     ],
@@ -699,8 +791,8 @@ export const DAY5_THEORY_CHAPTERS_FR = [
       },
       {
         methode: '3. Blue / Green (Bleu / Vert)',
-        principe: 'On démarre la v2 (Vert) en parallèle de la v1 (Bleu). Une fois vérifiée, le routeur bascule 100 % du trafic sur Vert instantanément.',
-        quand: 'Applications critiques nécessitant un retour arrière (rollback) en moins de 1 seconde.'
+        principe: 'On démarre la v2 (Vert) en parallèle de la v1 (Bleu). Une fois vérifiée, Nginx bascule 100 % du trafic sur Vert instantanément.',
+        quand: 'Applications critiques (et déploiements sur VM Ubuntu + Nginx) nécessitant un rollback en 1 seconde.'
       },
       {
         methode: '4. Canary Release (Canari)',
@@ -718,47 +810,57 @@ export const DAY5_THEORY_CHAPTERS_FR = [
     mermaidCaption: 'Déploiement progressif (Blue/Green & Canary) protégé par des sondes de santé et un retour arrière automatique.'
   },
   {
-    id: 'd5-ch3',
-    title: '3. Sondes de Santé (/healthz, /readyz), Smoke Tests & Auto-Rollback',
+    id: 'd5-ch4',
+    title: '4. Sondes (/healthz), Migrations SQL sans coupure & Configuration 12-Factor',
     paragraphs: [
-      "Comment un contrôleur de déploiement sait-il si la nouvelle version démarrée sur le Slot Vert est réellement prête à recevoir des clients ?"
+      "Trois détails techniques font la différence entre un déploiement amateur et une mise en production professionnelle :"
     ],
     subTopics: [
       {
-        subtitle: 'Sonde de disponibilité (Readiness — /readyz ou /healthz)',
-        text: "Avant d'envoyer le moindre client, le routeur interroge GET /healthz. L'application vérifie que sa base de données, son cache et sa configuration sont prêts. Si elle répond HTTP 200 OK, le trafic est ouvert ; si elle répond HTTP 503 Service Unavailable, aucun client n'est envoyé dessus."
+        subtitle: 'Sondes Readiness (/readyz ou /healthz), Liveness & Smoke Tests',
+        text: "Avant d'envoyer le moindre utilisateur, le script de déploiement interroge GET /healthz (Readiness : base et cache prêts -> HTTP 200) puis lance 2 ou 3 Smoke Tests critiques. Si une sonde renvoie HTTP 503, la bascule est annulée automatiquement (Auto-Rollback)."
       },
       {
-        subtitle: 'Sonde de vivacité (Liveness)',
-        text: "Vérifie régulièrement en cours de route que le processus n'est pas gelé (deadlock). S'il ne répond plus, l'orchestrateur redémarre automatiquement le conteneur."
+        subtitle: 'Le piège des Migrations de Base de Données (Règle « Expand-and-Contract »)',
+        text: "Pendant un déploiement Blue/Green ou Rolling Update, v1 et v2 tournent EN MÊME TEMPS sur la même base de données ! Si la v2 supprime ou renomme immédiatement une colonne SQL encore lue par la v1, tous les utilisateurs sur la v1 plantent. La règle d'or : (1) Ajoutez la nouvelle colonne sans toucher à l'ancienne (Expand), (2) Déployez la v2, (3) Supprimez l'ancienne colonne dans un déploiement ultérieur une fois la v1 éteinte (Contract)."
       },
       {
-        subtitle: 'Smoke Tests (Tests de fumée) & Rollback Automatique',
-        text: "Juste après le démarrage, un script exécute 2 ou 3 requêtes critiques (ex: GET /api/orders). Si la moindre requête échoue, le contrôleur annule la bascule et conserve 100 % du trafic sur l'ancienne version stable : les utilisateurs ne voient même pas qu'un incident a été évité !"
+        subtitle: 'Configuration & Secrets en Production (Méthode 12-Factor App)',
+        text: "Le code source ne contient jamais d'adresse IP de production ni de mot de passe. Sur Ubuntu, la configuration vit dans des variables d'environnement ou un fichier .env protégé par des permissions Linux strictes (chmod 600 .env, lisible uniquement par l'utilisateur du service) ou dans un coffre-fort dédié."
       }
     ]
   },
   {
-    id: 'd5-ch4',
-    title: '4. Les 3 Piliers de l’Observabilité (Surveiller sa production)',
+    id: 'd5-ch5',
+    title: '5. Les 3 Piliers de l’Observabilité, SLI/SLO & Culture Post-Mortem sans Blâme',
     paragraphs: [
       "Conduire une voiture sans compteur de vitesse ni voyant moteur serait imprudent. En production, l'observabilité est votre tableau de bord et repose sur 3 piliers complémentaires :"
     ],
     vocabTable: [
       {
         terme: '1. Logs (Journaux)',
-        analogie: 'La boîte noire / le journal de bord',
-        role: 'Lignes datées et structurées (JSON) décrivant chaque erreur précise, ex : "Timeout DB sur POST /api/orders (user 42)".'
+        analogie: 'La boîte noire / journal de bord',
+        role: 'Lignes datées et structurées (JSON) décrivant chaque erreur précise (consultées via journalctl ou docker logs).'
       },
       {
         terme: '2. Métriques (Indicateurs)',
         analogie: 'Les compteurs du tableau de bord',
-        role: 'Courbes chiffrées mesurées en continu : CPU %, RAM %, requêtes/sec, taux d’erreur HTTP 5xx et temps de réponse p95.'
+        role: 'Courbes chiffrées mesurées en continu : CPU %, RAM %, requêtes/sec, taux d’erreur HTTP 5xx et temps de réponse p95 (ex : Prometheus / Grafana).'
       },
       {
         terme: '3. Traces distribuées',
         analogie: 'Le suivi GPS d’un colis',
         role: 'Suit une seule requête de bout en bout (Nginx -> API -> Service Paiement -> PostgreSQL) pour voir exactement où elle perd 800 ms.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'SLI, SLO et Alerting intelligent',
+        text: "Un SLI (Indicator) est la mesure réelle (ex : 99,94 % de requêtes HTTP réussies ce mois-ci). Un SLO (Objective) est la promesse interne de l'équipe (ex : >= 99,9 %). On configure les alertes sur les symptômes vécus par les clients (taux d'erreur 5xx > 1 % pendant 2 min) plutôt que de réveiller l'équipe pour un pic CPU temporaire sans impact."
+      },
+      {
+        subtitle: 'Culture DevOps : le Post-Mortem sans blâme (Blameless Post-Mortem)',
+        text: "Quand une panne survient en production, une équipe DevOps mature ne cherche jamais « qui est le coupable ? ». Elle rédige un Post-Mortem factuel (chronologie, cause racine, impact) pour répondre à une seule question : « Quel test automatique, quelle sonde ou quelle protection manquait dans notre pipeline pour rendre cette erreur humaine impossible à l'avenir ? »."
       }
     ]
   }
@@ -768,17 +870,22 @@ export const DAY5_DIAGNOSTIC_MATRIX_FR = [
   {
     symptome: 'HTTP 503 Service Unavailable sur /healthz au déploiement',
     cause: "La nouvelle version a démarré, mais une dépendance critique (base de données, cache ou variable d'environnement) n'est pas prête.",
-    action: 'Laissez le Rollback automatique protéger la prod, puis consultez les logs applicatifs pour corriger le démarrage.'
+    action: 'Laissez le Rollback automatique protéger la prod, puis consultez les logs applicatifs (docker logs / journalctl) pour corriger le démarrage.'
   },
   {
     symptome: 'HTTP 502 Bad Gateway renvoyé par Nginx / Reverse Proxy',
     cause: "Le serveur applicatif écoute sur le mauvais port (ou sur 127.0.0.1 au lieu de 0.0.0.0 dans un conteneur) ou a crashé immédiatement.",
-    action: 'Vérifiez la variable PORT, le bind réseau et les logs de démarrage (journalctl / docker logs).'
+    action: 'Vérifiez la variable PORT, le bind réseau dans Nginx (proxy_pass) et les logs de démarrage.'
   },
   {
-    symptome: 'Faut-il faire un Rollback ou un Hotfix ?',
+    symptome: 'Erreurs SQL « column does not exist » sur la v1 pendant la mise à jour',
+    cause: 'Une migration destructive a renommé ou supprimé une colonne alors que des instances v1 servaient encore des requêtes.',
+    action: 'Appliquez toujours la méthode Expand-and-Contract (migrations rétrocompatibles en deux temps).'
+  },
+  {
+    symptome: 'Faut-il faire un Rollback ou un Hotfix en cas d’incident actif ?',
     cause: 'Un bug critique touche déjà les utilisateurs en production.',
-    action: 'Règle DevOps : faites d’abord un Rollback immédiat pour rétablir le service en quelques secondes, puis prenez le temps de coder et tester le correctif (Hotfix) sereinement.'
+    action: 'Règle DevOps : faites d’abord un Rollback immédiat pour rétablir le service en quelques secondes, puis prenez le temps de coder, tester et redéployer le correctif (Hotfix) sereinement.'
   }
 ];
 
