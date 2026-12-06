@@ -17,6 +17,7 @@ import {
   LiveGitWorkbench,
 } from './GitLabWorkbench.jsx';
 import { Day2TheoryView, Day2ScenariosView } from './Day2CiViews.jsx';
+import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { OTHER_DAYS_THEORY_FR } from './curriculumFr.js';
 
 const DAY_SHORT_LABELS_FR = {
@@ -618,6 +619,13 @@ export default function App() {
             ) : activeTab === 'guide' ? (
               <div className="p-6 overflow-y-auto text-sm leading-relaxed">
                 <div className="max-w-3xl space-y-7">
+                  {dayFrMeta?.mermaidDiagram && (
+                    <MermaidDiagram
+                      chart={dayFrMeta.mermaidDiagram}
+                      caption={dayFrMeta.mermaidCaption}
+                    />
+                  )}
+
                   {dayFrMeta?.theorySections?.map((sec, idx) => (
                     <section key={idx} className="space-y-2.5">
                       <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">

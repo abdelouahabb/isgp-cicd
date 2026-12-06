@@ -20,8 +20,18 @@ export const GIT_THEORY_CHAPTERS_FR = [
     paragraphs: [
       "Presque toutes les confusions des débutants viennent du fait qu'ils pensent que Git n'a que deux endroits (« mon PC » et « Internet »). En réalité, vos fichiers traversent 4 zones bien distinctes. Imaginez que vous prépariez des cartons d'expédition dans votre atelier :"
     ],
-    asciiDiagram: `1. Dossier de travail  ──(git add)──▶  2. Zone de préparation  ──(git commit)──▶  3. Dépôt local (.git)  ──(git push)──▶  4. Dépôt distant
-   (Votre établi)      ◀─(restore)───     (Le carton ouvert)                       (Vos archives scellées) ◀─(git pull)──     (origin : GitHub/GitLab)`,
+    mermaidDiagram: `flowchart LR
+  WD["1. Dossier de travail\n(Votre établi)"]
+  ST["2. Zone de préparation\n(Index / Carton ouvert)"]
+  LR["3. Dépôt local\n(.git/ scellé)"]
+  RM["4. Dépôt distant\n(origin : GitHub/GitLab)"]
+
+  WD -->|"git add"| ST
+  ST -->|"git commit"| LR
+  LR -->|"git push"| RM
+  RM -->|"git fetch / pull"| WD
+  ST -.->|"git restore --staged"| WD`,
+    mermaidCaption: 'Flux des 4 zones Git : du bureau local jusqu’au serveur partagé origin.',
     areasTable: [
       {
         zone: '1. Dossier de travail (Working Directory)',
@@ -57,10 +67,16 @@ export const GIT_THEORY_CHAPTERS_FR = [
       "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
       "Dans une vraie équipe DevOps, personne n'envoie son code directement sur main (la branche est verrouillée). On pousse d'abord sa branche sur le serveur (git push -u origin feature/paiement-carte), puis on ouvre une Pull Request (sur GitHub) ou Merge Request (sur GitLab) : c'est une salle d'attente officielle où les robots de tests automatiques vérifient votre code et où un collègue le relit avant d'autoriser la fusion dans main."
     ],
-    asciiDiagram: `Cycle quotidien en entreprise :
-main (protégée) :   o───────────o──────────────────────▶ (fusionnée après revue + tests verts !)
-                                 \\                    /
-feature/promo :                   o────o────o────────▶  (Pull Request ouverte sur GitHub/GitLab)`
+    mermaidDiagram: `gitGraph
+  commit id: "init"
+  commit id: "v0.1"
+  branch feature/promo
+  checkout feature/promo
+  commit id: "code-promo"
+  commit id: "tests-ok"
+  checkout main
+  merge feature/promo id: "PR-merge" tag: "v0.2.0"`,
+    mermaidCaption: 'Cycle quotidien : création d’une branche isolée, commits, Pull Request, puis fusion dans main.',
   },
   {
     id: 'ch4',
@@ -263,10 +279,17 @@ export const CI_THEORY_CHAPTERS_FR = [
       "L'Intégration Continue (CI) applique exactement l'inverse : dès qu'un développeur propose un petit changement sur Git, un robot démarre automatiquement dans une machine vierge et neutre (le Runner CI). Il télécharge le code, vérifie la qualité d'écriture, lance toute la batterie de tests et rend un verdict indiscutable en quelques secondes : VERT (fusion autorisée) ou ROUGE (fusion bloquée).",
       "Grâce à ce banc d'essai neutre, l'excuse « pourtant ça marchait sur mon ordinateur ! » disparaît : si un fichier manque ou qu'un réglage local était oublié, le Runner CI le détecte immédiatement."
     ],
-    asciiDiagram: `git push / PR  ──▶  [1. Linter Statique]  ──▶  [2. Tests Unitaires]  ──▶  [3. Tests Intégration API]  ──▶  [4. Couverture >= 80%]
-                          │ exit != 0                 │ exit != 0                 │ exit != 0                     │
-                          ▼                           ▼                           ▼                               ▼
-                     STOP (Fail-Fast)            STOP (Fail-Fast)            STOP (Fail-Fast)                 CI VERT (Prêt à fusionner)`
+    mermaidDiagram: `flowchart LR
+  PUSH["git push / PR"] --> S1["1. Linter Statique"]
+  S1 -->|"exit 0"| S2["2. Tests Unitaires"]
+  S2 -->|"exit 0"| S3["3. Tests Intégration API"]
+  S3 -->|"exit 0"| S4["4. Couverture >= 80%"]
+  S4 -->|"exit 0"| OK["CI VERT : Fusion autorisée"]
+
+  S1 -.->|"exit 1 (Fail-Fast)"| FAIL["CI BLOQUÉ"]
+  S2 -.->|"exit 1 (Fail-Fast)"| FAIL
+  S3 -.->|"exit 1 (Fail-Fast)"| FAIL`,
+    mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.',
   },
   {
     id: 'ci-ch2',
@@ -274,12 +297,14 @@ export const CI_THEORY_CHAPTERS_FR = [
     paragraphs: [
       "Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde, d'autres prennent 30 secondes. En ingénierie DevOps, on équilibre ses tests selon la « Pyramide des Tests » : beaucoup de petits tests rapides à la base, quelques tests d'assemblage au milieu, et très peu de tests lourds au sommet."
     ],
-    asciiDiagram: `              /\\
-             /  \\       End-to-End (E2E) ~10%   : Simule un vrai clic utilisateur dans Chrome (lent)
-            /----\\
-           /Intég.\\     Intégration ~20%        : Vérifie que 2 briques se parlent (ex: API HTTP + calcul)
-          /--------\\
-         /Unitaires \\   Tests Unitaires ~70%    : Vérifie 1 fonction pure isolée en < 5 ms`,
+    mermaidDiagram: `flowchart TB
+  E2E["Sommet (~10%) : Tests End-to-End (E2E)\nNavigateur complet · Lents"]
+  INT["Milieu (~20%) : Tests d'Intégration\nAPI HTTP + Logique métier (~100 ms)"]
+  UNIT["Base (~70%) : Tests Unitaires\nFonctions pures isolées (< 5 ms)"]
+
+  E2E --- INT
+  INT --- UNIT`,
+    mermaidCaption: 'Pyramide des Tests : une base large de tests unitaires rapides complétée par des tests d’intégration API.',
     pyramidTable: [
       {
         niveau: '1. Tests Unitaires (Base)',
@@ -399,6 +424,13 @@ export const OTHER_DAYS_THEORY_FR = {
     phaseFr: 'Build & Conteneurs',
     titleFr: 'Jour 3 : Construire une fois, livrer partout — Artefacts immuables & Conteneurs',
     subtitleFr: "Transformer du code vérifié en un paquet scellé (empreinte SHA-256) et sécuriser une recette Docker.",
+    mermaidDiagram: `flowchart LR
+  SRC["Code vérifié (CI)"] --> AUDIT["Audit Dockerfile\n(USER non-root, tag figé)"]
+  AUDIT --> PKG["Build Artefact\npulse-order-api-1.0.0.tar.gz"]
+  PKG --> SHA["Empreinte SHA-256\n+ build-manifest.json"]
+  SHA --> STG["Pré-production"]
+  SHA --> PRD["Production"]`,
+    mermaidCaption: 'Principe Build Once, Deploy Anywhere : un seul paquet scellé et vérifié par SHA-256.',
     theorySections: [
       {
         heading: '1. Pourquoi on ne copie jamais ses fichiers en vrac sur le serveur ?',
@@ -426,6 +458,12 @@ export const OTHER_DAYS_THEORY_FR = {
     phaseFr: 'Orchestration Pipeline',
     titleFr: 'Jour 4 : Les Pipelines en Code (YAML) — Le chef d’orchestre automatique',
     subtitleFr: "Relier toutes les étapes (sécurité, tests, audit conteneur, packaging) dans une chaîne de montage automatisée.",
+    mermaidDiagram: `flowchart LR
+  EVT["git push / PR\n(ci-pipeline.yml)"] --> J1["1. Pre-Commit & Secrets"]
+  J1 -->|"needs"| J2["2. Lint & Tests CI"]
+  J2 -->|"needs"| J3["3. Audit Dockerfile"]
+  J3 -->|"needs"| J4["4. Build & Checksum"]`,
+    mermaidCaption: 'Graphe de dépendances (DAG) piloté par le fichier YAML du Jour 4.',
     theorySections: [
       {
         heading: "1. De l'artisanat à la chaîne de montage automatisée",
@@ -453,6 +491,11 @@ export const OTHER_DAYS_THEORY_FR = {
     phaseFr: 'Déploiement & Rollback',
     titleFr: 'Jour 5 : Déploiement Continu (CD), Sondes de Santé & Retour Arrière Automatique',
     subtitleFr: "Livrer en production sans coupure de service et revenir automatiquement à la version stable si une panne survient.",
+    mermaidDiagram: `flowchart LR
+  CAND["Démarrer Candidate\n(ex: v2.0.0-canary)"] --> PROBE{"Sondes HTTP\n/healthz & /api/orders"}
+  PROBE -->|"HTTP 200 OK"| PROMOTE["Bascule Trafic Prod\n(Promue)"]
+  PROBE -->|"HTTP 503 / Erreur"| ROLLBACK["Auto-Rollback\nMaintien sur v1.1.0 saine"]`,
+    mermaidCaption: 'Déploiement sécurisé avec sondes HTTP réelles et retour arrière automatique en cas d’échec.',
     theorySections: [
       {
         heading: '1. Livraison Continue vs Déploiement Continu : quelle nuance ?',

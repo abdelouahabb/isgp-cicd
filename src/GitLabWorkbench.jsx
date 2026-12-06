@@ -19,6 +19,7 @@ import {
   GIT_COMMAND_GROUPS_FR,
   GIT_CONFLICT_COURSE_FR,
 } from './curriculumFr.js';
+import { MermaidDiagram } from './MermaidDiagram.jsx';
 
 const QUICK_GIT_COMMANDS = [
   'git status',
@@ -63,10 +64,8 @@ export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunc
               </div>
             )}
 
-            {ch.asciiDiagram && (
-              <pre className="p-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded font-mono text-[11px] text-[var(--text-primary)] overflow-x-auto leading-relaxed">
-                {ch.asciiDiagram}
-              </pre>
+            {ch.mermaidDiagram && (
+              <MermaidDiagram chart={ch.mermaidDiagram} caption={ch.mermaidCaption} />
             )}
 
             {ch.areasTable && (

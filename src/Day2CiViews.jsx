@@ -10,6 +10,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { CI_THEORY_CHAPTERS_FR, CI_DIAGNOSTIC_MATRIX_FR } from './curriculumFr.js';
+import { MermaidDiagram } from './MermaidDiagram.jsx';
 
 export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
   return (
@@ -30,10 +31,8 @@ export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
               </p>
             ))}
 
-            {ch.asciiDiagram && (
-              <pre className="p-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded font-mono text-[11px] text-[var(--text-primary)] overflow-x-auto leading-relaxed">
-                {ch.asciiDiagram}
-              </pre>
+            {ch.mermaidDiagram && (
+              <MermaidDiagram chart={ch.mermaidDiagram} caption={ch.mermaidCaption} />
             )}
 
             {ch.pyramidTable && (
