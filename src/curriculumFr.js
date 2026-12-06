@@ -1148,11 +1148,12 @@ export const DAY3_DIAGNOSTIC_MATRIX_FR = [
 export const DAY4_THEORY_CHAPTERS_FR = [
   {
     id: 'd4-ch1',
-    title: '1. De l’artisanat à la chaîne de montage : « Pipeline as Code »',
+    title: '1. De l’artisanat à la chaîne de montage : Pourquoi GitHub Actions d’abord, puis GitLab CI & Jenkins ?',
     paragraphs: [
-      "Aux Jours 1, 2 et 3, nous avons découvert trois disciplines clés : versionner son code avec Git, vérifier automatiquement la qualité avec la CI (Linter, tests, couverture) et fabriquer un artefact/conteneur sécurisé.",
-      "Mais si un développeur doit penser à lancer ces 5 commandes à la main dans le bon ordre avant chaque livraison, tôt ou tard — un vendredi soir pressé — une étape sera oubliée. Un Pipeline CI/CD joue le rôle du chef d'orchestre automatique : dès qu'un commit arrive dans Git, la chaîne de montage démarre toute seule, exécute chaque étape dans l'ordre exact et garantit qu'aucun humain ne peut sauter un contrôle.",
-      "La recette complète de ce pipeline est écrite dans un fichier texte au format YAML (par exemple .github/workflows/ci-pipeline.yml ou .gitlab-ci.yml) rangé dans Git aux côtés du code : c'est le principe « Pipeline as Code »."
+      "Au Jour 2, nous avons écrit un script local (scripts/ci-gate.sh) pour lancer Ruff et Pytest sur notre VM Ubuntu. C'est un excellent début, mais cela repose encore sur la discipline humaine : si un développeur pressé un vendredi soir oublie de lancer ./scripts/ci-gate.sh avant son git push, du code cassé part sur le serveur !",
+      "Un orchestrateur CI/CD supprime cet oubli en exécutant automatiquement toute la chaîne dès qu'un commit ou une Pull Request arrive dans Git, à partir d'un fichier versionné dans le dépôt (« Pipeline as Code »). Voici la progression pédagogique choisie pour cette journée :",
+      "• 1. On commence avec GitHub Actions (.github/workflows/ci-pipeline.yml) : Déjà intégré dans GitHub, zéro serveur à installer ni à administrer, gratuit sur les dépôts publics — parfait pour maîtriser les concepts universels (déclencheurs, parallélisme, needs:, matrices et secrets).",
+      "• 2. Transition vers les moteurs d'entreprise (GitLab CI & Jenkins) : Dans les grandes entreprises (banques, télécoms, infrastructures privées on-premise soumises à des audits stricts), on rencontre massivement GitLab CI (.gitlab-ci.yml) et surtout Jenkins (Jenkinsfile — avec son tutoriel complet dédié dans l'onglet Addendum -> 3. Jenkins). Bonne nouvelle : les commandes exécutées dedans (ruff, pytest, docker build) sont 100 % identiques, seule la syntaxe de l'enveloppe change !"
     ],
     mermaidDiagram: `flowchart LR
   EVT["Événement Git\n(push / Pull Request)"] --> J1["Job 1a : Linter\n& Secrets"]
