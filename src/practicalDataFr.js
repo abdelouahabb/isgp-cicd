@@ -525,5 +525,189 @@ git push origin main`,
       'Portail ./scripts/ci-gate.sh validé avec une couverture réelle >= 80 %.',
       'Panne Linter et panne métier provoquées, bloquées par la CI, puis réparées et poussées sur Git.'
     ]
+  },
+
+  'day-03': {
+    title: 'TP Jour 3 : Docker Engine, Dockerfile Durci (Python/Tornado), SHA-256 & SBOM sur VM Ubuntu',
+    environmentBadge: 'Ubuntu 24.04 LTS · Docker Engine · Python 3.12 · Tornado · SHA-256',
+    intro:
+      'Dans ce TP, vous installez Docker Engine sur votre VM Ubuntu 24.04, conteneurisez votre API Tornado en appliquant les 6 règles de sécurité de production, exportez un artefact immuable avec empreinte SHA-256 et générez son inventaire SBOM.',
+    prerequisites: [
+      'Avoir terminé le TP Jour 2 (API Tornado + requirements.txt + tests verts dans ~/bootcamp-cicd/pulse-order).',
+      'VM Ubuntu 24.04 LTS connectée à Internet (mode NAT) pour télécharger Docker Engine et l’image python:3.12.8-slim.'
+    ],
+    steps: [
+      {
+        id: 'd3-s0',
+        title: 'Étape 0 — Installer Docker Engine officiellement sur Ubuntu 24.04 LTS',
+        goal: 'Configurer le dépôt officiel Docker, installer docker-ce et autoriser votre utilisateur Ubuntu à exécuter docker sans sudo.',
+        commands: `sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande)
+sudo usermod -aG docker "$USER"
+newgrp docker
+
+docker --version
+docker run --rm hello-world`,
+        expected: 'Hello from Docker! This message shows that your installation appears to be working correctly.'
+      },
+      {
+        id: 'd3-s1',
+        title: 'Étape 1 — Écrire .dockerignore et un Dockerfile de Production sécurisé',
+        goal: 'Exclure .git/.env/.venv du contexte Docker, épingler python:3.12.8-slim, optimiser le cache par couches, créer USER appuser, ajouter HEALTHCHECK et CMD en tableau JSON.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+
+cat << 'EOF' > .dockerignore
+.git
+.venv
+.env
+.env.*
+__pycache__
+*.pyc
+.pytest_cache
+.coverage
+tests
+dist
+*.log
+EOF
+
+cat << 'EOF' > Dockerfile
+FROM python:3.12.8-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8888
+
+WORKDIR /app
+
+# 1. Créer un utilisateur système non-root dédié
+RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
+
+# 2. Copier requirements.txt avant src/ pour profiter du cache par couches
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 3. Copier uniquement le code applicatif avec droits appuser
+COPY --chown=appuser:appgroup src/ ./src/
+
+EXPOSE 8888
+
+USER appuser
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
+
+CMD ["python", "-m", "src.app"]
+EOF`,
+        expected: 'Les fichiers .dockerignore et Dockerfile respectent les 6 règles d’or de sécurité.'
+      },
+      {
+        id: 'd3-s2',
+        title: 'Étape 2 — Construire l’image Docker et observer le Cache par Couches',
+        goal: 'Construire pulse-order-tornado:1.0.0, inspecter sa taille et ses couches, puis relancer le build pour constater la vitesse du cache.',
+        commands: `docker build -t pulse-order-tornado:1.0.0 .
+docker images pulse-order-tornado
+docker history pulse-order-tornado:1.0.0
+
+# Relancez immédiatement pour observer le mode CACHED (< 1 seconde) :
+docker build -t pulse-order-tornado:1.0.0 .`,
+        expected: 'Le second build affiche CACHED sur toutes les étapes et termine en moins de 1 seconde.'
+      },
+      {
+        id: 'd3-s3',
+        title: 'Étape 3 — Lancer le conteneur Tornado et vérifier non-root, HEALTHCHECK & API',
+        goal: 'Vérifier concrètement que le conteneur tourne sous appuser (et non root), que HEALTHCHECK passe à healthy et que l’API répond sur le port 8888.',
+        commands: `docker run -d --name pulse-order-test -p 8888:8888 pulse-order-tornado:1.0.0
+
+# 1. Preuve d'isolation sécurité (doit afficher appuser, JAMAIS root)
+docker exec pulse-order-test whoami
+
+# 2. Test HTTP en direct sur le conteneur Tornado
+curl -s http://127.0.0.1:8888/healthz && echo ""
+curl -s -X POST http://127.0.0.1:8888/api/quote \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"name":"Docker Book","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
+
+# 3. Vérifier la sonde HEALTHCHECK intégrée
+sleep 16
+docker inspect --format='{{.State.Health.Status}}' pulse-order-test
+
+# 4. Supprimer le conteneur de test
+docker rm -f pulse-order-test`,
+        expected: 'whoami retourne "appuser", /api/quote retourne total: 129.6, et Health.Status affiche "healthy".'
+      },
+      {
+        id: 'd3-s4',
+        title: 'Étape 4 — Exporter l’Artefact .tar.gz, calculer SHA-256 et générer le SBOM',
+        goal: 'Produire un artefact binaire transportable accompagné de son empreinte SHA-256 et de la liste exacte des paquets Python embarqués (sbom.json).',
+        commands: `mkdir -p dist
+docker save pulse-order-tornado:1.0.0 | gzip > dist/pulse-order-tornado-1.0.0.tar.gz
+sha256sum dist/pulse-order-tornado-1.0.0.tar.gz > dist/sha256sums.txt
+cat dist/sha256sums.txt
+sha256sum -c dist/sha256sums.txt
+
+python3 - << 'EOF'
+import json, subprocess, datetime
+deps = subprocess.check_output(
+    ["docker", "run", "--rm", "pulse-order-tornado:1.0.0", "pip", "freeze"],
+    text=True,
+).strip().splitlines()
+sbom = {
+    "service": "pulse-order-tornado",
+    "version": "1.0.0",
+    "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "packages": deps,
+}
+with open("dist/sbom.json", "w") as f:
+    json.dump(sbom, f, indent=2)
+print("SBOM généré dans dist/sbom.json :", len(deps), "paquets recensés.")
+EOF
+cat dist/sbom.json`,
+        expected: 'dist/pulse-order-tornado-1.0.0.tar.gz: OK et dist/sbom.json affiche la liste exacte des dépendances.'
+      },
+      {
+        id: 'd3-s5',
+        title: 'Étape 5 — Expérience d’Intégrité : détecter 1 octet corrompu avec sha256sum',
+        goal: 'Constater en direct qu’un seul octet modifié après le build invalide immédiatement la signature cryptographique.',
+        commands: `cp dist/pulse-order-tornado-1.0.0.tar.gz dist/tampered.tar.gz
+printf "X" >> dist/tampered.tar.gz
+sed 's/pulse-order-tornado-1.0.0.tar.gz/tampered.tar.gz/' dist/sha256sums.txt > dist/tampered.sha256
+
+sha256sum -c dist/tampered.sha256 || echo "Parfait : sha256sum a bloqué l'artefact altéré !"
+rm -f dist/tampered.tar.gz dist/tampered.sha256`,
+        expected: 'dist/tampered.tar.gz: FAILED — preuve concrète de la protection contre la corruption.'
+      },
+      {
+        id: 'd3-s6',
+        title: 'Étape 6 — Ignorer dist/, commiter le Dockerfile et poser le Tag v1.0.0',
+        goal: 'Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore.',
+        commands: `grep -qxF "dist/" .gitignore || echo "dist/" >> .gitignore
+git add .gitignore .dockerignore Dockerfile
+git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
+git tag -a v1.0.0 -m "Première image Docker de production PulseOrder"
+git push origin main --tags`,
+        expected: 'Commit propre poussé sur origin avec le tag v1.0.0.'
+      }
+    ],
+    checklist: [
+      'Docker Engine installé officiellement sur Ubuntu 24.04 et utilisable sans sudo.',
+      'Dockerfile durci écrit (python:3.12.8-slim, USER appuser, HEALTHCHECK, CMD JSON, .dockerignore).',
+      'Image pulse-order-tornado:1.0.0 construite et cache par couches observé.',
+      'Conteneur vérifié en non-root (whoami = appuser) avec sonde healthy et API /api/quote OK.',
+      'Artefact .tar.gz exporté avec sha256sums.txt, SBOM généré et test d’altération détecté.',
+      'Dockerfile et .dockerignore commités et taggés v1.0.0 dans Git.'
+    ]
   }
 };
