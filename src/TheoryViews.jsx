@@ -326,21 +326,22 @@ function DiagnosticTable({ title, rows }) {
 }
 
 export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
+  const [introChapter, ...deepChapters] = GIT_THEORY_CHAPTERS_FR;
+
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
-        {GIT_THEORY_CHAPTERS_FR.map((ch) => (
-          <ChapterBlock key={ch.id} ch={ch} />
-        ))}
+        {/* 1. Courte introduction à Git */}
+        {introChapter && <ChapterBlock ch={introChapter} />}
 
-        {/* Dictionnaire complet des commandes Git (avec bouton Copier pour VM Ubuntu) */}
+        {/* Aide-Mémoire & Référence Complète des Commandes Git juste après l'introduction */}
         <section className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)]">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              10. Référence Complète des Commandes Git
+              Aide-Mémoire & Référence Complète des Commandes Git (Cheatsheet)
             </h2>
             <button onClick={onOpenConflictsTab} className="btn btn-primary">
-              <span>Lire la suite : Conflits & Guide de Survie</span>
+              <span>Conflits & Guide de Survie</span>
             </button>
           </div>
 
@@ -354,7 +355,7 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
                   <tbody className="divide-y divide-[var(--border-muted)]">
                     {group.commands.map((c) => (
                       <tr key={c.cmd} className="hover:bg-[var(--bg-surface)]">
-                        <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-80">
+                        <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
                           {c.cmd}
                         </td>
                         <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
@@ -371,6 +372,11 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
             </div>
           ))}
         </section>
+
+        {/* Chapitres détaillés 2 à 9 */}
+        {deepChapters.map((ch) => (
+          <ChapterBlock key={ch.id} ch={ch} />
+        ))}
 
         <UbuntuVmNotice dayNumber={1} onOpenPracticalTab={onOpenPracticalTab} />
       </div>

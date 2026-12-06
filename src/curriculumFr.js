@@ -354,62 +354,97 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
 
 export const GIT_COMMAND_GROUPS_FR = [
   {
-    category: '1. Créer ou récupérer un dépôt & configurer son identité',
+    category: '1. Démarrer, Cloner & Configurer son Identité / Authentification',
     commands: [
-      { cmd: 'git init -b main', description: 'Transforme le dossier actuel en nouveau dépôt Git avec une branche principale nommée main.', example: 'git status' },
-      { cmd: 'git clone <url>', description: "Télécharge sur votre machine une copie complète d'un dépôt distant (avec tout son historique).", example: 'git remote -v' },
-      { cmd: 'git config user.name "Votre Nom"', description: 'Définit votre nom tel qu’il apparaîtra sur chacune de vos sauvegardes (commits).', example: 'git config --list --local' }
+      { cmd: 'git init -b main', description: 'Initialise un nouveau dépôt Git local (crée .git/) avec une branche principale nommée main.' },
+      { cmd: 'git clone <url>', description: 'Télécharge une copie complète d’un dépôt partagé existant (historique + branches + remote origin).' },
+      { cmd: 'git clone --depth 1 <url>', description: 'Clone rapide (« shallow clone ») ne récupérant que le dernier commit (très utilisé dans les pipelines CI).' },
+      { cmd: 'git config --global user.name "Votre Nom"', description: 'Définit votre nom d’auteur pour tous vos dépôts sur la machine.' },
+      { cmd: 'git config --global user.email "vous@domaine.com"', description: 'Définit votre email d’auteur (doit correspondre à votre compte GitHub/GitLab).' },
+      { cmd: 'git config --list --show-origin', description: 'Affiche toutes les options Git actives et le fichier exact (~/.gitconfig ou .git/config) où chacune est définie.' },
+      { cmd: 'ssh-keygen -t ed25519 -C "vous@domaine.com"', description: 'Génère une paire de clés SSH Ed25519 moderne pour pousser sur GitHub sans mot de passe.' },
+      { cmd: 'ssh -T git@github.com', description: 'Teste immédiatement que votre clé SSH est bien reconnue par GitHub.' }
     ]
   },
   {
-    category: "2. Observer ce qui a changé et lire l'historique",
+    category: '2. Observer, Comparer (Diff), Enquêter (Blame / Bisect) & Lire l’Historique',
     commands: [
-      { cmd: 'git status', description: 'La commande boussole (à taper tout le temps !) : indique la branche actuelle, les fichiers modifiés, préparés ou en conflit.', example: 'git status' },
-      { cmd: 'git diff', description: 'Affiche ligne par ligne (- en rouge supprimé, + en vert ajouté) ce que vous avez modifié mais pas encore mis dans le carton.', example: 'git diff' },
-      { cmd: 'git diff --staged', description: 'Montre exactement ce qui se trouve dans le carton (Zone de préparation) prêt à être commité.', example: 'git diff --staged' },
-      { cmd: 'git log --oneline --graph --decorate --all', description: "Dessine l'arbre généalogique complet des commits et de toutes les branches en une ligne par sauvegarde.", example: 'git log --oneline --graph --decorate --all' },
-      { cmd: 'git show HEAD', description: 'Ouvre le dernier commit et affiche qui l’a fait, quand, et quelles lignes exactes ont changé.', example: 'git show HEAD' }
+      { cmd: 'git status -s', description: 'Version compacte de git status (M = modifié, A = ajouté, ?? = non suivi, UU = en conflit).' },
+      { cmd: 'git diff', description: 'Affiche ligne par ligne vos modifications locales pas encore passées par git add.' },
+      { cmd: 'git diff --staged', description: 'Affiche exactement ce qui se trouve dans la Staging Area prêt à être commité.' },
+      { cmd: 'git diff main..feature/ma-branche', description: 'Compare toutes les différences entre la branche main et votre branche feature.' },
+      { cmd: 'git log --oneline --graph --decorate --all', description: 'Dessine l’arbre complet des commits, branches et tags en une ligne par sauvegarde.' },
+      { cmd: 'git show <sha>', description: 'Ouvre un commit précis (ou HEAD) : auteur, date, message et diff complet.' },
+      { cmd: 'git blame <fichier>', description: 'Indique ligne par ligne quel commit et quel développeur a modifié chaque ligne d’un fichier.' },
+      { cmd: 'git bisect start', description: 'Lance une recherche dichotomique automatique pour trouver exactement quel commit ancien a introduit un bug.' }
     ]
   },
   {
-    category: '3. Préparer le carton et enregistrer des sauvegardes (Commits)',
+    category: '3. Préparer (Staging), Commiter & Gérer les Tags de Version',
     commands: [
-      { cmd: 'git add <fichier>', description: 'Place un fichier précis (nouveau, modifié ou dont le conflit vient d’être résolu) dans la Zone de préparation.', example: 'git add src/config.py' },
-      { cmd: 'git add .', description: 'Place d’un seul coup toutes les modifications du dossier dans la Zone de préparation.', example: 'git add .' },
-      { cmd: 'git commit -m "feat: message clair"', description: 'Scelle le carton préparé dans votre historique local avec un message expliquant la modification.', example: 'git commit -m "feat: ajustement de la configuration"' },
-      { cmd: 'git tag v0.2.0', description: 'Pose une étiquette de version officielle (ex: v0.2.0) sur le commit actuel.', example: 'git tag -l' }
+      { cmd: 'git add <fichier>', description: 'Place un fichier précis (ou un fichier dont le conflit vient d’être résolu) dans la Zone de préparation.' },
+      { cmd: 'git add -p', description: 'Ajoute vos modifications morceau par morceau de manière interactive (idéal pour faire des commits propres).' },
+      { cmd: 'git commit -m "feat(scope): message clair"', description: 'Enregistre le snapshot préparé avec un message au format Conventional Commits.' },
+      { cmd: 'git commit --amend -m "nouveau message"', description: 'Corrige le message (ou ajoute un fichier oublié) du dernier commit local NON encore poussé.' },
+      { cmd: 'git mv Ancien.py nouveau.py', description: 'Renomme ou déplace un fichier proprement dans Git (indispensable sous Windows/NTFS pour changer la casse !).' },
+      { cmd: 'git tag -a v1.0.0 -m "Release v1.0.0"', description: 'Pose une étiquette de version annotée immuable sur le commit actuel.' },
+      { cmd: 'git push origin --tags', description: 'Envoie tous vos tags locaux vers le serveur distant (souvent le déclencheur d’une release CD).' }
     ]
   },
   {
-    category: '4. Manipuler les branches et fusionner',
+    category: '4. Branches, Fusion (Merge), Rebase & Cherry-Pick',
     commands: [
-      { cmd: 'git branch -a', description: 'Liste toutes les branches locales ainsi que les branches connues sur le serveur distant.', example: 'git branch -a' },
-      { cmd: 'git switch -c <nom-branche>', description: 'Crée une nouvelle piste de travail isolée et bascule immédiatement dessus.', example: 'git switch -c feature/panier' },
-      { cmd: 'git switch main', description: 'Revient sur la branche principale main.', example: 'git switch main' },
-      { cmd: 'git merge <nom-branche>', description: 'Intègre le travail de <nom-branche> à l’intérieur de la branche sur laquelle vous vous trouvez.', example: 'git merge feature/panier' },
-      { cmd: 'git merge --abort', description: 'Bouton d’annulation d’urgence : stoppe une fusion en conflit et remet tout exactement comme avant.', example: 'git merge --abort' },
-      { cmd: 'git branch -d <nom-branche>', description: 'Supprime proprement une branche une fois que son travail a bien été fusionné.', example: 'git branch -a' }
+      { cmd: 'git branch -a', description: 'Liste toutes les branches locales ainsi que les branches distantes (remotes/origin/...).' },
+      { cmd: 'git switch -c feature/nom-tache', description: 'Crée une nouvelle branche isolée à partir de HEAD et bascule immédiatement dessus.' },
+      { cmd: 'git switch main', description: 'Bascule proprement vers la branche principale main.' },
+      { cmd: 'git merge --no-ff <branche>', description: 'Fusionne <branche> dans la branche active en conservant toujours un commit de fusion explicite.' },
+      { cmd: 'git merge --abort', description: 'Annule immédiatement une fusion en conflit et remet le dépôt dans son état d’origine.' },
+      { cmd: 'git rebase main', description: 'Rejoue vos commits personnels au bout du dernier main (uniquement sur une branche locale non partagée !).' },
+      { cmd: 'git cherry-pick <sha>', description: 'Copie uniquement UN commit précis d’une autre branche vers votre branche active (utile pour un hotfix).' },
+      { cmd: 'git branch -d <branche>', description: 'Supprime localement une branche déjà fusionnée (-D pour forcer la suppression).' }
     ]
   },
   {
-    category: "5. Synchroniser avec le serveur d'équipe (Remote origin)",
+    category: '5. Travail en Équipe : Remote origin, Fetch, Pull & Push',
     commands: [
-      { cmd: 'git remote -v', description: "Affiche l'adresse du serveur distant (appelé origin) relié à votre dépôt.", example: 'git remote -v' },
-      { cmd: 'git fetch origin', description: 'Vérifie et télécharge les nouveautés du serveur SANS toucher à vos fichiers de travail actuels (100 % sans risque).', example: 'git fetch origin' },
-      { cmd: 'git pull origin main', description: 'Télécharge les nouveaux commits des collègues sur main et les fusionne immédiatement dans votre branche.', example: 'git pull origin main' },
-      { cmd: 'git push -u origin <branche>', description: 'Envoie vos commits locaux vers le serveur partagé pour l’équipe et les pipelines CI/CD.', example: 'git push -u origin main' }
+      { cmd: 'git remote -v', description: 'Affiche les URLs distantes (SSH ou HTTPS) associées à origin.' },
+      { cmd: 'git remote set-url origin <nouvelle-url>', description: 'Bascule un dépôt existant d’HTTPS vers SSH (ou inversement) sans tout recloner.' },
+      { cmd: 'git fetch origin --prune', description: 'Télécharge les nouveautés du serveur SANS modifier vos fichiers locaux et nettoie les branches supprimées sur GitHub.' },
+      { cmd: 'git pull --rebase origin main', description: 'Récupère le dernier main de l’équipe et réaligne proprement vos éventuels commits locaux par-dessus.' },
+      { cmd: 'git push -u origin <branche>', description: 'Envoie votre branche vers le dépôt partagé et mémorise le lien amont (upstream) pour les prochains git push.' },
+      { cmd: 'git push origin --delete <branche>', description: 'Supprime une ancienne branche feature sur le serveur GitHub/GitLab après fusion.' }
     ]
   },
   {
-    category: '6. Mettre de côté (Stash), annuler et réparer ses erreurs',
+    category: '6. Stash, Annulations (Restore / Reset / Revert) & Sauvetage (Reflog)',
     commands: [
-      { cmd: 'git restore <fichier>', description: 'Jette vos modifications brouillon non préparées et remet le fichier propre tel qu’au dernier commit.', example: 'git status -s' },
-      { cmd: 'git restore --staged <fichier>', description: 'Sort un fichier de la Zone de préparation (annule git add) tout en gardant votre code écrit.', example: 'git status -s' },
-      { cmd: 'git rm --cached <fichier>', description: 'Arrête de suivre dans Git un fichier commité par erreur (ex: .env) SANS le supprimer de votre ordinateur.', example: 'git status -s' },
-      { cmd: 'git stash push -m "en cours"', description: 'Range vos modifications inachevées dans un tiroir temporaire pour libérer votre établi proprement.', example: 'git stash list' },
-      { cmd: 'git stash pop', description: 'Ressort et réapplique le travail rangé dans le tiroir temporaire.', example: 'git stash list' },
-      { cmd: 'git revert HEAD --no-edit', description: 'Annule proprement le dernier commit en créant un nouveau commit inverse (méthode sûre sur main).', example: 'git log --oneline -n 5' },
-      { cmd: 'git reflog', description: 'Ouvre le journal secret de tous vos déplacements locaux : permet de retrouver un commit qu’on croyait perdu !', example: 'git reflog -n 10' }
+      { cmd: 'git stash push -u -m "brouillon"', description: 'Range vos modifications en cours (y compris les fichiers non suivis grâce à -u) dans un tiroir temporaire.' },
+      { cmd: 'git stash list && git stash pop', description: 'Liste les brouillons rangés puis réapplique et supprime le plus récent du tiroir.' },
+      { cmd: 'git restore <fichier>', description: 'Annule vos modifications locales non préparées et restaure le fichier du dernier commit.' },
+      { cmd: 'git restore --staged <fichier>', description: 'Retire un fichier de la Staging Area (annule git add) SANS perdre votre code.' },
+      { cmd: 'git rm --cached <fichier>', description: 'Arrête de suivre dans Git un fichier commité par erreur (ex: .env) SANS le supprimer du disque.' },
+      { cmd: 'git reset --soft HEAD~1', description: 'Annule le dernier commit local tout en gardant vos modifications prêtes dans la Staging Area.' },
+      { cmd: 'git reset --hard origin/main', description: 'Réaligne brutalement votre branche locale sur origin/main (efface les commits locaux non poussés !).' },
+      { cmd: 'git revert <sha> --no-edit', description: 'Annule proprement un commit déjà poussé sur main en créant un nouveau commit inverse (100 % sûr en équipe).' },
+      { cmd: 'git reflog -n 15', description: 'Boîte noire locale : liste vos 15 derniers déplacements de HEAD pour retrouver un commit supprimé.' }
+    ]
+  },
+  {
+    category: '7. Internes .git/, Maintenance (gc), Permissions & Multi-OS (NTFS / ext4)',
+    commands: [
+      { cmd: 'git count-objects -vH', description: 'Affiche la taille des objets libres vs Packfiles dans le dossier caché .git/.' },
+      { cmd: 'git cat-file -p HEAD', description: 'Inspecte le contenu brut d’un objet interne (Commit, Tree ou Blob) stocké dans .git/objects/.' },
+      { cmd: 'git gc --aggressive', description: 'Lance le ramasse-miettes Git : compresse les objets en Packfiles delta et purge les anciens orphelins.' },
+      { cmd: 'git update-index --chmod=+x scripts/deploy.sh', description: 'Marque un script comme exécutable (100755) dans l’Index Git (indispensable si créé sous Windows/NTFS).' },
+      { cmd: 'git config --global core.longpaths true', description: 'Lève la limite historique Windows NTFS de 260 caractères par chemin de fichier.' }
+    ]
+  },
+  {
+    category: '8. Gros Fichiers Binaires avec Git LFS (Large File Storage)',
+    commands: [
+      { cmd: 'sudo apt install -y git-lfs && git lfs install', description: 'Installe et active l’extension Git LFS sur Ubuntu 24.04 (une seule fois par machine).' },
+      { cmd: 'git lfs track "*.zip" "*.onnx" "*.mp4"', description: 'Déclare dans .gitattributes les extensions lourdes remplacées par un pointeur de 130 octets dans .git/.' },
+      { cmd: 'git lfs ls-files', description: 'Liste tous les fichiers binaires actuellement gérés par Git LFS dans le dépôt.' }
     ]
   }
 ];
