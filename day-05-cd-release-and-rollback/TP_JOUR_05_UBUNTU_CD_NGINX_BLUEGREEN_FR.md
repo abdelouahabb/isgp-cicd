@@ -171,8 +171,8 @@ if curl -fsS "http://127.0.0.1:${NEXT_PORT}/healthz" && \
   echo "[SONDES VERTES] Bascule zéro-coupure de Nginx vers ${NEXT_SLOT} (:${NEXT_PORT})..."
   echo "proxy_pass http://127.0.0.1:${NEXT_PORT};" | sudo tee "${UPSTREAM_FILE}" >/dev/null
   sudo nginx -t && sudo systemctl reload nginx
-  docker rm -f "pulse-${ACTIVE_SLOT}" 2>/dev/null || true
-  echo "[SUCCÈS] Production désormais servie par v${VERSION} (${NEXT_SLOT})."
+  echo "[SUCCÈS] Production désormais servie par v${VERSION} (${NEXT_SLOT} :${NEXT_PORT})."
+  echo "[STANDBY] L'ancien slot ${ACTIVE_SLOT} (:${ACTIVE_PORT}) reste actif en veille pour un rollback en 1 seconde."
 else
   echo ""
   echo "[ALERTE] La candidate v${VERSION} a échoué les sondes ! Auto-Rollback immédiat..."
@@ -182,25 +182,52 @@ else
 fi
 EOF
 
-chmod +x scripts/deploy-blue-green.sh
+cat << 'EOF' > scripts/rollback-blue-green.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+UPSTREAM_FILE="/etc/nginx/conf.d/pulse-upstream.inc"
+
+if grep -q "8881" "${UPSTREAM_FILE}"; then
+  ACTIVE_SLOT="blue";   ACTIVE_PORT="8881"
+  STANDBY_SLOT="green"; STANDBY_PORT="8882"
+else
+  ACTIVE_SLOT="green";  ACTIVE_PORT="8882"
+  STANDBY_SLOT="blue";  STANDBY_PORT="8881"
+fi
+
+echo "==> Vérification du slot standby ${STANDBY_SLOT} (:${STANDBY_PORT})..."
+curl -fsS "http://127.0.0.1:${STANDBY_PORT}/healthz" >/dev/null
+
+echo "==> [ROLLBACK INSTANTANÉ] Bascule Nginx vers ${STANDBY_SLOT} (:${STANDBY_PORT})..."
+echo "proxy_pass http://127.0.0.1:${STANDBY_PORT};" | sudo tee "${UPSTREAM_FILE}" >/dev/null
+sudo nginx -t && sudo systemctl reload nginx
+curl -fsS http://127.0.0.1/healthz && echo ""
+EOF
+
+chmod +x scripts/deploy-blue-green.sh scripts/rollback-blue-green.sh
 ```
 
 ---
 
-## Étape 4 : Déploiement Zero-Downtime `v1.1.0` & Test d'Auto-Rollback sur `v2.0.0` Cassée
+## Étape 4 : Tester les 2 Types de Rollback (Auto-Rollback avant bascule + Rollback Manuel en 1 seconde après bascule)
 
 ```bash
-# 1. Déployer v1.1.0 saine (bascule Bleu -> Vert sans coupure)
+# 1. Déployer v1.1.0 saine (bascule Bleu -> Vert sans coupure ; Bleu v1.0.0 reste en standby)
 ./scripts/deploy-blue-green.sh 1.1.0 true
 curl -s http://127.0.0.1/healthz && echo ""
 
-# 2. Tenter de déployer v2.0.0 cassée (CACHE_READY=false -> HTTP 503 -> Auto-Rollback !)
-./scripts/deploy-blue-green.sh 2.0.0 false || echo "Incident évité grâce au Rollback !"
+# 2. SCÉNARIO A — Auto-Rollback AVANT bascule : v2.0.0 cassée (CACHE_READY=false -> HTTP 503)
+./scripts/deploy-blue-green.sh 2.0.0 false || echo "Incident évité grâce à l'Auto-Rollback !"
 curl -s http://127.0.0.1/healthz && echo ""
 
-# 3. Corriger et promouvoir v2.0.0 proprement
+# 3. Promouvoir v2.0.0 saine (bascule Vert -> Bleu ; Vert v1.1.0 reste chaud en standby !)
 ./scripts/deploy-blue-green.sh 2.0.0 true
 curl -s http://127.0.0.1/healthz && echo ""
+
+# 4. SCÉNARIO B — Rollback Manuel INSTANTANÉ APRÈS bascule (bug métier découvert en prod sur v2.0.0)
+./scripts/rollback-blue-green.sh
+# Retour immédiat sur v1.1.0 (Vert) en < 1 seconde, sans reconstruire ni redémarrer !
 ```
 
 ---

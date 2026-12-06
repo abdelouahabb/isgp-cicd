@@ -784,14 +784,14 @@ export const DAY5_THEORY_CHAPTERS_FR = [
     id: 'd5-ch2',
     title: '2. Architecture Réelle d’un Serveur Ubuntu de Production (Nginx + TLS + systemd/Docker)',
     paragraphs: [
-      "Comment une vraie application web tourne-t-elle sur un serveur Ubuntu en production ? On n'expose presque jamais Node.js (ou Python/Java) directement sur le port 80/443 d'Internet. On place toujours un Reverse Proxy (comme Nginx) devant l'application :",
-      "• Nginx (ports 80 / 443) : C'est l'hôtesse d'accueil sécurisée. Elle chiffre la connexion HTTPS (certificat TLS Let's Encrypt), absorbe les attaques réseau, sert les fichiers statiques très vite, et redirige le trafic vers le port interne local de votre application (ex : 127.0.0.1:3001 pour le Slot Bleu ou 127.0.0.1:3002 pour le Slot Vert).",
-      "• Gestionnaire de processus (systemd ou Docker --restart unless-stopped) : Si vous lancez simplement node server.js dans un terminal, l'application meurt dès que vous fermez le terminal ou si la VM redémarre ! systemd (ou Docker) garantit que le service démarre automatiquement avec Ubuntu et redémarre tout seul en cas de crash."
+      "Comment une vraie application web tourne-t-elle sur un serveur Ubuntu en production ? On n'expose presque jamais Python/Tornado directement sur le port 80/443 d'Internet. On place toujours un Reverse Proxy (comme Nginx) devant l'application :",
+      "• Nginx (ports 80 / 443) : C'est l'hôtesse d'accueil sécurisée. Elle chiffre la connexion HTTPS (certificat TLS Let's Encrypt), absorbe les attaques réseau, sert les fichiers statiques très vite, et redirige le trafic vers le port interne local de votre application (ex : 127.0.0.1:8881 pour le Slot Bleu ou 127.0.0.1:8882 pour le Slot Vert).",
+      "• Gestionnaire de processus (systemd ou Docker --restart unless-stopped) : Si vous lancez simplement python -m src.app dans un terminal, l'application meurt dès que vous fermez le terminal ou si la VM redémarre ! systemd (ou Docker) garantit que le service démarre automatiquement avec Ubuntu et redémarre tout seul en cas de crash."
     ],
     mermaidDiagram: `flowchart LR
   CLIENT["Navigateur Client\n(HTTPS :443)"] --> NGINX["Nginx Reverse Proxy\n(TLS / Routage)"]
-  NGINX -->|"Trafic Actif\n(127.0.0.1:3001)"| BLUE["Conteneur / Service Bleu\nv1.1.0 (systemd/Docker)"]
-  NGINX -.->|"Bascule Blue/Green\n(127.0.0.1:3002)"| GREEN["Conteneur / Service Vert\nv2.0.0 (Candidate)"]
+  NGINX -->|"Trafic Actif\n(127.0.0.1:8881)"| BLUE["Conteneur Tornado Bleu\nv1.1.0 (Docker)"]
+  NGINX -.->|"Bascule Blue/Green\n(127.0.0.1:8882)"| GREEN["Conteneur Tornado Vert\nv2.0.0 (Candidate / Standby)"]
   BLUE --> DB[("Base de Données\n& Cache")]
   GREEN --> DB`,
     mermaidCaption: 'Architecture type sur VM Ubuntu : Nginx gère le HTTPS et aiguille le trafic entre les slots applicatifs.'
@@ -831,7 +831,17 @@ export const DAY5_THEORY_CHAPTERS_FR = [
   GREEN --> PROBE{"Sondes /healthz\n& Métriques 5xx"}
   PROBE -->|"HTTP 200 & 0% erreur"| PROMOTE["Bascule 100% sur v2.0.0"]
   PROBE -->|"HTTP 503 ou pic d'erreurs"| ROLLBACK["Auto-Rollback : 100% reste sur v1.1.0"]`,
-    mermaidCaption: 'Déploiement progressif (Blue/Green & Canary) protégé par des sondes de santé et un retour arrière automatique.'
+    mermaidCaption: 'Déploiement progressif (Blue/Green & Canary) protégé par des sondes de santé et un retour arrière automatique.',
+    subTopics: [
+      {
+        subtitle: 'Rollback Blue/Green #1 — Auto-Rollback AVANT la bascule (Sondes rouges)',
+        text: "Le script démarre la nouvelle version sur le slot inactif (ex : Vert :8882) et appelle GET /healthz + un Smoke Test POST /api/quote. Si la sonde renvoie HTTP 503 ou échoue, Nginx ne bascule jamais : le conteneur Vert défectueux est supprimé et 100 % des clients restent sereinement sur Bleu."
+      },
+      {
+        subtitle: 'Rollback Blue/Green #2 — Rollback Manuel INSTANTANÉ APRÈS la bascule (< 1 seconde)',
+        text: "Que faire si v2.0.0 passe les sondes /healthz, passe en production sur Vert, mais qu'un bug métier apparaît 5 minutes plus tard ? En vrai Blue/Green, on NE supprime PAS l'ancien slot Bleu tout de suite : on le garde actif en veille (« Warm Standby »). Un simple script ./scripts/rollback-blue-green.sh rebasculera Nginx vers Bleu en moins d'une seconde, sans rien reconstruire ni redémarrer."
+      }
+    ]
   },
   {
     id: 'd5-ch4',

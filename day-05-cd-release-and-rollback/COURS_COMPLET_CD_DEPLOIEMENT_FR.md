@@ -10,14 +10,16 @@ Bienvenue dans la cinquième journée du Bootcamp DevOps & CI/CD. Aujourd'hui, n
 - **3 Environnements** : `Dev` (poste/VM locale) -> `Staging / Pré-prod` (sosie de la prod) -> `Production` (vrais utilisateurs).
 
 ## 2. Architecture Réelle d'un Serveur Ubuntu de Production
-On n'expose jamais Node.js directement sur Internet :
-- **Nginx (Reverse Proxy sur ports 80 / 443)** : Reçoit les connexions HTTPS (certificats TLS Let's Encrypt), gère la compression, la sécurité et aiguille le trafic vers le port interne de l'application (`127.0.0.1:3001` ou `3002`).
+On n'expose jamais Python/Tornado directement sur Internet :
+- **Nginx (Reverse Proxy sur ports 80 / 443)** : Reçoit les connexions HTTPS (certificats TLS Let's Encrypt), gère la compression, la sécurité et aiguille le trafic vers le port interne de l'application (`127.0.0.1:8881` pour Bleu ou `127.0.0.1:8882` pour Vert).
 - **Gestionnaire de processus (`systemd` ou Docker `--restart unless-stopped`)** : Relance automatiquement l'application si elle plante ou si la VM Ubuntu redémarre.
 
-## 3. Les 4 Stratégies de Déploiement (*Zero-Downtime*)
+## 3. Les 4 Stratégies de Déploiement (*Zero-Downtime*) & Les 2 Types de Rollback Blue/Green
 1. **Recreate** : Arrêt de v1 puis démarrage de v2 (coupure courte).
 2. **Rolling Update** : Remplacement progressif serveur par serveur.
-3. **Blue / Green** : v1 (Bleu) et v2 (Vert) tournent en parallèle ; Nginx bascule 100 % du trafic d'un coup, rollback en 1 seconde.
+3. **Blue / Green** : v1 (Bleu) et v2 (Vert) tournent en parallèle ; Nginx bascule 100 % du trafic d'un coup, avec deux filets de sécurité :
+   - **Auto-Rollback avant bascule** : Si la candidate échoue `/healthz` ou le Smoke Test, Nginx ne bascule jamais et le conteneur cassé est supprimé.
+   - **Rollback manuel instantané après bascule (< 1 seconde)** : Après une bascule réussie, l'ancien slot reste **actif en veille (warm standby)**. Si un bug métier apparaît 5 minutes plus tard, `./scripts/rollback-blue-green.sh` renvoie Nginx sur l'ancien slot sans rien reconstruire ni redémarrer.
 4. **Canary Release** : 5 % du trafic testé sur v2 avant passage progressif à 100 %.
 
 ## 4. Sondes (`/healthz`, `/readyz`), Migrations Base de Données & 12-Factor App

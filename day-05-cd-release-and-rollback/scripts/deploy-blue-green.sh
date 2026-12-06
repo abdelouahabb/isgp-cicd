@@ -34,8 +34,8 @@ if curl -fsS "http://127.0.0.1:${NEXT_PORT}/healthz" && \
   echo "[SONDES VERTES] Bascule zéro-coupure de Nginx vers ${NEXT_SLOT} (:${NEXT_PORT})..."
   echo "proxy_pass http://127.0.0.1:${NEXT_PORT};" | sudo tee "${UPSTREAM_FILE}" >/dev/null
   sudo nginx -t && sudo systemctl reload nginx
-  docker rm -f "pulse-${ACTIVE_SLOT}" 2>/dev/null || true
-  echo "[SUCCÈS] Production désormais servie par v${VERSION} (${NEXT_SLOT})."
+  echo "[SUCCÈS] Production désormais servie par v${VERSION} (${NEXT_SLOT} :${NEXT_PORT})."
+  echo "[STANDBY] L'ancien slot ${ACTIVE_SLOT} (:${ACTIVE_PORT}) reste actif en veille pour un rollback en 1 seconde (./scripts/rollback-blue-green.sh)."
 else
   echo ""
   echo "[ALERTE] La candidate v${VERSION} a échoué les sondes ! Auto-Rollback immédiat..."

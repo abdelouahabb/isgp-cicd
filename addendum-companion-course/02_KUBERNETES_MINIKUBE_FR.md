@@ -155,3 +155,84 @@ kubectl rollout status deployment/pulse-order
 kubectl rollout history deployment/pulse-order
 kubectl rollout undo deployment/pulse-order
 ```
+
+---
+
+## 5. Blue/Green & Rollback en 1 seconde dans Kubernetes (Sélecteur de `Service`)
+
+En plus du **Rolling Update + `kubectl rollout undo`**, Kubernetes permet un vrai **Blue/Green** : deux Deployments (`pulse-blue` et `pulse-green`) tournent en parallèle et le `Service` bascule 100 % du trafic instantanément en changeant son `selector` (`slot: blue` <-> `slot: green`).
+
+```bash
+cat << 'EOF' > k8s/blue-green.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulse-blue
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: pulse-bg, slot: blue }
+  template:
+    metadata:
+      labels: { app: pulse-bg, slot: blue }
+    spec:
+      containers:
+        - name: tornado-api
+          image: pulse-order-tornado:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8888 }]
+          env: [{ name: APP_VERSION, value: "1.0.0-blue" }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8888 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulse-green
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: pulse-bg, slot: green }
+  template:
+    metadata:
+      labels: { app: pulse-bg, slot: green }
+    spec:
+      containers:
+        - name: tornado-api
+          image: pulse-order-tornado:2.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8888 }]
+          env: [{ name: APP_VERSION, value: "2.0.0-green" }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8888 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pulse-bg-svc
+spec:
+  type: NodePort
+  selector:
+    app: pulse-bg
+    slot: blue
+  ports:
+    - port: 80
+      targetPort: 8888
+      nodePort: 30081
+EOF
+
+kubectl apply -f k8s/blue-green.yaml
+kubectl rollout status deployment/pulse-blue
+kubectl rollout status deployment/pulse-green
+
+BG_URL=$(minikube service pulse-bg-svc --url)
+curl -s "${BG_URL}/healthz" && echo ""    # -> 1.0.0-blue
+
+# Bascule instantanée Blue -> Green :
+kubectl patch service pulse-bg-svc -p '{"spec":{"selector":{"app":"pulse-bg","slot":"green"}}}'
+curl -s "${BG_URL}/healthz" && echo ""    # -> 2.0.0-green
+
+# Rollback instantané Green -> Blue (< 1 seconde, zéro redémarrage) :
+kubectl patch service pulse-bg-svc -p '{"spec":{"selector":{"app":"pulse-bg","slot":"blue"}}}'
+curl -s "${BG_URL}/healthz" && echo ""    # -> 1.0.0-blue
+```

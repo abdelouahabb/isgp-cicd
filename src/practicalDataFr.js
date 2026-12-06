@@ -1019,8 +1019,8 @@ curl -s http://127.0.0.1/healthz && echo ""`,
       },
       {
         id: 'd5-s3',
-        title: 'Étape 3 — Écrire le Contrôleur Blue/Green avec Sondes & Auto-Rollback',
-        goal: 'Automatiser le démarrage sur le slot inactif, les sondes /healthz + /api/quote, la bascule Nginx zéro-coupure, ou le Rollback automatique en cas d’échec.',
+        title: 'Étape 3 — Écrire les Scripts Blue/Green (Déploiement Warm Standby + Rollback en 1 seconde)',
+        goal: 'Automatiser la bascule Nginx zéro-coupure en gardant l’ancien slot chaud en veille (Warm Standby), et créer rollback-blue-green.sh pour revenir en arrière en < 1 seconde.',
         commands: `cat << 'EOF' > scripts/deploy-blue-green.sh
 #!/usr/bin/env bash
 set -euo pipefail
@@ -1058,8 +1058,8 @@ if curl -fsS "http://127.0.0.1:\${NEXT_PORT}/healthz" && \\
   echo "[SONDES VERTES] Bascule zéro-coupure de Nginx vers \${NEXT_SLOT} (:\${NEXT_PORT})..."
   echo "proxy_pass http://127.0.0.1:\${NEXT_PORT};" | sudo tee "\${UPSTREAM_FILE}" >/dev/null
   sudo nginx -t && sudo systemctl reload nginx
-  docker rm -f "pulse-\${ACTIVE_SLOT}" 2>/dev/null || true
-  echo "[SUCCÈS] Production désormais servie par v\${VERSION} (\${NEXT_SLOT})."
+  echo "[SUCCÈS] Production désormais servie par v\${VERSION} (\${NEXT_SLOT} :\${NEXT_PORT})."
+  echo "[STANDBY] L'ancien slot \${ACTIVE_SLOT} (:\${ACTIVE_PORT}) reste actif en veille pour un rollback en 1s."
 else
   echo ""
   echo "[ALERTE] La candidate v\${VERSION} a échoué les sondes ! Auto-Rollback immédiat..."
@@ -1069,25 +1069,51 @@ else
 fi
 EOF
 
-chmod +x scripts/deploy-blue-green.sh`,
-        expected: 'Script scripts/deploy-blue-green.sh prêt et exécutable.'
+cat << 'EOF' > scripts/rollback-blue-green.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+UPSTREAM_FILE="/etc/nginx/conf.d/pulse-upstream.inc"
+
+if grep -q "8881" "\${UPSTREAM_FILE}"; then
+  ACTIVE_SLOT="blue";   ACTIVE_PORT="8881"
+  STANDBY_SLOT="green"; STANDBY_PORT="8882"
+else
+  ACTIVE_SLOT="green";  ACTIVE_PORT="8882"
+  STANDBY_SLOT="blue";  STANDBY_PORT="8881"
+fi
+
+echo "==> Vérification du slot standby \${STANDBY_SLOT} (:\${STANDBY_PORT})..."
+curl -fsS "http://127.0.0.1:\${STANDBY_PORT}/healthz" >/dev/null
+
+echo "==> [ROLLBACK INSTANTANÉ] Bascule Nginx vers \${STANDBY_SLOT} (:\${STANDBY_PORT})..."
+echo "proxy_pass http://127.0.0.1:\${STANDBY_PORT};" | sudo tee "\${UPSTREAM_FILE}" >/dev/null
+sudo nginx -t && sudo systemctl reload nginx
+curl -fsS http://127.0.0.1/healthz && echo ""
+EOF
+
+chmod +x scripts/deploy-blue-green.sh scripts/rollback-blue-green.sh`,
+        expected: 'Scripts deploy-blue-green.sh et rollback-blue-green.sh prêts et exécutables.'
       },
       {
         id: 'd5-s4',
-        title: 'Étape 4 — Exécuter une Bascule Zero-Downtime (v1.1.0) puis un Auto-Rollback (v2.0.0 cassée)',
-        goal: 'Observer en direct la promotion sans coupure de v1.1.0, le blocage automatique de v2.0.0 défectueuse, puis la promotion réussie de v2.0.0 saine.',
-        commands: `# 1. Promouvoir v1.1.0 (Bleu -> Vert sans coupure)
+        title: 'Étape 4 — Pratiquer les 2 Rollbacks : Auto-Rollback avant bascule & Rollback Manuel en 1s après bascule',
+        goal: 'Tester en conditions réelles les deux filets de sécurité Blue/Green : blocage automatique d’une v2.0.0 cassée, puis rollback instantané après mise en prod.',
+        commands: `# 1. Promouvoir v1.1.0 (Bleu -> Vert sans coupure ; Bleu v1.0.0 reste chaud en standby)
 ./scripts/deploy-blue-green.sh 1.1.0 true
 curl -s http://127.0.0.1/healthz && echo ""
 
-# 2. Tenter de déployer v2.0.0 cassée (HTTP 503 -> Auto-Rollback automatique !)
+# 2. SCÉNARIO A (Auto-Rollback AVANT bascule) : v2.0.0 cassée (HTTP 503)
 ./scripts/deploy-blue-green.sh 2.0.0 false || echo "Production protégée !"
 curl -s http://127.0.0.1/healthz && echo ""
 
-# 3. Corriger et déployer v2.0.0 saine (Vert -> Bleu)
+# 3. Corriger et déployer v2.0.0 saine (Vert -> Bleu ; Vert v1.1.0 reste en standby !)
 ./scripts/deploy-blue-green.sh 2.0.0 true
-curl -s http://127.0.0.1/healthz && echo ""`,
-        expected: 'Après le test cassé, http://127.0.0.1/healthz renvoie toujours "version": "1.1.0", puis passe à "2.0.0" après correction.'
+curl -s http://127.0.0.1/healthz && echo ""
+
+# 4. SCÉNARIO B (Rollback Manuel INSTANTANÉ APRÈS bascule) : bug métier détecté sur v2.0.0 !
+./scripts/rollback-blue-green.sh`,
+        expected: 'Scénario A bloque v2.0.0 cassée (reste sur 1.1.0) ; Scénario B bascule instantanément de v2.0.0 vers v1.1.0 en < 1 seconde sans redémarrer de conteneur.'
       },
       {
         id: 'd5-s5',
@@ -1110,8 +1136,8 @@ ls -la .env`,
     checklist: [
       'Nginx installé, activé via systemd et configuré en Reverse Proxy sur le port 80.',
       'Conteneur Tornado Bleu démarré avec --restart unless-stopped et servi par Nginx.',
-      'Script Blue/Green avec sondes /healthz et /api/quote écrit et testé.',
-      'Bascule sans coupure v1.0.0 -> v1.1.0 et Auto-Rollback sur v2.0.0 (HTTP 503) vérifiés.',
+      'Script Blue/Green avec Warm Standby + rollback-blue-green.sh écrits et testés.',
+      'Auto-Rollback avant bascule (HTTP 503) et Rollback Manuel instantané (< 1s) vérifiés.',
       'Logs Tornado/Nginx, métriques docker stats et permissions chmod 600 .env maîtrisés.'
     ]
   }

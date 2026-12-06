@@ -338,6 +338,85 @@ kubectl rollout history deployment/pulse-order
 kubectl rollout undo deployment/pulse-order
 kubectl rollout status deployment/pulse-order`,
       expected: 'Le Pod supprimé est recréé automatiquement, 4 Pods tournent après scale, et rollout undo revient proprement à v1.0.0.'
+    },
+    {
+      id: 'k8s-s5',
+      title: 'Étape 5 — Déploiement Blue/Green & Rollback en 1 seconde dans Kubernetes (Sélecteur de Service)',
+      goal: 'Reproduire le pattern Blue/Green dans Minikube : 2 Deployments (pulse-blue v1.0.0 et pulse-green v2.0.0) tournent en parallèle, et le Service bascule 100 % du trafic instantanément en changeant son label selector (slot: blue <-> slot: green).',
+      commands: `# 1. Créer les 2 Deployments Blue (v1.0.0) et Green (v2.0.0) + le Service pointant sur Blue
+cat << 'EOF' > k8s/blue-green.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulse-blue
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: pulse-bg, slot: blue }
+  template:
+    metadata:
+      labels: { app: pulse-bg, slot: blue }
+    spec:
+      containers:
+        - name: tornado-api
+          image: pulse-order-tornado:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8888 }]
+          env: [{ name: APP_VERSION, value: "1.0.0-blue" }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8888 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulse-green
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: pulse-bg, slot: green }
+  template:
+    metadata:
+      labels: { app: pulse-bg, slot: green }
+    spec:
+      containers:
+        - name: tornado-api
+          image: pulse-order-tornado:2.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8888 }]
+          env: [{ name: APP_VERSION, value: "2.0.0-green" }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8888 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pulse-bg-svc
+spec:
+  type: NodePort
+  selector:
+    app: pulse-bg
+    slot: blue
+  ports:
+    - port: 80
+      targetPort: 8888
+      nodePort: 30081
+EOF
+
+kubectl apply -f k8s/blue-green.yaml
+kubectl rollout status deployment/pulse-blue
+kubectl rollout status deployment/pulse-green
+
+BG_URL=$(minikube service pulse-bg-svc --url)
+curl -s "\${BG_URL}/healthz" && echo ""    # -> "version": "1.0.0-blue"
+
+# 2. BASCULE BLUE -> GREEN (zéro coupure : on change uniquement le selector du Service !)
+kubectl patch service pulse-bg-svc -p '{"spec":{"selector":{"app":"pulse-bg","slot":"green"}}}'
+curl -s "\${BG_URL}/healthz" && echo ""    # -> "version": "2.0.0-green"
+
+# 3. ROLLBACK INSTANTANÉ GREEN -> BLUE (< 1 seconde, les Pods Blue sont toujours prêts !)
+kubectl patch service pulse-bg-svc -p '{"spec":{"selector":{"app":"pulse-bg","slot":"blue"}}}'
+curl -s "\${BG_URL}/healthz" && echo ""    # -> "version": "1.0.0-blue"`,
+      expected: 'Le trafic passe instantanément de 1.0.0-blue à 2.0.0-green, puis revient à 1.0.0-blue en < 1 seconde via kubectl patch service (sans redémarrer aucun Pod).'
     }
   ],
   kubectlCheatsheet: [
@@ -348,7 +427,9 @@ kubectl rollout status deployment/pulse-order`,
     { cmd: 'kubectl apply -f k8s/', desc: 'Appliquer ou mettre à jour de manière déclarative tous les YAML d’un dossier.' },
     { cmd: 'kubectl scale deployment/pulse-order --replicas=3', desc: 'Ajuster instantanément le nombre de copies (Pods).' },
     { cmd: 'kubectl rollout status deployment/pulse-order', desc: 'Suivre en direct la progression d’une mise à jour Rolling Update.' },
-    { cmd: 'kubectl rollout undo deployment/pulse-order', desc: 'Déclencher un Rollback immédiat vers la révision précédente.' },
+    { cmd: 'kubectl rollout history deployment/pulse-order', desc: 'Afficher l’historique des révisions d’un Deployment avant un rollback.' },
+    { cmd: 'kubectl rollout undo deployment/pulse-order', desc: 'Rollback natif Kubernetes vers la révision précédente (ou --to-revision=N).' },
+    { cmd: "kubectl patch service pulse-bg-svc -p '{\"spec\":{\"selector\":{\"app\":\"pulse-bg\",\"slot\":\"blue\"}}}'", desc: 'Bascule ou Rollback Blue/Green instantané (< 1s) en changeant le sélecteur du Service.' },
     { cmd: 'minikube dashboard', desc: 'Ouvrir l’interface web officielle de supervision Kubernetes.' },
     { cmd: 'minikube stop', desc: 'Mettre en pause le cluster pour libérer la RAM sur votre VM Ubuntu.' }
   ]
