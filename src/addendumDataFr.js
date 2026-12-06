@@ -313,8 +313,8 @@ kubectl get pods,svc
 SERVICE_URL=$(minikube service pulse-order-svc --url)
 echo "URL Minikube : \${SERVICE_URL}"
 curl -s "\${SERVICE_URL}/healthz" && echo ""
-curl -s -X POST "\${SERVICE_URL}/api/quote" \
-  -H "Content-Type: application/json" \
+curl -s -X POST "\${SERVICE_URL}/api/quote" \\
+  -H "Content-Type: application/json" \\
   -d '{"items":[{"name":"K8s Book","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""`,
       expected: '2 Pods READY 1/1 Running et réponse JSON Tornado avec total: 129.6.'
     },

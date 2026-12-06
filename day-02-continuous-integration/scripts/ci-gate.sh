@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DAY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "${DAY_DIR}"
+echo "==> [1/2] Analyse Statique Python (Ruff)"
+ruff check .
 
-node scripts/run-ci-report.js
+echo "==> [2/2] Tests Unitaires + Intégration Tornado + Couverture >= 80%"
+pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+
+echo "==> [CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !"

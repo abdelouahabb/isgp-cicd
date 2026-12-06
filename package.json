@@ -1,21 +1,19 @@
 {
   "name": "cicd-5day-bootcamp",
   "version": "1.0.0",
-  "description": "Interactive 5-Day CI/CD & DevOps Bootcamp Web Application and Hands-On Labs",
+  "description": "5-Day DevOps & CI/CD Bootcamp (French Theory + Real Ubuntu 24.04 VMware Python/Tornado Practical Labs + Addendum)",
   "type": "module",
   "scripts": {
     "dev:client": "vite",
     "build": "vite build",
-    "start": "node server.js",
-    "test:all-days": "node scripts/verify-all-days.js"
+    "start": "node server.js"
   },
   "dependencies": {
     "express": "^4.21.2",
     "lucide-react": "^0.475.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "^11.12.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "yaml": "^2.7.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.9",

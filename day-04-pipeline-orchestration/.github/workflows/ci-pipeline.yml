@@ -1,4 +1,4 @@
-name: PulseOrder CI/CD Pipeline
+name: PulseOrder Tornado CI/CD
 
 on:
   push:
@@ -10,50 +10,66 @@ permissions:
   contents: read
 
 jobs:
-  lint-and-secrets:
-    name: Static Analysis & Secret Scan
+  lint-and-docker-audit:
+    name: Analyse Statique (Ruff) & Audit Dockerfile
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Récupération du dépôt
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Installation Python 3.12
+        uses: actions/setup-python@v5
         with:
-          node-version: '22'
+          python-version: '3.12'
 
-      - name: Run pre-commit & static lint checks
+      - name: Vérification Ruff
         run: |
-          bash day-01-git-and-version-control/hooks/pre-commit.sh
-          node day-02-continuous-integration/scripts/lint.js
+          pip install ruff==0.9.6
+          ruff check .
 
-  unit-tests:
-    name: Automated Unit Tests
-    needs: [lint-and-secrets]
+      - name: Vérification des règles de sécurité Dockerfile
+        run: |
+          grep -qE '^FROM python:[0-9]+\.[0-9]+' Dockerfile
+          grep -qE '^USER appuser' Dockerfile
+          grep -qE '^HEALTHCHECK' Dockerfile
+
+  tests-matrix:
+    name: Tests Unitaires & Intégration Tornado
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
     steps:
-      - name: Checkout repository
+      - name: Récupération du dépôt
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Installation Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
         with:
-          node-version: '22'
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
 
-      - name: Execute test suite
-        run: node --test day-02-continuous-integration/tests/orderPricing.test.js
+      - name: Installation des dépendances
+        run: pip install -r requirements.txt
 
-  package-release:
-    name: Container Audit & Release Bundle
-    needs: [unit-tests]
+      - name: Exécution Pytest + Couverture >= 80%
+        run: pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+
+  build-and-smoke:
+    name: Build Docker & Smoke Test HTTP
+    needs: [lint-and-docker-audit, tests-matrix]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
     steps:
-      - name: Checkout repository
+      - name: Récupération du dépôt
         uses: actions/checkout@v4
 
-      - name: Audit Dockerfile & build release tarball
+      - name: Construction image Docker
+        run: docker build -t pulse-order-tornado:${{ github.sha }} .
+
+      - name: Smoke Test du conteneur Tornado
         run: |
-          node day-03-build-and-artifacts/scripts/audit-dockerfile.js
-          node day-03-build-and-artifacts/scripts/build-release.js
+          docker run -d --name ci-smoke -p 8888:8888 pulse-order-tornado:${{ github.sha }}
+          sleep 2
+          curl -fsS http://127.0.0.1:8888/healthz
+          docker rm -f ci-smoke

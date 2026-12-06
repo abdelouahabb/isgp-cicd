@@ -310,13 +310,13 @@ export const CI_THEORY_CHAPTERS_FR = [
         niveau: '1. Tests Unitaires (Base)',
         vitesse: 'Ultra-rapides (< 5 ms)',
         role: 'Testent une seule fonction isolée (ex: calculateOrderSummary) avec des cas normaux et des cas pièges (panier vide, prix négatif).',
-        fichier: 'tests/orderPricing.test.js'
+        fichier: 'tests/test_pricing.py'
       },
       {
         niveau: "2. Tests d'Intégration (Milieu)",
         vitesse: 'Rapides (~50-200 ms)',
         role: "Vérifient l'assemblage réel entre plusieurs composants : ici, démarrer notre vrai serveur HTTP et appeler POST /api/quote et GET /healthz.",
-        fichier: 'tests/api.integration.test.js'
+        fichier: 'tests/test_api_integration.py'
       },
       {
         niveau: '3. Tests End-to-End / E2E (Sommet)',
@@ -372,17 +372,17 @@ export const CI_DIAGNOSTIC_MATRIX_FR = [
   {
     symptome: 'AssertionError : Expected 0 to strictly equal 12 (Étape 2 rouge)',
     cause: 'Régression métier ! Une formule de calcul (ex: seuil de port gratuit ou TVA) ne respecte plus le contrat.',
-    action: 'Comparez la valeur attendue (Expected) vs obtenue (Actual) et corrigez src/orderPricing.js.'
+    action: 'Comparez la valeur attendue (Expected) vs obtenue (Actual) et corrigez src/pricing.py.'
   },
   {
     symptome: "Unitaires VERTS, mais Test d'Intégration ROUGE (HTTP 500 au lieu de 200)",
-    cause: 'La fonction de calcul est juste, mais la plomberie HTTP (route, statut ou format JSON dans apiServer.js) est cassée.',
-    action: "Inspectez src/apiServer.js : c'est la preuve concrète qu'il faut combiner tests unitaires ET intégration !"
+    cause: 'La fonction de calcul est juste, mais la plomberie HTTP (route, statut ou format JSON dans src/app.py) est cassée.',
+    action: "Inspectez src/app.py (handlers Tornado) : c'est la preuve concrète qu'il faut combiner tests unitaires ET intégration !"
   },
   {
     symptome: 'SEUIL NON ATTEINT : Couverture lignes < 80% (Étape 4 rouge)',
     cause: 'De nouvelles branches if/else ont été ajoutées sans écrire les tests correspondants.',
-    action: 'Ajoutez un test couvrant le nouveau cas dans tests/orderPricing.test.js ou tests/api.integration.test.js.'
+    action: 'Ajoutez un test couvrant le nouveau cas dans tests/test_pricing.py ou tests/test_api_integration.py.'
   },
   {
     symptome: 'Test « Flaky » (passe parfois au vert, échoue parfois au rouge sans rien changer)',
@@ -500,7 +500,7 @@ export const DAY3_DIAGNOSTIC_MATRIX_FR = [
   {
     symptome: 'ÉCHEC : Image de base avec version figée (FROM node:latest)',
     cause: 'Le tag :latest est un tag flottant non reproductible interdit en production.',
-    action: 'Remplacez :latest par une version précise et légère, ex : FROM node:22.14.0-alpine.'
+    action: 'Remplacez :latest par une version précise et légère, ex : FROM python:3.12.8-slim.'
   },
   {
     symptome: 'ÉCHEC : Abandon des droits root via USER dédié',
@@ -890,133 +890,3 @@ export const DAY5_DIAGNOSTIC_MATRIX_FR = [
   }
 ];
 
-export const OTHER_DAYS_THEORY_FR = {
-  'day-02': {
-    phaseFr: 'Intégration Continue (CI)',
-    titleFr: 'Jour 2 : Intégration Continue — Pourquoi les robots vérifient chaque changement',
-    subtitleFr: "Fini le célèbre « Pourtant ça marchait sur mon ordinateur ! » grâce au Linting et aux Tests Unitaires automatisés.",
-    theorySections: [
-      {
-        heading: "1. C'est quoi l'Intégration Continue (CI), en langage simple ?",
-        paragraphs: [
-          "Autrefois, cinq développeurs codaient chacun dans leur coin pendant un mois, puis le vendredi soir précédant la livraison, on essayait d'assembler le tout. Résultat : rien ne s'emboîtait, un calcul cassait celui du voisin, et l'équipe passait le week-end à chercher les bugs. On appelait cela « l'enfer de l'intégration ».",
-          "L'Intégration Continue (CI) est une habitude simple : chaque développeur fusionne son code très souvent (plusieurs fois par jour), mais à chaque fois qu'un bout de code est proposé, un robot démarre dans une salle blanche neutre et vérifie automatiquement que rien n'est cassé avant d'accepter le changement."
-        ]
-      },
-      {
-        heading: '2. Les deux gardes du corps du code : Linter + Tests Unitaires',
-        paragraphs: [
-          "Comment un robot peut-il savoir en 2 secondes si votre code est fiable ? Il fait passer deux contrôles complémentaires :",
-          "• L'Analyse Statique (le « Linter ») : C'est comme le correcteur orthographique et grammatical de Word, mais pour le code. Sans même lancer l'application, il lit vos fichiers pour vérifier qu'il n'y a aucune faute de syntaxe, aucune fonction dangereuse (comme eval()), ni d'instruction d'arrêt oubliée (debugger).",
-          "• Les Tests Unitaires : Ce sont de minuscules programmes qui vérifient vos règles métier mathématiques. Par exemple : « Si un client achète pour 150 € avec un code promo de -20 %, le total hors livraison DOIT valoir exactement 120 € et les frais de port DOIVENT tomber à 0 € ». Si demain quelqu'un modifie une formule par mégarde et que le total donne 132 €, le test passe immédiatement au ROUGE et bloque la fusion !"
-        ]
-      }
-    ],
-    exercisesFr: [
-      "Cliquez sur « Lancer le Portail CI Complet (Jour 2) » à droite : observez l'étape 1 (Linter) puis l'étape 2 (Tests Unitaires) passer au vert.",
-      "Ouvrez l'onglet Éditeur de Code sur src/orderPricing.js : remplacez FREE_SHIPPING_THRESHOLD = 100 par 500 (ou ajoutez le mot debugger; sur une ligne), cliquez sur Enregistrer, puis relancez le Portail CI pour voir le robot bloquer immédiatement la régression !",
-      "Corrigez l'erreur (ou cliquez sur Réinitialiser à gauche) et relancez le Portail CI pour revenir au vert."
-    ]
-  },
-  'day-03': {
-    phaseFr: 'Build & Conteneurs',
-    titleFr: 'Jour 3 : Construire une fois, livrer partout — Artefacts immuables & Conteneurs',
-    subtitleFr: "Transformer du code vérifié en un paquet scellé (empreinte SHA-256) et sécuriser une recette Docker.",
-    mermaidDiagram: `flowchart LR
-  SRC["Code vérifié (CI)"] --> AUDIT["Audit Dockerfile\n(USER non-root, tag figé)"]
-  AUDIT --> PKG["Build Artefact\npulse-order-api-1.0.0.tar.gz"]
-  PKG --> SHA["Empreinte SHA-256\n+ build-manifest.json"]
-  SHA --> STG["Pré-production"]
-  SHA --> PRD["Production"]`,
-    mermaidCaption: 'Principe Build Once, Deploy Anywhere : un seul paquet scellé et vérifié par SHA-256.',
-    theorySections: [
-      {
-        heading: '1. Pourquoi on ne copie jamais ses fichiers en vrac sur le serveur ?',
-        paragraphs: [
-          "Un débutant se dit souvent : « Mes tests sont verts, je n'ai qu'à copier mes fichiers sur le serveur de production ! ». Mauvaise idée : si votre ordinateur utilise Node.js 26 et que le serveur utilise une vieille version Node.js 18, ou qu'un fichier a été corrompu pendant le transfert, tout plante en production.",
-          "En DevOps, on applique le principe « Build Once, Deploy Anywhere » (Construire une seule fois, déployer partout) : l'usine CI fabrique un paquet unique, numéroté et scellé appelé un Artefact (une archive .tar.gz signée ou une image de conteneur Docker). C'est exactement CE MÊME paquet binaire qui est testé en pré-production puis mis en production."
-        ]
-      },
-      {
-        heading: "2. C'est quoi un Conteneur (Docker) et une empreinte SHA-256 ?",
-        paragraphs: [
-          "• L'analogie du conteneur maritime : Avant les années 1950, charger un bateau prenait des jours car les sacs de blé, tonneaux et meubles avaient tous des tailles différentes. Le conteneur métallique standard a révolutionné le transport : peu importe ce qu'il y a dedans, n'importe quelle grue ou camion au monde sait le déplacer. Un conteneur logiciel (décrit par un fichier Dockerfile) embarque votre code AVEC la version exacte de Node.js et ses réglages : il tournera à l'identique partout.",
-          "• La sécurité d'un bon Dockerfile : On fige toujours la version exacte du système (jamais :latest qui change par surprise !), on interdit de tourner en super-administrateur (root) grâce à une instruction USER dédiée, on exclut les secrets via .dockerignore, et on déclare une sonde de santé HEALTHCHECK.",
-          "• L'empreinte SHA-256 : C'est le scellé infalsifiable du colis. Si un seul octet de l'archive change en route, l'empreinte change du tout au tout et le déploiement est refusé."
-        ]
-      }
-    ],
-    exercisesFr: [
-      "Lancez « Auditer la sécurité du Dockerfile » pour vérifier les 5 règles d'or d'un conteneur de production.",
-      "Ouvrez Dockerfile dans l'Éditeur de Code : remplacez FROM node:22.14.0-alpine par FROM node:latest (ou supprimez la ligne USER appuser), enregistrez, et relancez l'audit pour comprendre pourquoi la sécurité bloque ce conteneur.",
-      "Remettez la version propre puis cliquez sur « Construire & Vérifier l'Artefact » pour générer une vraie archive .tar.gz et son certificat SHA-256 visible ci-dessous !"
-    ]
-  },
-  'day-04': {
-    phaseFr: 'Orchestration Pipeline',
-    titleFr: 'Jour 4 : Les Pipelines en Code (YAML) — Le chef d’orchestre automatique',
-    subtitleFr: "Relier toutes les étapes (sécurité, tests, audit conteneur, packaging) dans une chaîne de montage automatisée.",
-    mermaidDiagram: `flowchart LR
-  EVT["git push / PR\n(ci-pipeline.yml)"] --> J1["1. Pre-Commit & Secrets"]
-  J1 -->|"needs"| J2["2. Lint & Tests CI"]
-  J2 -->|"needs"| J3["3. Audit Dockerfile"]
-  J3 -->|"needs"| J4["4. Build & Checksum"]`,
-    mermaidCaption: 'Graphe de dépendances (DAG) piloté par le fichier YAML du Jour 4.',
-    theorySections: [
-      {
-        heading: "1. De l'artisanat à la chaîne de montage automatisée",
-        paragraphs: [
-          "Aux Jours 1, 2 et 3, nous avons créé d'excellents contrôles : détection de secrets, linter, tests unitaires, audit Docker et création d'artefact. Mais si un humain doit penser à lancer ces 5 commandes à la main dans le bon ordre à chaque modification, un jour il sera pressé et en oubliera une !",
-          "Un Pipeline CI/CD est le chef d'orchestre automatique. On écrit la recette complète de la chaîne de montage dans un simple fichier texte au format YAML (comme .github/workflows/ci-pipeline.yml sur GitHub Actions ou .gitlab-ci.yml sur GitLab) rangé directement dans Git avec le code : c'est ce qu'on appelle « Pipeline as Code »."
-        ]
-      },
-      {
-        heading: '2. Déclencheurs, étapes dépendantes (DAG) et principe du « Fail-Fast »',
-        paragraphs: [
-          "• Les Déclencheurs (on: push / pull_request) : Dès que Git reçoit un nouveau commit, le pipeline démarre tout seul, sans intervention humaine.",
-          "• Les Étapes ordonnées (needs:) et le Fail-Fast (Échouer vite) : Comme sur une chaîne automobile, on ne peint pas la carrosserie si le moteur vient d'être recalé au contrôle ! Grâce au mot-clé needs:, l'étape d'empaquetage attend que les tests unitaires soient 100 % verts. Si la première étape échoue en 40 millisecondes, tout le pipeline s'arrête immédiatement pour économiser du temps et alerter le développeur.",
-          "• La gestion des secrets (${{ secrets.TOKEN }}) : Les mots de passe de déploiement ne sont jamais écrits en clair dans le fichier YAML ; ils sont stockés dans un coffre-fort chiffré et injectés uniquement à la seconde où l'étape autorisée en a besoin."
-        ]
-      }
-    ],
-    exercisesFr: [
-      "Lancez « Valider les fichiers YAML du Pipeline » pour vérifier la structure, l'ordre des étapes et la sécurité des secrets.",
-      "Ouvrez .github/workflows/ci-pipeline.yml dans l'Éditeur : remplacez actions/checkout@v4 par actions/checkout@main, enregistrez, et relancez la validation pour voir comment on prévient les attaques sur la chaîne logistique.",
-      "Lancez « Exécuter le Pipeline complet en 4 étapes » pour voir s'enchaîner en direct : Sécurité -> Tests Unitaires -> Audit Conteneur -> Création d'Artefact, avec le chronométrage réel de chaque étape !"
-    ]
-  },
-  'day-05': {
-    phaseFr: 'Déploiement & Rollback',
-    titleFr: 'Jour 5 : Déploiement Continu (CD), Sondes de Santé & Retour Arrière Automatique',
-    subtitleFr: "Livrer en production sans coupure de service et revenir automatiquement à la version stable si une panne survient.",
-    mermaidDiagram: `flowchart LR
-  CAND["Démarrer Candidate\n(ex: v2.0.0-canary)"] --> PROBE{"Sondes HTTP\n/healthz & /api/orders"}
-  PROBE -->|"HTTP 200 OK"| PROMOTE["Bascule Trafic Prod\n(Promue)"]
-  PROBE -->|"HTTP 503 / Erreur"| ROLLBACK["Auto-Rollback\nMaintien sur v1.1.0 saine"]`,
-    mermaidCaption: 'Déploiement sécurisé avec sondes HTTP réelles et retour arrière automatique en cas d’échec.',
-    theorySections: [
-      {
-        heading: '1. Livraison Continue vs Déploiement Continu : quelle nuance ?',
-        paragraphs: [
-          "Le sigle « CD » veut dire deux choses très proches selon le niveau de maturité de l'entreprise :",
-          "• Continuous Delivery (Livraison Continue) : Toute la chaîne est automatique jusqu'au paquet prêt à livrer, mais un humain appuie sur un dernier bouton « Mettre en production » au moment choisi.",
-          "• Continuous Deployment (Déploiement Continu) : Même ce bouton disparaît ! Chaque modification qui réussit tous les tests part automatiquement en production quelques minutes plus tard (chez les géants du web, cela représente des centaines de mises en production par jour)."
-        ]
-      },
-      {
-        heading: '2. Comment livrer sans jamais couper le site des utilisateurs ? (Blue/Green, Sondes & Auto-Rollback)',
-        paragraphs: [
-          "Si vous éteignez le serveur actuel pour installer la nouvelle version, vos clients tombent sur une page d'erreur pendant la mise à jour. En DevOps, on procède beaucoup plus intelligemment :",
-          "1. Démarrage à côté (Slot Vert / Canary) : Pendant que la version actuelle v1.1.0 continue de servir les clients tranquillement, le contrôleur démarre la nouvelle version v2.0.0 à côté, en coulisses.",
-          "2. Sondes de santé (/healthz) et Smoke Tests (Tests de fumée) : Avant d'envoyer le moindre vrai client dessus, le robot interroge la nouvelle version sur son adresse de santé /healthz (« Es-tu réveillée ? Tes bases et ton cache sont-ils prêts ? ») et teste une vraie commande sur /api/orders.",
-          "3. Bascule ou Retour Arrière Automatique (Auto-Rollback) : Si tout répond HTTP 200 OK, l'aiguillage bascule les clients sur la v2.0.0 en une milliseconde. Mais si la v2.0.0 répond une erreur HTTP 503, le robot coupe immédiatement la candidate défectueuse et laisse 100 % des clients sur la v1.1.0 qui n'a jamais cessé de fonctionner !"
-        ]
-      }
-    ],
-    exercisesFr: [
-      "Étape 1 — Cliquez sur « Déployer la version v1.1.0 » : observez le serveur démarrer en direct, réussir les sondes HTTP /healthz et /api/orders, et devenir la version active en production.",
-      "Étape 2 — Cliquez sur « Déployer la version Canary v2.0.0 » : cette version contient volontairement une panne d'initialisation de cache (HTTP 503). Regardez le contrôleur détecter l'erreur et déclencher un Rollback automatique vers v1.1.0 !",
-      "Étape 3 — Réparez la panne vous-même ! Ouvrez releases/v2.0.0-canary/server.js dans l'Éditeur de Code, passez const CACHE_WARMED_UP = false; à true;, cliquez sur Enregistrer, puis relancez « Déployer la version Canary v2.0.0 » pour voir la v2.0.0 passer en production avec succès !"
-    ]
-  }
-};

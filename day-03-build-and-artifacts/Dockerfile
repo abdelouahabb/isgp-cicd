@@ -1,22 +1,23 @@
-# Day 3: Production Container Specification
-FROM node:22.14.0-alpine AS runtime
+FROM python:3.12.8-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8888
 
 WORKDIR /app
 
-# Create dedicated non-root user for security isolation
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 
-# Copy application source with least-privilege ownership
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
 COPY --chown=appuser:appgroup src/ ./src/
 
-ENV NODE_ENV=production
-ENV PORT=8080
-
-EXPOSE 8080
+EXPOSE 8888
 
 USER appuser
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
 
-CMD ["node", "src/service.js"]
+CMD ["python", "-m", "src.app"]

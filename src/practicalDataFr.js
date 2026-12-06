@@ -363,8 +363,8 @@ TORNADO_PID=$!
 sleep 1
 
 curl -s http://127.0.0.1:8888/healthz && echo ""
-curl -s -X POST http://127.0.0.1:8888/api/quote \
-  -H "Content-Type: application/json" \
+curl -s -X POST http://127.0.0.1:8888/api/quote \\
+  -H "Content-Type: application/json" \\
   -d '{"items":[{"name":"Livre DevOps","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
 
 kill $TORNADO_PID`,
@@ -547,9 +547,9 @@ sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+echo \\
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \\
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \\
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
 sudo apt update
@@ -586,8 +586,8 @@ EOF
 cat << 'EOF' > Dockerfile
 FROM python:3.12.8-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
+ENV PYTHONDONTWRITEBYTECODE=1 \\
+    PYTHONUNBUFFERED=1 \\
     PORT=8888
 
 WORKDIR /app
@@ -606,7 +606,7 @@ EXPOSE 8888
 
 USER appuser
 
-HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \\
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
 
 CMD ["python", "-m", "src.app"]
@@ -636,8 +636,8 @@ docker exec pulse-order-test whoami
 
 # 2. Test HTTP en direct sur le conteneur Tornado
 curl -s http://127.0.0.1:8888/healthz && echo ""
-curl -s -X POST http://127.0.0.1:8888/api/quote \
-  -H "Content-Type: application/json" \
+curl -s -X POST http://127.0.0.1:8888/api/quote \\
+  -H "Content-Type: application/json" \\
   -d '{"items":[{"name":"Docker Book","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
 
 # 3. Vérifier la sonde HEALTHCHECK intégrée
@@ -850,7 +850,7 @@ git switch main`,
         title: 'Étape 4 — (Bonus Avancé) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
         goal: 'Relier votre propre VM Ubuntu VMware à GitHub Actions en HTTPS sortant (sans ouvrir aucun port pare-feu).',
         commands: `mkdir -p ~/actions-runner && cd ~/actions-runner
-curl -fsSL -o actions-runner-linux-x64.tar.gz \
+curl -fsSL -o actions-runner-linux-x64.tar.gz \\
   https://github.com/actions/runner/releases/download/v2.322.0/actions-runner-linux-x64-2.322.0.tar.gz
 tar xzf actions-runner-linux-x64.tar.gz
 
@@ -975,9 +975,9 @@ docker build -t pulse-order-tornado:2.0.0 .`,
         title: 'Étape 2 — Démarrer le Slot Bleu (:8881) et configurer Nginx Reverse Proxy',
         goal: 'Relier le port public 80 de Nginx au conteneur Tornado Bleu sur 127.0.0.1:8881 avec redémarrage automatique (--restart unless-stopped).',
         commands: `docker rm -f pulse-blue pulse-green 2>/dev/null || true
-docker run -d --name pulse-blue --restart unless-stopped \
-  -p 127.0.0.1:8881:8888 \
-  -e APP_VERSION=1.0.0 \
+docker run -d --name pulse-blue --restart unless-stopped \\
+  -p 127.0.0.1:8881:8888 \\
+  -e APP_VERSION=1.0.0 \\
   pulse-order-tornado:1.0.0
 
 echo "proxy_pass http://127.0.0.1:8881;" | sudo tee /etc/nginx/conf.d/pulse-upstream.inc > /dev/null
@@ -1028,18 +1028,18 @@ echo "==> Production active : \${ACTIVE_SLOT} (:\${ACTIVE_PORT})"
 echo "==> Déploiement candidate v\${VERSION} sur slot \${NEXT_SLOT} (:\${NEXT_PORT})..."
 
 docker rm -f "pulse-\${NEXT_SLOT}" 2>/dev/null || true
-docker run -d --name "pulse-\${NEXT_SLOT}" --restart unless-stopped \
-  -p "127.0.0.1:\${NEXT_PORT}:8888" \
-  -e "APP_VERSION=\${VERSION}" \
-  -e "CACHE_READY=\${CACHE_READY}" \
+docker run -d --name "pulse-\${NEXT_SLOT}" --restart unless-stopped \\
+  -p "127.0.0.1:\${NEXT_PORT}:8888" \\
+  -e "APP_VERSION=\${VERSION}" \\
+  -e "CACHE_READY=\${CACHE_READY}" \\
   "pulse-order-tornado:\${VERSION}" >/dev/null
 
 sleep 2
 
 echo "==> Sondes /healthz et Smoke Test POST /api/quote sur :\${NEXT_PORT}..."
-if curl -fsS "http://127.0.0.1:\${NEXT_PORT}/healthz" && \
-   curl -fsS -X POST "http://127.0.0.1:\${NEXT_PORT}/api/quote" \
-     -H "Content-Type: application/json" \
+if curl -fsS "http://127.0.0.1:\${NEXT_PORT}/healthz" && \\
+   curl -fsS -X POST "http://127.0.0.1:\${NEXT_PORT}/api/quote" \\
+     -H "Content-Type: application/json" \\
      -d '{"items":[{"name":"SmokeTest","price":50,"quantity":2}]}' >/dev/null; then
   echo ""
   echo "[SONDES VERTES] Bascule zéro-coupure de Nginx vers \${NEXT_SLOT} (:\${NEXT_PORT})..."
