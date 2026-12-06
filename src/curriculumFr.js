@@ -520,6 +520,268 @@ export const DAY3_DIAGNOSTIC_MATRIX_FR = [
   }
 ];
 
+export const DAY4_THEORY_CHAPTERS_FR = [
+  {
+    id: 'd4-ch1',
+    title: '1. De l’artisanat à la chaîne de montage : « Pipeline as Code »',
+    paragraphs: [
+      "Aux Jours 1, 2 et 3, nous avons découvert trois disciplines clés : versionner son code avec Git, vérifier automatiquement la qualité avec la CI (Linter, tests, couverture) et fabriquer un artefact/conteneur sécurisé.",
+      "Mais si un développeur doit penser à lancer ces 5 commandes à la main dans le bon ordre avant chaque livraison, tôt ou tard — un vendredi soir pressé — une étape sera oubliée. Un Pipeline CI/CD joue le rôle du chef d'orchestre automatique : dès qu'un commit arrive dans Git, la chaîne de montage démarre toute seule, exécute chaque étape dans l'ordre exact et garantit qu'aucun humain ne peut sauter un contrôle.",
+      "La recette complète de ce pipeline est écrite dans un fichier texte au format YAML (par exemple .github/workflows/ci-pipeline.yml ou .gitlab-ci.yml) rangé dans Git aux côtés du code : c'est le principe « Pipeline as Code »."
+    ],
+    mermaidDiagram: `flowchart LR
+  EVT["Événement Git\n(push / Pull Request)"] --> J1["Job 1 : Sécurité\n& Linter Statique"]
+  J1 -->|"needs (exit 0)"| J2["Job 2 : Tests\nUnitaires & Intégration"]
+  J2 -->|"needs (exit 0)"| J3["Job 3 : Audit\nDockerfile (6 règles)"]
+  J3 -->|"needs (exit 0)"| J4["Job 4 : Build Artefact\n& Push Registry"]`,
+    mermaidCaption: 'Graphe de dépendances (DAG) : chaque job aval attend que le précédent réussisse (Fail-Fast).'
+  },
+  {
+    id: 'd4-ch2',
+    title: '2. Anatomie d’un fichier Pipeline YAML (les 5 briques universelles)',
+    paragraphs: [
+      "Même si vous n'avez jamais lu de YAML, sa structure repose simplement sur l'indentation par espaces (jamais de tabulations !). Un pipeline CI/CD contient toujours 5 éléments :"
+    ],
+    vocabTable: [
+      {
+        terme: 'Déclencheurs (on: / rules:)',
+        analogie: 'L’interrupteur automatique',
+        role: 'Indique quel événement Git lance le pipeline : un push sur main, une Pull Request, un tag v1.0.0 ou une tâche planifiée (cron).'
+      },
+      {
+        terme: 'Runner (runs-on: ubuntu-latest)',
+        analogie: 'L’établi neuf jetable',
+        role: 'Une machine virtuelle Linux vierge (comme nos VMs Ubuntu !) démarrée à la volée pour exécuter le job puis détruite à la fin.'
+      },
+      {
+        terme: 'Jobs & needs: (DAG)',
+        analogie: 'Les postes de la chaîne',
+        role: 'Permet de lancer des tâches en parallèle (pour aller plus vite) ou en séquence stricte grâce à needs:.'
+      },
+      {
+        terme: 'Artefacts & Cache',
+        analogie: 'Le tapis roulant entre postes',
+        role: 'Les artefacts transmettent un fichier construit (ex: .tar.gz, rapport de couverture) d’un job à l’autre ; le cache évite de retélécharger node_modules à chaque fois.'
+      },
+      {
+        terme: 'Secrets (${{ secrets.TOKEN }})',
+        analogie: 'Le coffre-fort chiffré',
+        role: 'Stocke mots de passe, clés SSH et tokens de déploiement hors de Git, injectés en mémoire uniquement pendant l’exécution.'
+      }
+    ],
+    codeExample: `name: PulseOrder CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+
+  package-release:
+    needs: [lint-and-tests]
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY_TOKEN: \${{ secrets.REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pulse-order-api:1.0.0 .`
+  },
+  {
+    id: 'd4-ch3',
+    title: '3. GitHub Actions vs GitLab CI vs Jenkins : lequel choisir ?',
+    paragraphs: [
+      "Bonne nouvelle pour les débutants : une fois que vous maîtrisez les concepts d'un pipeline (déclencheurs, runners, jobs, needs, secrets), vous savez utiliser tous les outils du marché ! Seule la syntaxe YAML change légèrement :"
+    ],
+    comparisonTable: [
+      {
+        methode: 'GitHub Actions',
+        principe: 'Fichiers YAML dans .github/workflows/. Très grand catalogue d’actions communautaires prêtes à l’emploi.',
+        quand: 'Idéal si votre code est hébergé sur GitHub (startups, open-source, cloud moderne).'
+      },
+      {
+        methode: 'GitLab CI/CD',
+        principe: 'Un fichier .gitlab-ci.yml unique à la racine, nativement couplé au Container Registry GitLab et aux environnements.',
+        quand: 'Très répandu dans les entreprises européennes et les plateformes auto-hébergées.'
+      },
+      {
+        methode: 'Jenkins',
+        principe: 'Serveur open-source auto-hébergé piloté par un Jenkinsfile (langage Groovy) et des centaines de plugins.',
+        quand: 'Très présent dans les grandes banques, télécoms et infrastructures historiques sur site.'
+      }
+    ]
+  },
+  {
+    id: 'd4-ch4',
+    title: '4. Sécurité de la Chaîne CI (Supply Chain Security)',
+    paragraphs: [
+      "Le serveur CI a souvent accès à votre code source et à vos clés de déploiement : c'est une cible privilégiée. Trois réflexes suffisent à éviter 90 % des incidents :"
+    ],
+    subTopics: [
+      {
+        subtitle: '1. Toujours épingler les actions externes (@v4 ou hash SHA complet)',
+        text: "N'utilisez jamais uses: actions/checkout@main. Si le dépôt externe change demain ou est compromis, votre pipeline exécutera du code inconnu sans prévenir."
+      },
+      {
+        subtitle: '2. Appliquer le moindre privilège (permissions: contents: read)',
+        text: "Un job de tests n'a besoin que de lire le code ; ne lui donnez jamais les droits d'écriture ou de déploiement en production."
+      },
+      {
+        subtitle: '3. Ne jamais imprimer un secret dans la console',
+        text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe."
+      }
+    ]
+  }
+];
+
+export const DAY4_DIAGNOSTIC_MATRIX_FR = [
+  {
+    symptome: 'YAML Syntax Error / Mapping values are not allowed here',
+    cause: "Problème d'indentation dans le fichier YAML (tabulation utilisée au lieu d'espaces, ou niveau mal aligné).",
+    action: 'Utilisez strictement 2 espaces par niveau et vérifiez le fichier avec un validateur YAML.'
+  },
+  {
+    symptome: "Job 'package-release' depends on unknown job 'test'",
+    cause: 'Faute de frappe dans needs: — le nom du job parent ne correspond pas à la clé déclarée sous jobs:.',
+    action: 'Alignez exactement l’identifiant dans needs: avec le nom du job parent.'
+  },
+  {
+    symptome: 'Unpinned action @main detected',
+    cause: 'Une action tierce pointe sur une branche mobile (@main ou @master) au lieu d’une version figée.',
+    action: 'Remplacez par un tag de version précis (@v4) ou un SHA de commit.'
+  },
+  {
+    symptome: 'Secret vide ou 401 Unauthorized lors du push Registry',
+    cause: 'Le secret référencé par ${{ secrets.REGISTRY_TOKEN }} n’a pas été configuré dans les paramètres du dépôt (ou est bloqué sur une PR externe).',
+    action: 'Créez le secret dans Settings -> Secrets & Variables du dépôt GitHub/GitLab.'
+  }
+];
+
+export const DAY5_THEORY_CHAPTERS_FR = [
+  {
+    id: 'd5-ch1',
+    title: '1. Livraison Continue vs Déploiement Continu & Les 3 Environnements',
+    paragraphs: [
+      "Arrivé au Jour 5, le code est testé et empaqueté automatiquement. Il reste l'étape la plus sensible : mettre l'application entre les mains des vrais utilisateurs sans jamais provoquer de panne visible.",
+      "Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Delivery (Livraison Continue), chaque version verte est prête à être livrée à tout moment mais un humain clique sur le bouton final de mise en production ; en Continuous Deployment (Déploiement Continu), même ce clic disparaît et chaque changement validé part automatiquement en production.",
+      "Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients)."
+    ]
+  },
+  {
+    id: 'd5-ch2',
+    title: '2. Les 4 Stratégies de Déploiement sans coupure (Zero-Downtime)',
+    paragraphs: [
+      "Éteindre le serveur de production pendant 2 minutes pour copier la nouvelle version affiche une page d'erreur à vos clients. Les équipes DevOps choisissent l'une de ces 4 stratégies selon leur criticité :"
+    ],
+    comparisonTable: [
+      {
+        methode: '1. Recreate (Arrêt / Relance)',
+        principe: 'On arrête complètement la v1, puis on démarre la v2 sur le même serveur.',
+        quand: 'Environnements de test/dev ou applications internes tolérant une courte coupure.'
+      },
+      {
+        methode: '2. Rolling Update (Progressif)',
+        principe: 'On met à jour les serveurs un par un (serveur 1 -> v2, puis serveur 2 -> v2, etc.).',
+        quand: 'Stratégie par défaut sur Kubernetes / Cloud Run : zéro coupure et coût serveur constant.'
+      },
+      {
+        methode: '3. Blue / Green (Bleu / Vert)',
+        principe: 'On démarre la v2 (Vert) en parallèle de la v1 (Bleu). Une fois vérifiée, le routeur bascule 100 % du trafic sur Vert instantanément.',
+        quand: 'Applications critiques nécessitant un retour arrière (rollback) en moins de 1 seconde.'
+      },
+      {
+        methode: '4. Canary Release (Canari)',
+        principe: 'On redirige d’abord 5 % des utilisateurs vers la v2, puis 25 %, 50 % et 100 % si les taux d’erreur restent à 0 %.',
+        quand: 'Plateformes à fort trafic voulant limiter le rayon d’impact d’un bug imprévu.'
+      }
+    ],
+    mermaidDiagram: `flowchart LR
+  USERS["Utilisateurs (100% Trafic)"] --> LB["Load Balancer / Nginx"]
+  LB -->|"95% (Stable)"| BLUE["Slot Bleu : v1.1.0\n(Version saine active)"]
+  LB -->|"5% (Canary / Test)"| GREEN["Slot Vert : v2.0.0\n(Nouvelle candidate)"]
+  GREEN --> PROBE{"Sondes /healthz\n& Métriques 5xx"}
+  PROBE -->|"HTTP 200 & 0% erreur"| PROMOTE["Bascule 100% sur v2.0.0"]
+  PROBE -->|"HTTP 503 ou pic d'erreurs"| ROLLBACK["Auto-Rollback : 100% reste sur v1.1.0"]`,
+    mermaidCaption: 'Déploiement progressif (Blue/Green & Canary) protégé par des sondes de santé et un retour arrière automatique.'
+  },
+  {
+    id: 'd5-ch3',
+    title: '3. Sondes de Santé (/healthz, /readyz), Smoke Tests & Auto-Rollback',
+    paragraphs: [
+      "Comment un contrôleur de déploiement sait-il si la nouvelle version démarrée sur le Slot Vert est réellement prête à recevoir des clients ?"
+    ],
+    subTopics: [
+      {
+        subtitle: 'Sonde de disponibilité (Readiness — /readyz ou /healthz)',
+        text: "Avant d'envoyer le moindre client, le routeur interroge GET /healthz. L'application vérifie que sa base de données, son cache et sa configuration sont prêts. Si elle répond HTTP 200 OK, le trafic est ouvert ; si elle répond HTTP 503 Service Unavailable, aucun client n'est envoyé dessus."
+      },
+      {
+        subtitle: 'Sonde de vivacité (Liveness)',
+        text: "Vérifie régulièrement en cours de route que le processus n'est pas gelé (deadlock). S'il ne répond plus, l'orchestrateur redémarre automatiquement le conteneur."
+      },
+      {
+        subtitle: 'Smoke Tests (Tests de fumée) & Rollback Automatique',
+        text: "Juste après le démarrage, un script exécute 2 ou 3 requêtes critiques (ex: GET /api/orders). Si la moindre requête échoue, le contrôleur annule la bascule et conserve 100 % du trafic sur l'ancienne version stable : les utilisateurs ne voient même pas qu'un incident a été évité !"
+      }
+    ]
+  },
+  {
+    id: 'd5-ch4',
+    title: '4. Les 3 Piliers de l’Observabilité (Surveiller sa production)',
+    paragraphs: [
+      "Conduire une voiture sans compteur de vitesse ni voyant moteur serait imprudent. En production, l'observabilité est votre tableau de bord et repose sur 3 piliers complémentaires :"
+    ],
+    vocabTable: [
+      {
+        terme: '1. Logs (Journaux)',
+        analogie: 'La boîte noire / le journal de bord',
+        role: 'Lignes datées et structurées (JSON) décrivant chaque erreur précise, ex : "Timeout DB sur POST /api/orders (user 42)".'
+      },
+      {
+        terme: '2. Métriques (Indicateurs)',
+        analogie: 'Les compteurs du tableau de bord',
+        role: 'Courbes chiffrées mesurées en continu : CPU %, RAM %, requêtes/sec, taux d’erreur HTTP 5xx et temps de réponse p95.'
+      },
+      {
+        terme: '3. Traces distribuées',
+        analogie: 'Le suivi GPS d’un colis',
+        role: 'Suit une seule requête de bout en bout (Nginx -> API -> Service Paiement -> PostgreSQL) pour voir exactement où elle perd 800 ms.'
+      }
+    ]
+  }
+];
+
+export const DAY5_DIAGNOSTIC_MATRIX_FR = [
+  {
+    symptome: 'HTTP 503 Service Unavailable sur /healthz au déploiement',
+    cause: "La nouvelle version a démarré, mais une dépendance critique (base de données, cache ou variable d'environnement) n'est pas prête.",
+    action: 'Laissez le Rollback automatique protéger la prod, puis consultez les logs applicatifs pour corriger le démarrage.'
+  },
+  {
+    symptome: 'HTTP 502 Bad Gateway renvoyé par Nginx / Reverse Proxy',
+    cause: "Le serveur applicatif écoute sur le mauvais port (ou sur 127.0.0.1 au lieu de 0.0.0.0 dans un conteneur) ou a crashé immédiatement.",
+    action: 'Vérifiez la variable PORT, le bind réseau et les logs de démarrage (journalctl / docker logs).'
+  },
+  {
+    symptome: 'Faut-il faire un Rollback ou un Hotfix ?',
+    cause: 'Un bug critique touche déjà les utilisateurs en production.',
+    action: 'Règle DevOps : faites d’abord un Rollback immédiat pour rétablir le service en quelques secondes, puis prenez le temps de coder et tester le correctif (Hotfix) sereinement.'
+  }
+];
+
 export const OTHER_DAYS_THEORY_FR = {
   'day-02': {
     phaseFr: 'Intégration Continue (CI)',

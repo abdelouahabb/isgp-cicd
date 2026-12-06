@@ -1,0 +1,503 @@
+import React, { useState } from 'react';
+import { Copy, Check, Server } from 'lucide-react';
+import {
+  GIT_THEORY_CHAPTERS_FR,
+  GIT_COMMAND_GROUPS_FR,
+  GIT_CONFLICT_COURSE_FR,
+  CI_THEORY_CHAPTERS_FR,
+  CI_DIAGNOSTIC_MATRIX_FR,
+  DAY3_THEORY_CHAPTERS_FR,
+  DAY3_DIAGNOSTIC_MATRIX_FR,
+  DAY4_THEORY_CHAPTERS_FR,
+  DAY4_DIAGNOSTIC_MATRIX_FR,
+  DAY5_THEORY_CHAPTERS_FR,
+  DAY5_DIAGNOSTIC_MATRIX_FR,
+} from './curriculumFr.js';
+import { MermaidDiagram } from './MermaidDiagram.jsx';
+
+function CopyButton({ text, label = 'Copier' }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  return (
+    <button onClick={handleCopy} className="btn" title={`Copier : ${text}`}>
+      {copied ? (
+        <>
+          <Check className="w-3.5 h-3.5 text-[var(--success-fg)]" />
+          <span>Copié</span>
+        </>
+      ) : (
+        <>
+          <Copy className="w-3.5 h-3.5" />
+          <span>{label}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+function UbuntuVmNotice({ dayNumber }) {
+  return (
+    <section className="p-4 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md flex items-start gap-3">
+      <Server className="w-5 h-5 text-[var(--accent-fg)] shrink-0 mt-0.5" />
+      <div className="space-y-1">
+        <div className="text-[15px] font-semibold text-[var(--text-primary)]">
+          Travaux Pratiques Réels — Jour {dayNumber} (VM Ubuntu sur VMware Workstation)
+        </div>
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+          La fiche de TP dédiée à ce jour (installation des prérequis sur Ubuntu vierge et
+          exécution des vraies commandes en terminal sur votre VM) sera ajoutée à l’étape suivante,
+          une fois toute la partie théorique des 5 jours validée.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function ChapterBlock({ ch }) {
+  return (
+    <section className="space-y-4">
+      <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+        {ch.title}
+      </h2>
+
+      {ch.paragraphs?.map((p, idx) => (
+        <p key={idx} className="text-base text-[var(--text-secondary)] leading-7">
+          {p}
+        </p>
+      ))}
+
+      {ch.callout && (
+        <div className="p-4 bg-[var(--bg-surface)] border-l-2 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md">
+          <div className="text-[15px] font-semibold text-[var(--text-primary)]">
+            {ch.callout.title}
+          </div>
+          <p className="text-[15px] text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+            {ch.callout.body}
+          </p>
+        </div>
+      )}
+
+      {ch.mermaidDiagram && (
+        <MermaidDiagram chart={ch.mermaidDiagram} caption={ch.mermaidCaption} />
+      )}
+
+      {ch.areasTable && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold">Zone Git</th>
+                <th className="px-4 py-2.5 font-semibold">Image simple</th>
+                <th className="px-4 py-2.5 font-semibold">À quoi elle sert</th>
+                <th className="px-4 py-2.5 font-semibold">Commandes clés</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {ch.areasTable.map((row) => (
+                <tr key={row.zone}>
+                  <td className="px-4 py-3 font-semibold whitespace-nowrap">{row.zone}</td>
+                  <td className="px-4 py-3 text-[var(--text-primary)] whitespace-nowrap">
+                    {row.analogie}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {row.explication}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[13px]">{row.commandes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {ch.vocabTable && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold w-52">Notion</th>
+                <th className="px-4 py-2.5 font-semibold w-64">Image simple</th>
+                <th className="px-4 py-2.5 font-semibold">Rôle concret</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {ch.vocabTable.map((row) => (
+                <tr key={row.terme}>
+                  <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[var(--text-primary)]">
+                    {row.terme}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-primary)]">{row.analogie}</td>
+                  <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {row.role}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {ch.pyramidTable && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold">Niveau</th>
+                <th className="px-4 py-2.5 font-semibold">Vitesse</th>
+                <th className="px-4 py-2.5 font-semibold">Rôle concret</th>
+                <th className="px-4 py-2.5 font-semibold">Exemple</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {ch.pyramidTable.map((row) => (
+                <tr key={row.niveau}>
+                  <td className="px-4 py-3 font-semibold whitespace-nowrap">{row.niveau}</td>
+                  <td className="px-4 py-3 font-mono text-[13px] whitespace-nowrap">
+                    {row.vitesse}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {row.role}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[13px] text-[var(--accent-fg)]">
+                    {row.fichier}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {ch.rulesTable && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold">Règle de sécurité</th>
+                <th className="px-4 py-2.5 font-semibold">Pourquoi c’est critique</th>
+                <th className="px-4 py-2.5 font-semibold">Bonne pratique</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {ch.rulesTable.map((row) => (
+                <tr key={row.regle}>
+                  <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
+                    {row.regle}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {row.risque}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[13px] text-[var(--accent-fg)]">
+                    {row.bonnePratique}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {ch.comparisonTable && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold w-56">Approche / Outil</th>
+                <th className="px-4 py-2.5 font-semibold">Comment ça marche</th>
+                <th className="px-4 py-2.5 font-semibold">Quand l’utiliser</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {ch.comparisonTable.map((row) => (
+                <tr key={row.methode}>
+                  <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[var(--text-primary)]">
+                    {row.methode}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {row.principe}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {row.quand}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {ch.subTopics && (
+        <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
+          {ch.subTopics.map((st, idx) => (
+            <div key={idx} className="p-4 space-y-1.5">
+              <div className="text-[15px] font-semibold text-[var(--text-primary)]">
+                {st.subtitle}
+              </div>
+              <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">{st.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {ch.codeExample && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+          <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
+            <span>Exemple de code</span>
+            <CopyButton text={ch.codeExample} />
+          </div>
+          <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-sm overflow-x-auto leading-relaxed m-0">
+            {ch.codeExample}
+          </pre>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DiagnosticTable({ title, rows }) {
+  return (
+    <section className="space-y-4">
+      <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+        {title}
+      </h2>
+      <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+        <table className="w-full text-left border-collapse">
+          <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+            <tr>
+              <th className="px-4 py-2.5 font-semibold">Symptôme / Erreur</th>
+              <th className="px-4 py-2.5 font-semibold">Cause probable</th>
+              <th className="px-4 py-2.5 font-semibold">Réflexe à adopter</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border-muted)]">
+            {rows.map((row, idx) => (
+              <tr key={idx}>
+                <td className="px-4 py-3 font-mono text-[13px] text-[var(--danger-fg)]">
+                  {row.symptome}
+                </td>
+                <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                  {row.cause}
+                </td>
+                <td className="px-4 py-3 text-[var(--text-primary)] leading-relaxed">
+                  {row.action}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function Day1TheoryView({ onOpenConflictsTab }) {
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
+        {GIT_THEORY_CHAPTERS_FR.map((ch) => (
+          <ChapterBlock key={ch.id} ch={ch} />
+        ))}
+
+        {/* Dictionnaire complet des commandes Git (avec bouton Copier pour VM Ubuntu) */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              6. Référence Complète des Commandes Git
+            </h2>
+            <button onClick={onOpenConflictsTab} className="btn btn-primary">
+              <span>Lire la suite : Conflits & Guide de Survie</span>
+            </button>
+          </div>
+
+          {GIT_COMMAND_GROUPS_FR.map((group) => (
+            <div key={group.category} className="space-y-2">
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
+                {group.category}
+              </h3>
+              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+                <table className="w-full text-left border-collapse">
+                  <tbody className="divide-y divide-[var(--border-muted)]">
+                    {group.commands.map((c) => (
+                      <tr key={c.cmd} className="hover:bg-[var(--bg-surface)]">
+                        <td className="px-4 py-2.5 font-mono text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap w-72">
+                          {c.cmd}
+                        </td>
+                        <td className="px-4 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                          {c.description}
+                        </td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap w-28">
+                          <CopyButton text={c.cmd} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <UbuntuVmNotice dayNumber={1} />
+      </div>
+    </div>
+  );
+}
+
+export function Day1ConflictsView() {
+  const c = GIT_CONFLICT_COURSE_FR;
+
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            {c.introTitle}
+          </h2>
+          {c.introParagraphs.map((p, i) => (
+            <p key={i} className="text-base text-[var(--text-secondary)] leading-7">
+              {p}
+            </p>
+          ))}
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            Comment lire les balises d’un conflit ligne par ligne
+          </h2>
+          <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-sm overflow-x-auto leading-relaxed">
+            {c.markerExample}
+          </pre>
+
+          <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-sm">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold w-60">Balise insérée par Git</th>
+                  <th className="px-4 py-2.5 font-semibold">Signification concrète</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {c.markerLegend.map((m) => (
+                  <tr key={m.marker}>
+                    <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[var(--danger-fg)]">
+                      {m.marker}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                      {m.meaning}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            La méthode en 5 étapes pour résoudre n’importe quel conflit
+          </h2>
+          <ol className="list-decimal list-inside space-y-2.5 text-[15px] text-[var(--text-primary)]">
+            {c.steps.map((step, idx) => (
+              <li
+                key={idx}
+                className="px-4 py-3 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-relaxed"
+              >
+                {step}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            Guide de Survie : « Au secours, comment réparer ma bêtise dans Git ? »
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold">Situation rencontrée</th>
+                  <th className="px-4 py-2.5 font-semibold">Commande exacte à taper</th>
+                  <th className="px-4 py-2.5 font-semibold">Effet</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {c.rescueMatrix.map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="px-4 py-3 text-[var(--text-primary)] leading-relaxed">
+                      {row.panic}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[13px] text-[var(--accent-fg)]">
+                      {row.fix}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                      {row.note}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <UbuntuVmNotice dayNumber={1} />
+      </div>
+    </div>
+  );
+}
+
+const DAY_THEORY_CONFIG = {
+  'day-02': {
+    dayNumber: 2,
+    chapters: CI_THEORY_CHAPTERS_FR,
+    diagnosticTitle: '5. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
+    diagnostics: CI_DIAGNOSTIC_MATRIX_FR,
+  },
+  'day-03': {
+    dayNumber: 3,
+    chapters: DAY3_THEORY_CHAPTERS_FR,
+    diagnosticTitle: '5. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
+    diagnostics: DAY3_DIAGNOSTIC_MATRIX_FR,
+  },
+  'day-04': {
+    dayNumber: 4,
+    chapters: DAY4_THEORY_CHAPTERS_FR,
+    diagnosticTitle: '5. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline YAML',
+    diagnostics: DAY4_DIAGNOSTIC_MATRIX_FR,
+  },
+  'day-05': {
+    dayNumber: 5,
+    chapters: DAY5_THEORY_CHAPTERS_FR,
+    diagnosticTitle: '5. Guide de Diagnostic en Production : Sondes, Reverse Proxy & Rollback',
+    diagnostics: DAY5_DIAGNOSTIC_MATRIX_FR,
+  },
+};
+
+export function StandardDayTheoryView({ dayId }) {
+  const cfg = DAY_THEORY_CONFIG[dayId];
+  if (!cfg) return null;
+
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
+        {cfg.chapters.map((ch) => (
+          <ChapterBlock key={ch.id} ch={ch} />
+        ))}
+
+        <DiagnosticTable title={cfg.diagnosticTitle} rows={cfg.diagnostics} />
+
+        <UbuntuVmNotice dayNumber={cfg.dayNumber} />
+      </div>
+    </div>
+  );
+}
