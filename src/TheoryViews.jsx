@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { Copy, Check, Server, Terminal, CheckSquare, Square } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  Server,
+  Terminal,
+  CheckSquare,
+  Square,
+  ChevronDown,
+  ChevronRight,
+} from 'lucide-react';
 import {
   GIT_THEORY_CHAPTERS_FR,
   GIT_COMMAND_GROUPS_FR,
@@ -329,27 +338,37 @@ function DiagnosticTable({ title, rows }) {
   );
 }
 
-export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
-  const [introChapter, ...deepChapters] = GIT_THEORY_CHAPTERS_FR;
+function CollapsibleCheatsheet({ title, commandGroups, actionSlot }) {
+  const [open, setOpen] = useState(false);
+  const totalCommands = commandGroups.reduce((acc, g) => acc + g.commands.length, 0);
 
   return (
-    <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
-      <div className="w-full space-y-12">
-        {/* 1. Courte introduction à Git */}
-        {introChapter && <ChapterBlock ch={introChapter} />}
+    <section className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)]">
+      <div className="px-5 py-4 bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer"
+        >
+          {open ? (
+            <ChevronDown className="w-5 h-5 text-[var(--accent-fg)] shrink-0" />
+          ) : (
+            <ChevronRight className="w-5 h-5 text-[var(--accent-fg)] shrink-0" />
+          )}
+          <span className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            {title}
+          </span>
+          <span className="font-mono text-sm text-[var(--text-secondary)] shrink-0">
+            ({totalCommands} commandes · {open ? 'Masquer' : 'Afficher'})
+          </span>
+        </button>
+        {actionSlot}
+      </div>
 
-        {/* Aide-Mémoire & Référence Complète des Commandes Git juste après l'introduction */}
-        <section className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)]">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              Aide-Mémoire & Référence Complète des Commandes Git (Cheatsheet)
-            </h2>
-            <button onClick={onOpenConflictsTab} className="btn btn-primary">
-              <span>Conflits & Guide de Survie</span>
-            </button>
-          </div>
-
-          {GIT_COMMAND_GROUPS_FR.map((group) => (
+      {open && (
+        <div className="p-5 sm:p-6 border-t border-[var(--border-default)] space-y-6">
+          {commandGroups.map((group) => (
             <div key={group.category} className="space-y-2.5">
               <h3 className="text-lg font-semibold text-[var(--text-primary)]">
                 {group.category}
@@ -375,7 +394,32 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
               </div>
             </div>
           ))}
-        </section>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
+  const [introChapter, ...deepChapters] = GIT_THEORY_CHAPTERS_FR;
+
+  return (
+    <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
+      <div className="w-full space-y-12">
+        {/* 1. Courte introduction à Git */}
+        {introChapter && <ChapterBlock ch={introChapter} />}
+
+        {/* Aide-Mémoire & Référence Complète des Commandes Git (repliable) */}
+        <CollapsibleCheatsheet
+          key="day-01-cheatsheet"
+          title="Aide-Mémoire & Référence Complète des Commandes Git (Cheatsheet)"
+          commandGroups={GIT_COMMAND_GROUPS_FR}
+          actionSlot={
+            <button onClick={onOpenConflictsTab} className="btn btn-primary shrink-0">
+              <span>Conflits & Guide de Survie</span>
+            </button>
+          }
+        />
 
         {/* Chapitres détaillés 2 à 9 */}
         {deepChapters.map((ch) => (
@@ -539,37 +583,11 @@ export function StandardDayTheoryView({ dayId, onOpenPracticalTab }) {
         {introChapter && <ChapterBlock ch={introChapter} />}
 
         {cfg.commandGroups && (
-          <section className="space-y-6">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-              {cfg.cheatsheetTitle}
-            </h2>
-            {cfg.commandGroups.map((group) => (
-              <div key={group.category} className="space-y-2.5">
-                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                  {group.category}
-                </h3>
-                <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
-                  <table className="w-full text-left border-collapse">
-                    <tbody className="divide-y divide-[var(--border-muted)]">
-                      {group.commands.map((c) => (
-                        <tr key={c.cmd} className="hover:bg-[var(--bg-surface)]">
-                          <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
-                            {c.cmd}
-                          </td>
-                          <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
-                            {c.description}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap w-28">
-                            <CopyButton text={c.cmd} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))}
-          </section>
+          <CollapsibleCheatsheet
+            key={`${dayId}-cheatsheet`}
+            title={cfg.cheatsheetTitle}
+            commandGroups={cfg.commandGroups}
+          />
         )}
 
         {restChapters.map((ch) => (
