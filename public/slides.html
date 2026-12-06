@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Slides de Présentation — Bootcamp DevOps &amp; CI/CD (5 Jours)</title>
+    <title>Slides Théoriques &amp; Définitions — Bootcamp DevOps &amp; CI/CD (5 Jours)</title>
     <script>
       (function () {
         try {
@@ -19,7 +19,7 @@
       })();
     </script>
     <style>
-      /* Strict GitHub-Primer / Stripe Engineering Docs Design System (Zero Vibe-Coding) */
+      /* Utilitarian Lecture Slide System (GitHub-Primer / Stripe Docs — Zero Vibe-Coding) */
       :root,
       [data-theme='light'] {
         --bg-canvas: #ffffff;
@@ -36,8 +36,6 @@
         --success-fg: #1a7f37;
         --danger-fg: #cf222e;
         --warn-fg: #9a6700;
-        --code-bg: #f6f8fa;
-        --code-fg: #1f2328;
       }
 
       [data-theme='dark'] {
@@ -55,8 +53,6 @@
         --success-fg: #3fb950;
         --danger-fg: #f85149;
         --warn-fg: #d29922;
-        --code-bg: #161b22;
-        --code-fg: #e6edf3;
       }
 
       * {
@@ -77,7 +73,6 @@
       }
 
       code,
-      pre,
       .mono {
         font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       }
@@ -89,7 +84,7 @@
         width: 100vw;
       }
 
-      /* Top Navigation Bar */
+      /* Top Bar */
       .topbar {
         height: 50px;
         background: var(--bg-surface);
@@ -197,19 +192,19 @@
         transition: width 0.18s ease;
       }
 
-      /* Main Slide Stage */
+      /* Main Lecture Stage */
       .stage {
         flex: 1;
         overflow-y: auto;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 28px 48px;
+        padding: 32px 56px;
       }
 
       .slide-frame {
         width: 100%;
-        max-width: 1360px;
+        max-width: 1280px;
         display: flex;
         flex-direction: column;
         gap: 24px;
@@ -232,233 +227,152 @@
       }
 
       .slide-title {
-        font-size: clamp(26px, 2.85vw, 42px);
+        font-size: clamp(28px, 3vw, 44px);
         font-weight: 700;
         letter-spacing: -0.02em;
         line-height: 1.18;
         color: var(--text-primary);
       }
 
-      .slide-lead {
-        font-size: clamp(17px, 1.38vw, 22px);
+      .slide-subtitle {
+        font-size: clamp(18px, 1.45vw, 23px);
         line-height: 1.55;
         color: var(--text-secondary);
-        max-width: 1180px;
+        max-width: 1140px;
       }
 
-      /* Grid & Split Layouts */
-      .grid-2 {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 20px;
-      }
-
-      .grid-3 {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 18px;
-      }
-
-      .grid-4 {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 16px;
-      }
-
-      .pane {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-default);
-        border-radius: 6px;
-        padding: 18px 20px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
-      .pane-title {
-        font-size: 17px;
-        font-weight: 700;
-        color: var(--text-primary);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-
-      .pane-body {
-        font-size: 15.5px;
-        line-height: 1.55;
-        color: var(--text-secondary);
-      }
-
-      .bullet-list {
+      /* Spacious Definition Bullet Lists (The Heart of Every Slide) */
+      .def-list {
         list-style: none;
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        font-size: clamp(15.5px, 1.18vw, 18.5px);
-        line-height: 1.5;
+        gap: 16px;
+        margin-top: 4px;
       }
 
-      .bullet-list li {
+      .def-list li {
         position: relative;
-        padding-left: 18px;
-        color: var(--text-primary);
+        padding-left: 24px;
+        font-size: clamp(17.5px, 1.38vw, 22px);
+        line-height: 1.58;
+        color: var(--text-secondary);
       }
 
-      .bullet-list li::before {
+      .def-list li::before {
         content: '';
         position: absolute;
         left: 0;
-        top: 0.58em;
-        width: 6px;
-        height: 6px;
+        top: 0.62em;
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         background: var(--accent-fg);
       }
 
-      .bullet-list li span.muted {
+      .def-list li strong {
+        color: var(--text-primary);
+        font-weight: 700;
+      }
+
+      /* Two-Column Conceptual Split */
+      .split-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+      }
+
+      .col-box {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        padding: 22px 26px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .col-box h2 {
+        font-size: clamp(18px, 1.4vw, 22px);
+        font-weight: 700;
+        color: var(--text-primary);
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-default);
+      }
+
+      .col-box .def-list {
+        gap: 12px;
+      }
+
+      .col-box .def-list li {
+        font-size: clamp(16px, 1.2vw, 19.5px);
+        line-height: 1.52;
+      }
+
+      /* Minimal 1-2 Line Code Cue (Only When Strictly Needed) */
+      .mini-code {
+        margin-top: 4px;
+        padding: 12px 18px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-left: 3px solid var(--accent-fg);
+        border-radius: 0 5px 5px 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .mini-code-label {
+        font-size: 13.5px;
+        font-weight: 600;
         color: var(--text-secondary);
       }
 
-      /* Inline Code & Pre Blocks */
+      .mini-code code {
+        font-size: clamp(14.5px, 1.15vw, 17.5px);
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .takeaway {
+        padding: 14px 20px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-left: 3px solid var(--success-fg);
+        border-radius: 0 5px 5px 0;
+        font-size: clamp(16px, 1.22vw, 19.5px);
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .takeaway strong {
+        color: var(--text-primary);
+      }
+
       .chip {
         font-family: 'JetBrains Mono', ui-monospace, monospace;
-        font-size: 0.9em;
+        font-size: 0.88em;
         font-weight: 600;
-        padding: 2px 6px;
+        padding: 1px 6px;
         border-radius: 4px;
         background: var(--bg-subtle);
         color: var(--text-primary);
       }
 
-      .code-box {
-        background: var(--code-bg);
-        border: 1px solid var(--border-default);
-        border-radius: 6px;
-        overflow: hidden;
-      }
-
-      .code-header {
-        padding: 8px 14px;
-        border-bottom: 1px solid var(--border-default);
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--text-secondary);
-        display: flex;
-        justify-content: space-between;
-      }
-
-      .code-pre {
-        padding: 14px 16px;
-        font-size: clamp(13.5px, 1.05vw, 16px);
-        line-height: 1.58;
-        color: var(--code-fg);
-        overflow-x: auto;
-        white-space: pre;
-      }
-
-      /* Tables */
-      .slide-table-wrap {
-        border: 1px solid var(--border-default);
-        border-radius: 6px;
-        overflow-x: auto;
-      }
-
-      table.slide-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-        font-size: clamp(14px, 1.08vw, 16.5px);
-      }
-
-      table.slide-table th {
-        background: var(--bg-surface);
-        border-bottom: 1px solid var(--border-default);
-        padding: 10px 14px;
-        font-weight: 600;
-        color: var(--text-secondary);
-        font-size: 14px;
-      }
-
-      table.slide-table td {
-        padding: 10px 14px;
-        border-bottom: 1px solid var(--border-muted);
-        vertical-align: top;
-        line-height: 1.45;
-      }
-
-      table.slide-table tr:last-child td {
-        border-bottom: none;
-      }
-
       .fg-danger {
         color: var(--danger-fg);
-        font-weight: 600;
       }
 
       .fg-success {
         color: var(--success-fg);
-        font-weight: 600;
       }
 
-      .fg-accent {
-        color: var(--accent-fg);
-        font-weight: 600;
-      }
-
-      .fg-warn {
-        color: var(--warn-fg);
-        font-weight: 600;
-      }
-
-      /* Flow Pipeline Strip */
-      .flow-row {
-        display: flex;
-        align-items: stretch;
-        gap: 10px;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-      }
-
-      .flow-step {
-        flex: 1;
-        min-width: 165px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-default);
-        border-radius: 6px;
-        padding: 14px 15px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-
-      .flow-arrow {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--text-muted);
-        font-weight: 700;
-        font-size: 18px;
-        flex-shrink: 0;
-      }
-
-      .callout-bar {
-        padding: 14px 18px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-default);
-        border-left: 3px solid var(--accent-fg);
-        border-radius: 0 6px 6px 0;
-        font-size: 16px;
-        line-height: 1.5;
-        color: var(--text-primary);
-      }
-
-      /* Speaker Notes Drawer */
+      /* Speaker Notes */
       .speaker-notes {
         background: var(--bg-surface);
         border-top: 1px solid var(--border-default);
-        padding: 12px 48px;
+        padding: 12px 56px;
         font-size: 14.5px;
         line-height: 1.5;
         color: var(--text-secondary);
@@ -469,7 +383,7 @@
         color: var(--text-primary);
       }
 
-      /* Bottom Presenter Bar */
+      /* Bottom Bar */
       .bottombar {
         height: 46px;
         background: var(--bg-surface);
@@ -483,7 +397,7 @@
         flex-shrink: 0;
       }
 
-      /* Slide Grid Modal */
+      /* Grid Overlay */
       .grid-overlay {
         position: fixed;
         inset: 0;
@@ -544,28 +458,19 @@
           padding: 20px;
           align-items: flex-start;
         }
-        .grid-2,
-        .grid-3,
-        .grid-4 {
+        .split-2 {
           grid-template-columns: 1fr;
-        }
-        .flow-row {
-          flex-direction: column;
-        }
-        .flow-arrow {
-          display: none;
         }
       }
     </style>
   </head>
   <body>
     <div class="app-shell">
-      <!-- Top Bar -->
       <header class="topbar">
         <nav class="deck-tabs" id="deckTabs" aria-label="Modules de présentation"></nav>
 
         <div class="toolbar-actions">
-          <button type="button" class="btn" id="btnNotes" title="Afficher/Masquer les notes formateur (Touche N)">
+          <button type="button" class="btn" id="btnNotes" title="Notes formateur (Touche N)">
             <span>Notes (N)</span>
           </button>
           <button type="button" class="btn" id="btnGrid" title="Plan de toutes les slides (Touche G)">
@@ -590,7 +495,7 @@
             <span id="fsLabel">Plein écran (F)</span>
           </button>
           <a href="/#day-01/theory" class="btn btn-primary" id="btnOpenCourse">
-            <span>Ouvrir le Cours &amp; TP</span>
+            <span>Passer au Cours &amp; TP</span>
             <svg class="icon" viewBox="0 0 24 24">
               <line x1="7" y1="17" x2="17" y2="7" />
               <polyline points="7 7 17 7 17 17" />
@@ -603,18 +508,19 @@
         <div class="progress-fill" id="progressFill" style="width: 0%"></div>
       </div>
 
-      <!-- Main Slide Stage -->
       <main class="stage" id="slideStage" tabindex="-1">
         <div class="slide-frame" id="slideFrame"></div>
       </main>
 
-      <!-- Instructor Notes Strip -->
       <aside class="speaker-notes" id="speakerNotes" style="display: none"></aside>
 
-      <!-- Bottom Navigation Bar -->
       <footer class="bottombar">
-        <div class="mono" id="slideCounter">Slide 1 / 34</div>
-        <div> Navigation clavier : <span class="chip">&larr;</span> <span class="chip">&rarr;</span> <span class="chip">Espace</span> &middot; <span class="chip">F</span> Plein écran &middot; <span class="chip">G</span> Plan &middot; <span class="chip">N</span> Notes </div>
+        <div class="mono" id="slideCounter">Slide 01 / 34</div>
+        <div>
+          Navigation : <span class="chip">&larr;</span> <span class="chip">&rarr;</span>
+          <span class="chip">Espace</span> &middot; <span class="chip">F</span> Plein écran &middot;
+          <span class="chip">G</span> Plan &middot; <span class="chip">N</span> Notes
+        </div>
         <div style="display: flex; gap: 8px">
           <button type="button" class="btn" id="btnPrev">&larr; Précédent</button>
           <button type="button" class="btn" id="btnNext">Suivant &rarr;</button>
@@ -622,10 +528,9 @@
       </footer>
     </div>
 
-    <!-- All-Slides Overview Overlay -->
     <div class="grid-overlay" id="gridOverlay" role="dialog" aria-modal="true" aria-label="Plan des slides">
       <div class="grid-overlay-header">
-        <strong style="font-size: 16px">Plan Complet des Slides — Cliquez pour aller directement à une diapositive</strong>
+        <strong style="font-size: 16px">Plan Théorique Complet — Cliquez sur une diapositive</strong>
         <button type="button" class="btn" id="btnCloseGrid">Fermer (Échap)</button>
       </div>
       <div class="grid-overlay-body" id="gridBody"></div>
@@ -633,1108 +538,512 @@
 
     <script>
       const DECKS = [
-        { id: 'intro', label: '0. Vue Globale', courseHash: '#day-01/theory' },
-        { id: 'day-01', label: 'Jour 1 : Git & Gitea', courseHash: '#day-01/theory' },
-        { id: 'day-02', label: 'Jour 2 : CI, Sonar & Nexus', courseHash: '#day-02/theory' },
-        { id: 'day-03', label: 'Jour 3 : Docker & Trivy', courseHash: '#day-03/theory' },
-        { id: 'day-04', label: 'Jour 4 : Jenkins & Vault', courseHash: '#day-04/theory' },
-        { id: 'day-05', label: 'Jour 5 : Prod & Grafana', courseHash: '#day-05/theory' },
-        { id: 'addendum', label: 'Addendum On-Premise', courseHash: '#addendum/add-onprem' },
+        { id: 'intro', label: '0. Fondements DevOps', courseHash: '#day-01/theory' },
+        { id: 'day-01', label: 'Jour 1 : Théorie Git', courseHash: '#day-01/theory' },
+        { id: 'day-02', label: 'Jour 2 : Théorie CI & Tests', courseHash: '#day-02/theory' },
+        { id: 'day-03', label: 'Jour 3 : Théorie Conteneurs', courseHash: '#day-03/theory' },
+        { id: 'day-04', label: 'Jour 4 : Théorie Pipelines', courseHash: '#day-04/theory' },
+        { id: 'day-05', label: 'Jour 5 : Théorie Prod & SRE', courseHash: '#day-05/theory' },
+        { id: 'addendum', label: 'Addendum : Souveraineté', courseHash: '#addendum/add-onprem' },
       ];
 
       const SLIDES = [
-        /* ==================== 0. VUE GLOBALE (4 SLIDES) ==================== */
+        /* ==================== 0. FONDEMENTS DEVOPS (4 SLIDES) ==================== */
         {
           deck: 'intro',
-          moduleLabel: 'Ouverture du Bootcamp · Architecture & Philosophie',
-          title: 'Bootcamp DevOps & CI/CD en 5 Jours : L’Usine Logicielle Souveraine',
-          lead: 'Construire, tester, sécuriser, orchestrer et déployer en production sans coupure une vraie API Python 3.12 + Tornado (PulseOrder) — 100 % reproductible en local sur VM Ubuntu 24.04 LTS.',
-          notes: 'Avant de plonger dans le terminal, posez le décor : pendant 5 jours, chaque stagiaire bâtit sa propre usine logicielle complète sur sa VM Ubuntu, exactement comme dans une banque ou un opérateur télécom.',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span>1. 100 % Offline-First &amp; Souverain</span></div>
-                <p class="pane-body">Aucune dépendance obligatoire à GitHub ou au cloud public : Gitea, Nexus, Registry privé, Trivy, Jenkins LTS, HashiCorp Vault, Nginx, Ansible et Prometheus/Grafana tournent sur votre VM Ubuntu.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>2. Fil Rouge Unique : PulseOrder</span></div>
-                <p class="pane-body">Un seul service métier réaliste (<span class="chip">Python 3.12</span> + <span class="chip">Tornado</span>) qui grandit du Jour 1 au Jour 5 — mais chaque dossier <span class="chip">day-01</span> à <span class="chip">day-05</span> est 100 % autonome.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>3. Zéro Commande à l’Aveugle</span></div>
-                <p class="pane-body">On ne copie-colle jamais une formule magique sans regarder sous le capot : fichiers internes <span class="chip">.git/</span>, codes de sortie <span class="chip">$?</span>, couches Docker et signaux Linux.</p>
-              </div>
-            </div>
-            <div class="callout-bar">
-              <strong>Objectif de fin de semaine :</strong> passer d’un code écrit sur votre poste à une mise en production <strong>Zero-Downtime (0 ms de coupure)</strong> avec retour arrière d’urgence en <strong>moins d’1 seconde</strong>.
-            </div>
-          `,
+          kicker: 'Fondements Théoriques · Culture & Organisation',
+          title: 'Qu’est-ce que le DevOps ? (Définitions Fondamentales)',
+          subtitle: 'Avant d’être une boîte à outils techniques, le DevOps résout un conflit d’intérêts historique au cœur des entreprises.',
+          bullets: [
+            '<strong>Le Mur Historique (Dev vs Ops) :</strong> les Développeurs sont évalués sur la vitesse de nouveauté, tandis que les Exploitation/Ops sont évalués sur la stabilité — créant peur des mises en production et rejets de faute.',
+            '<strong>Définition du DevOps :</strong> culture, méthodes et automatisation réunissant conception et exploitation autour d’un objectif unique : livrer vite <em>et</em> de manière fiable.',
+            '<strong>Petits Lots Fréquents (Small Batches) :</strong> livrer 5 petits changements maîtrisés par jour est infiniment moins risqué que de livrer 6 mois de code d’un seul bloc.',
+            '<strong>Usine Logicielle Souveraine (On-Premise) :</strong> capacité à faire tourner toute cette chaîne automatisée dans son propre réseau privé, sans dépendre d’un fournisseur cloud externe.',
+          ],
+          notes: 'Insistez : DevOps n’est ni un logiciel à acheter ni un simple changement de titre sur un CV, c’est la suppression du mur entre ceux qui écrivent le code et ceux qui le font tourner.',
         },
         {
           deck: 'intro',
-          moduleLabel: 'Ouverture du Bootcamp · Progression Lundi -> Vendredi',
-          title: 'La Chaîne Complète des 5 Jours : Du Commit Local jusqu’au Monitoring',
-          lead: 'Chaque journée verrouille un maillon précis de la chaîne DevOps en ne s’appuyant que sur ce qui a déjà été appris.',
-          notes: 'Insistez sur l’ordre chronologique strict : pas de Docker avant le Jour 3, pas de Jenkins avant le Jour 4. Tout s’emboîte naturellement.',
-          html: `
-            <div class="flow-row">
-              <div class="flow-step">
-                <div class="fg-accent mono">JOUR 1</div>
-                <strong>Git &amp; Gitea (:3000)</strong>
-                <div class="pane-body">4 zones, branches, conflits, catastrophes, <span class="chip">git config</span> &amp; forge privée.</div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">JOUR 2</div>
-                <strong>CI, Sonar &amp; Nexus</strong>
-                <div class="pane-body">Ruff, Bandit, Pytest, couverture &ge; 80 %, Quality Gate &amp; wheels offline.</div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">JOUR 3</div>
-                <strong>Docker &amp; Trivy</strong>
-                <div class="pane-body">Image immuable non-root, Registry <span class="chip">:5000</span>, scan CVE offline &amp; SBOM.</div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">JOUR 4</div>
-                <strong>Jenkins &amp; Vault</strong>
-                <div class="pane-body"><span class="chip">Jenkinsfile</span> déclaratif (<span class="chip">:8090</span>), secrets Vault (<span class="chip">:8200</span>) &amp; YAML.</div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">JOUR 5</div>
-                <strong>Prod &amp; Grafana</strong>
-                <div class="pane-body">Nginx Blue/Green, Rollback &lt; 1s, Ansible, ArgoCD &amp; Prometheus.</div>
-              </div>
-            </div>
-          `,
+          kicker: 'Fondements Théoriques · Les 3 Concepts CI / CD',
+          title: 'Définitions : Intégration Continue, Livraison Continue & Déploiement Continu',
+          subtitle: 'Le sigle « CI/CD » regroupe en réalité trois niveaux d’automatisation bien distincts qu’il ne faut jamais confondre.',
+          bullets: [
+            '<strong>Intégration Continue (CI) :</strong> pratique consistant à fusionner le code des développeurs plusieurs fois par jour en déclenchant automatiquement une batterie de vérifications et de tests.',
+            '<strong>Livraison Continue (Continuous Delivery) :</strong> garantie que chaque version ayant réussi la CI est empaquetée et prête à partir en production à tout instant, sur simple décision humaine.',
+            '<strong>Déploiement Continu (Continuous Deployment) :</strong> niveau ultime où même le clic humain disparaît — tout changement validé par les tests automatisés part directement en production.',
+            '<strong>Boucle de Rétroaction (Feedback Loop) :</strong> temps écoulé entre l’écriture d’une erreur par un développeur et le moment où le système l’en avertit (objectif : quelques secondes).',
+          ],
+          notes: 'Demandez toujours en entretien : quelle est la différence entre Continuous Delivery (bouton humain avant la prod) et Continuous Deployment (100 % automatique jusqu’en prod) ?',
         },
         {
           deck: 'intro',
-          moduleLabel: 'Ouverture du Bootcamp · État d’Esprit Ingénieur',
-          title: 'Pourquoi Apprendre « Sous le Capot » Change Toute Votre Carrière',
-          lead: 'Un débutant qui mémorise 3 commandes par cœur panique à la première erreur ; un ingénieur qui comprend le mécanisme répare n’importe quel incident en 2 minutes.',
-          notes: 'Racontez l’anecdote réelle : « Ils utilisent Git à l’aveugle sans savoir ce qu’ils font ». C’est exactement ce que ce bootcamp élimine.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">L’Utilisateur à l’Aveugle (Fragile)</span></div>
-                <ul class="bullet-list">
-                  <li>Tape <span class="chip">git add . &amp;&amp; git commit -m "fix" &amp;&amp; git push -f</span> machinalement.</li>
-                  <li>Croit son travail « détruit à jamais » après un mauvais <span class="chip">reset --hard</span>.</li>
-                  <li>Ajoute <span class="chip">|| true</span> ou <span class="chip"># noqa</span> pour faire passer un pipeline rouge au vert.</li>
-                  <li>Lance <span class="chip">systemctl restart nginx</span> à midi et coupe les clients actifs.</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-success">L’Ingénieur Conscient (Maîtrise Totale)</span></div>
-                <ul class="bullet-list">
-                  <li>Inspecte avec <span class="chip">git status -s</span>, <span class="chip">git diff</span>, <span class="chip">git add -p</span> et <span class="chip">--force-with-lease</span>.</li>
-                  <li>Sait que <span class="chip">.git/objects/</span> est immuable et ressuscite tout via <span class="chip">git reflog</span>.</li>
-                  <li>Exige <span class="chip">set -euo pipefail</span>, couverture &ge; 80 % et conteneur <span class="chip">USER appuser</span>.</li>
-                  <li>Bascule en Blue/Green après <span class="chip">/healthz 200 OK</span> via <span class="chip">systemctl reload nginx</span>.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Fondements Théoriques · Cycle de Vie Complet',
+          title: 'Les 5 Piliers Théoriques d’une Chaîne Logistique Logicielle',
+          subtitle: 'Du lundi au vendredi, chaque journée de ce bootcamp correspond à un maillon théorique indispensable.',
+          bullets: [
+            '<strong>1. Versionner (Jour 1) :</strong> conserver l’histoire exacte de chaque modification, permettre le travail parallèle en équipe et garantir la traçabilité.',
+            '<strong>2. Vérifier (Jour 2) :</strong> prouver automatiquement qu’un nouveau code respecte les règles de qualité, de sécurité et ne casse aucun comportement existant.',
+            '<strong>3. Empaqueter (Jour 3) :</strong> enfermer l’application et son environnement exact dans un paquet scellé et immuable, identique partout.',
+            '<strong>4. Orchestrer &amp; Protéger (Jour 4) :</strong> coordonner automatiquement les étapes précédentes et injecter les secrets sensibles sans jamais les exposer.',
+            '<strong>5. Déployer &amp; Observer (Jour 5) :</strong> basculer le trafic des utilisateurs sans coupure, savoir revenir en arrière en une seconde et mesurer la santé réelle.',
+          ],
+          notes: 'Cette diapositive donne aux apprenants la carte mentale complète de toute leur semaine avant d’écrire la moindre ligne.',
         },
         {
           deck: 'intro',
-          moduleLabel: 'Ouverture du Bootcamp · Environnement de Travail',
-          title: 'Comment Utiliser la Plateforme & Votre VM Ubuntu 24.04',
-          lead: 'Zéro friction pendant les travaux pratiques : édition claire avec nano, dossiers 100 % autonomes et vérification temps réel.',
-          notes: 'Montrez rapidement aux stagiaires où se trouvent Ctrl+K, le bouton Stack Locale, le téléchargement autonome curl | tar et le Quiz de fin de journée.',
-          html: `
-            <div class="grid-4">
-              <div class="pane">
-                <div class="pane-title"><span>1. Zéro Heredoc</span></div>
-                <p class="pane-body">Chaque fichier se crée proprement avec <span class="chip">nano</span> + bouton <strong>Copier &lt;fichier&gt; (nano)</strong> en 1 clic.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>2. Jours Indépendants</span></div>
-                <p class="pane-body">Chaque dossier <span class="chip">day-01</span>.. <span class="chip">day-05</span> contient 100 % de ses fichiers, récupérable en 1 commande <span class="chip">curl | tar -xz</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>3. Recherche Ctrl+K</span></div>
-                <p class="pane-body">Trouvez instantanément n’importe quelle commande, erreur, catastrophe Git ou question de quiz.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>4. Quiz Certifiant</span></div>
-                <p class="pane-body">10 mises en situation réelles à la fin de chaque journée (50 questions au total) pour valider vos acquis.</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Fondements Théoriques · Méthode d’Apprentissage',
+          title: 'Pourquoi Comprendre la Théorie Prévient les Catastrophes',
+          subtitle: 'Apprendre une commande par cœur rend dépendant ; comprendre le modèle théorique sous-jacent rend autonome.',
+          bullets: [
+            '<strong>Le Syndrome de la « Boîte Noire » :</strong> taper mécaniquement trois commandes copiées sur Internet fonctionne par beau temps, mais provoque la panique au premier imprévu.',
+            '<strong>État vs Transition :</strong> chaque outil informatique manipule un <em>état</em> précis ; comprendre où résident les données permet de savoir quelle action est réversible ou irréversible.',
+            '<strong>Diagnostic Rationnel :</strong> un ingénieur ne relance jamais une commande échouée en espérant un miracle — il lit le symptôme, identifie la cause théorique et applique le remède exact.',
+          ],
+          takeaway: '<strong>Principe du Bootcamp :</strong> nous étudions d’abord le <em>pourquoi</em> et les définitions théoriques en plein écran, puis nous passons à la preuve pratique sur Ubuntu.',
+          notes: 'Expliquez le rythme pédagogique : d’abord les concepts purs ici, ensuite le cours détaillé et le TP réel.',
         },
 
-        /* ==================== JOUR 1 : GIT & GITEA (9 SLIDES) ==================== */
+        /* ==================== JOUR 1 : THÉORIE GIT (10 SLIDES) ==================== */
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Fondamentaux du Contrôle de Version',
-          title: 'Jour 1 : C’est Quoi Git ? (Et Pourquoi Git ≠ GitHub)',
-          lead: 'Git est une machine à remonter le temps installée localement sur votre ordinateur. GitHub, GitLab ou Gitea ne sont que des serveurs d’équipe où l’on partage ses sauvegardes.',
-          notes: 'Beaucoup de débutants croient que Git ne marche pas sans Internet ou sans compte GitHub. Démontrez d’emblée que 90 % de Git se passe dans le dossier caché .git/ local.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Sans Git (Le chaos des copies manuelles)</span></div>
-                <div class="code-pre mono">projet_v1.zip
-projet_v2_final.zip
-projet_v2_VRAIMENT_FINAL_mardi.zip</div>
-                <p class="pane-body">Impossible de travailler à 5 sur le même fichier sans écraser le travail du voisin, ni de savoir quelle ligne a cassé la facturation il y a 3 semaines.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Avec Git (Snapshots cryptographiques locaux)</span></div>
-                <ul class="bullet-list">
-                  <li><strong>Git (l’outil Linux) :</strong> 100 % gratuit et hors-ligne, stocke tout dans <span class="chip">.git/</span>.</li>
-                  <li><strong>Serveur Bare / Gitea (:3000) :</strong> votre propre forge Git privée en banque/industrie.</li>
-                  <li><strong>GitHub / GitLab Cloud :</strong> simple hébergeur distant optionnel sur Internet.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Théorie du Contrôle de Version',
+          title: 'Définitions : Système de Contrôle de Version (VCS) & Architecture Distribuée',
+          subtitle: 'Comprendre ce qu’est réellement Git et pourquoi il ne doit jamais être confondu avec un site web comme GitHub.',
+          bullets: [
+            '<strong>Contrôle de Version (VCS) :</strong> système qui enregistre l’évolution d’un ensemble de fichiers dans le temps afin de pouvoir rappeler, comparer ou restaurer n’importe quelle version antérieure.',
+            '<strong>VCS Centralisé (ancien modèle SVN) :</strong> un seul serveur central détient l’historique ; si le serveur ou le réseau tombe, plus personne ne peut sauvegarder ni consulter l’histoire.',
+            '<strong>VCS Distribué — DVCS (Git) :</strong> chaque développeur possède sur son propre disque dur un clone intégral de tout l’historique du projet ; 95 % des opérations sont locales et instantanées.',
+            '<strong>Moteur Git vs Forge Git (Gitea, GitLab, GitHub) :</strong> Git est le moteur logiciel local ; une Forge est simplement un serveur partagé ajoutant une interface web pour collaborer en équipe.',
+          ],
+          notes: 'Point clé : si le serveur central brûle, dans Git n’importe quel poste de développeur suffit à reconstruire 100 % de l’historique de l’entreprise !',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Le Modèle Mental Indispensable',
-          title: 'Les 4 Zones de Git (L’Analogie de l’Atelier & du Carton)',
-          lead: '95 % des erreurs viennent du fait de croire qu’il n’y a que « mon PC » et « le serveur ». En réalité, votre code traverse 4 zones distinctes.',
-          notes: 'Faites visualiser le carton ouvert sur la table (Staging Area / Index) : c’est grâce à lui qu’on ne mélange pas 6 fichiers brouillons dans un même commit.',
-          html: `
-            <div class="flow-row">
-              <div class="flow-step">
-                <div class="fg-accent mono">1. WORKING DIR</div>
-                <strong>Votre Établi</strong>
-                <div class="pane-body">Fichiers modifiés dans <span class="chip">nano</span> / VS Code. Rien n’est encore préparé.</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">git add &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">2. STAGING (INDEX)</div>
-                <strong>Le Carton Ouvert</strong>
-                <div class="pane-body">Sélection chirurgicale des seuls fichiers prêts à être emballés (<span class="chip">git diff --staged</span>).</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">git commit &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">3. DÉPÔT LOCAL</div>
-                <strong>Archive Scellée (.git/)</strong>
-                <div class="pane-body">Snapshot immuable numéroté (SHA) sur votre disque dur, 100 % hors-ligne.</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">git push &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">4. REMOTE ORIGIN</div>
-                <strong>Entrepôt d’Équipe</strong>
-                <div class="pane-body">Serveur partagé (dépôt <span class="chip">--bare</span>, Gitea interne ou GitHub).</div>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Modèle de Données Interne',
+          title: 'Définitions : Dépôt, Snapshot (Photographie) & Empreinte Cryptographique',
+          subtitle: 'Contrairement aux idées reçues, Git n’enregistre pas une suite de modifications ligne par ligne, mais des états complets.',
+          bullets: [
+            '<strong>Dépôt (Repository) :</strong> base de données locale cachée à la racine du projet (le dossier <span class="chip">.git</span>) contenant toute la mémoire, les versions et la configuration.',
+            '<strong>Snapshot (Instantané) vs Delta :</strong> à chaque sauvegarde, Git prend une photographie complète de l’arbre des fichiers (en réutilisant par simple lien les fichiers non modifiés).',
+            '<strong>Adressage par le Contenu (Hash SHA) :</strong> chaque fichier et chaque version reçoit un identifiant unique de 40 caractères calculé mathématiquement à partir de son contenu exact.',
+            '<strong>Immuabilité &amp; Intégrité :</strong> il est mathématiquement impossible de modifier en cachette un caractère d’une ancienne version sans que son identifiant SHA ne change complètement.',
+          ],
+          notes: 'Insistez sur la notion d’immuabilité : c’est parce que les objets Git sont immuables qu’il est presque impossible de perdre un travail déjà validé.',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Collaboration & Intégration',
-          title: 'Branches, Pull Requests & La Règle d’Or Merge vs Rebase',
-          lead: 'En DevOps, la branche main est verrouillée : chaque fonctionnalité naît sur une branche isolée et passe par une revue de code.',
-          notes: 'Expliquez l’image de la vitrine de boulangerie (main) : on fait ses essais en cuisine (feature/promo), jamais directement dans la vitrine devant les clients !',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span>1. Branche Isolée + PR</span></div>
-                <p class="pane-body"><span class="chip">git switch -c feature/promo</span> crée une piste parallèle en 1 ms (fichier de 41 octets). La <strong>Pull Request</strong> est la salle d’attente où tests auto + collègues valident avant fusion.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-success">2. git merge (Sûr &amp; Fidèle)</span></div>
-                <p class="pane-body">Relie deux branches par un commit de fusion explicite sans jamais modifier les numéros SHA existants. Choix standard pour intégrer dans <span class="chip">main</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-warn">3. git rebase (Solo Uniquement !)</span></div>
-                <p class="pane-body">Réécrit vos commits locaux au bout de <span class="chip">main</span> (nouveaux SHA !). <strong>RÈGLE D’OR :</strong> jamais de rebase sur une branche déjà partagée avec des collègues.</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Architecture à 4 Niveaux',
+          title: 'Définitions : Les 4 Zones Conceptuelles de Git',
+          subtitle: 'Toute commande Git ne fait qu’une seule chose : déplacer de l’information entre quatre zones bien distinctes.',
+          bullets: [
+            '<strong>1. Répertoire de Travail (Working Directory) :</strong> vos fichiers ordinaires visibles dans votre éditeur, où vous expérimentez librement sans que rien ne soit encore validé.',
+            '<strong>2. Zone de Préparation (Staging Area / Index) :</strong> sas intermédiaire permettant de choisir chirurgicalement quelles modifications formeront le prochain lot logique.',
+            '<strong>3. Dépôt Local (Local Repository) :</strong> coffre-fort sur votre machine où les lots préparés sont scellés définitivement sous forme de versions numérotées.',
+            '<strong>4. Dépôt Distant (Remote) :</strong> copie de référence hébergée sur un serveur d’équipe pour synchroniser son travail avec ses collègues.',
+          ],
+          miniCode: {
+            label: 'Flux fondamental (3 commandes) :',
+            code: 'git add <fichier>   ->   git commit -m "..."   ->   git push',
+          },
+          notes: 'Demandez toujours : « Pourquoi la zone 2 (Staging) existe-t-elle ? » Réponse : pour ne pas mélanger deux sujets différents dans une même sauvegarde !',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Éradiquer le Copier-Coller Aveugle',
-          title: 'Arrêter d’Utiliser Git à l’Aveugle : Les 7 Réflexes Qui Causent des Drames',
-          lead: 'Remplacez les habitudes mécaniques dangereuses par les commandes chirurgicales d’un ingénieur.',
-          notes: 'Passez 2 minutes sur ce tableau : chaque stagiaire va reconnaître au moins 3 erreurs qu’il faisait sans le savoir.',
-          html: `
-            <div class="slide-table-wrap">
-              <table class="slide-table">
-                <thead>
-                  <tr>
-                    <th>Réflexe à l’aveugle (À bannir)</th>
-                    <th>Ce qui se passe vraiment (Le Danger)</th>
-                    <th>Réflexe d’Ingénieur Conscient</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="mono fg-danger">git add .</td>
-                    <td>Embarque mots de passe (<span class="chip">.env</span>), <span class="chip">print("DEBUG")</span> et fichiers hors-sujet.</td>
-                    <td class="mono fg-success">git status -s &rarr; git diff &rarr; git add -p &rarr; git diff --staged</td>
-                  </tr>
-                  <tr>
-                    <td class="mono fg-danger">git pull (machinal)</td>
-                    <td>Exécute <span class="chip">fetch + merge</span> sans prévenir et pollue votre établi en cours.</td>
-                    <td class="mono fg-success">git fetch origin &rarr; git log HEAD..origin/main</td>
-                  </tr>
-                  <tr>
-                    <td class="mono fg-danger">git push --force (-f)</td>
-                    <td>Écrase silencieusement les commits poussés par un collègue 2 minutes plus tôt !</td>
-                    <td class="mono fg-success">git push --force-with-lease (jamais sur main !)</td>
-                  </tr>
-                  <tr>
-                    <td class="mono fg-danger">git checkout &lt;tout&gt;</td>
-                    <td>Couteau suisse ambigu (branche ET écrasement de fichier).</td>
-                    <td class="mono fg-success">git switch &lt;branche&gt; / git restore &lt;fichier&gt;</td>
-                  </tr>
-                  <tr>
-                    <td class="mono fg-danger">git commit -m "fix" / "wip"</td>
-                    <td>Rend l’enquête impossible lors d’une panne critique à 3h du matin.</td>
-                    <td class="mono fg-success">feat:/fix: atomiques &rarr; débloque git blame &amp; git bisect</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          `,
+          kicker: 'Jour 1 · Vocabulaire Quotidien',
+          title: 'Définitions : Commit Atomique, Branche, Pointeur HEAD & Tag',
+          subtitle: 'Les quatre briques élémentaires qui structurent la chronologie d’un projet logiciel.',
+          bullets: [
+            '<strong>Commit :</strong> point de sauvegarde immuable contenant une photographie du projet, l’identité de l’auteur, l’horodatage, un message explicatif et le lien vers le commit parent.',
+            '<strong>Commit Atomique :</strong> bonne pratique exigeant qu’un commit représente <em>une seule</em> intention logique cohérente, afin de pouvoir l’analyser ou l’annuler isolément.',
+            '<strong>Branche :</strong> simple étiquette mobile ultra-légère pointant sur le dernier commit d’une piste de travail indépendante (créer une branche ne duplique aucun fichier).',
+            '<strong>Pointeur HEAD :</strong> curseur indiquant « la version actuellement ouverte sous vos yeux » (pointe normalement sur une branche ; s’il pointe sur un vieux commit isolé, on parle de <em>HEAD détaché</em>).',
+            '<strong>Tag :</strong> étiquette fixe et permanente posée sur un commit précis pour marquer une version officielle livrée (ex : <span class="chip">v1.0.0</span>).',
+          ],
+          notes: 'Démystifiez immédiatement la branche : dans d’anciens outils copier une branche prenait 10 minutes ; dans Git c’est un fichier de 41 octets créé en un millième de seconde.',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Boussole de Réparation Sans Stress',
-          title: 'Arbre de Décision : « Oups, J’ai Fait une Bêtise — Quelle Commande Choisir ? »',
-          lead: 'La bonne commande dépend uniquement de la ZONE où se trouve actuellement votre erreur.',
-          notes: 'Montrez la différence cruciale entre un commit uniquement local (amend / reset --soft) et un commit déjà poussé devant toute l’équipe (revert obligatoire !).',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span>1. Dans l’Éditeur (pas de git add)</span></div>
-                <div class="code-pre mono">git restore src/config.py</div>
-                <p class="pane-body">Annule vos essais brouillons et remet le fichier propre du dernier commit.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>2. Dans le Carton (git add fait)</span></div>
-                <div class="code-pre mono">git restore --staged .env</div>
-                <p class="pane-body">Sort le fichier du carton ouvert SANS effacer votre code sur le disque.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>3. Commité en Local (pas poussé)</span></div>
-                <div class="code-pre mono">git commit --amend
-# ou : git reset --soft HEAD~1</div>
-                <p class="pane-body">Corrige le dernier commit ou le remet sagement dans le carton.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-warn">4. Déjà Poussé sur main Partagé</span></div>
-                <div class="code-pre mono">git revert &lt;sha&gt; --no-edit</div>
-                <p class="pane-body">Crée un nouveau commit inverse propre sans jamais casser l’historique des collègues.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-success">5. Commit ou Branche « Disparus »</span></div>
-                <div class="code-pre mono">git reflog -n 10
-git reset --hard &lt;sha&gt;</div>
-                <p class="pane-body">La boîte noire locale garde tout pendant 90 jours : résurrection en 5 secondes !</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">6. Coincé en Plein Conflit Géant</span></div>
-                <div class="code-pre mono">git merge --abort
-git rebase --abort</div>
-                <p class="pane-body">Siège éjectable immédiat : retour 100 % propre à l’état d’avant l’opération.</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Travail en Équipe',
+          title: 'Définitions : Branche Principale, Pull Request & Revue de Code',
+          subtitle: 'Comment une équipe de 20 ingénieurs modifie le même logiciel simultanément sans jamais casser la version officielle.',
+          bullets: [
+            '<strong>Branche Principale (<span class="chip">main</span>) :</strong> tronc officiel représentant à tout instant le code stable, vérifié et livrable aux utilisateurs.',
+            '<strong>Verrouillage de Branche (Branch Protection) :</strong> règle serveur interdisant à quiconque (même à un administrateur) d’écrire directement sur <span class="chip">main</span> sans validation.',
+            '<strong>Pull Request (PR) / Merge Request (MR) :</strong> demande formelle d’intégration d’une branche de travail vers <span class="chip">main</span>, ouvrant un espace de discussion et de contrôle.',
+            '<strong>Revue par les Pairs (Code Review) :</strong> relecture humaine ligne par ligne par un collègue (questions, demande de corrections, puis approbation formelle) avant fusion.',
+          ],
+          notes: 'Rappelez qu’en entreprise, la Pull Request a deux vertus : bloquer les bugs ET partager la connaissance technique dans toute l’équipe.',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Dossier Noir & Forensics',
-          title: 'Les Grandes Catastrophes Git d’Entreprise (& Comment Tout Sauver)',
-          lead: 'Même les pires scénarios du vendredi soir se réparent proprement quand on comprend le stockage distribué de Git.',
-          notes: 'Insistez particulièrement sur la Catastrophe 4 : la SEULE vraie perte irréversible dans Git est git clean -fdx ou git restore sur du code jamais passé par git add.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">1. 4 000 commits de main écrasés (push --force)</span></div>
-                <p class="pane-body"><strong>Sauvetage :</strong> Git est distribué ! Le PC d’un collègue (avant pull) ou <span class="chip">git reflog show origin/main</span> détient toujours le bon SHA &rarr; <span class="chip">git push --force-with-lease origin &lt;BON_SHA&gt;:main</span>. Verrouillez ensuite <span class="chip">receive.denyNonFastForwards</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">2. Rebase sur branche partagée (Commits doublés !)</span></div>
-                <p class="pane-body"><strong>Pourquoi :</strong> le rebase change les SHA (<span class="chip">C1 &rarr; C1'</span>) ; le <span class="chip">git pull</span> d’un collègue fusionne ancien + nouveau monde ! <strong>Sauvetage :</strong> <span class="chip">git fetch origin &amp;&amp; git reset --hard origin/&lt;branche&gt;</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">3. La SEULE perte définitive : git clean -fdx sans git add</span></div>
-                <p class="pane-body">Sans <span class="chip">git add</span>, aucun Blob n’existe dans <span class="chip">.git/objects/</span> ! Toujours tester <span class="chip">git clean -nd</span> avant. <em>Secret senior :</em> si <span class="chip">git add</span> avait été fait une fois, <span class="chip">git fsck --lost-found</span> récupère le code !</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">4. Clé secrète (.env) déjà poussée sur le serveur</span></div>
-                <p class="pane-body">Un 2e commit <span class="chip">git rm .env</span> est inutile : le secret reste lisible dans <span class="chip">git log -p</span> ! <strong>Réflexe :</strong> 1) Révoquer la clé en &lt; 60s ; 2) Purger l’historique via <span class="chip">git filter-repo --path .env --invert-paths</span>.</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Stratégies de Convergence',
+          title: 'Théorie de la Fusion : Merge vs Rebase vs Squash',
+          subtitle: 'Lorsque deux pistes parallèles ont évolué chacune de leur côté, trois approches théoriques permettent de les réunir.',
+          bullets: [
+            '<strong>Fusion Classique (<span class="chip">Merge</span>) :</strong> conserve l’histoire exacte telle qu’elle s’est produite en créant un nouveau « commit de fusion » reliant les deux branches parentes.',
+            '<strong>Réalignement (<span class="chip">Rebase</span>) :</strong> rejoue vos commits personnels un par un au sommet de la dernière version de <span class="chip">main</span> pour obtenir une histoire parfaitement linéaire.',
+            '<strong>Écrasement (<span class="chip">Squash &amp; Merge</span>) :</strong> condense tous les petits commits de brouillon d’une branche en un seul commit propre au moment d’intégrer la Pull Request.',
+            '<strong>La Règle d’Or du Rebase :</strong> comme le rebase recrée de nouveaux commits (nouveaux identifiants SHA), il est strictement réservé à une branche personnelle non partagée.',
+          ],
+          notes: 'Une phrase simple à retenir : Merge raconte toute la vérité historique ; Rebase range proprement votre brouillon avant de le montrer aux autres.',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Configuration Propre (git config)',
-          title: 'Maîtriser git config : Les 3 Niveaux & Les Défauts d’Usine Piégeux',
-          lead: 'Par défaut, Git utilise encore des réglages de 2005 (branche master, éditeur vim, blocage au pull). Configurez-le consciemment dès la minute 1.',
-          notes: 'Rappelez que --local (.git/config) écrase toujours --global (~/.gitconfig), qui écrase --system (/etc/gitconfig) — et que --show-origin --show-scope révèle tout.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Les 3 Portées (Priorité : Local &gt; Global &gt; System)</span></div>
-                <ul class="bullet-list">
-                  <li><span class="chip">--system</span> (<span class="chip">/etc/gitconfig</span>) : tous les utilisateurs de la VM.</li>
-                  <li><span class="chip">--global</span> (<span class="chip">~/.gitconfig</span>) : vos défauts personnels (95 % des cas).</li>
-                  <li><span class="chip">--local</span> (<span class="chip">.git/config</span>) : surcharge pour CE dépôt client uniquement !</li>
-                  <li><strong>Diagnostic :</strong> <span class="chip">git config --list --show-origin --show-scope</span></li>
-                </ul>
-              </div>
-              <div class="code-box">
-                <div class="code-header"><span>Les réglages essentiels sur votre VM Ubuntu</span></div>
-                <pre class="code-pre">git config --global user.name "Prénom Nom"
-git config --global user.email "vous@exemple.com"
-git config --global init.defaultBranch main
-git config --global core.editor "nano"
-git config --global pull.rebase false
-git config --global push.autoSetupRemote true
-git config --global fetch.prune true
-git config --global core.autocrlf input
-git config --global rerere.enabled true</pre>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Ambiguïtés & Réversibilité',
+          title: 'Définitions : Conflit de Fusion, Reset, Revert & Reflog',
+          subtitle: 'Comprendre pourquoi un conflit n’est pas une erreur et comment annuler proprement selon que le code est privé ou public.',
+          bullets: [
+            '<strong>Conflit de Fusion :</strong> situation normale où deux personnes ont modifié exactement la <em>même ligne</em> du même fichier ; Git met la fusion en pause et demande à l’humain de trancher.',
+            '<strong>Restaurer (<span class="chip">Restore</span>) :</strong> jeter des modifications locales non commitées pour reprendre la dernière version propre.',
+            '<strong>Réinitialiser (<span class="chip">Reset</span>) :</strong> faire reculer le pointeur d’une branche locale privée (interdit sur une branche déjà partagée avec l’équipe).',
+            '<strong>Inverser (<span class="chip">Revert</span>) :</strong> annuler un commit déjà public en ajoutant un <em>nouveau</em> commit qui applique mathématiquement l’opération inverse, sans réécrire le passé.',
+            '<strong>Journal des Références (<span class="chip">Reflog</span>) :</strong> boîte noire locale enregistrant chaque mouvement de votre curseur pendant 90 jours, permettant de ressusciter un commit perdu.',
+          ],
+          notes: 'Insistez sur Reset vs Revert : en privé chez soi on peut gommer (Reset) ; en public devant l’équipe on publie un erratum officiel (Revert).',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Internes .git/ & Multi-OS',
-          title: 'Sous le Capot de .git/ & Pièges Linux (ext4) vs Windows (NTFS)',
-          lead: 'Dans .git/objects/, tout n’est que 4 objets compressés en zlib : Commit -> Tree -> Blob + Tag.',
-          notes: 'Montrez pourquoi cloner dans /mnt/c/ sous WSL ou oublier .gitattributes provoque l’erreur bash\\r: No such file or directory sur les serveurs Linux.',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span>Graphe d’Objets Immuables</span></div>
-                <p class="pane-body"><span class="chip">HEAD</span> pointe vers <span class="chip">refs/heads/main</span> (41 octets), qui pointe vers un <strong>Commit</strong> &rarr; <strong>Tree</strong> (noms + permissions) &rarr; <strong>Blobs</strong> (contenu pur dédupliqué).</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Conflits Windows / Ubuntu</span></div>
-                <p class="pane-body">Ajoutez <span class="chip">.gitattributes</span> (<span class="chip">* text=auto eol=lf</span>) pour bannir les <span class="chip">\\r</span> Windows, et <span class="chip">git update-index --chmod=+x</span> pour le bit exécutable <span class="chip">100755</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Gros Binaires : Git LFS</span></div>
-                <p class="pane-body">Un <span class="chip">.onnx</span> ou <span class="chip">.zip</span> de 300 Mo alourdit <span class="chip">.git/</span> à vie même supprimé ! <span class="chip">git lfs track</span> le remplace par un pointeur léger de 130 octets.</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Prévention des Risques Majeurs',
+          title: 'Théorie des Accidents Git : Pourquoi Surviennent-ils en Entreprise ?',
+          subtitle: 'Tous les grands accidents Git s’expliquent par quatre lois mécaniques simples.',
+          bullets: [
+            '<strong>1. L’Écrasement Distant (Force Push) :</strong> forcer l’envoi remplace l’arbre du serveur par le vôtre, effaçant les commits poussés entre-temps par vos collègues.',
+            '<strong>2. La Duplication par Rebase Partagé :</strong> si un membre réécrit les identifiants SHA d’une branche commune et qu’un autre fusionne l’ancienne version, tous les commits se retrouvent en double.',
+            '<strong>3. La Seule Perte Irréversible :</strong> tout ce qui a été validé dans Git est récupérable ; en revanche, effacer un fichier neuf <em>jamais préparé</em> le détruit définitivement.',
+            '<strong>4. La Mémoire Permanente des Secrets :</strong> supprimer un mot de passe au commit suivant ne l’efface pas du commit précédent — un secret poussé doit être révoqué immédiatement.',
+          ],
+          miniCode: {
+            label: 'Seule option sûre après un rebase personnel :',
+            code: 'git push --force-with-lease   # Refuse d’écraser si un collègue a poussé entre-temps',
+          },
+          notes: 'Expliquez pourquoi --force-with-lease devrait être un réflexe universel : il vérifie que le serveur est toujours à l’état connu avant d’accepter la mise à jour.',
         },
         {
           deck: 'day-01',
-          moduleLabel: 'Jour 1 · Place à la Pratique sur Ubuntu 24.04',
-          title: 'Feuille de Route du TP Jour 1 : De git init jusqu’à Votre Forge Gitea (:3000)',
-          lead: 'Vous êtes prêts ! Voici ce que vous allez réaliser concrètement maintenant sur votre VM Ubuntu :',
-          notes: 'C’est le moment de basculer sur l’application : cliquez sur « Ouvrir le Cours & TP » en haut à droite pour lancer le TP Jour 1 avec la classe.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Étapes 0 à 8 (100 % Local Offline-First)</span></div>
-                <ul class="bullet-list">
-                  <li>Configurer <span class="chip">~/.gitconfig</span> et inspecter l’intérieur réel de <span class="chip">.git/</span>.</li>
-                  <li>Créer votre propre serveur Git <span class="chip">--bare</span> local + branche + tag <span class="chip">v0.1.0</span>.</li>
-                  <li>Provoquer et résoudre un vrai conflit sur <span class="chip">src/config.py</span>.</li>
-                  <li>Réparer une fuite <span class="chip">.env</span> (<span class="chip">git rm --cached</span>) + ressusciter un commit effacé via <span class="chip">git reflog</span> !</li>
-                  <li>Coder un vrai hook <span class="chip">.git/hooks/pre-commit</span> bloqueur de secrets.</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Étapes 9 à 11 (Équipe &amp; Forge Souveraine Gitea)</span></div>
-                <ul class="bullet-list">
-                  <li>Travailler en équipe : Pull Request, Code Review (<span class="chip">Approve</span>) &amp; conflit à 2 développeurs.</li>
-                  <li>Lancer votre propre forge Git souveraine <strong>Gitea</strong> en binaire Linux natif sur <span class="chip">http://127.0.0.1:3000</span> (sans Docker !).</li>
-                  <li>Valider votre score sur le <strong>Quiz Certifiant Jour 1 (10 questions)</strong>.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 1 · Configuration & Systèmes de Fichiers',
+          title: 'Théorie de la Configuration Git (3 Portées) & Portabilité Multi-OS',
+          subtitle: 'Pourquoi les valeurs d’usine de Git piègent les débutants et comment cohabitent Windows et Linux.',
+          bullets: [
+            '<strong>Cascade de Priorité à 3 Niveaux :</strong> le niveau <em>Local</em> (propre au projet courant) l’emporte toujours sur le niveau <em>Global</em> (votre profil utilisateur), qui l’emporte sur <em>Système</em> (la machine).',
+            '<strong>Piège des Défauts d’Usine :</strong> sans configuration explicite, Git ne connaît pas votre identité, ouvre l’éditeur historique <span class="chip">vim</span> et bloque lors de branches divergentes.',
+            '<strong>Fins de Ligne (LF vs CRLF) :</strong> Linux termine ses lignes par un caractère (<span class="chip">LF</span>) et Windows par deux (<span class="chip">CRLF</span>) — sans normalisation, les scripts Linux plantent.',
+            '<strong>Permissions &amp; Gros Binaires :</strong> Linux gère nativement le droit d’exécution des scripts (contrairement à Windows), et les fichiers lourds relèvent d’un stockage externe par pointeur (Git LFS).',
+          ],
+          miniCode: {
+            label: 'Inspecter toute sa configuration réelle et son origine :',
+            code: 'git config --list --show-origin --show-scope',
+          },
+          notes: 'C’est le pont idéal vers l’Étape 1 du TP Ubuntu : les stagiaires savent désormais exactement pourquoi ils configurent chaque clé de git config.',
+        },
+        {
+          deck: 'day-01',
+          kicker: 'Jour 1 · Synthèse Avant Pratique',
+          title: 'Les 5 Règles Théoriques à Retenir Avant d’Ouvrir le Terminal',
+          subtitle: 'Si ces cinq idées sont claires, vous n’utiliserez plus jamais Git à l’aveugle.',
+          bullets: [
+            '<strong>1. Observer avant d’agir :</strong> toujours vérifier l’état de son établi et relire ses différences avant de préparer et de sceller un commit.',
+            '<strong>2. Un commit = une seule idée claire :</strong> des sauvegardes propres et bien nommées permettent d’enquêter ou d’annuler chirurgicalement.',
+            '<strong>3. Isoler sur une branche :</strong> ne jamais travailler directement sur <span class="chip">main</span> ; passer par une branche dédiée et une revue de code.',
+            '<strong>4. Ne jamais réécrire le passé public :</strong> pas de <span class="chip">rebase</span> ni de <span class="chip">force push</span> brutal sur une branche partagée.',
+            '<strong>5. Zéro panique :</strong> tant qu’un travail a été commité, la boîte noire locale de Git permet de le retrouver.',
+          ],
+          takeaway: '<strong>Place à la pratique :</strong> cliquez sur <strong>Passer au Cours &amp; TP</strong> en haut à droite pour expérimenter ces concepts sur votre VM Ubuntu.',
+          notes: 'Faites une pause questions-réponses de 2 minutes avec la salle, puis basculez sur le cours et le TP Jour 1.',
         },
 
-        /* ==================== JOUR 2 : CI, SONAR & NEXUS (5 SLIDES) ==================== */
+        /* ==================== JOUR 2 : THÉORIE CI & TESTS (5 SLIDES) ==================== */
         {
           deck: 'day-02',
-          moduleLabel: 'Jour 2 · Intégration Continue & Qualité Automatisée',
-          title: 'Jour 2 : La Fin du « Ça Marche sur Mon PC » & Portail Fail-Fast',
-          lead: 'À chaque changement, un banc d’essai vierge et neutre vérifie style, sécurité, logique métier, API HTTP et couverture avant d’autoriser la fusion.',
-          notes: 'Rappelez l’analogie de l’usine automobile : assembler les pièces tous les jours en 10 secondes coûte 100x moins cher que d’attendre la veille de la mise en production.',
-          html: `
-            <div class="flow-row">
-              <div class="flow-step">
-                <div class="fg-accent mono">ÉTAPE 1</div>
-                <strong>Ruff Linter</strong>
-                <div class="pane-body">Syntaxe, imports morts, bugs statiques en &lt; 50 ms.</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">exit 0 &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">ÉTAPE 2</div>
-                <strong>Bandit &amp; pip-audit</strong>
-                <div class="pane-body">SAST (secrets/failles Python) + SCA (CVE des librairies).</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">exit 0 &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">ÉTAPE 3</div>
-                <strong>Pytest Unitaires</strong>
-                <div class="pane-body">Calculs métier <span class="chip">pricing.py</span>, remises et cas limites.</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">exit 0 &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">ÉTAPE 4</div>
-                <strong>API Tornado + Cov</strong>
-                <div class="pane-body"><span class="chip">AsyncHTTPTestCase</span> (<span class="chip">/healthz</span>, <span class="chip">/api/quote</span>) &amp; couverture &ge; 80 %.</div>
-              </div>
-            </div>
-            <div class="callout-bar">
-              <strong>Principe Fail-Fast :</strong> dès qu’une étape renvoie un code de sortie non nul (<span class="chip">exit != 0</span>), le pipeline s’arrête immédiatement et bloque la Pull Request.
-            </div>
-          `,
+          kicker: 'Jour 2 · Théorie de l’Intégration Continue',
+          title: 'Définitions : Enfer de l’Intégration, Runner Vierge & Fail-Fast',
+          subtitle: 'Pourquoi un code qui fonctionne sur l’ordinateur de son auteur échoue si souvent chez les autres.',
+          bullets: [
+            '<strong>Syndrome « Ça marche sur mon PC » :</strong> un poste de développeur accumule des fichiers locaux, variables cachées et librairies non documentées absents en production.',
+            '<strong>Runner CI (Environnement Neutre) :</strong> machine vierge et éphémère qui repart de zéro à chaque test pour prouver que le projet s’installe et fonctionne de manière autonome.',
+            '<strong>Code de Sortie (Exit Code) :</strong> convention universelle sous Linux où <span class="chip">0</span> signifie « succès total » et tout autre chiffre (<span class="chip">1</span> à <span class="chip">255</span>) signale un échec bloquant.',
+            '<strong>Principe Fail-Fast (Échouer Vite) :</strong> ordonner les contrôles du plus rapide au plus lent et stopper la chaîne dès la première anomalie pour économiser temps et ressources.',
+          ],
+          notes: 'Rappelez que toute l’automatisation CI/CD mondiale repose sur une seule chose : le code de sortie 0 ou différent de 0 renvoyé par chaque commande !',
         },
         {
           deck: 'day-02',
-          moduleLabel: 'Jour 2 · Stratégie de Test',
-          title: 'La Pyramide des Tests (70 / 20 / 10) & L’Anti-Pattern du Cône de Glace',
-          lead: 'Pourquoi combiner tests unitaires ultra-rapides et tests d’intégration HTTP réels est indispensable.',
-          notes: 'Montrez le cas concret du TP : tous les tests unitaires de calcul sont VERTS, mais une faute de route dans Tornado renvoie HTTP 500 -> seul le test d’intégration l’attrape !',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span>Base (~70 %) : Unitaires</span></div>
-                <p class="pane-body"><strong>&lt; 5 ms par test.</strong> Vérifient une fonction pure isolée (<span class="chip">calculate_order_summary</span>) : panier vide, TVA, code promo, prix négatif &rarr; <span class="chip">ValueError</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Milieu (~20 %) : Intégration API</span></div>
-                <p class="pane-body"><strong>~100 ms.</strong> Démarrent le vrai serveur Tornado en mémoire et vérifient les routes HTTP JSON (<span class="chip">200 OK</span> vs <span class="chip">400 Bad Request</span>).</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Sommet (~10 %) : End-to-End</span></div>
-                <p class="pane-body"><strong>Quelques secondes.</strong> Parcours critique complet. Évitez le « Cône de Glace » (100 % de tests manuels lents et 0 test unitaire) !</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 2 · Contrôles Sans Exécution',
+          title: 'Définitions : Analyse Statique, Linting, SAST & SCA (CVE)',
+          subtitle: 'Avant même de lancer l’application, quatre familles d’outils inspectent le code source et ses dépendances.',
+          bullets: [
+            '<strong>Analyse Statique vs Dynamique :</strong> l’analyse statique examine le texte du code <em>sans l’exécuter</em> ; l’analyse dynamique observe le programme <em>en train de tourner</em>.',
+            '<strong>Linter &amp; Formateur :</strong> outils détectant instantanément erreurs de syntaxe, variables oubliées, code mort et écarts de présentation.',
+            '<strong>SAST (Static Application Security Testing) :</strong> audit automatique du code interne pour débusquer les failles de sécurité (mots de passe en dur, injections, fonctions dangereuses).',
+            '<strong>SCA (Software Composition Analysis) &amp; CVE :</strong> vérification des bibliothèques tierces téléchargées face au catalogue mondial des failles publiques connues (<em>CVE</em>).',
+          ],
+          notes: 'En entreprise moderne, plus de 70 % du poids d’une application provient de librairies externes : oublier le SCA revient à laisser la porte arrière ouverte.',
         },
         {
           deck: 'day-02',
-          moduleLabel: 'Jour 2 · Éradiquer les Faux Verts',
-          title: 'Zéro Commande à l’Aveugle au Jour 2 : Les 4 Pièges Classiques en Python & CI',
-          lead: 'Un pipeline mal écrit peut afficher VERT alors que le code est cassé !',
-          notes: 'Faites taper echo $? aux stagiaires pendant le TP pour qu’ils voient de leurs propres yeux comment Linux communique le succès (0) ou l’échec (1..255).',
-          html: `
-            <div class="slide-table-wrap">
-              <table class="slide-table">
-                <thead>
-                  <tr>
-                    <th>Habitude à l’aveugle</th>
-                    <th>Pourquoi c’est dangereux</th>
-                    <th>Pratique Ingénieur</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="mono fg-danger">pip install hors .venv</td>
-                    <td>Casse le Python système Ubuntu (PEP 668) et dérive par rapport au runner CI.</td>
-                    <td class="mono fg-success">python3 -m venv .venv + requirements.txt épinglé (==)</td>
-                  </tr>
-                  <tr>
-                    <td class="mono fg-danger">« pytest passe = 100 % sûr »</td>
-                    <td>2 tests triviaux passent au VERT en laissant 85 % du code jamais exécuté !</td>
-                    <td class="mono fg-success">pytest --cov=src --cov-report=term-missing --cov-fail-under=80</td>
-                  </tr>
-                  <tr>
-                    <td class="mono fg-danger">Script CI sans set -euo pipefail</td>
-                    <td>Si ruff échoue en haut mais echo réussit en bas, le script renvoie exit 0 (faux VERT !).</td>
-                    <td class="mono fg-success">#!/usr/bin/env bash + set -euo pipefail</td>
-                  </tr>
-                  <tr>
-                    <td class="mono fg-danger">Ajouter # noqa sans lire</td>
-                    <td>Éteint l’alarme sur un vrai bug ou un mot de passe oublié dans le code.</td>
-                    <td class="mono fg-success">Corriger la cause racine signalée par Ruff / Bandit</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          `,
+          kicker: 'Jour 2 · Fondamentaux du Test Logiciel',
+          title: 'Définitions : Assertion, Déterminisme, Fixture, Mock & Test Flaky',
+          subtitle: 'Le vocabulaire précis indispensable pour concevoir des tests automatisés dignes de confiance.',
+          bullets: [
+            '<strong>Assertion :</strong> vérification mathématique comparant le résultat obtenu au résultat attendu ; si l’égalité est fausse, le test échoue immédiatement.',
+            '<strong>Déterminisme :</strong> propriété d’un test qui produit <em>toujours</em> exactement le même verdict pour un même code, quelle que soit l’heure ou la météo réseau.',
+            '<strong>Fixture :</strong> préparation propre et standardisée des données initiales avant chaque test afin qu’aucun test ne pollue le suivant.',
+            '<strong>Mock (Bouchon / Simulacre) :</strong> doublure contrôlée remplaçant un service externe lent ou payant (banque, envoi d’e-mail) pendant les tests.',
+            '<strong>Test Flaky (Instable) :</strong> test qui réussit ou échoue au hasard sans modification du code — poison mortel car l’équipe finit par ignorer les alertes rouges.',
+          ],
+          miniCode: {
+            label: 'Structure universelle d’un test (Arrange -> Act -> Assert) :',
+            code: 'total = calculer_ttc(ht=100, tva=0.20)   ;   assert total == 120.0',
+          },
+          notes: 'Expliquez la structure AAA (Arrange / Act / Assert) : 1) préparer les données, 2) appeler la fonction, 3) vérifier le résultat avec assert.',
         },
         {
           deck: 'day-02',
-          moduleLabel: 'Jour 2 · Usine Logicielle Souveraine',
-          title: 'SonarQube (:9000) & Dépôt de Paquets Offline (Nexus :8081 / Wheels)',
-          lead: 'Comment les banques et réseaux isolés installent leurs librairies Python sans Internet et gouvernent la dette technique.',
-          notes: 'Expliquez le concept de wheelhouse locale : on télécharge et audite une seule fois les .whl, puis toute l’équipe et Jenkins installent à vitesse disque sans Internet.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Cache PyPI Offline &amp; Sonatype Nexus (:8081)</span></div>
-                <div class="code-pre mono"># 1. Mettre en cache les paquets vérifiés :
-pip download -r requirements.txt -d ./wheels
-
-# 2. Installer à 0 octet Internet (Air-Gapped) :
-pip install --no-index --find-links=./wheels -r requirements.txt</div>
-                <p class="pane-body">En entreprise, Nexus OSS centralise ce cache pour 200 développeurs et bloque les versions corrompues.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>SonarQube Community (:9000) — Quality Gate</span></div>
-                <ul class="bullet-list">
-                  <li>Tableau de bord centralisé sur le <strong>Nouveau Code</strong> (Clean as You Code).</li>
-                  <li>Bloque automatiquement si : <strong>0 nouveau bug</strong> non respecté, couverture &lt; 80 %, ou duplication &gt; 3 %.</li>
-                  <li>Complète parfaitement votre script local <span class="chip">scripts/ci-gate.sh</span>.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 2 · Architecture & Économie du Test',
+          title: 'La Pyramide des Tests & La Loi du Coût Exponentiel d’un Bug',
+          subtitle: 'Pourquoi on ne teste pas tout de la même manière, et pourquoi détecter tôt coûte cent fois moins cher.',
+          bullets: [
+            '<strong>Tests Unitaires (Base ~70 %) :</strong> vérifient une seule fonction pure en isolation totale en quelques millisecondes.',
+            '<strong>Tests d’Intégration (Milieu ~20 %) :</strong> vérifient que plusieurs briques assemblées (serveur HTTP, routes JSON, base de données) communiquent correctement.',
+            '<strong>Tests de Bout en Bout / E2E (Sommet ~10 %) :</strong> simulent un parcours utilisateur complet, plus lents et plus coûteux à maintenir.',
+            '<strong>Anti-Modèle du « Cône de Glace » :</strong> pyramide inversée reposant sur des tests manuels tardifs — lente, fragile et incapable de localiser précisément une panne.',
+            '<strong>Loi 1x – 10x – 100x :</strong> un bug corrigé sur le poste coûte 1 ; détecté en revue coûte 10 ; subi par les clients en production coûte 100.',
+          ],
+          notes: 'Montrez pourquoi unitaires + intégration sont complémentaires : deux pièces parfaites séparément peuvent être mal branchées ensemble !',
         },
         {
           deck: 'day-02',
-          moduleLabel: 'Jour 2 · Place à la Pratique sur Ubuntu 24.04',
-          title: 'Feuille de Route du TP Jour 2 : Portail Qualité Complet PulseOrder',
-          lead: 'Ce que vous allez construire et tester en direct sur votre VM Ubuntu :',
-          notes: 'Cliquez sur « Ouvrir le Cours & TP » pour basculer vers le cours détaillé et le TP Jour 2.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Construction &amp; Sabotage Contrôlé</span></div>
-                <ul class="bullet-list">
-                  <li>Isoler l’environnement <span class="chip">.venv</span> et coder le moteur <span class="chip">src/pricing.py</span> + API Tornado <span class="chip">src/app.py</span>.</li>
-                  <li>Écrire les tests unitaires + tests d’intégration HTTP asynchrones.</li>
-                  <li>Assembler <span class="chip">scripts/ci-gate.sh</span> (Ruff + Bandit + Pytest + Coverage &ge; 80 %).</li>
-                  <li>Introduire volontairement un bug métier et vérifier que le portail bloque avec <span class="chip">exit 1</span> !</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Mode Offline Souverain</span></div>
-                <ul class="bullet-list">
-                  <li>Construire votre propre cache <span class="chip">./wheels</span> et réussir une installation complète <span class="chip">--no-index</span> hors-ligne.</li>
-                  <li>Valider vos réflexes CI avec le <strong>Quiz Certifiant Jour 2 (10 questions)</strong>.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 2 · Gouvernance de la Qualité',
+          title: 'Définitions : Couverture de Code, Portail Qualité & Proxy de Paquets',
+          subtitle: 'Comment mesurer objectivement l’effort de test et garantir l’autonomie hors-ligne de l’entreprise.',
+          bullets: [
+            '<strong>Couverture de Code (Code Coverage) :</strong> pourcentage des lignes et embranchements logiques (<span class="chip">if / else</span>) réellement traversés lors de l’exécution des tests.',
+            '<strong>Le Piège du « Faux Vert » :</strong> avoir 100 % de tests réussis ne prouve rien si ces tests ne parcourent que 10 % du code métier !',
+            '<strong>Portail Qualité (Quality Gate — ex : SonarQube) :</strong> barrage automatique exigeant zéro nouveau bug, zéro faille critique et un seuil minimal de couverture (ex : 80 %) sur tout nouveau code.',
+            '<strong>Dépôt Proxy d’Artefacts (ex : Nexus / Cache Wheels) :</strong> serveur interne mettant en cache et filtrant les bibliothèques approuvées pour construire sans accès Internet.',
+          ],
+          takeaway: '<strong>Place à la pratique :</strong> passez au Cours &amp; TP Jour 2 pour bâtir votre portail qualité automatisé.',
+          notes: 'Transition directe vers le TP Jour 2.',
         },
 
-        /* ==================== JOUR 3 : DOCKER, REGISTRY & TRIVY (5 SLIDES) ==================== */
+        /* ==================== JOUR 3 : THÉORIE CONTENEURS (5 SLIDES) ==================== */
         {
           deck: 'day-03',
-          moduleLabel: 'Jour 3 · Conteneurisation & Artefacts Immuables',
-          title: 'Jour 3 : « Build Once, Deploy Anywhere » — VM vs Conteneur Docker',
-          lead: 'On ne copie jamais des fichiers .py en vrac sur le serveur de production : on scelle une seule fois une Image immuable qui traversera Staging puis Production.',
-          notes: 'Insistez sur la différence entre VMware (matériel virtualisé + noyau complet = Go de RAM) et Docker (isolation par namespaces et cgroups sur le noyau Linux hôte = démarrage en 0,2s).',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Machine Virtuelle (VMware)</span></div>
-                <ul class="bullet-list">
-                  <li>Embarque un OS invité complet + son propre noyau Linux.</li>
-                  <li>Pèse plusieurs Go, démarre en 20 à 40 secondes.</li>
-                  <li>Idéale pour isoler fortement tout un serveur d’infrastructure.</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Conteneur Linux (Docker Engine)</span></div>
-                <ul class="bullet-list">
-                  <li>Partage le noyau Linux de l’hôte via <strong>Namespaces</strong> (vue isolée) + <strong>cgroups</strong> (limites RAM/CPU) + <strong>OverlayFS</strong>.</li>
-                  <li>Pèse ~50 Mo (<span class="chip">python:3.12.8-slim</span>), démarre en 200 millisecondes !</li>
-                  <li>Garantit les mêmes octets exacts du poste dév jusqu’à la prod.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 3 · Théorie de l’Empaquetage Logiciel',
+          title: 'Définitions : Artefact Immuable & « Build Once, Deploy Anywhere »',
+          subtitle: 'Comment transporter une application validée jusqu’en production avec la certitude absolue qu’elle se comportera à l’identique.',
+          bullets: [
+            '<strong>Artefact Logiciel :</strong> paquet binaire ou image résultant de la phase de construction, prêt à être exécuté sans recompilation ni téléchargement supplémentaire.',
+            '<strong>Immuabilité :</strong> interdiction formelle de modifier un artefact après sa validation — toute correction donne naissance à une nouvelle version numérotée.',
+            '<strong>Build Once, Deploy Anywhere :</strong> construire le paquet <em>une seule fois</em> en sortie de CI et promouvoir exactement ces mêmes octets en recette puis en production.',
+            '<strong>Séparation Code / Configuration :</strong> le paquet demeure strictement identique partout ; seules les variables d’environnement externes (adresse de base, port) changent selon le milieu.',
+          ],
+          notes: 'Comparez à l’industrie pharmaceutique : on ne refabrique pas le médicament dans chaque pharmacie, on livre la boîte scellée contrôlée en usine !',
         },
         {
           deck: 'day-03',
-          moduleLabel: 'Jour 3 · Ingénierie du Dockerfile',
-          title: 'Anatomie d’un Dockerfile de Production & Cache par Couches',
-          lead: 'Docker met chaque instruction en cache : on place ce qui change rarement en haut (requirements.txt) et ce qui change tout le temps en bas (src/).',
-          notes: 'Si on met COPY . . avant pip install, modifier une seule ligne dans src/app.py force Docker à retélécharger tous les paquets pip à chaque build !',
-          html: `
-            <div class="grid-2">
-              <div class="code-box">
-                <div class="code-header"><span>Dockerfile durci (6 règles d’or respectées)</span></div>
-                <pre class="code-pre">FROM python:3.12.8-slim
-WORKDIR /app
-RUN useradd --uid 10001 --create-home appuser
-
-# Couche en cache tant que requirements.txt ne bouge pas :
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Code applicatif copié en dernier (rebuild en &lt; 1s !) :
-COPY src/ ./src/
-USER appuser
-EXPOSE 8888
-HEALTHCHECK --interval=15s --timeout=3s CMD python -c \
-  "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz')"
-CMD ["python", "-m", "src.app"]</pre>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Pourquoi chaque ligne compte</span></div>
-                <ul class="bullet-list">
-                  <li><strong>Tag exact (<span class="chip">3.12.8-slim</span>) :</strong> zéro surprise de mise à jour cassante.</li>
-                  <li><strong><span class="chip">.dockerignore</span> :</strong> exclut <span class="chip">.git/</span>, <span class="chip">.venv/</span> et <span class="chip">.env</span> de l’image !</li>
-                  <li><strong><span class="chip">USER appuser</span> (UID 10001) :</strong> jamais <span class="chip">root</span> dans le conteneur.</li>
-                  <li><strong><span class="chip">CMD ["python", ...]</span> :</strong> Python reçoit directement <span class="chip">SIGTERM</span> en PID 1.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 3 · Isolation Système',
+          title: 'Théorie : Machine Virtuelle (Hyperviseur) vs Conteneur Linux',
+          subtitle: 'Deux niveaux d’isolation complémentaires qu’il est essentiel de distinguer clairement.',
+          bullets: [
+            '<strong>Machine Virtuelle (VM) :</strong> émule un ordinateur matériel complet avec son propre système d’exploitation et son propre noyau (lourd en mémoire, démarrage en dizaines de secondes).',
+            '<strong>Conteneur :</strong> processus isolé s’exécutant directement sur le noyau Linux de la machine hôte, embarquant uniquement l’application et ses bibliothèques (léger, démarrage instantané).',
+            '<strong>Namespaces (Espaces de Noms Linux) :</strong> mécanisme du noyau donnant au conteneur l’illusion d’être seul au monde (ses propres processus, son propre réseau, ses propres fichiers).',
+            '<strong>Control Groups (<span class="chip">cgroups</span>) :</strong> mécanisme du noyau limitant strictement la quantité de mémoire vive et de processeur qu’un conteneur a le droit de consommer.',
+          ],
+          notes: 'Rappelez qu’en production réelle, les deux se combinent : on fait tourner des conteneurs légers à l’intérieur de machines virtuelles Linux sécurisées !',
         },
         {
           deck: 'day-03',
-          moduleLabel: 'Jour 3 · Réseau & Sécurité Conteneur',
-          title: 'Le Piège Réseau N°1 : 0.0.0.0 Interne vs 127.0.0.1 Hôte (-p)',
-          lead: 'Comprendre pourquoi une API qui écoute sur 127.0.0.1 à l’intérieur d’un conteneur est injoignable depuis la VM Ubuntu.',
-          notes: 'Dessinez mentalement la boîte du conteneur : le loopback 127.0.0.1 du conteneur n’est PAS le loopback 127.0.0.1 de votre VM Ubuntu !',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">À l’intérieur du conteneur Python</span></div>
-                <div class="code-pre mono"># OBLIGATOIRE dans src/app.py :
-app.listen(8888, address="0.0.0.0")</div>
-                <p class="pane-body">Si Tornado écoute sur <span class="chip">127.0.0.1</span> dans le conteneur, il rejette tout paquet venant du pont réseau Docker (<span class="chip">Empty reply from server</span>).</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-success">Sur la VM Ubuntu hôte (docker run)</span></div>
-                <div class="code-pre mono"># N'expose le port qu'à Nginx local (pas sur le Wi-Fi !) :
-docker run -d -p 127.0.0.1:8881:8888 pulse-order:1.0.0</div>
-                <p class="pane-body">Sans le préfixe <span class="chip">127.0.0.1:</span>, Docker ouvre le port sur <span class="chip">0.0.0.0</span> et contourne le pare-feu <span class="chip">ufw</span> d’Ubuntu !</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 3 · Architecture Interne Docker',
+          title: 'Définitions : Dockerfile, Image en Couches & Conteneur Vivant',
+          subtitle: 'La distinction fondamentale entre la recette écrite, le moule figé et l’instance en cours d’exécution.',
+          bullets: [
+            '<strong>Dockerfile (La Recette) :</strong> fichier texte décrivant dans l’ordre les étapes reproductibles nécessaires pour assembler l’environnement de l’application.',
+            '<strong>Image (Le Moule en Lecture Seule) :</strong> empilement figé et immuable de couches superposées ; une même image peut servir à lancer un ou mille conteneurs.',
+            '<strong>Conteneur (L’Instance Vivante) :</strong> processus actif en mémoire créé à partir d’une image, doté d’une fine couche temporaire d’écriture qui disparaît à sa suppression.',
+            '<strong>Cache par Couches :</strong> chaque instruction crée une couche réutilisable ; tant qu’une couche ne change pas, les reconstructions suivantes sont quasi instantanées.',
+          ],
+          miniCode: {
+            label: 'Règle d’ordre du cache :',
+            code: 'Copier les dépendances (stables) AVANT de copier le code source (fréquemment modifié)',
+          },
+          notes: 'Analogie programmation orientée objet : l’Image est la Classe ; le Conteneur est l’Objet instancié en mémoire.',
         },
         {
           deck: 'day-03',
-          moduleLabel: 'Jour 3 · Supply-Chain Souveraine',
-          title: 'Registry Privé (:5000 / Harbor), Scan CVE Trivy & SBOM SHA-256',
-          lead: 'Ne jamais pousser le code interne de l’entreprise sur Docker Hub public : hébergez, scannez et scellez tout localement.',
-          notes: 'Expliquez le rôle du SBOM (Software Bill of Materials) : quand une faille mondiale type Log4Shell sort, vous savez en 2 secondes quelles images sont touchées.',
-          html: `
-            <div class="flow-row">
-              <div class="flow-step">
-                <div class="fg-accent mono">1. BUILD</div>
-                <strong>Image Versionnée</strong>
-                <div class="pane-body"><span class="chip">docker build -t localhost:5000/pulse-order:1.0.0 .</span></div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">2. TRIVY SCAN</div>
-                <strong>Zéro CVE Critique</strong>
-                <div class="pane-body"><span class="chip">trivy image --severity CRITICAL --exit-code 1</span> (mode offline supporté).</div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">3. SBOM + SHA256</div>
-                <strong>Inventaire &amp; Sceau</strong>
-                <div class="pane-body">Génération <span class="chip">sbom.json</span> + empreinte immuable <span class="chip">sha256:...</span></div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">4. PUSH PRIVÉ</div>
-                <strong>Registry Interne</strong>
-                <div class="pane-body"><span class="chip">docker push localhost:5000/pulse-order:1.0.0</span> (ou Harbor).</div>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 3 · Durcissement & Réseau',
+          title: 'Principes Théoriques de Sécurité & d’Exposition d’un Conteneur',
+          subtitle: 'Quatre lois fondamentales pour qu’un conteneur soit sûr et correctement joignable.',
+          bullets: [
+            '<strong>Moindre Privilège (Non-Root) :</strong> par défaut, un conteneur s’exécute en administrateur (<span class="chip">root</span>) — en production, on impose toujours un utilisateur dédié sans privilège.',
+            '<strong>Surface d’Attaque Minimale :</strong> n’embarquer dans l’image que le strict nécessaire à l’exécution (ni outils de compilation, ni dossier <span class="chip">.git</span>, ni fichiers secrets).',
+            '<strong>Frontière Réseau Interne vs Hôte :</strong> le conteneur possède sa propre carte réseau virtuelle isolée ; il doit écouter sur toutes ses interfaces internes tout en étant restreint côté hôte.',
+            '<strong>Processus Principal (<span class="chip">PID 1</span>) &amp; Arrêt Gracieux :</strong> l’application doit être le premier processus du conteneur afin de recevoir le signal d’arrêt propre et terminer ses requêtes en cours.',
+          ],
+          notes: 'Ce slide explique théoriquement toutes les erreurs classiques que les débutants rencontrent avec Docker.',
         },
         {
           deck: 'day-03',
-          moduleLabel: 'Jour 3 · Place à la Pratique sur Ubuntu 24.04',
-          title: 'Feuille de Route du TP Jour 3 : Docker, Registry Privé & Trivy',
-          lead: 'Ce que vous allez exécuter maintenant étape par étape sur votre VM Ubuntu :',
-          notes: 'Cliquez sur « Ouvrir le Cours & TP » en haut à droite pour démarrer le TP Jour 3.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Conteneurisation &amp; Audit</span></div>
-                <ul class="bullet-list">
-                  <li>Installer Docker Engine officiel sur Ubuntu 24.04 et configurer votre groupe utilisateur.</li>
-                  <li>Écrire <span class="chip">.dockerignore</span> + <span class="chip">Dockerfile</span> durci non-root et vérifier l’audit automatique des 6 règles.</li>
-                  <li>Lancer le conteneur, vérifier <span class="chip">whoami &rarr; appuser</span>, la sonde <span class="chip">healthy</span> et <span class="chip">/healthz</span>.</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Registry Local &amp; Sécurité Supply-Chain</span></div>
-                <ul class="bullet-list">
-                  <li>Déployer votre propre <strong>Registry Docker privé</strong> sur <span class="chip">127.0.0.1:5000</span> et y pousser <span class="chip">pulse-order:1.0.0</span>.</li>
-                  <li>Scanner l’image avec <strong>Trivy</strong> et générer l’archive scellée SHA-256 + <span class="chip">sbom.json</span>.</li>
-                  <li>Valider vos acquis sur le <strong>Quiz Certifiant Jour 3</strong>.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 3 · Sécurité de la Chaîne d’Approvisionnement',
+          title: 'Définitions : Registry Privé, Digest Immuable, Scan CVE & SBOM',
+          subtitle: 'Protéger l’origine et le contenu des images avant d’autoriser leur déploiement.',
+          bullets: [
+            '<strong>Registry d’Images (ex : Harbor) :</strong> bibliothèque centrale privée où l’usine CI dépose les images validées et où les serveurs de production viennent les récupérer.',
+            '<strong>Tag vs Digest Cryptographique :</strong> une étiquette de nom (comme <span class="chip">latest</span>) peut être écrasée ; seule l’empreinte mathématique <span class="chip">SHA-256</span> garantit l’identité exacte d’une image.',
+            '<strong>Scan de Vulnérabilités d’Image (ex : Trivy) :</strong> inspection automatique des paquets système et applicatifs contenus dans l’image pour bloquer toute faille critique connue.',
+            '<strong>SBOM (Software Bill of Materials) :</strong> liste officielle et exhaustive de tous les « ingrédients » logiciels embarqués dans l’artefact livré, indispensable en cas d’alerte sécurité mondiale.',
+          ],
+          takeaway: '<strong>Place à la pratique :</strong> passez au Cours &amp; TP Jour 3 pour construire, auditer et publier votre image souveraine.',
+          notes: 'Transition vers le TP Jour 3.',
         },
 
-        /* ==================== JOUR 4 : JENKINS LTS & VAULT (5 SLIDES) ==================== */
+        /* ==================== JOUR 4 : THÉORIE PIPELINES & SECRETS (4 SLIDES) ==================== */
         {
           deck: 'day-04',
-          moduleLabel: 'Jour 4 · Orchestration Automatisée des Pipelines',
-          title: 'Jour 4 : Jenkins LTS On-Premise (:8090) & Pipeline-as-Code',
-          lead: 'Plus personne ne lance les scripts à la main : Jenkins écoute votre forge Git interne et orchestre Lint, Tests, Build Docker et Smoke Test à chaque push.',
-          notes: 'Insistez sur le fait que nous commençons par Jenkins LTS natif sur Ubuntu + dépôt Git local/Gitea (100 % hors-ligne), puis nous voyons l’équivalent YAML GitHub/GitLab.',
-          html: `
-            <div class="flow-row">
-              <div class="flow-step">
-                <div class="fg-accent mono">DÉPÔT GIT INTERNE</div>
-                <strong>Bare / Gitea (:3000)</strong>
-                <div class="pane-body">Code + <span class="chip">Jenkinsfile</span> versionné à la racine du projet.</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">Webhook &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">CONTROLLER (:8090)</div>
-                <strong>Jenkins LTS (systemd)</strong>
-                <div class="pane-body">Planifie les jobs, affiche les logs par stage et protège les accès.</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">Exécute &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">STAGES 1 &rarr; 3</div>
-                <strong>Agent Linux / Docker</strong>
-                <div class="pane-body">1. Ruff + Audit &rarr; 2. Pytest Cov &ge; 80 % &rarr; 3. Build Docker + Smoke Test <span class="chip">/healthz</span>.</div>
-              </div>
-              <div class="flow-arrow"><span class="mono">Push &rarr;</span></div>
-              <div class="flow-step">
-                <div class="fg-accent mono">REGISTRY PRIVÉ</div>
-                <strong>localhost:5000</strong>
-                <div class="pane-body">Image taguée <span class="chip">:${'${BUILD_NUMBER}'}</span> prête pour la prod.</div>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 4 · Théorie de l’Orchestration CI/CD',
+          title: 'Définitions : Orchestrateur, Pipeline-as-Code & Graphe d’Étapes',
+          subtitle: 'Comment transformer une suite d’outils isolés en une chaîne industrielle entièrement automatisée et traçable.',
+          bullets: [
+            '<strong>Orchestrateur CI/CD (ex : Jenkins, GitLab CI) :</strong> chef d’orchestre qui détecte les événements Git, planifie les vérifications, coordonne les machines de calcul et centralise les journaux.',
+            '<strong>Pipeline-as-Code :</strong> définition du flux complet de construction dans un fichier texte versionné dans Git avec l’application (par opposition aux configurations manuelles cliquées dans un écran).',
+            '<strong>Stage (Étape) &amp; Step (Action) :</strong> découpage logique du pipeline en grandes phases séquentielles ou parallèles (Qualité &rarr; Tests &rarr; Empaquetage &rarr; Déploiement).',
+            '<strong>Conditions d’Exécution &amp; Nettoyage Garanti :</strong> capacité à n’exécuter certaines étapes que sur la branche officielle et à nettoyer systématiquement l’environnement, même en cas d’échec.',
+          ],
+          notes: 'Expliquez pourquoi le Pipeline-as-Code a révolutionné le métier : si le serveur Jenkins brûle, la recette complète du pipeline est sauve dans Git !',
         },
         {
           deck: 'day-04',
-          moduleLabel: 'Jour 4 · Syntaxe Jenkinsfile Déclaratif',
-          title: 'Lire & Écrire un Jenkinsfile Professionnel Sans Aucune Magie',
-          lead: 'Pourquoi un fichier Jenkinsfile commité dans Git remplace définitivement les anciens jobs « Freestyle » cliqués à la souris.',
-          notes: 'Montrez le bloc post { always { ... } } : même si le Smoke Test échoue à l’étape 3, le conteneur temporaire est toujours nettoyé proprement !',
-          html: `
-            <div class="grid-2">
-              <div class="code-box">
-                <div class="code-header"><span>Structure clé d’un Jenkinsfile déclaratif</span></div>
-                <pre class="code-pre">pipeline {
-  agent any
-  environment { APP = 'pulse-order-tornado' }
-  stages {
-    stage('1. Lint & Audit') {
-      steps { sh 'set -euo pipefail && ruff check .' }
-    }
-    stage('2. Tests & Cov >= 80%') {
-      steps { sh '.venv/bin/pytest --cov=src --cov-fail-under=80' }
-    }
-    stage('3. Build & Smoke Test') {
-      when { branch 'main' }
-      steps { sh 'docker build -t $APP:$BUILD_NUMBER .' }
-    }
-  }
-  post {
-    always { sh 'docker rm -f jk-smoke-$BUILD_NUMBER || true' }
-  }
-}</pre>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Les 4 Garanties du Pipeline-as-Code</span></div>
-                <ul class="bullet-list">
-                  <li><strong>Historique &amp; Audit :</strong> toute modification du pipeline passe par une Pull Request relue.</li>
-                  <li><strong><span class="chip">when { branch 'main' }</span> :</strong> les PR lancent uniquement les tests ; seul <span class="chip">main</span> publie l’image de release.</li>
-                  <li><strong><span class="chip">set -euo pipefail</span> :</strong> aucun échec silencieux dans les blocs <span class="chip">sh</span>.</li>
-                  <li><strong>Bloc <span class="chip">post { always }</span> :</strong> garantit zéro conteneur zombie sur l’agent.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 4 · Architecture Distribuée',
+          title: 'Définitions : Architecture Contrôleur / Agents & Déclenchement par Webhook',
+          subtitle: 'Pourquoi un orchestrateur professionnel ne fait jamais tourner les compilations lourdes sur son propre serveur principal.',
+          bullets: [
+            '<strong>Contrôleur (Controller / Master) :</strong> cerveau central qui gère l’interface web, les droits d’accès, la planification et l’archivage des résultats, sans exécuter lui-même le code non fiable.',
+            '<strong>Agents (Workers / Runners) :</strong> machines ouvrières dédiées et remplaçables qui exécutent concrètement les tests et les constructions d’images en isolation.',
+            '<strong>Scrutation (Polling) vs Événement (Webhook) :</strong> au lieu d’interroger le serveur Git toutes les minutes pour rien, la forge Git envoie instantanément une notification HTTP dès qu’un commit arrive.',
+            '<strong>Universalité des Orchestrateurs :</strong> que la syntaxe soit écrite en Groovy (<span class="chip">Jenkinsfile</span>) ou en <span class="chip">YAML</span>, l’architecture théorique reste rigoureusement identique.',
+          ],
+          notes: 'Soulignez le risque sécurité : compiler du code directement sur le Contrôleur sans isolation permettrait à un script malveillant de lire la configuration centrale.',
         },
         {
           deck: 'day-04',
-          moduleLabel: 'Jour 4 · Coffre-Fort de Secrets Souverain',
-          title: 'Zéro Secret dans Git : HashiCorp Vault (:8200) & Credentials Jenkins',
-          lead: 'Comment injecter mots de passe DB, tokens Registry et clés API à la volée en mémoire pour quelques secondes seulement.',
-          notes: 'Expliquez AppRole dans Vault : Jenkins prouve son identité avec role_id + secret_id, reçoit un token à durée de vie courte, lit le secret, et rien n’est jamais écrit sur disque.',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">Interdit Absolu</span></div>
-                <p class="pane-body">Écrire un mot de passe dans <span class="chip">Jenkinsfile</span>, <span class="chip">ci.yml</span>, <span class="chip">Dockerfile</span> (<span class="chip">ENV</span>) ou commiter <span class="chip">.env</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>withCredentials (Jenkins)</span></div>
-                <p class="pane-body">Stockage chiffré dans Jenkins ; injecté uniquement dans la variable d’environnement du step et masqué automatiquement par <span class="chip">****</span> dans les logs.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-success">HashiCorp Vault (:8200)</span></div>
-                <p class="pane-body">Coffre-fort central de l’entreprise (<span class="chip">vault kv put secret/pulse-order</span>) : versionnement des secrets, audit complet, rotation et révocation instantanée.</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 4 · Cryptographie & Sécurité Opérationnelle',
+          title: 'Théorie de la Gestion des Secrets : Coffre-Fort, Bail Éphémère & Audit',
+          subtitle: 'Comment permettre à un robot de se connecter à une base de données ou un registre sans jamais écrire de mot de passe dans le code.',
+          bullets: [
+            '<strong>Loi Zéro Secret dans le Code :</strong> code source, historiques Git et images Docker doivent être considérés comme lisibles par toute l’entreprise — aucun secret ne doit jamais y figurer.',
+            '<strong>Coffre-Fort de Secrets (ex : HashiCorp Vault) :</strong> service sécurisé centralisant le chiffrement, le contrôle d’accès strict et la journalisation de chaque lecture de secret.',
+            '<strong>Identité Machine (AppRole / OIDC) :</strong> mécanisme permettant à un pipeline légitime de prouver son identité au coffre-fort sans intervention humaine.',
+            '<strong>Injection Éphémère &amp; Masquage :</strong> le secret n’est injecté en mémoire vive que pendant la seconde où l’étape en a besoin, puis détruit, tout en étant remplacé par <span class="chip">****</span> dans les journaux.',
+          ],
+          miniCode: {
+            label: 'Principe théorique d’injection :',
+            code: 'Authentifier le pipeline -> Lire le secret en RAM -> Exécuter l’action -> Révoquer le jeton',
+          },
+          notes: 'Faites le parallèle avec un badge d’hôtel temporaire qui expire automatiquement au départ du client.',
         },
         {
           deck: 'day-04',
-          moduleLabel: 'Jour 4 · Équivalence Universelle des Orchestrateurs',
-          title: 'Jenkinsfile vs GitHub Actions / GitLab CI YAML : Même Logique !',
-          lead: 'Quand vous maîtrisez les concepts profonds d’un pipeline, passer de Jenkins à GitHub Actions ou GitLab CI prend 15 minutes.',
-          notes: 'Rassurez les stagiaires : les recruteurs adorent les profils qui comprennent que stage/steps (Jenkins) et jobs/steps/needs (YAML) expriment exactement le même graphe orienté acyclique (DAG).',
-          html: `
-            <div class="slide-table-wrap">
-              <table class="slide-table">
-                <thead>
-                  <tr>
-                    <th>Concept DevOps</th>
-                    <th>Jenkins LTS On-Premise</th>
-                    <th>GitHub Actions / GitLab CI (YAML)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>Fichier versionné</strong></td>
-                    <td class="mono">Jenkinsfile</td>
-                    <td class="mono">.github/workflows/ci.yml / .gitlab-ci.yml</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Machine d’exécution</strong></td>
-                    <td class="mono">agent any / agent { label 'docker' }</td>
-                    <td class="mono">runs-on: self-hosted / ubuntu-latest</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Ordre &amp; Dépendances</strong></td>
-                    <td class="mono">stages { stage('A') ... stage('B') }</td>
-                    <td class="mono">jobs: build: needs: [lint, test]</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Condition de branche</strong></td>
-                    <td class="mono">when { branch 'main' }</td>
-                    <td class="mono">if: github.ref == 'refs/heads/main'</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Injection de secret</strong></td>
-                    <td class="mono">withCredentials([...]) / Vault</td>
-                    <td class="mono">${'${{ secrets.REGISTRY_TOKEN }}'} / OIDC</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          `,
-        },
-        {
-          deck: 'day-04',
-          moduleLabel: 'Jour 4 · Place à la Pratique sur Ubuntu 24.04',
-          title: 'Feuille de Route du TP Jour 4 : Jenkins LTS (:8090) & HashiCorp Vault (:8200)',
-          lead: 'Ce que vous allez déployer et automatiser maintenant sur votre VM Ubuntu :',
-          notes: 'Cliquez sur « Ouvrir le Cours & TP » pour lancer le TP Jour 4 (Jenkins en Étapes 0–3, puis option YAML en Étapes 4–6).',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Voie Principale 100 % Locale (Étapes 0 à 3)</span></div>
-                <ul class="bullet-list">
-                  <li>Installer Java 21 + <strong>Jenkins LTS natif (<span class="chip">systemd</span>)</strong> sur <span class="chip">http://127.0.0.1:8090</span> et autoriser Docker + checkout local.</li>
-                  <li>Écrire le <span class="chip">Jenkinsfile</span> complet de <span class="chip">PulseOrder</span> et obtenir les 3 stages au <strong>VERT</strong>.</li>
-                  <li>Déployer <strong>HashiCorp Vault</strong> sur <span class="chip">:8200</span>, stocker un secret chiffré et l’injecter dynamiquement dans le pipeline sans rien écrire en dur !</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Bonus Cloud / Hybride (Étapes 4 à 6)</span></div>
-                <ul class="bullet-list">
-                  <li>Traduire le même pipeline en YAML (<span class="chip">.github/workflows/ci.yml</span>) validé localement.</li>
-                  <li>Option Runner Self-Hosted sur votre VM Ubuntu et validation via le <strong>Quiz Certifiant Jour 4</strong>.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 4 · Hygiène & Discipline d’Orchestration',
+          title: 'Les 4 Anti-Modèles d’un Pipeline CI/CD à Bannir Absolument',
+          subtitle: 'Un pipeline automatisé n’a de valeur que si toute l’équipe a une confiance totale dans son verdict.',
+          bullets: [
+            '<strong>1. Masquer les Erreurs (Faux Positifs) :</strong> forcer une étape en échec à renvoyer un statut de succès détruit le filet de sécurité et envoie des bugs directement en production.',
+            '<strong>2. Relancer en Espérant la Chance :</strong> relancer trois fois un pipeline rouge sans analyser la cause cache un problème de fond (test non déterministe ou saturation).',
+            '<strong>3. Pipelines Lents (&gt; 15 minutes) :</strong> un retour trop lent pousse les développeurs à accumuler de gros lots risqués au lieu de livrer par petites touches.',
+            '<strong>4. Absence de Traçabilité :</strong> modifier manuellement la configuration d’un serveur CI sans trace écrite empêche tout audit et toute reconstruction après incident.',
+          ],
+          takeaway: '<strong>Place à la pratique :</strong> passez au Cours &amp; TP Jour 4 pour orchestrer Jenkins LTS et HashiCorp Vault.',
+          notes: 'Transition vers le TP Jour 4.',
         },
 
-        /* ==================== JOUR 5 : PROD ZERO-DOWNTIME & OBSERVABILITÉ (6 SLIDES) ==================== */
+        /* ==================== JOUR 5 : THÉORIE PROD, GITOPS & SRE (5 SLIDES) ==================== */
         {
           deck: 'day-05',
-          moduleLabel: 'Jour 5 · Mise en Production Sans Coupure & Résilience',
-          title: 'Jour 5 : Livrer à Midi Sans Couper Un Seul Client (Zero-Downtime)',
-          lead: 'Arrêter l’ancien conteneur pour démarrer le nouveau provoque 15 secondes d’erreur 502 Bad Gateway. En production moderne, on bascule par aiguillage réseau instantané.',
-          notes: 'Posez la question à la classe : « Combien d’entreprises déploient encore à 23h le samedi par peur de tout couper ? » Aujourd’hui ils apprennent à déployer sereinement à 14h.',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span>Continuous Delivery</span></div>
-                <p class="pane-body">Chaque build vert est prêt à partir en prod à tout instant ; un responsable valide le clic final de bascule.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Continuous Deployment</span></div>
-                <p class="pane-body">100 % automatisé : tout commit qui franchit la CI, Trivy et le Smoke Test staging bascule seul en production.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>3 Environnements Isolés</span></div>
-                <p class="pane-body"><strong>Dev</strong> (poste Ubuntu) &rarr; <strong>Staging</strong> (sosie exact de la prod) &rarr; <strong>Production</strong> (clients réels derrière Nginx TLS).</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 5 · Théorie de la Production Critique',
+          title: 'Définitions : Haute Disponibilité, Reverse Proxy & Rechargement Gracieux',
+          subtitle: 'Pourquoi on n’expose jamais directement un serveur applicatif sur Internet et comment éviter toute coupure réseau.',
+          bullets: [
+            '<strong>Disponibilité &amp; Temps d’Arrêt (Downtime) :</strong> proportion du temps où le service répond correctement ; viser le <em>Zero-Downtime</em> signifie livrer de nouvelles versions en plein jour sans perdre une seule requête.',
+            '<strong>Reverse Proxy (Mandataire Inverse — ex : Nginx) :</strong> point d’entrée frontal placé devant l’application qui gère le chiffrement HTTPS, filtre le trafic et aiguille les requêtes vers le bon serveur interne.',
+            '<strong>Redémarrage Brutal vs Rechargement Gracieux :</strong> redémarrer coupe net les clients connectés ; recharger démarre de nouveaux processus avec la nouvelle règle tout en laissant les anciens finir leurs requêtes en cours.',
+          ],
+          miniCode: {
+            label: 'Règle d’or en production :',
+            code: 'Tester la syntaxe (nginx -t) -> Recharger sans coupure (reload, jamais restart)',
+          },
+          notes: 'Illustrez le rechargement gracieux par l’ouverture d’une nouvelle caisse au supermarché : on ne met pas dehors les clients qui sont déjà sur le tapis roulant de l’ancienne caisse !',
         },
         {
           deck: 'day-05',
-          moduleLabel: 'Jour 5 · Architecture Blue / Green & Warm Standby',
-          title: 'Bascule Blue / Green derrière Nginx & Rollback en Moins d’1 Seconde',
-          lead: 'Deux pistes parallèles (Slot Bleu :8881 et Slot Vert :8882) : on démarre v2 dans l’ombre, on vérifie sa santé, puis Nginx tourne l’aiguillage en 0 ms.',
-          notes: 'Insistez sur DEUX secrets critiques : (1) sudo nginx -t && sudo systemctl reload nginx (jamais restart !), et (2) garder l’ancien slot allumé en Warm Standby pour un rollback immédiat !',
-          html: `
-            <div class="flow-row">
-              <div class="flow-step">
-                <div class="fg-accent mono">CLIENTS HTTPS</div>
-                <strong>Nginx (:80 / :443)</strong>
-                <div class="pane-body">Terminaison TLS + fichier d’aiguillage <span class="chip">pulse_upstream.inc</span>.</div>
-              </div>
-              <div class="flow-arrow">&rarr;</div>
-              <div class="flow-step">
-                <div class="fg-success mono">SLOT BLEU (:8881)</div>
-                <strong>v1.0.0 (En ligne)</strong>
-                <div class="pane-body">Sert 100 % des clients pendant que Vert démarre. Passe ensuite en <strong>Warm Standby</strong>.</div>
-              </div>
-              <div class="flow-arrow">&harr;</div>
-              <div class="flow-step">
-                <div class="fg-accent mono">SLOT VERT (:8882)</div>
-                <strong>v2.0.0 (Candidat)</strong>
-                <div class="pane-body">Démarre en coulisse &rarr; testé par <span class="chip">curl /healthz</span> &rarr; reçoit 100 % du trafic après <span class="chip">nginx reload</span> !</div>
-              </div>
-            </div>
-            <div class="callout-bar">
-              <strong>Rollback &lt; 1 seconde :</strong> si une alerte remonte sur v2.0.0, on remet <span class="chip">127.0.0.1:8881</span> dans Nginx + <span class="chip">systemctl reload nginx</span> — sans rien recompiler ni redémarrer !
-            </div>
-          `,
+          kicker: 'Jour 5 · Stratégies de Mise en Ligne',
+          title: 'Comparatif Théorique des 4 Stratégies de Déploiement',
+          subtitle: 'Choisir la méthode de transition adaptée au niveau de criticité métier.',
+          bullets: [
+            '<strong>1. Recréation (Stop &amp; Start) :</strong> éteindre l’ancienne version puis démarrer la nouvelle — simple mais provoque une interruption totale de service.',
+            '<strong>2. Remplacement Progressif (Rolling Update) :</strong> remplacer les instances une par une (standard Kubernetes) — sans coupure, mais deux versions cohabitent momentanément.',
+            '<strong>3. Bascule Blue / Green :</strong> démarrer la nouvelle version sur un environnement jumeau inactif (Vert), la tester à 100 %, puis basculer tout le trafic d’un seul coup.',
+            '<strong>4. Déploiement Canari (Canary Release) :</strong> diriger d’abord 1 % ou 5 % des utilisateurs réels vers la nouveauté, observer les indicateurs d’erreur, puis généraliser progressivement.',
+          ],
+          notes: 'Demandez quel est le grand avantage du Blue/Green : le retour arrière (Rollback) est instantané car l’environnement Bleu est toujours chaud et prêt !',
         },
         {
           deck: 'day-05',
-          moduleLabel: 'Jour 5 · Base de Données & Sécurité TLS',
-          title: 'Le Piège Caché du Blue/Green : Migrations SQL (Expand & Contract) & TLS Interne',
-          lead: 'Pendant une bascule ou un rollback, v1 et v2 partagent la MÊME base de données : casser une colonne SQL casse instantanément le rollback !',
-          notes: 'Cet exemple sépare les juniors des seniors en entretien d’embauche : ne jamais faire ALTER TABLE RENAME COLUMN en une seule étape !',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Pattern Expand &amp; Contract (3 étapes sans coupure)</span></div>
-                <ul class="bullet-list">
-                  <li><strong>1. Expand :</strong> ajouter la nouvelle colonne nullable (<span class="chip">v1</span> continue de fonctionner !).</li>
-                  <li><strong>2. Dual-Write + Backfill :</strong> déployer <span class="chip">v2</span> qui écrit dans les deux et migrer l’historique (rollback vers <span class="chip">v1</span> toujours 100 % sûr !).</li>
-                  <li><strong>3. Contract :</strong> supprimer l’ancienne colonne quelques jours plus tard quand <span class="chip">v2</span> est définitivement validée.</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>HTTPS Souverain : PKI Interne vs Let’s Encrypt</span></div>
-                <ul class="bullet-list">
-                  <li><strong>Réseau privé / Banque (Offline) :</strong> Autorité de Certification interne (<strong>HashiCorp Vault PKI</strong> ou OpenSSL d’entreprise) installée dans <span class="chip">/usr/local/share/ca-certificates/</span>.</li>
-                  <li><strong>Serveur public Internet :</strong> certificat gratuit auto-renouvelé via <span class="chip">certbot --nginx</span>.</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 5 · Retour Arrière & État Persistant',
+          title: 'Théorie du Rollback Instantané & Compatibilité Base de Données (Expand & Contract)',
+          subtitle: 'Revenir au code précédent prend une seconde, à condition de ne pas avoir rendu la base de données incompatible.',
+          bullets: [
+            '<strong>Warm Standby (Veille Chaude) :</strong> conserver l’ancienne version allumée en réserve après la bascule permet d’annuler une mauvaise mise en production en moins d’une seconde par simple aiguillage.',
+            '<strong>Asymétrie Code vs Données :</strong> le code applicatif est sans état (<em>stateless</em>) et se remplace instantanément ; la base de données est avec état (<em>stateful</em>) et contient les vraies commandes des clients.',
+            '<strong>Règle de Compatibilité N / N-1 :</strong> toute modification de schéma SQL doit rester compatible à la fois avec l’ancienne et la nouvelle version du code pendant toute la transition.',
+            '<strong>Modèle Expand &amp; Contract (3 Temps) :</strong> 1) Ajouter la nouvelle structure sans supprimer l’ancienne ; 2) Migrer le code et les données ; 3) Nettoyer l’ancienne structure une fois la stabilité acquise.',
+          ],
+          notes: 'Ce concept théorique évite 90 % des catastrophes de mise en production impliquant une base relationnelle.',
         },
         {
           deck: 'day-05',
-          moduleLabel: 'Jour 5 · Passer de 1 Serveur à 50 Serveurs',
-          title: 'Industrialisation : Ansible (VMs Sans Agent) & ArgoCD (Kubernetes GitOps)',
-          lead: 'On ne se connecte jamais à la main en SSH sur 20 serveurs de production : on automatise de manière déclarative et idempotente.',
-          notes: 'Expliquez la différence Push vs Pull : Ansible pousse la configuration en SSH vers vos VMs Linux ; ArgoCD tourne dans Kubernetes et tire lui-même l’état désiré depuis Git.',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Ansible (Mode Push SSH — Sans aucun agent)</span></div>
-                <div class="code-pre mono">ansible-playbook -i inventory.ini deploy-pulse.yml</div>
-                <p class="pane-body">Idempotent : relancer 10 fois le playbook ne modifie que ce qui a dérivé. Idéal pour piloter Nginx, systemd, Docker et pare-feu sur une flotte de VMs Ubuntu.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Kubernetes + ArgoCD (Mode Pull GitOps)</span></div>
-                <div class="code-pre mono"># Git = unique source de vérité :
-git commit -m "chore(release): bump image to 2.0.0"</div>
-                <p class="pane-body">ArgoCD compare en boucle le cluster Kubernetes (Minikube / K8s interne) avec Git, applique le Rolling Update et répare toute modification manuelle (<span class="chip">selfHeal: true</span>).</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 5 · Industrialisation à Grande Échelle',
+          title: 'Définitions : Dérive de Configuration, Idempotence, Push (Ansible) & Pull (GitOps)',
+          subtitle: 'Comment administrer dix ou cent serveurs de manière reproductible sans jamais intervenir manuellement.',
+          bullets: [
+            '<strong>Dérive de Configuration (Configuration Drift) :</strong> divergence progressive entre serveurs causée par des dépannages manuels non documentés (« serveurs flocons de neige » impossibles à reproduire).',
+            '<strong>Idempotence :</strong> propriété fondamentale garantissant qu’appliquer un même script d’automatisation une fois ou dix fois produit exactement le même état final, sans effet secondaire.',
+            '<strong>Approche Push sans Agent (ex : Ansible) :</strong> depuis un poste de contrôle, un livre de jeu déclaratif pousse l’état attendu vers une flotte de machines Linux via SSH.',
+            '<strong>Approche Pull / GitOps (ex : ArgoCD sur Kubernetes) :</strong> un automate installé dans le cluster compare en permanence la réalité au dépôt Git et corrige automatiquement tout écart.',
+          ],
+          notes: 'Faites retenir le mot Idempotence : c’est l’un des concepts théoriques les plus demandés aux examens et entretiens DevOps.',
         },
         {
           deck: 'day-05',
-          moduleLabel: 'Jour 5 · Observabilité & SRE',
-          title: 'Observabilité Souveraine : Sondes /healthz, Prometheus (:9090) & Grafana (:3001)',
-          lead: '« docker ps affiche Up » ne veut PAS dire que vos clients peuvent payer ! Surveillez les 4 Signaux d’Or en temps réel.',
-          notes: 'Expliquez les 4 Golden Signals du SRE Google : Latence (P95/P99), Trafic (req/s), Erreurs (taux 5xx) et Saturation (RAM / CPU / connexions DB).',
-          html: `
-            <div class="grid-4">
-              <div class="pane">
-                <div class="pane-title"><span>1. Latence (P95)</span></div>
-                <p class="pane-body">Combien de ms prennent les 5 % de requêtes les plus lentes (bien plus révélateur que la moyenne !).</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>2. Trafic (RPS)</span></div>
-                <p class="pane-body">Volume temps réel de commandes par seconde reçues par <span class="chip">/api/quote</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span class="fg-danger">3. Erreurs (5xx)</span></div>
-                <p class="pane-body">Alerte immédiate et rollback automatique dès que le taux de <span class="chip">HTTP 5xx</span> dépasse 1 %.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>4. Saturation</span></div>
-                <p class="pane-body">Mémoire conteneur, CPU, espace disque <span class="chip">/var/lib/docker</span> et descripteurs réseau.</p>
-              </div>
-            </div>
-          `,
-        },
-        {
-          deck: 'day-05',
-          moduleLabel: 'Jour 5 · Bouquet Final sur Ubuntu 24.04',
-          title: 'Feuille de Route du TP Jour 5 & Validation Finale du Bootcamp',
-          lead: 'Le grand final pratique sur votre VM Ubuntu :',
-          notes: 'Félicitez l’équipe avant ce dernier TP : ils vont vivre une vraie bascule Blue/Green sans perdre une seule requête sous tir continu curl, puis déclencher un vrai rollback en moins d’une seconde !',
-          html: `
-            <div class="grid-2">
-              <div class="pane">
-                <div class="pane-title"><span>Déploiement Zero-Downtime &amp; Chaos Test</span></div>
-                <ul class="bullet-list">
-                  <li>Construire <span class="chip">v1.0.0</span> et <span class="chip">v2.0.0</span> dans ce dossier 100 % autonome + configurer Nginx Reverse Proxy.</li>
-                  <li>Exécuter <span class="chip">deploy-blue-green.sh</span> pour basculer de Bleu (<span class="chip">:8881</span>) vers Vert (<span class="chip">:8882</span>) avec <strong>0 erreur client</strong>.</li>
-                  <li>Simuler une version cassée (<span class="chip">/healthz &rarr; 503</span>) : constater le rejet automatique + exécuter <span class="chip">rollback.sh</span> en <strong>&lt; 1 seconde</strong> !</li>
-                </ul>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>Ansible, Monitoring &amp; Certification</span></div>
-                <ul class="bullet-list">
-                  <li>Automatiser le déploiement par playbook <strong>Ansible</strong> local et explorer le déploiement Kubernetes.</li>
-                  <li>Scruter les métriques réelles <span class="chip">/metrics</span> dans <strong>Prometheus (:9090)</strong> &amp; <strong>Grafana (:3001)</strong>.</li>
-                  <li>Compléter le <strong>Quiz Certifiant Final (50 questions sur l’ensemble des 5 jours)</strong> !</li>
-                </ul>
-              </div>
-            </div>
-          `,
+          kicker: 'Jour 5 · Ingénierie de la Fiabilité (SRE)',
+          title: 'Théorie de l’Observabilité : Sondes, SLI / SLO & Les 4 Signaux d’Or',
+          subtitle: 'Un processus démarré n’est pas nécessairement un service fonctionnel : mesurer l’expérience réelle des utilisateurs.',
+          bullets: [
+            '<strong>Monitoring vs Observabilité :</strong> le monitoring vérifie des seuils connus (« le serveur répond-il ? ») ; l’observabilité permet de comprendre une panne inédite grâce aux <strong>Métriques, Journaux (Logs) et Traces</strong>.',
+            '<strong>Sonde de Vie (Liveness) vs Sonde de Disponibilité (Readiness) :</strong> <em>Liveness</em> indique si le processus est bloqué et doit être redémarré ; <em>Readiness</em> indique s’il est prêt à recevoir des clients.',
+            '<strong>SLI, SLO &amp; SLA :</strong> l’<em>Indicateur</em> mesuré (ex : 99,95 % de requêtes réussies), l’<em>Objectif</em> interne visé (99,9 %) et l’<em>Engagement</em> contractuel envers le client.',
+            '<strong>Les 4 Signaux d’Or (Golden Signals) :</strong> <strong>Latence</strong> (temps de réponse), <strong>Trafic</strong> (demande reçue), <strong>Erreurs</strong> (taux d’échec) et <strong>Saturation</strong> (remplissage des ressources).',
+          ],
+          takeaway: '<strong>Place au bouquet final :</strong> passez au Cours &amp; TP Jour 5 pour pratiquer le Blue/Green, le Rollback &lt; 1s et l’Observabilité.',
+          notes: 'Dernière transition avant le TP final et le Quiz certifiant de 50 questions !',
         },
 
-        /* ==================== ADDENDUM : ATELIERS ON-PREMISE (2 SLIDES) ==================== */
+        /* ==================== ADDENDUM : SOUVERAINETÉ & AIR-GAP (1 SLIDE) ==================== */
         {
           deck: 'addendum',
-          moduleLabel: 'Addendum · 6 Ateliers Demi-Journée Souverains (Offline)',
-          title: 'Les 6 Ateliers Spécialisés Stack On-Premise + Bash & Kubernetes',
-          lead: 'Pour aller encore plus loin après les 5 jours : 6 ateliers complets de 3h à 4h chacun pour bâtir toute l’infrastructure d’entreprise hors-ligne.',
-          notes: 'Montrez que l’onglet Addendum contient 6 mini-formations complètes autonomes pour les administrateurs DevOps / SRE en environnement bancaire ou industriel.',
-          html: `
-            <div class="grid-3">
-              <div class="pane">
-                <div class="pane-title"><span>1. Gitea / Forgejo (:3000)</span></div>
-                <p class="pane-body">Forge Git souveraine, organisations, règles de protection <span class="chip">main</span>, Webhooks vers Jenkins et sauvegardes <span class="chip">gitea dump</span>.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>2. Nexus (:8081) &amp; Harbor</span></div>
-                <p class="pane-body">Proxy PyPI / apt / Docker interne, quarantaine des dépendances et cache Air-Gapped.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>3. SonarQube (:9000) &amp; Trivy</span></div>
-                <p class="pane-body">Serveur Quality Gate PostgreSQL + miroir local de la base CVE Trivy hors-ligne.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>4. HashiCorp Vault (:8200)</span></div>
-                <p class="pane-body">KV v2, politiques moindre privilège HCL, authentification machine AppRole et autorité PKI TLS interne.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>5. Ansible &amp; ArgoCD GitOps</span></div>
-                <p class="pane-body">Rôles Ansible + Ansible Vault chiffré + réconciliation continue Kubernetes sur Minikube.</p>
-              </div>
-              <div class="pane">
-                <div class="pane-title"><span>6. Prometheus, Grafana &amp; Loki</span></div>
-                <p class="pane-body">Scraping PromQL, tableaux de bord SRE temps réel, centralisation des logs et règles d’alerte.</p>
-              </div>
-            </div>
-          `,
+          kicker: 'Addendum · Architecture d’Entreprise Souveraine',
+          title: 'Définitions : Souveraineté Numérique, Réseau Air-Gapped & PKI Interne',
+          subtitle: 'Les concepts théoriques qui gouvernent les infrastructures critiques (banques, santé, industrie, défense).',
+          bullets: [
+            '<strong>Souveraineté Opérationnelle :</strong> maîtrise intégrale de ses outils, codes sources, secrets et journaux à l’intérieur de ses propres centres de données, sans dépendance juridique ou réseau externe.',
+            '<strong>Environnement Air-Gapped (Isolé) :</strong> réseau physiquement ou logiquement coupé d’Internet public, exigeant des dépôts miroirs internes vérifiés pour chaque paquet et chaque image.',
+            '<strong>PKI Interne (Infrastructure à Clés Publiques) :</strong> autorité de certification privée propre à l’entreprise permettant de chiffrer en HTTPS tous les échanges internes sans autorité publique.',
+            '<strong>Chaîne de Confiance de Bout en Bout :</strong> liaison vérifiable depuis l’auteur du commit (Gitea) jusqu’au déploiement (Ansible / ArgoCD) en passant par la qualité (SonarQube), les secrets (Vault) et la mesure (Prometheus).',
+          ],
+          takeaway: '<strong>6 Ateliers Dédiés :</strong> cliquez sur <strong>Passer au Cours &amp; TP</strong> pour approfondir chaque brique souveraine en atelier autonome.',
+          notes: 'Idéal pour introduire les 6 ateliers spécialisés de demi-journée présents dans l’Addendum.',
         },
       ];
 
-      // State & Initialization from Query/Hash (?day=day-01 or ?slide=5)
       const params = new URLSearchParams(window.location.search);
       const requestedDay = params.get('day');
       let currentIndex = 0;
@@ -1827,6 +1136,13 @@ git commit -m "chore(release): bump image to 2.0.0"</div>
         });
       }
 
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
       function renderSlide() {
         const s = SLIDES[currentIndex];
         const deckObj = DECKS.find((d) => d.id === s.deck) || DECKS[0];
@@ -1835,14 +1151,29 @@ git commit -m "chore(release): bump image to 2.0.0"</div>
 
         renderTabs(s.deck);
 
+        const bulletsHtml = s.bullets
+          ? `<ul class="def-list">${s.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`
+          : '';
+
+        const miniCodeHtml = s.miniCode
+          ? `<div class="mini-code">
+               <span class="mini-code-label">${s.miniCode.label}</span>
+               <code>${escapeHtml(s.miniCode.code)}</code>
+             </div>`
+          : '';
+
+        const takeawayHtml = s.takeaway ? `<div class="takeaway">${s.takeaway}</div>` : '';
+
         slideFrameEl.innerHTML = `
           <div class="slide-kicker">
-            <span>${s.moduleLabel}</span>
+            <span>${s.kicker}</span>
             <span class="slide-kicker-right mono">${deckObj.label} (${posInDeck}/${deckSlides.length})</span>
           </div>
           <h1 class="slide-title">${s.title}</h1>
-          <p class="slide-lead">${s.lead}</p>
-          ${s.html}
+          <p class="slide-subtitle">${s.subtitle}</p>
+          ${bulletsHtml}
+          ${miniCodeHtml}
+          ${takeawayHtml}
         `;
 
         slideCounterEl.textContent = `Slide ${String(currentIndex + 1).padStart(2, '0')} / ${SLIDES.length} · ${deckObj.label}`;
@@ -1851,14 +1182,14 @@ git commit -m "chore(release): bump image to 2.0.0"</div>
         btnOpenCourseEl.href = `/${deckObj.courseHash}`;
         btnOpenCourseEl.querySelector('span').textContent =
           s.deck === 'intro'
-            ? 'Plonger dans le Bootcamp'
+            ? 'Passer au Bootcamp'
             : s.deck === 'addendum'
-            ? 'Ouvrir les Ateliers On-Premise'
-            : `Plonger dans le ${deckObj.label.split(' :')[0]}`;
+            ? 'Passer aux Ateliers'
+            : `Passer au Cours ${deckObj.label.split(' :')[0]}`;
 
         if (showNotes && s.notes) {
           speakerNotesEl.style.display = 'block';
-          speakerNotesEl.innerHTML = `<strong>Note Formateur (avant le TP) :</strong> ${s.notes}`;
+          speakerNotesEl.innerHTML = `<strong>Note Formateur :</strong> ${s.notes}`;
         } else {
           speakerNotesEl.style.display = 'none';
         }
