@@ -649,6 +649,149 @@ class TestPulseOrderApi(AsyncHTTPTestCase):
         response = self.fetch("/healthz")
         assert response.code == 200
         assert json.loads(response.body)["status"] == "ok"`
+  },
+  {
+    id: 'ci-ch5',
+    title: '5. Tests Avancés en Entreprise : Fixtures, Paramétrage (@pytest.mark.parametrize) & Mocks',
+    paragraphs: [
+      "Quand votre projet grandit (50, 200, 1 000 tests), copier-coller le même test 10 fois avec des valeurs différentes devient impossible à maintenir. Trois outils Pytest sont utilisés au quotidien dans 100 % des équipes Python professionnelles :"
+    ],
+    subTopics: [
+      {
+        subtitle: '1. Paramétrage (@pytest.mark.parametrize) — 1 fonction, N scénarios testés',
+        text: "Au lieu d'écrire 4 fonctions séparées pour tester BOOTCAMP10, DEVOPS20, un code vide et un code en minuscules, @pytest.mark.parametrize exécute automatiquement le même test pour chaque ligne de votre tableau d'entrées et affiche exactement quelle ligne échoue !"
+      },
+      {
+        subtitle: '2. Fixtures (@pytest.fixture) — Préparer un état propre partagé (Setup / Teardown)',
+        text: "Une fixture est une fonction réutilisable injectée par son nom en paramètre de vos tests (ex : un panier de commande valide, une base SQLite temporaire en mémoire). Chaque test repart d'une copie fraîche, empêchant qu'un test ne pollue le suivant."
+      },
+      {
+        subtitle: '3. Mocks & Monkeypatch (Doublures) — Isoler les dépendances externes',
+        text: "Un test unitaire ne doit JAMAIS appeler la vraie API bancaire Stripe, envoyer un vrai email ou dépendre d'Internet ! Avec monkeypatch.setenv(...) ou unittest.mock.patch(...), on remplace temporairement une variable d'environnement ou un appel réseau par une réponse simulée instantanée et 100 % déterministe."
+      }
+    ],
+    codeLabel: 'Exemple complet : @pytest.fixture + @pytest.mark.parametrize + monkeypatch',
+    codeExample: `import pytest
+from src.pricing import calculate_order_summary
+
+@pytest.fixture
+def sample_items():
+    # Fournit un panier propre et indépendant à chaque test qui le demande
+    return [{"name": "Clavier Mécanique", "price": 50.0, "quantity": 2}]
+
+@pytest.mark.parametrize(
+    "promo_code, expected_subtotal",
+    [
+        (None, 100.0),
+        ("BOOTCAMP10", 90.0),
+        ("devops20", 80.0),   # Vérifie aussi l'insensibilité à la casse !
+    ],
+)
+def test_promo_codes_table(sample_items, promo_code, expected_subtotal):
+    result = calculate_order_summary(sample_items, promo_code=promo_code, tax_rate=0.0)
+    assert result["discounted_subtotal"] == expected_subtotal
+
+def test_env_override_with_monkeypatch(monkeypatch):
+    # Simule une variable d'environnement uniquement pendant la durée de ce test
+    monkeypatch.setenv("APP_VERSION", "2.0.0-test")
+    import os
+    assert os.environ["APP_VERSION"] == "2.0.0-test"`
+  },
+  {
+    id: 'ci-ch6',
+    title: '6. Sécurité dans la CI (Shift-Left Security : SAST, Audit des Dépendances & Secrets)',
+    paragraphs: [
+      "Le « Shift-Left Security » consiste à déplacer les contrôles de sécurité le plus tôt possible (à gauche sur la frise), dès la Pull Request du développeur — plutôt que de découvrir une faille critique après la mise en production.",
+      "En plus du Linter (Ruff) et des tests (Pytest), une CI Python de production exécute systématiquement 3 catégories de scanners automatisés :"
+    ],
+    comparisonTable: [
+      {
+        methode: '1. SCA — Audit des Dépendances\n(pip-audit)',
+        principe: 'Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.4.2) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database).',
+        quand: 'À chaque PR et chaque nuit (cron) : bloque la CI dès qu’une faille critique est publiée sur une librairie tierce.'
+      },
+      {
+        methode: '2. SAST — Analyse Statique Sécurité\n(bandit -r src/)',
+        principe: 'Inspecte l’arbre syntaxique de votre code Python pour repérer injections SQL, eval()/exec(), mots de passe en dur, hashlib.md5() faible ou subprocess(..., shell=True).',
+        quand: 'À chaque commit dans le portail CI (rapide : < 2 secondes).'
+      },
+      {
+        methode: '3. Secret Scanning\n(gitleaks / pre-commit)',
+        principe: 'Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant.',
+        quand: 'En local via .git/hooks/pre-commit ET côté serveur dans la CI.'
+      }
+    ],
+    codeLabel: 'Lancer les 2 scanners de sécurité Python directement sur votre VM Ubuntu',
+    codeExample: `# Dans votre environnement virtuel (.venv activé) :
+pip install pip-audit bandit
+
+# 1. SCA : vérifier que vos dépendances requirements.txt n'ont aucune CVE connue
+pip-audit -r requirements.txt
+
+# 2. SAST : scanner tout le dossier src/ contre les failles Python courantes
+bandit -r src/ -ll`
+  },
+  {
+    id: 'ci-ch7',
+    title: '7. Anatomie d’un Portail CI Strict (Quality Gate) & Règles de Performance (< 5 min)',
+    paragraphs: [
+      "En entreprise, une CI qui met 40 minutes à répondre ou qui échoue aléatoirement (tests flaky) finit par être contournée par les développeurs. Un bon portail CI (Quality Gate) respecte 4 règles d'ingénierie strictes :",
+      "• Rapide (< 5 minutes) : on place les contrôles les plus rapides en premier (Ruff en 0.2s -> Bandit en 1s -> Unitaires en 0.5s -> Intégration en 2s) grâce au principe Fail-Fast.",
+      "• Reproductible (100 % déterministe) : environnement vierge, versions figées dans requirements.txt, zéro appel réseau externe dans les tests unitaires.",
+      "• Bloquant sur main : relié aux Branch Protection Rules (Jour 1) afin qu'aucune PR rouge ne puisse être fusionnée.",
+      "• En mode strict Bash (set -euo pipefail) : si une seule étape renvoie exit != 0, le script scripts/ci-gate.sh s'arrête net et renvoie un code d'erreur au Runner CI."
+    ],
+    mermaidDiagram: `flowchart LR
+  PR["Pull Request"] --> G1["1. Ruff Lint\n(0.2s)"]
+  G1 -->|"exit 0"| G2["2. Sécurité\nBandit + pip-audit"]
+  G2 -->|"exit 0"| G3["3. Tests Unitaires\nPytest (< 1s)"]
+  G3 -->|"exit 0"| G4["4. Intégration Tornado\n+ Couverture >= 80%"]
+  G4 -->|"exit 0"| MERGE["Quality Gate VERT\nPR fusionnable !"]
+  G1 -.->|"exit != 0"| RED["BLOQUÉ (Fail-Fast)"]
+  G2 -.->|"exit != 0"| RED
+  G3 -.->|"exit != 0"| RED
+  G4 -.->|"exit != 0"| RED`,
+    mermaidCaption: 'Portail CI complet (Quality Gate) : les vérifications les plus rapides tournent en premier pour un retour immédiat.'
+  }
+];
+
+export const CI_COMMAND_GROUPS_FR = [
+  {
+    category: '1. Environnement Virtuel Python (.venv) & Dépendances Épinglées',
+    commands: [
+      { cmd: 'python3 -m venv .venv && source .venv/bin/activate', description: 'Crée un environnement Python isolé (obligatoire sur Ubuntu 24.04) et l’active dans le terminal.' },
+      { cmd: 'pip install -r requirements.txt', description: 'Installe exactement les versions figées (==) utilisées par l’équipe et le serveur CI.' },
+      { cmd: 'pip freeze > requirements.txt', description: 'Exporte la liste exacte des paquets installés et leurs versions pour rendre la CI 100 % reproductible.' },
+      { cmd: 'deactivate', description: 'Quitte l’environnement virtuel Python actif.' }
+    ]
+  },
+  {
+    category: '2. Analyse Statique & Formatage Ultra-Rapide (Ruff)',
+    commands: [
+      { cmd: 'ruff check .', description: 'Vérifie tout le projet Python (syntaxe, imports inutilisés F401, variables non définies F821).' },
+      { cmd: 'ruff check --fix .', description: 'Corrige automatiquement les erreurs simples (ex : supprime les imports inutilisés).' },
+      { cmd: 'ruff format --check .', description: 'Vérifie que le formatage du code respecte les conventions d’équipe (utilisé en mode lecture seule dans la CI).' }
+    ]
+  },
+  {
+    category: '3. Tests Unitaires, Intégration Tornado & Débogage (Pytest)',
+    commands: [
+      { cmd: 'pytest -v', description: 'Lance tous les tests (tests/test_*.py) avec le détail nominatif de chaque test réussi ou échoué.' },
+      { cmd: 'pytest -k "promo" -v', description: 'Exécute uniquement les tests dont le nom contient le mot-clé « promo » (ultra-pratique en dev).' },
+      { cmd: 'pytest -x', description: 'Mode Fail-Fast local : s’arrête immédiatement dès le 1er test en échec.' },
+      { cmd: 'pytest --lf', description: 'Relance uniquement les tests qui ont échoué lors de la dernière exécution (« last failed »).' },
+      { cmd: 'pytest -s tests/test_api_integration.py', description: 'Lance uniquement le fichier d’intégration Tornado en affichant les print() dans le terminal.' }
+    ]
+  },
+  {
+    category: '4. Couverture de Code, Sécurité (SAST/SCA) & Codes de Sortie UNIX',
+    commands: [
+      { cmd: 'pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80', description: 'Exige >= 80 % de couverture sur src/ et affiche les numéros exacts des lignes non testées (Missing).' },
+      { cmd: 'pip-audit -r requirements.txt', description: 'Scanner SCA : vérifie si une dépendance Python possède une vulnérabilité CVE connue.' },
+      { cmd: 'bandit -r src/ -ll', description: 'Scanner SAST : détecte les failles de sécurité dans le code source Python (eval, secrets, injections).' },
+      { cmd: 'echo $?', description: 'Affiche le code de sortie UNIX de la dernière commande exécutée (0 = SUCCÈS, != 0 = ÉCHEC).' },
+      { cmd: './scripts/ci-gate.sh', description: 'Lance en une commande le portail CI complet localement avant de faire git push.' }
+    ]
   }
 ];
 

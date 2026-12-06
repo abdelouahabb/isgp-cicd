@@ -3,6 +3,7 @@ import {
   GIT_COMMAND_GROUPS_FR,
   GIT_CONFLICT_COURSE_FR,
   CI_THEORY_CHAPTERS_FR,
+  CI_COMMAND_GROUPS_FR,
   CI_DIAGNOSTIC_MATRIX_FR,
   DAY3_THEORY_CHAPTERS_FR,
   DAY3_DIAGNOSTIC_MATRIX_FR,
@@ -90,6 +91,20 @@ function buildSearchIndex() {
         dayId: 'day-01',
         tab: 'theory',
         location: 'Jour 1 · Commande Git',
+        title: c.cmd,
+        body: `${group.category} — ${c.description}`,
+      });
+    });
+  });
+
+  // Day 2 CI Commands
+  CI_COMMAND_GROUPS_FR.forEach((group, gi) => {
+    group.commands.forEach((c, ci) => {
+      addDoc({
+        id: `d2-cmd-${gi}-${ci}`,
+        dayId: 'day-02',
+        tab: 'theory',
+        location: 'Jour 2 · Commande CI',
         title: c.cmd,
         body: `${group.category} — ${c.description}`,
       });

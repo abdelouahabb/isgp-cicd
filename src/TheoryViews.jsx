@@ -5,6 +5,7 @@ import {
   GIT_COMMAND_GROUPS_FR,
   GIT_CONFLICT_COURSE_FR,
   CI_THEORY_CHAPTERS_FR,
+  CI_COMMAND_GROUPS_FR,
   CI_DIAGNOSTIC_MATRIX_FR,
   DAY3_THEORY_CHAPTERS_FR,
   DAY3_DIAGNOSTIC_MATRIX_FR,
@@ -492,7 +493,9 @@ const DAY_THEORY_CONFIG = {
   'day-02': {
     dayNumber: 2,
     chapters: CI_THEORY_CHAPTERS_FR,
-    diagnosticTitle: '5. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
+    cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes CI (Python, .venv, Ruff, Pytest & Sécurité)',
+    commandGroups: CI_COMMAND_GROUPS_FR,
+    diagnosticTitle: '8. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
     diagnostics: CI_DIAGNOSTIC_MATRIX_FR,
   },
   'day-03': {
@@ -519,10 +522,48 @@ export function StandardDayTheoryView({ dayId, onOpenPracticalTab }) {
   const cfg = DAY_THEORY_CONFIG[dayId];
   if (!cfg) return null;
 
+  const [introChapter, ...restChapters] = cfg.chapters;
+
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
-        {cfg.chapters.map((ch) => (
+        {introChapter && <ChapterBlock ch={introChapter} />}
+
+        {cfg.commandGroups && (
+          <section className="space-y-6">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+              {cfg.cheatsheetTitle}
+            </h2>
+            {cfg.commandGroups.map((group) => (
+              <div key={group.category} className="space-y-2.5">
+                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+                  {group.category}
+                </h3>
+                <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+                  <table className="w-full text-left border-collapse">
+                    <tbody className="divide-y divide-[var(--border-muted)]">
+                      {group.commands.map((c) => (
+                        <tr key={c.cmd} className="hover:bg-[var(--bg-surface)]">
+                          <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
+                            {c.cmd}
+                          </td>
+                          <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                            {c.description}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap w-28">
+                            <CopyButton text={c.cmd} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {restChapters.map((ch) => (
           <ChapterBlock key={ch.id} ch={ch} />
         ))}
 
