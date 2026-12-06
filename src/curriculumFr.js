@@ -1383,6 +1383,78 @@ package-release:
         text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe. En production cloud (GCP/AWS/Azure), remplacez dès que possible les clés statiques par Workload Identity / OIDC : GitHub signe un jeton valable 5 minutes, éliminant tout risque de vol de clé permanente."
       }
     ]
+  },
+  {
+    id: 'd4-ch6',
+    title: '6. Zoom Entreprise : Jenkins, Architecture Controller/Agent & Jenkinsfile Déclaratif',
+    paragraphs: [
+      "Même si GitHub Actions et GitLab CI dominent les projets cloud récents, Jenkins reste le moteur CI/CD open-source le plus répandu dans les grandes entreprises (banques, télécoms, industrie, serveurs on-premise). Savoir lire et écrire un Jenkinsfile est donc indispensable sur le marché du travail.",
+      "• Architecture Controller / Agent : Le Jenkins Controller (interface web sur le port 8080) gère les webhooks Git, le coffre-fort de secrets (Credentials), les plugins et l'affichage des logs, mais il ne doit pas exécuter les builds lourds lui-même. Il délègue l'exécution à des machines ouvrières appelées Agents (VMs Linux, conteneurs Docker ou Pods Kubernetes).",
+      "• Jenkinsfile Déclaratif vs Freestyle : Autrefois, on configurait Jenkins en cliquant dans des formulaires web (jobs « Freestyle ») — impossible à versionner dans Git ! Aujourd'hui, on écrit un fichier texte nommé « Jenkinsfile » (syntaxe Groovy déclarative : pipeline, agent, stages, steps, post) commité à la racine du dépôt aux côtés du code.",
+      "• Gestion des secrets (withCredentials) : Les tokens et clés SSH sont stockés chiffrés dans Manage Jenkins -> Credentials, puis injectés temporairement dans un bloc withCredentials(...) sans jamais apparaître en clair dans le Jenkinsfile ni dans la console."
+    ],
+    mermaidDiagram: `flowchart LR
+  GIT["Dépôt Git\n(Code + Jenkinsfile)"] -->|"Webhook HTTP"| CTRL["Jenkins Controller\n(UI Web · Credentials · Orchestrateur)"]
+  CTRL -->|"Délègue les stages"| A1["Agent Linux 1\n(Ruff + Pytest)"]
+  CTRL -->|"Délègue le build"| A2["Agent Docker 2\n(Build + Smoke Test)"]
+  A1 -->|"Statut + Logs"| CTRL
+  A2 -->|"Image Push Registry"| REG["Registry\n(GHCR / Harbor)"]`,
+    mermaidCaption: 'Architecture Jenkins de production : le Controller orchestre et délègue le travail réel aux Agents.',
+    codeLabel: 'Jenkinsfile complet et commenté pour PulseOrder (Python 3.12 + Tornado + Docker)',
+    codeExample: `// Jenkinsfile — Pipeline Déclaratif versionné à la racine du dépôt Git
+pipeline {
+    agent any   // Exécute sur un Agent Jenkins disponible (Linux / Docker)
+
+    environment {
+        APP_NAME = 'pulse-order-tornado'
+        IMAGE_TAG = "\${env.BUILD_NUMBER}"   // Numéro unique auto-incrémenté (#1, #2, #3...)
+    }
+
+    stages {
+        stage('1. Lint Ruff & Audit Dockerfile') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    python3 -m venv .venv && . .venv/bin/activate
+                    pip install --quiet ruff==0.9.6
+                    ruff check .
+                    grep -qE '^USER appuser' Dockerfile
+                '''
+            }
+        }
+
+        stage('2. Tests Pytest + Couverture >= 80%') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    . .venv/bin/activate
+                    pip install --quiet -r requirements.txt
+                    pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+                '''
+            }
+        }
+
+        stage('3. Build Docker & Smoke Test') {
+            when { branch 'main' }   // Jamais de build prod sur une simple Pull Request
+            steps {
+                sh '''
+                    set -euo pipefail
+                    docker build -t "\${APP_NAME}:\${IMAGE_TAG}" .
+                    docker run -d --name "jk-smoke-\${BUILD_NUMBER}" -p 127.0.0.1:8889:8888 "\${APP_NAME}:\${IMAGE_TAG}"
+                    sleep 2 && curl -fsS http://127.0.0.1:8889/healthz
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            // Nettoyage garanti même si un stage échoue !
+            sh 'docker rm -f "jk-smoke-\${BUILD_NUMBER}" 2>/dev/null || true'
+            cleanWs()
+        }
+    }
+}`
   }
 ];
 
@@ -1403,7 +1475,15 @@ export const DAY4_COMMAND_GROUPS_FR = [
     ]
   },
   {
-    category: '3. Gérer un Runner Auto-Hébergé sur VM Ubuntu (systemd)',
+    category: '3. Lancer & Administrer Jenkins LTS en Conteneur sur VM Ubuntu',
+    commands: [
+      { cmd: 'docker run -d --name jenkins -p 8090:8080 -p 50000:50000 -v jenkins_home:/var/jenkins_home jenkins/jenkins:lts-jdk21', description: 'Démarre un vrai serveur Jenkins LTS persistant (volume jenkins_home) accessible sur http://127.0.0.1:8090.' },
+      { cmd: 'docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword', description: 'Affiche le mot de passe administrateur initial généré au 1er démarrage de Jenkins.' },
+      { cmd: 'docker logs -f jenkins', description: 'Suit les logs du Controller Jenkins en direct.' }
+    ]
+  },
+  {
+    category: '4. Gérer un Runner Auto-Hébergé GitHub sur VM Ubuntu (systemd)',
     commands: [
       { cmd: 'sudo ./svc.sh status', description: 'Vérifie que votre Self-Hosted Runner écoute bien GitHub en HTTPS sortant (statut active/running).' },
       { cmd: 'sudo ./svc.sh restart', description: 'Redémarre proprement le service du Runner après une mise à jour de Docker ou Python sur la VM.' }

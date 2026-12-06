@@ -1120,13 +1120,30 @@ sudo ./svc.sh install
 sudo ./svc.sh start
 sudo ./svc.sh status`,
         expected: 'Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.'
+      },
+      {
+        id: 'd4-s5',
+        title: 'Étape 5 — (Atelier Entreprise) Démarrer un vrai Serveur Jenkins LTS sur Ubuntu & Exécuter un Jenkinsfile',
+        goal: 'Déployer Jenkins LTS en 1 commande via Docker (avec volume persistant jenkins_home), déverrouiller l’interface web et lancer un vrai Pipeline Déclaratif depuis un Jenkinsfile.',
+        commands: `# 1. Démarrer Jenkins LTS sur le port 8090 (volume persistant jenkins_home)
+docker rm -f jenkins 2>/dev/null || true
+docker run -d --name jenkins --restart unless-stopped \\
+  -p 8090:8080 -p 50000:50000 \\
+  -v jenkins_home:/var/jenkins_home \\
+  jenkins/jenkins:lts-jdk21
+
+# 2. Attendre ~20 secondes que Jenkins s'initialise, puis récupérer le mot de passe admin initial :
+sleep 20
+docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`,
+        note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : 1) Collez le mot de passe initial -> cliquez "Install suggested plugins" -> créez votre compte admin. 2) Cliquez "New Item" -> nom "pulse-order-pipeline" -> sélectionnez "Pipeline" -> OK. 3) Dans la section Pipeline, choisissez "Pipeline script from SCM" -> Git -> collez l’URL de votre dépôt (qui contient le fichier Jenkinsfile à la racine) -> Save -> "Build Now" !',
+        expected: 'L’interface Jenkins s’ouvre sur http://127.0.0.1:8090 et le Stage View affiche chaque étape du Jenkinsfile en vert.'
       }
     ],
     checklist: [
       'yamllint installé sur Ubuntu et workflow .github/workflows/ci-pipeline.yml validé.',
       'Jobs parallèles (Ruff + Matrice Python 3.11/3.12) et job conditionnel Docker exécutés au vert sur GitHub Actions.',
       'Blocage Fail-Fast observé en direct sur une Pull Request puis corrigé.',
-      '(Bonus) Runner auto-hébergé configuré en service systemd sur la VM Ubuntu.'
+      '(Bonus) Runner auto-hébergé configuré en service systemd ou serveur Jenkins LTS + Jenkinsfile testé sur http://127.0.0.1:8090.'
     ]
   },
 

@@ -542,9 +542,9 @@ const DAY_THEORY_CONFIG = {
   'day-04': {
     dayNumber: 4,
     chapters: DAY4_THEORY_CHAPTERS_FR,
-    cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes Pipelines YAML, GitHub CLI & Runner',
+    cheatsheetTitle: 'Aide-Mémoire & Référence : Pipelines YAML, GitHub CLI, Jenkins & Runner',
     commandGroups: DAY4_COMMAND_GROUPS_FR,
-    diagnosticTitle: '6. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline YAML',
+    diagnosticTitle: '7. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
     diagnostics: DAY4_DIAGNOSTIC_MATRIX_FR,
   },
   'day-05': {

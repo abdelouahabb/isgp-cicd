@@ -1,0 +1,68 @@
+// Jenkinsfile — Pipeline Déclaratif pour PulseOrder (Python 3.12 + Tornado + Docker)
+pipeline {
+    // Exécute les étapes sur n'importe quel Agent Jenkins disponible (ou un conteneur dédié)
+    agent any
+
+    environment {
+        // Variables globales non secrètes partagées par tous les stages
+        APP_NAME = 'pulse-order-tornado'
+        IMAGE_TAG = "${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('1. Analyse Statique (Ruff) & Audit Dockerfile') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    pip install --quiet ruff==0.9.6
+                    ruff check .
+                    grep -qE '^USER appuser' Dockerfile
+                    grep -qE '^HEALTHCHECK' Dockerfile
+                '''
+            }
+        }
+
+        stage('2. Tests Unitaires, Intégration Tornado & Couverture >= 80%') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    . .venv/bin/activate
+                    pip install --quiet -r requirements.txt
+                    pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+                '''
+            }
+        }
+
+        stage('3. Build Docker & Smoke Test HTTP') {
+            // Exécuté uniquement sur la branche principale main (jamais sur une PR !)
+            when {
+                branch 'main'
+            }
+            steps {
+                sh '''
+                    set -euo pipefail
+                    docker build -t "${APP_NAME}:${IMAGE_TAG}" .
+                    docker run -d --name "jenkins-smoke-${BUILD_NUMBER}" -p 127.0.0.1:8889:8888 "${APP_NAME}:${IMAGE_TAG}"
+                    sleep 2
+                    curl -fsS http://127.0.0.1:8889/healthz
+                '''
+            }
+        }
+    }
+
+    // Bloc post : s'exécute TOUJOURS à la fin (succès OU échec) pour nettoyer proprement
+    post {
+        always {
+            sh 'docker rm -f "jenkins-smoke-${BUILD_NUMBER}" 2>/dev/null || true'
+            cleanWs()
+        }
+        success {
+            echo "Build #${env.BUILD_NUMBER} VERT — Image ${APP_NAME}:${IMAGE_TAG} prête !"
+        }
+        failure {
+            echo "Build #${env.BUILD_NUMBER} ROUGE — Consultez Console Output pour corriger."
+        }
+    }
+}
