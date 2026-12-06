@@ -553,6 +553,68 @@ export const CI_THEORY_CHAPTERS_FR = [
   S2 -.->|"exit 1 (Fail-Fast)"| FAIL
   S3 -.->|"exit 1 (Fail-Fast)"| FAIL`,
     mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.',
+    vocabTable: [
+      {
+        terme: 'Linter (ex : Ruff)',
+        analogie: 'Le correcteur orthographique & grammatical du code',
+        role: 'Relit automatiquement votre code SANS même le lancer pour repérer les fautes de syntaxe, variables oubliées, imports morts ou mauvaises pratiques avant les tests.'
+      },
+      {
+        terme: 'Formateur (ex : ruff format)',
+        analogie: 'La mise en page automatique',
+        role: 'Aligne les espaces, guillemets et retours à la ligne selon un style unique pour toute l’équipe afin d’éviter les débats inutiles en Code Review.'
+      },
+      {
+        terme: 'Runner CI',
+        analogie: 'Un ordinateur neuf prêté pour 2 minutes',
+        role: 'La machine Linux vierge (dans le cloud GitHub/GitLab ou sur votre VM) qui clone votre code, installe requirements.txt et lance vos tests sans aucun réglage caché.'
+      },
+      {
+        terme: 'Assertion (assert)',
+        analogie: 'La vérification du résultat attendu',
+        role: 'Instruction dans un test qui compare la valeur réelle calculée par votre code à la valeur attendue (ex : assert total == 129.6). Si c’est faux, le test passe au ROUGE.'
+      },
+      {
+        terme: 'Test Unitaire vs Intégration',
+        analogie: 'Tester 1 pièce vs tester le moteur assemblé',
+        role: 'Un test unitaire vérifie une seule fonction isolée en < 5 ms ; un test d’intégration démarre l’API Tornado réelle et envoie de vraies requêtes HTTP (/healthz, /api/quote).'
+      },
+      {
+        terme: 'Couverture de code (Coverage)',
+        analogie: 'Le surligneur des lignes vérifiées',
+        role: 'Pourcentage des lignes et conditions (if/else) de votre code réellement parcourues pendant les tests (notre seuil CI exige >= 80 %).'
+      },
+      {
+        terme: 'Fail-Fast (Échouer vite)',
+        analogie: 'L’arrêt d’urgence sur une chaîne d’usine',
+        role: 'Stoppe immédiatement le pipeline dès la 1re erreur (exit code != 0) au lieu de gaspiller 10 minutes à lancer les étapes suivantes sur du code cassé.'
+      },
+      {
+        terme: 'Fixture (@pytest.fixture)',
+        analogie: 'Le plateau d’ingrédients prêt avant chaque recette',
+        role: 'Fonction réutilisable qui prépare un jeu de données propre (ex : un panier de test) avant chaque test afin qu’un test ne pollue jamais le suivant.'
+      },
+      {
+        terme: 'Mock / Doublure',
+        analogie: 'Un cascadeur qui remplace l’acteur principal',
+        role: 'Fausse dépendance contrôlée remplaçant une vraie API bancaire (Stripe), un serveur mail ou une base de données pour tester vite et sans Internet.'
+      },
+      {
+        terme: 'Test « Flaky » (Instable)',
+        analogie: 'Une ampoule qui clignote au hasard',
+        role: 'Test qui passe parfois au VERT et échoue parfois au ROUGE sans rien changer au code (souvent lié à l’heure actuelle, au hasard ou au réseau). À corriger en priorité !'
+      },
+      {
+        terme: 'SAST / SCA / CVE',
+        analogie: 'Le contrôle technique sécurité',
+        role: 'SAST (Bandit) analyse votre code pour trouver des failles ; SCA (pip-audit) vérifie si vos librairies tierces ont une faille publique connue (CVE).'
+      },
+      {
+        terme: 'Quality Gate (Portail Qualité)',
+        analogie: 'Le feu tricolore avant la fusion',
+        role: 'Ensemble des règles obligatoires (Lint + Sécurité + Tests + Couverture >= 80 %) qui doivent toutes être VERTES pour autoriser le merge d’une Pull Request.'
+      }
+    ]
   },
   {
     id: 'ci-ch2',
