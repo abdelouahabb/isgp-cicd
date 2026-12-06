@@ -831,9 +831,9 @@ function OnPremToolTutorial({ tutorial }) {
                     </span>
                   </button>
                   <div className="flex flex-wrap items-center gap-2">
-                    {nanoFiles.map((nf) => (
+                    {nanoFiles.map((nf, nfIdx) => (
                       <CopyBtn
-                        key={nf.fullPath}
+                        key={`${nf.fullPath}-${nfIdx}`}
                         text={nf.content}
                         label={`Copier ${nf.shortName} (nano)`}
                       />

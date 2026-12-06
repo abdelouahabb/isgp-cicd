@@ -365,6 +365,7 @@ nano team-config.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 REQUEST_TIMEOUT_MS = 2500
 MAX_RETRIES = 3
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git diff team-config.py
 git add team-config.py
 git commit -m "perf(config): réduction du timeout à 2500ms (Dev A)"
@@ -379,6 +380,7 @@ nano team-config.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 REQUEST_TIMEOUT_MS = 8000
 MAX_RETRIES = 3
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git diff team-config.py
 git add team-config.py
 git commit -m "feat(config): augmentation du timeout à 8000ms (Dev B)"
@@ -704,6 +706,7 @@ def test_rejects_empty_cart_and_negative_price():
     with pytest.raises(ValueError, match="Article invalide"):
         calculate_order_summary([{"name": "Bug", "price": -5, "quantity": 1}])
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 pytest -v tests/test_pricing.py`,
         expected: '3 passed in ~0.05s.'
       },
@@ -753,6 +756,7 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
         body = json.loads(response.body)
         assert body["ok"] is False
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 pytest -v tests/test_api_integration.py`,
         expected: '3 passed — les routes HTTP Tornado /healthz et /api/quote sont vérifiées automatiquement.'
       },
@@ -1419,6 +1423,7 @@ if __name__ == "__main__":
     print(f"Tornado {SERVICE_NAME} v{APP_VERSION} sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 docker build -t pulse-order-tornado:1.0.0 .
 docker build -t pulse-order-tornado:1.1.0 .
 docker build -t pulse-order-tornado:2.0.0 .`,

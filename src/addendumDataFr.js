@@ -683,6 +683,7 @@ pipeline {
     }
 }
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git add Jenkinsfile
 git commit -m "ci(jenkins): ajout du Jenkinsfile déclaratif Python/Tornado + Docker"
 git push origin main`,

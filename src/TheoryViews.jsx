@@ -756,11 +756,16 @@ export function PracticalLabView({ dayId }) {
                     </span>
                   </button>
                   <div className="flex flex-wrap items-center gap-2">
-                    {nanoFiles.map((nf) => (
+                    {nanoFiles.map((nf, nfIdx) => (
                       <CopyButton
-                        key={nf.fullPath}
+                        key={`${nf.fullPath}-${nfIdx}`}
                         text={nf.content}
-                        label={`Copier ${nf.shortName} (nano)`}
+                        label={
+                          nanoFiles.length > 1 &&
+                          nanoFiles.filter((x) => x.shortName === nf.shortName).length > 1
+                            ? `Copier ${nf.shortName} #${nfIdx + 1} (nano)`
+                            : `Copier ${nf.shortName} (nano)`
+                        }
                       />
                     ))}
                     <CopyButton text={step.commands} label="Copier tout" />

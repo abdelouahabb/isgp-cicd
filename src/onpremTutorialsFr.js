@@ -878,6 +878,8 @@ spec:
     automated:
       prune: true      # Supprime les ressources retirées de Git
       selfHeal: true   # Annule automatiquement tout kubectl edit manuel !
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 cat ~/ansible-pulse/argocd-pulse-app.yaml`,
         expected: 'Manifest GitOps prêt : tout commit dans k8s/ sur Gitea met automatiquement le cluster à jour.'
       }
