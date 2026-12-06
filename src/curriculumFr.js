@@ -126,6 +126,29 @@ export const GIT_THEORY_CHAPTERS_FR = [
         text: "Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m \"Première version\" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !"
       }
     ]
+  },
+  {
+    id: 'ch6',
+    title: '6. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
+    paragraphs: [
+      "Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de compte lorsque vous faites un git push dans le terminal (message d'erreur : « Support for password authentication was removed »). Pour relier votre VM Ubuntu en toute sécurité, Git propose deux méthodes officielles :"
+    ],
+    comparisonTable: [
+      {
+        methode: 'Méthode 1 : Clé SSH (Ed25519)\ngit@github.com:user/repo.git',
+        principe: "Un duo cadenas/clé : vous déposez votre clé publique (id_ed25519.pub) dans GitHub, et gardez votre clé privée secrète sur votre VM Ubuntu (chmod 600). Passe par le port 22.",
+        quand: 'Choix recommandé au quotidien pour un développeur : une fois configurée, vous ne tapez plus jamais aucun mot de passe ni token.'
+      },
+      {
+        methode: 'Méthode 2 : HTTPS + Token (PAT)\nhttps://github.com/user/repo.git',
+        principe: "Vous générez dans GitHub un secret temporaire (Personal Access Token, ex : github_pat_...) limité au strict dépôt voulu avec date d'expiration. Passe par le port HTTPS 443.",
+        quand: "Indispensable sur un réseau d'entreprise ou d'école qui bloque le port SSH 22, ou pour un accès temporaire/restreint."
+      }
+    ],
+    callout: {
+      title: 'Astuce : passer d’HTTPS à SSH (ou l’inverse) sans tout recloner',
+      body: "Si vous avez cloné en HTTPS mais souhaitez passer en SSH (ou vice-versa), il suffit d'exécuter : git remote set-url origin git@github.com:pseudo/repo.git (ou https://github.com/pseudo/repo.git), puis de vérifier avec git remote -v."
+    }
   }
 ];
 

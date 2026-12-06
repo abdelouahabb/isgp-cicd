@@ -17,7 +17,7 @@ git --version
 
 ---
 
-## Étape 1 : Configuration Globale Git & Clé SSH (GitHub / GitLab)
+## Étape 1 : Configuration Globale Git & Authentification GitHub (SSH ou Token HTTPS)
 
 ```bash
 git config --global user.name "Votre Prénom Nom"
@@ -28,10 +28,12 @@ git config --global pull.rebase false
 git config --global --list
 ```
 
-Générez votre clé SSH **Ed25519** sécurisée et testez la connexion avec GitHub :
+Choisissez **l'une des deux méthodes officielles** pour vous authentifier sur GitHub :
 
+### Méthode A — Clé SSH Ed25519 (Recommandée au quotidien)
 ```bash
 ssh-keygen -t ed25519 -C "votre.email@exemple.com" -f ~/.ssh/id_ed25519 -N ""
+chmod 600 ~/.ssh/id_ed25519
 eval "$(ssh-agent -s)"
 ssh-add ~/.ssh/id_ed25519
 cat ~/.ssh/id_ed25519.pub
@@ -41,6 +43,15 @@ Copiez la ligne `ssh-ed25519 ...` dans **GitHub -> Settings -> SSH and GPG keys 
 ```bash
 ssh -T git@github.com
 ```
+
+### Méthode B — HTTPS avec Secret Généré (Personal Access Token / PAT)
+Sur GitHub : **Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token** (sélectionnez `pulse-order`, droit **Contents : Read and write**, puis copiez le token `github_pat_...`).
+Sur Ubuntu, activez le cache mémoire pour ne pas retaper le token à chaque `git push` :
+
+```bash
+git config --global credential.helper 'cache --timeout=3600'
+```
+*(Lors du premier `git push` en HTTPS, entrez votre pseudo GitHub puis collez votre token `github_pat_...` à la place du mot de passe.)*
 
 ---
 

@@ -24,22 +24,30 @@ git --version && python3 --version`,
       },
       {
         id: 'd1-s1',
-        title: 'Étape 1 — Configurer votre identité Git et générer une clé SSH Ed25519',
-        goal: 'Définir le nom/email signant vos commits, la branche par défaut main, et créer une clé SSH sécurisée pour pousser sur GitHub/GitLab sans mot de passe.',
-        commands: `git config --global user.name "Votre Prénom Nom"
+        title: 'Étape 1 — Configurer Git & Choisir votre méthode de connexion GitHub (SSH ou Token HTTPS)',
+        goal: 'Définir votre identité Git, puis configurer SOIT une clé SSH Ed25519 (port 22), SOIT un Personal Access Token (secret généré HTTPS sur port 443).',
+        commands: `# 1. Identité Git (obligatoire dans tous les cas)
+git config --global user.name "Votre Prénom Nom"
 git config --global user.email "votre.email@exemple.com"
 git config --global init.defaultBranch main
 git config --global core.editor "nano"
 git config --global pull.rebase false
 git config --global --list
 
-# Génération de la clé SSH moderne Ed25519
+# --- MÉTHODE A : CLÉ SSH Ed25519 (recommandée) ---
 ssh-keygen -t ed25519 -C "votre.email@exemple.com" -f ~/.ssh/id_ed25519 -N ""
+chmod 600 ~/.ssh/id_ed25519
 eval "$(ssh-agent -s)"
 ssh-add ~/.ssh/id_ed25519
-cat ~/.ssh/id_ed25519.pub`,
-        note: 'Copiez la ligne commençant par ssh-ed25519 dans GitHub -> Settings -> SSH and GPG keys -> New SSH key, puis testez avec : ssh -T git@github.com',
-        expected: 'Hi <votre-pseudo>! You\'ve successfully authenticated, but GitHub does not provide shell access.'
+cat ~/.ssh/id_ed25519.pub
+
+# --- MÉTHODE B : HTTPS + SECRET GÉNÉRÉ (Personal Access Token / PAT) ---
+# Sur GitHub : Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens
+# Droits requis : Repository access (pulse-order) + Contents (Read and write)
+# Activer le cache RAM (1 heure) pour éviter de recoller le token à chaque push :
+git config --global credential.helper 'cache --timeout=3600'`,
+        note: 'Si vous utilisez la Méthode A (SSH), collez la clé ssh-ed25519 dans GitHub -> Settings -> SSH and GPG keys puis testez avec : ssh -T git@github.com. Si vous utilisez la Méthode B (HTTPS + PAT), vous collerez votre token github_pat_... à la place du mot de passe à l’Étape 3 !',
+        expected: 'Méthode A : "Hi <pseudo>! You\'ve successfully authenticated". Méthode B : credential.helper activé.'
       },
       {
         id: 'd1-s2',
@@ -69,18 +77,23 @@ git log --oneline --graph --decorate --all`,
       },
       {
         id: 'd1-s3',
-        title: 'Étape 3 — Relier un vrai dépôt distant (origin) et faire son premier git push',
-        goal: 'Connecter votre dépôt local à un serveur distant (GitHub en SSH, ou un vrai dépôt bare local sur Ubuntu si la salle n’a pas Internet).',
-        commands: `# OPTION A (Avec compte GitHub — créez d'abord un dépôt vide "pulse-order" sur GitHub) :
+        title: 'Étape 3 — Relier le dépôt distant (origin) en SSH, en HTTPS+Token ou en local',
+        goal: 'Connecter votre dépôt local à GitHub (selon la méthode choisie à l’Étape 1) ou à un dépôt bare local sur Ubuntu si la salle n’a pas Internet.',
+        commands: `# OPTION A — GitHub via SSH (URL git@github.com:...) :
 git remote add origin git@github.com:VOTRE_PSEUDO/pulse-order.git
 git push -u origin main
 
-# OPTION B (100 % local sur votre VM Ubuntu, sans Internet) :
+# OPTION B — GitHub via HTTPS + Secret généré (PAT github_pat_...) :
+git remote add origin https://github.com/VOTRE_PSEUDO/pulse-order.git
+git push -u origin main
+# -> Username : VOTRE_PSEUDO  |  Password : collez votre Token github_pat_...
+
+# OPTION C — 100 % local sur votre VM Ubuntu (sans Internet) :
 git init --bare ~/serveur-git/pulse-order.git
 git remote add origin ~/serveur-git/pulse-order.git
 git push -u origin main
 
-# Vérification du lien distant :
+# Vérifier le lien distant (ou changer d'URL avec git remote set-url origin <url>) :
 git remote -v`,
         expected: 'Branch \'main\' set up to track \'origin/main\'.'
       },

@@ -145,7 +145,20 @@ Dans Git, `HEAD` est simplement un pointeur qui signifie **« Vous êtes ici »*
 - Si vous demandez à voir un ancien commit précis (`git checkout a4f92c1`), `HEAD` se pose directement sur cette vieille photo sans être rattaché à une branche : c'est le mode **Detached HEAD** (exactement comme regarder une vieille photo sans modifier l'album actuel, ou comme le font les serveurs CI/CD quand ils testent un commit précis).
 - Pour revenir à la normale : `git switch main`. Et si vous avez codé quelque chose d'utile en mode détaché que vous voulez garder : `git switch -c ma-nouvelle-branche` !
 
-### 3. Les Commits Conventionnels & les Tags de version
+### 3. Se connecter à GitHub / GitLab : Clé SSH vs Token HTTPS (PAT)
+Depuis 2021, GitHub et GitLab **interdisent d'utiliser votre mot de passe de compte** dans le terminal lors d'un `git push`. Il existe **deux méthodes officielles** pour vous authentifier depuis votre VM Ubuntu :
+
+| Critère | Méthode 1 : Clé SSH (Ed25519) | Méthode 2 : HTTPS + Token Généré (PAT) |
+| :--- | :--- | :--- |
+| **Format d'URL** | `git@github.com:pseudo/repo.git` | `https://github.com/pseudo/repo.git` |
+| **Port réseau** | Port `22` (SSH) | Port `443` (HTTPS standard, passe tous les pare-feux) |
+| **Principe** | Cadenas public déposé sur GitHub (`.pub`) + clé privée gardée secrète sur Ubuntu (`chmod 600`). | Secret temporaire (`github_pat_...`) généré dans GitHub avec droits précis et date d'expiration. |
+| **Quand l'utiliser ?** | Poste développeur / VM personnelle (aucun token à saisir après configuration). | Réseau d'entreprise bloquant le port 22, ou accès temporaire limité à un seul dépôt. |
+
+- Pour **générer un Token HTTPS (PAT)** sur GitHub : *Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token* (sélectionnez le dépôt `pulse-order` et le droit `Contents: Read and write`).
+- Pour **basculer d'HTTPS vers SSH** (ou l'inverse) sans tout recloner : `git remote set-url origin <nouvelle-url>`.
+
+### 4. Les Commits Conventionnels & les Tags de version
 Pour que l'historique soit lisible par les humains **et** par les pipelines CI/CD, on préfixe ses messages :
 - `feat: ajout du panier d'achat` (nouvelle fonctionnalité)
 - `fix: correction de l'arrondi des centimes` (correction de bug)
