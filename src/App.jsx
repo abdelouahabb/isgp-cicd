@@ -73,6 +73,7 @@ export default function App() {
   const [selectedDayId, setSelectedDayId] = useState('day-01');
   // 'theory' | 'conflicts' | 'files'
   const [activeTab, setActiveTab] = useState('theory');
+  const [onPremSubTab, setOnPremSubTab] = useState('overview');
   const [showLeftSidebar, setShowLeftSidebar] = useState(false);
 
   // Barre de recherche instantanée (Ctrl+K)
@@ -201,6 +202,9 @@ export default function App() {
     const targetDay = curriculum?.days?.find((d) => d.id === result.dayId);
     setSelectedDayId(result.dayId);
     setActiveTab(result.tab);
+    if (result.subTab) {
+      setOnPremSubTab(result.subTab);
+    }
     if (targetDay?.defaultFile) {
       loadDayFile(targetDay.id, targetDay.defaultFile);
     } else {
@@ -601,7 +605,10 @@ export default function App() {
           ) : isAddendum && activeTab === 'add-linux' ? (
             <AddendumLinuxView />
           ) : isAddendum && activeTab === 'add-onprem' ? (
-            <AddendumOnPremStackView />
+            <AddendumOnPremStackView
+              activeSubTab={onPremSubTab}
+              onSelectSubTab={setOnPremSubTab}
+            />
           ) : isAddendum && activeTab === 'add-glossary' ? (
             <AddendumGlossaryView />
           ) : activeTab === 'theory' ? (

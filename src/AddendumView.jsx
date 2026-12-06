@@ -8,6 +8,7 @@ import {
   DEVOPS_GLOSSARY_FR,
   ONPREM_STACK_COURSE_FR,
 } from './addendumDataFr.js';
+import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
 import { SubTopicList, InlineCodeText } from './RichProse.jsx';
@@ -681,124 +682,369 @@ export function AddendumLinuxView() {
   );
 }
 
-export function AddendumOnPremStackView() {
+function OnPremToolTutorial({ tutorial }) {
+  const storageKey = `bootcamp_onprem_${tutorial.id}_done`;
+  const [completed, setCompleted] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleStep = (id) => {
+    setCompleted((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const doneCount = tutorial.steps.filter((s) => completed[s.id]).length;
+
   return (
-    <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
-      <div className="w-full space-y-12">
-        <section className="space-y-4">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            1. Pourquoi Git et Jenkins ne suffisent pas en On-Premise (Usine Logicielle Souveraine)
+    <div className="w-full space-y-12">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-default)]">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            {tutorial.title}
           </h2>
-          <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
-            <InlineCodeText text={ONPREM_STACK_COURSE_FR.intro} />
-          </p>
-          <MermaidDiagram
-            chart={ONPREM_STACK_COURSE_FR.architectureMermaid}
-            caption={ONPREM_STACK_COURSE_FR.architectureCaption}
-          />
-        </section>
+          <span className="font-mono text-xs px-2.5 py-1 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+            {tutorial.badge}
+          </span>
+        </div>
+        <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
+          <InlineCodeText text={tutorial.intro} />
+        </p>
+        <MermaidDiagram chart={tutorial.mermaid} caption={tutorial.mermaidCaption} />
+      </section>
 
-        <section className="space-y-4">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            2. Cartographie Complète : Services Cloud vs Équivalents Souverains On-Premise
-          </h2>
-          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
-                <tr>
-                  <th className="px-4 py-3 font-semibold w-52">Maillon CI/CD</th>
-                  <th className="px-4 py-3 font-semibold w-52">Option Cloud (SaaS)</th>
-                  <th className="px-4 py-3 font-semibold w-64">Outil On-Premise (Offline)</th>
-                  <th className="px-4 py-3 font-semibold">Pourquoi indispensable en réseau privé</th>
+      <section className="space-y-4">
+        <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+          Notions clés à maîtriser
+        </h3>
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+              <tr>
+                <th className="px-4 py-3 font-semibold w-64">Concept</th>
+                <th className="px-4 py-3 font-semibold">Rôle en environnement On-Premise</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {tutorial.vocabTable.map((row) => (
+                <tr key={row.terme}>
+                  <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)]">
+                    {row.terme}
+                  </td>
+                  <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                    <InlineCodeText text={row.role} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-muted)]">
-                {ONPREM_STACK_COURSE_FR.equivalenceTable.map((row) => (
-                  <tr key={row.maillon}>
-                    <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)]">
-                      {row.maillon}
-                    </td>
-                    <td className="px-4 py-3.5 text-[var(--text-secondary)]">{row.cloud}</td>
-                    <td className="px-4 py-3.5 font-semibold text-[var(--accent-fg)]">
-                      {row.onprem}
-                    </td>
-                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
-                      <InlineCodeText text={row.why} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-        <section className="space-y-4">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            3. Les 6 Briques Clés au-delà de Git & Jenkins
-          </h2>
-          <SubTopicList items={ONPREM_STACK_COURSE_FR.pillars} />
-        </section>
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-default)]">
+          <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            Travaux Pratiques pas à pas sur VM Ubuntu 24.04 LTS
+          </h3>
+          <span className="font-mono text-sm text-[var(--text-secondary)]">
+            Progression : {doneCount} / {tutorial.steps.length} étapes
+          </span>
+        </div>
 
-        <section className="space-y-4">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            4. Labo Pratique : {ONPREM_STACK_COURSE_FR.composeLabTitle}
-          </h2>
-          <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
-            <InlineCodeText text={ONPREM_STACK_COURSE_FR.composeLabIntro} />
-          </p>
-          <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
-            <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
-              <span className="font-mono font-medium">~/onprem-stack/docker-compose.yml</span>
-              <CopyBtn text={ONPREM_STACK_COURSE_FR.composeYaml} label="Copier le YAML" />
-            </div>
-            <CodePre
-              code={ONPREM_STACK_COURSE_FR.composeYaml}
-              className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
-            />
-          </div>
-          <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
-            <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
-              <span className="font-mono font-medium">Lancement & Test du Registry Privé (Ubuntu)</span>
-              <CopyBtn text={ONPREM_STACK_COURSE_FR.composeCommands} label="Copier" />
-            </div>
-            <CodePre
-              code={ONPREM_STACK_COURSE_FR.composeCommands}
-              className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
-            />
-          </div>
-        </section>
+        <div className="space-y-6">
+          {tutorial.steps.map((step) => {
+            const isDone = Boolean(completed[step.id]);
+            return (
+              <div
+                key={step.id}
+                className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)]"
+              >
+                <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-4">
+                  <button
+                    onClick={() => toggleStep(step.id)}
+                    className="flex items-center gap-3 text-left cursor-pointer"
+                  >
+                    {isDone ? (
+                      <CheckSquare className="w-5 h-5 text-[var(--success-fg)] shrink-0" />
+                    ) : (
+                      <Square className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
+                    )}
+                    <span
+                      className={`font-semibold text-base ${
+                        isDone
+                          ? 'line-through text-[var(--text-muted)]'
+                          : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+                  </button>
+                  <CopyBtn text={step.commands} label="Copier" />
+                </div>
 
-        <section className="space-y-4">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            5. Aide-Mémoire des Commandes On-Premise (Nexus, Trivy, Ansible, Vault, Air-Gap)
-          </h2>
-          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Commande / Configuration</th>
-                  <th className="px-4 py-3 font-semibold w-96">Rôle en environnement hors-ligne</th>
-                  <th className="px-4 py-3 font-semibold w-28 text-right">Copier</th>
+                <div className="p-5 space-y-4">
+                  <p className="text-base text-[var(--text-secondary)] leading-7">
+                    <strong className="text-[var(--text-primary)]">Objectif :</strong>{' '}
+                    <InlineCodeText text={step.goal} />
+                  </p>
+                  <CodePre
+                    code={step.commands}
+                    className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7 m-0"
+                  />
+                  {step.note && (
+                    <div className="p-4 bg-[var(--bg-surface)] border-l-3 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md text-base text-[var(--text-secondary)] leading-7">
+                      <strong className="text-[var(--text-primary)]">Action manuelle :</strong>{' '}
+                      <InlineCodeText text={step.note} />
+                    </div>
+                  )}
+                  {step.expected && (
+                    <div className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
+                      <strong className="text-[var(--success-fg)]">Résultat attendu :</strong>{' '}
+                      <InlineCodeText text={step.expected} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+          Aide-mémoire des commandes
+        </h3>
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Commande</th>
+                <th className="px-4 py-3 font-semibold">Utilité</th>
+                <th className="px-4 py-3 font-semibold w-28 text-right">Copier</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {tutorial.cheatsheet.map((row) => (
+                <tr key={row.cmd}>
+                  <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--text-primary)]">
+                    {row.cmd}
+                  </td>
+                  <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                    <InlineCodeText text={row.desc} />
+                  </td>
+                  <td className="px-4 py-3.5 text-right">
+                    <CopyBtn text={row.cmd} label="Copier" />
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-muted)]">
-                {ONPREM_STACK_COURSE_FR.offlineCheatsheet.map((row) => (
-                  <tr key={row.cmd}>
-                    <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--text-primary)] whitespace-pre-wrap">
-                      {row.cmd}
-                    </td>
-                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
-                      <InlineCodeText text={row.desc} />
-                    </td>
-                    <td className="px-4 py-3.5 text-right align-top">
-                      <CopyBtn text={row.cmd} label="Copier" />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+          Dépannage rapide (Erreurs fréquentes)
+        </h3>
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+              <tr>
+                <th className="px-4 py-3 font-semibold w-1/3">Symptôme / Erreur</th>
+                <th className="px-4 py-3 font-semibold w-1/3">Cause</th>
+                <th className="px-4 py-3 font-semibold">Action corrective</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {tutorial.troubleshooting.map((row) => (
+                <tr key={row.symptome}>
+                  <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--danger-fg)]">
+                    {row.symptome}
+                  </td>
+                  <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                    <InlineCodeText text={row.cause} />
+                  </td>
+                  <td className="px-4 py-3.5 text-[var(--text-primary)] leading-relaxed">
+                    <InlineCodeText text={row.action} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSubTab }) {
+  const [localSubTab, setLocalSubTab] = useState(activeSubTab);
+  const currentSubTab = onSelectSubTab ? activeSubTab : localSubTab;
+  const setSubTab = onSelectSubTab || setLocalSubTab;
+
+  const activeTutorial = ONPREM_TUTORIALS_FR.find((t) => t.id === currentSubTab);
+
+  return (
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* Sub-navigation bar for Overview + 5 dedicated on-premise tool tutorials */}
+      <div className="px-6 sm:px-10 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center gap-2 shrink-0">
+        <button
+          onClick={() => setSubTab('overview')}
+          className={`px-3 py-1.5 text-sm rounded border cursor-pointer transition-colors ${
+            currentSubTab === 'overview'
+              ? 'bg-[var(--accent-fg)] text-white border-[var(--accent-fg)] font-semibold'
+              : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Vue d’ensemble & Stack
+        </button>
+        {ONPREM_TUTORIALS_FR.map((tut, idx) => (
+          <button
+            key={tut.id}
+            onClick={() => setSubTab(tut.id)}
+            className={`px-3 py-1.5 text-sm rounded border cursor-pointer transition-colors ${
+              currentSubTab === tut.id
+                ? 'bg-[var(--accent-fg)] text-white border-[var(--accent-fg)] font-semibold'
+                : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {idx + 1}. {tut.tabLabel}
+          </button>
+        ))}
+      </div>
+
+      <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75] flex-1">
+        {activeTutorial ? (
+          <OnPremToolTutorial key={activeTutorial.id} tutorial={activeTutorial} />
+        ) : (
+          <div className="w-full space-y-12">
+            <section className="space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+                1. Pourquoi Git et Jenkins ne suffisent pas en On-Premise (Usine Logicielle Souveraine)
+              </h2>
+              <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
+                <InlineCodeText text={ONPREM_STACK_COURSE_FR.intro} />
+              </p>
+              <MermaidDiagram
+                chart={ONPREM_STACK_COURSE_FR.architectureMermaid}
+                caption={ONPREM_STACK_COURSE_FR.architectureCaption}
+              />
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+                2. Cartographie Complète : Services Cloud vs Équivalents Souverains On-Premise
+              </h2>
+              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold w-52">Maillon CI/CD</th>
+                      <th className="px-4 py-3 font-semibold w-52">Option Cloud (SaaS)</th>
+                      <th className="px-4 py-3 font-semibold w-64">Outil On-Premise (Offline)</th>
+                      <th className="px-4 py-3 font-semibold">Pourquoi indispensable en réseau privé</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-muted)]">
+                    {ONPREM_STACK_COURSE_FR.equivalenceTable.map((row) => (
+                      <tr key={row.maillon}>
+                        <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)]">
+                          {row.maillon}
+                        </td>
+                        <td className="px-4 py-3.5 text-[var(--text-secondary)]">{row.cloud}</td>
+                        <td className="px-4 py-3.5 font-semibold text-[var(--accent-fg)]">
+                          {row.onprem}
+                        </td>
+                        <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                          <InlineCodeText text={row.why} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+                3. Les 6 Briques Clés au-delà de Git & Jenkins (cliquez un onglet ci-dessus pour le tutoriel complet)
+              </h2>
+              <SubTopicList items={ONPREM_STACK_COURSE_FR.pillars} />
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+                4. Labo Pratique : {ONPREM_STACK_COURSE_FR.composeLabTitle}
+              </h2>
+              <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
+                <InlineCodeText text={ONPREM_STACK_COURSE_FR.composeLabIntro} />
+              </p>
+              <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+                <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
+                  <span className="font-mono font-medium">~/onprem-stack/docker-compose.yml</span>
+                  <CopyBtn text={ONPREM_STACK_COURSE_FR.composeYaml} label="Copier le YAML" />
+                </div>
+                <CodePre
+                  code={ONPREM_STACK_COURSE_FR.composeYaml}
+                  className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+                />
+              </div>
+              <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+                <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
+                  <span className="font-mono font-medium">Lancement & Test du Registry Privé (Ubuntu)</span>
+                  <CopyBtn text={ONPREM_STACK_COURSE_FR.composeCommands} label="Copier" />
+                </div>
+                <CodePre
+                  code={ONPREM_STACK_COURSE_FR.composeCommands}
+                  className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+                />
+              </div>
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+                5. Aide-Mémoire des Commandes On-Premise (Nexus, Trivy, Ansible, Vault, Air-Gap)
+              </h2>
+              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Commande / Configuration</th>
+                      <th className="px-4 py-3 font-semibold w-96">Rôle en environnement hors-ligne</th>
+                      <th className="px-4 py-3 font-semibold w-28 text-right">Copier</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-muted)]">
+                    {ONPREM_STACK_COURSE_FR.offlineCheatsheet.map((row) => (
+                      <tr key={row.cmd}>
+                        <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--text-primary)] whitespace-pre-wrap">
+                          {row.cmd}
+                        </td>
+                        <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                          <InlineCodeText text={row.desc} />
+                        </td>
+                        <td className="px-4 py-3.5 text-right align-top">
+                          <CopyBtn text={row.cmd} label="Copier" />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
-        </section>
+        )}
       </div>
     </div>
   );

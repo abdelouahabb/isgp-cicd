@@ -24,6 +24,7 @@ import {
   ONPREM_STACK_COURSE_FR,
   DEVOPS_GLOSSARY_FR,
 } from './addendumDataFr.js';
+import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 
 export function normalizeText(str) {
   return String(str || '')
@@ -62,12 +63,13 @@ function flattenChapter(ch) {
 function buildSearchIndex() {
   const docs = [];
 
-  const addDoc = ({ id, dayId, tab, location, title, body }) => {
+  const addDoc = ({ id, dayId, tab, subTab, location, title, body }) => {
     const cleanBody = String(body || '').replace(/\s+/g, ' ').trim();
     docs.push({
       id,
       dayId,
       tab,
+      subTab,
       location,
       title,
       body: cleanBody,
@@ -366,9 +368,45 @@ function buildSearchIndex() {
       id: `add-onprem-cmd-${idx}`,
       dayId: 'addendum',
       tab: 'add-onprem',
+      subTab: 'overview',
       location: 'Addendum · Commande On-Premise',
       title: c.cmd.split('\n')[0],
       body: `${c.cmd} ${c.desc}`,
+    });
+  });
+
+  // Addendum — Tutoriels dédiés par outil On-Premise (Gitea, Nexus/Harbor, SonarQube/Trivy, Vault, Ansible/ArgoCD, Prometheus/Grafana)
+  ONPREM_TUTORIALS_FR.forEach((tut) => {
+    addDoc({
+      id: `add-onprem-tut-${tut.id}`,
+      dayId: 'addendum',
+      tab: 'add-onprem',
+      subTab: tut.id,
+      location: `Addendum · Tutoriel ${tut.tabLabel}`,
+      title: tut.title,
+      body: `${tut.intro} ${tut.vocabTable.map((v) => `${v.terme} ${v.role}`).join(' ')}`,
+    });
+    tut.steps.forEach((step) => {
+      addDoc({
+        id: `add-onprem-step-${step.id}`,
+        dayId: 'addendum',
+        tab: 'add-onprem',
+        subTab: tut.id,
+        location: `Addendum · TP ${tut.tabLabel}`,
+        title: step.title,
+        body: `${step.goal} ${step.commands} ${step.note || ''} ${step.expected || ''}`,
+      });
+    });
+    tut.troubleshooting.forEach((tr, ti) => {
+      addDoc({
+        id: `add-onprem-trouble-${tut.id}-${ti}`,
+        dayId: 'addendum',
+        tab: 'add-onprem',
+        subTab: tut.id,
+        location: `Addendum · Dépannage ${tut.tabLabel}`,
+        title: tr.symptome,
+        body: `${tr.cause} ${tr.action}`,
+      });
     });
   });
 
