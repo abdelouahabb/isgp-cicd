@@ -1,0 +1,1943 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Slides de Présentation — Bootcamp DevOps &amp; CI/CD (5 Jours)</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cicd-theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      /* Strict GitHub-Primer / Stripe Engineering Docs Design System (Zero Vibe-Coding) */
+      :root,
+      [data-theme='light'] {
+        --bg-canvas: #ffffff;
+        --bg-surface: #f6f8fa;
+        --bg-subtle: #eaeef2;
+        --bg-hover: #eef1f4;
+        --border-default: #d0d7de;
+        --border-muted: #d8dee4;
+        --text-primary: #1f2328;
+        --text-secondary: #59636e;
+        --text-muted: #6e7781;
+        --accent-fg: #0969da;
+        --accent-emphasis: #0969da;
+        --success-fg: #1a7f37;
+        --danger-fg: #cf222e;
+        --warn-fg: #9a6700;
+        --code-bg: #f6f8fa;
+        --code-fg: #1f2328;
+      }
+
+      [data-theme='dark'] {
+        --bg-canvas: #0d1117;
+        --bg-surface: #161b22;
+        --bg-subtle: #1c2128;
+        --bg-hover: #21262d;
+        --border-default: #30363d;
+        --border-muted: #21262d;
+        --text-primary: #e6edf3;
+        --text-secondary: #8b949e;
+        --text-muted: #6e7681;
+        --accent-fg: #2f81f7;
+        --accent-emphasis: #1f6feb;
+        --success-fg: #3fb950;
+        --danger-fg: #f85149;
+        --warn-fg: #d29922;
+        --code-bg: #161b22;
+        --code-fg: #e6edf3;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      code,
+      pre,
+      .mono {
+        font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      .app-shell {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        width: 100vw;
+      }
+
+      /* Top Navigation Bar */
+      .topbar {
+        height: 50px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-default);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 18px;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+
+      .deck-tabs {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .deck-tab {
+        background: transparent;
+        border: 1px solid transparent;
+        color: var(--text-secondary);
+        font-size: 13.5px;
+        font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .deck-tab:hover {
+        color: var(--text-primary);
+        background: var(--bg-hover);
+      }
+
+      .deck-tab.active {
+        color: var(--text-primary);
+        background: var(--bg-canvas);
+        border-color: var(--border-default);
+        font-weight: 600;
+      }
+
+      .toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-primary);
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-default);
+        border-radius: 5px;
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .btn:hover {
+        background: var(--bg-hover);
+      }
+
+      .btn-primary {
+        background: var(--accent-emphasis);
+        border-color: var(--accent-emphasis);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        opacity: 0.92;
+        background: var(--accent-emphasis);
+      }
+
+      .icon {
+        width: 15px;
+        height: 15px;
+        stroke: currentColor;
+        stroke-width: 2;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+
+      /* Progress Bar */
+      .progress-track {
+        height: 3px;
+        width: 100%;
+        background: var(--border-muted);
+        flex-shrink: 0;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: var(--accent-fg);
+        transition: width 0.18s ease;
+      }
+
+      /* Main Slide Stage */
+      .stage {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 48px;
+      }
+
+      .slide-frame {
+        width: 100%;
+        max-width: 1360px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .slide-kicker {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--accent-fg);
+        border-bottom: 1px solid var(--border-default);
+        padding-bottom: 10px;
+      }
+
+      .slide-kicker-right {
+        color: var(--text-secondary);
+        font-weight: 500;
+      }
+
+      .slide-title {
+        font-size: clamp(26px, 2.85vw, 42px);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.18;
+        color: var(--text-primary);
+      }
+
+      .slide-lead {
+        font-size: clamp(17px, 1.38vw, 22px);
+        line-height: 1.55;
+        color: var(--text-secondary);
+        max-width: 1180px;
+      }
+
+      /* Grid & Split Layouts */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .pane {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .pane-title {
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .pane-body {
+        font-size: 15.5px;
+        line-height: 1.55;
+        color: var(--text-secondary);
+      }
+
+      .bullet-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: clamp(15.5px, 1.18vw, 18.5px);
+        line-height: 1.5;
+      }
+
+      .bullet-list li {
+        position: relative;
+        padding-left: 18px;
+        color: var(--text-primary);
+      }
+
+      .bullet-list li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.58em;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent-fg);
+      }
+
+      .bullet-list li span.muted {
+        color: var(--text-secondary);
+      }
+
+      /* Inline Code & Pre Blocks */
+      .chip {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 0.9em;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: var(--bg-subtle);
+        color: var(--text-primary);
+      }
+
+      .code-box {
+        background: var(--code-bg);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+
+      .code-header {
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--border-default);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .code-pre {
+        padding: 14px 16px;
+        font-size: clamp(13.5px, 1.05vw, 16px);
+        line-height: 1.58;
+        color: var(--code-fg);
+        overflow-x: auto;
+        white-space: pre;
+      }
+
+      /* Tables */
+      .slide-table-wrap {
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        overflow-x: auto;
+      }
+
+      table.slide-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: clamp(14px, 1.08vw, 16.5px);
+      }
+
+      table.slide-table th {
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border-default);
+        padding: 10px 14px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        font-size: 14px;
+      }
+
+      table.slide-table td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border-muted);
+        vertical-align: top;
+        line-height: 1.45;
+      }
+
+      table.slide-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .fg-danger {
+        color: var(--danger-fg);
+        font-weight: 600;
+      }
+
+      .fg-success {
+        color: var(--success-fg);
+        font-weight: 600;
+      }
+
+      .fg-accent {
+        color: var(--accent-fg);
+        font-weight: 600;
+      }
+
+      .fg-warn {
+        color: var(--warn-fg);
+        font-weight: 600;
+      }
+
+      /* Flow Pipeline Strip */
+      .flow-row {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+      }
+
+      .flow-step {
+        flex: 1;
+        min-width: 165px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        padding: 14px 15px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .flow-arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+        font-weight: 700;
+        font-size: 18px;
+        flex-shrink: 0;
+      }
+
+      .callout-bar {
+        padding: 14px 18px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-left: 3px solid var(--accent-fg);
+        border-radius: 0 6px 6px 0;
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--text-primary);
+      }
+
+      /* Speaker Notes Drawer */
+      .speaker-notes {
+        background: var(--bg-surface);
+        border-top: 1px solid var(--border-default);
+        padding: 12px 48px;
+        font-size: 14.5px;
+        line-height: 1.5;
+        color: var(--text-secondary);
+        flex-shrink: 0;
+      }
+
+      .speaker-notes strong {
+        color: var(--text-primary);
+      }
+
+      /* Bottom Presenter Bar */
+      .bottombar {
+        height: 46px;
+        background: var(--bg-surface);
+        border-top: 1px solid var(--border-default);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 18px;
+        font-size: 13.5px;
+        color: var(--text-secondary);
+        flex-shrink: 0;
+      }
+
+      /* Slide Grid Modal */
+      .grid-overlay {
+        position: fixed;
+        inset: 0;
+        background: var(--bg-canvas);
+        z-index: 50;
+        display: none;
+        flex-direction: column;
+      }
+
+      .grid-overlay.open {
+        display: flex;
+      }
+
+      .grid-overlay-header {
+        height: 52px;
+        padding: 0 24px;
+        border-bottom: 1px solid var(--border-default);
+        background: var(--bg-surface);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .grid-overlay-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 14px;
+        align-content: start;
+      }
+
+      .grid-card {
+        text-align: left;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-radius: 6px;
+        padding: 14px 16px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .grid-card:hover {
+        background: var(--bg-hover);
+        border-color: var(--accent-fg);
+      }
+
+      .grid-card.current {
+        border-color: var(--accent-fg);
+        background: var(--bg-canvas);
+      }
+
+      @media (max-width: 960px) {
+        .stage {
+          padding: 20px;
+          align-items: flex-start;
+        }
+        .grid-2,
+        .grid-3,
+        .grid-4 {
+          grid-template-columns: 1fr;
+        }
+        .flow-row {
+          flex-direction: column;
+        }
+        .flow-arrow {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <nav class="deck-tabs" id="deckTabs" aria-label="Modules de présentation"></nav>
+
+        <div class="toolbar-actions">
+          <button type="button" class="btn" id="btnNotes" title="Afficher/Masquer les notes formateur (Touche N)">
+            <span>Notes (N)</span>
+          </button>
+          <button type="button" class="btn" id="btnGrid" title="Plan de toutes les slides (Touche G)">
+            <svg class="icon" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="7" height="7" />
+              <rect x="14" y="3" width="7" height="7" />
+              <rect x="14" y="14" width="7" height="7" />
+              <rect x="3" y="14" width="7" height="7" />
+            </svg>
+            <span>Plan (G)</span>
+          </button>
+          <button type="button" class="btn" id="btnTheme" title="Basculer Jour / Nuit (Touche T)">
+            <span id="themeLabel">Mode Nuit</span>
+          </button>
+          <button type="button" class="btn" id="btnFullscreen" title="Plein écran (Touche F)">
+            <svg class="icon" viewBox="0 0 24 24">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span id="fsLabel">Plein écran (F)</span>
+          </button>
+          <a href="/#day-01/theory" class="btn btn-primary" id="btnOpenCourse">
+            <span>Ouvrir le Cours &amp; TP</span>
+            <svg class="icon" viewBox="0 0 24 24">
+              <line x1="7" y1="17" x2="17" y2="7" />
+              <polyline points="7 7 17 7 17 17" />
+            </svg>
+          </a>
+        </div>
+      </header>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+
+      <!-- Main Slide Stage -->
+      <main class="stage" id="slideStage" tabindex="-1">
+        <div class="slide-frame" id="slideFrame"></div>
+      </main>
+
+      <!-- Instructor Notes Strip -->
+      <aside class="speaker-notes" id="speakerNotes" style="display: none"></aside>
+
+      <!-- Bottom Navigation Bar -->
+      <footer class="bottombar">
+        <div class="mono" id="slideCounter">Slide 1 / 34</div>
+        <div> Navigation clavier : <span class="chip">&larr;</span> <span class="chip">&rarr;</span> <span class="chip">Espace</span> &middot; <span class="chip">F</span> Plein écran &middot; <span class="chip">G</span> Plan &middot; <span class="chip">N</span> Notes </div>
+        <div style="display: flex; gap: 8px">
+          <button type="button" class="btn" id="btnPrev">&larr; Précédent</button>
+          <button type="button" class="btn" id="btnNext">Suivant &rarr;</button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- All-Slides Overview Overlay -->
+    <div class="grid-overlay" id="gridOverlay" role="dialog" aria-modal="true" aria-label="Plan des slides">
+      <div class="grid-overlay-header">
+        <strong style="font-size: 16px">Plan Complet des Slides — Cliquez pour aller directement à une diapositive</strong>
+        <button type="button" class="btn" id="btnCloseGrid">Fermer (Échap)</button>
+      </div>
+      <div class="grid-overlay-body" id="gridBody"></div>
+    </div>
+
+    <script>
+      const DECKS = [
+        { id: 'intro', label: '0. Vue Globale', courseHash: '#day-01/theory' },
+        { id: 'day-01', label: 'Jour 1 : Git & Gitea', courseHash: '#day-01/theory' },
+        { id: 'day-02', label: 'Jour 2 : CI, Sonar & Nexus', courseHash: '#day-02/theory' },
+        { id: 'day-03', label: 'Jour 3 : Docker & Trivy', courseHash: '#day-03/theory' },
+        { id: 'day-04', label: 'Jour 4 : Jenkins & Vault', courseHash: '#day-04/theory' },
+        { id: 'day-05', label: 'Jour 5 : Prod & Grafana', courseHash: '#day-05/theory' },
+        { id: 'addendum', label: 'Addendum On-Premise', courseHash: '#addendum/add-onprem' },
+      ];
+
+      const SLIDES = [
+        /* ==================== 0. VUE GLOBALE (4 SLIDES) ==================== */
+        {
+          deck: 'intro',
+          moduleLabel: 'Ouverture du Bootcamp · Architecture & Philosophie',
+          title: 'Bootcamp DevOps & CI/CD en 5 Jours : L’Usine Logicielle Souveraine',
+          lead: 'Construire, tester, sécuriser, orchestrer et déployer en production sans coupure une vraie API Python 3.12 + Tornado (PulseOrder) — 100 % reproductible en local sur VM Ubuntu 24.04 LTS.',
+          notes: 'Avant de plonger dans le terminal, posez le décor : pendant 5 jours, chaque stagiaire bâtit sa propre usine logicielle complète sur sa VM Ubuntu, exactement comme dans une banque ou un opérateur télécom.',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span>1. 100 % Offline-First &amp; Souverain</span></div>
+                <p class="pane-body">Aucune dépendance obligatoire à GitHub ou au cloud public : Gitea, Nexus, Registry privé, Trivy, Jenkins LTS, HashiCorp Vault, Nginx, Ansible et Prometheus/Grafana tournent sur votre VM Ubuntu.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>2. Fil Rouge Unique : PulseOrder</span></div>
+                <p class="pane-body">Un seul service métier réaliste (<span class="chip">Python 3.12</span> + <span class="chip">Tornado</span>) qui grandit du Jour 1 au Jour 5 — mais chaque dossier <span class="chip">day-01</span> à <span class="chip">day-05</span> est 100 % autonome.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>3. Zéro Commande à l’Aveugle</span></div>
+                <p class="pane-body">On ne copie-colle jamais une formule magique sans regarder sous le capot : fichiers internes <span class="chip">.git/</span>, codes de sortie <span class="chip">$?</span>, couches Docker et signaux Linux.</p>
+              </div>
+            </div>
+            <div class="callout-bar">
+              <strong>Objectif de fin de semaine :</strong> passer d’un code écrit sur votre poste à une mise en production <strong>Zero-Downtime (0 ms de coupure)</strong> avec retour arrière d’urgence en <strong>moins d’1 seconde</strong>.
+            </div>
+          `,
+        },
+        {
+          deck: 'intro',
+          moduleLabel: 'Ouverture du Bootcamp · Progression Lundi -> Vendredi',
+          title: 'La Chaîne Complète des 5 Jours : Du Commit Local jusqu’au Monitoring',
+          lead: 'Chaque journée verrouille un maillon précis de la chaîne DevOps en ne s’appuyant que sur ce qui a déjà été appris.',
+          notes: 'Insistez sur l’ordre chronologique strict : pas de Docker avant le Jour 3, pas de Jenkins avant le Jour 4. Tout s’emboîte naturellement.',
+          html: `
+            <div class="flow-row">
+              <div class="flow-step">
+                <div class="fg-accent mono">JOUR 1</div>
+                <strong>Git &amp; Gitea (:3000)</strong>
+                <div class="pane-body">4 zones, branches, conflits, catastrophes, <span class="chip">git config</span> &amp; forge privée.</div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">JOUR 2</div>
+                <strong>CI, Sonar &amp; Nexus</strong>
+                <div class="pane-body">Ruff, Bandit, Pytest, couverture &ge; 80 %, Quality Gate &amp; wheels offline.</div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">JOUR 3</div>
+                <strong>Docker &amp; Trivy</strong>
+                <div class="pane-body">Image immuable non-root, Registry <span class="chip">:5000</span>, scan CVE offline &amp; SBOM.</div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">JOUR 4</div>
+                <strong>Jenkins &amp; Vault</strong>
+                <div class="pane-body"><span class="chip">Jenkinsfile</span> déclaratif (<span class="chip">:8090</span>), secrets Vault (<span class="chip">:8200</span>) &amp; YAML.</div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">JOUR 5</div>
+                <strong>Prod &amp; Grafana</strong>
+                <div class="pane-body">Nginx Blue/Green, Rollback &lt; 1s, Ansible, ArgoCD &amp; Prometheus.</div>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'intro',
+          moduleLabel: 'Ouverture du Bootcamp · État d’Esprit Ingénieur',
+          title: 'Pourquoi Apprendre « Sous le Capot » Change Toute Votre Carrière',
+          lead: 'Un débutant qui mémorise 3 commandes par cœur panique à la première erreur ; un ingénieur qui comprend le mécanisme répare n’importe quel incident en 2 minutes.',
+          notes: 'Racontez l’anecdote réelle : « Ils utilisent Git à l’aveugle sans savoir ce qu’ils font ». C’est exactement ce que ce bootcamp élimine.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">L’Utilisateur à l’Aveugle (Fragile)</span></div>
+                <ul class="bullet-list">
+                  <li>Tape <span class="chip">git add . &amp;&amp; git commit -m "fix" &amp;&amp; git push -f</span> machinalement.</li>
+                  <li>Croit son travail « détruit à jamais » après un mauvais <span class="chip">reset --hard</span>.</li>
+                  <li>Ajoute <span class="chip">|| true</span> ou <span class="chip"># noqa</span> pour faire passer un pipeline rouge au vert.</li>
+                  <li>Lance <span class="chip">systemctl restart nginx</span> à midi et coupe les clients actifs.</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-success">L’Ingénieur Conscient (Maîtrise Totale)</span></div>
+                <ul class="bullet-list">
+                  <li>Inspecte avec <span class="chip">git status -s</span>, <span class="chip">git diff</span>, <span class="chip">git add -p</span> et <span class="chip">--force-with-lease</span>.</li>
+                  <li>Sait que <span class="chip">.git/objects/</span> est immuable et ressuscite tout via <span class="chip">git reflog</span>.</li>
+                  <li>Exige <span class="chip">set -euo pipefail</span>, couverture &ge; 80 % et conteneur <span class="chip">USER appuser</span>.</li>
+                  <li>Bascule en Blue/Green après <span class="chip">/healthz 200 OK</span> via <span class="chip">systemctl reload nginx</span>.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'intro',
+          moduleLabel: 'Ouverture du Bootcamp · Environnement de Travail',
+          title: 'Comment Utiliser la Plateforme & Votre VM Ubuntu 24.04',
+          lead: 'Zéro friction pendant les travaux pratiques : édition claire avec nano, dossiers 100 % autonomes et vérification temps réel.',
+          notes: 'Montrez rapidement aux stagiaires où se trouvent Ctrl+K, le bouton Stack Locale, le téléchargement autonome curl | tar et le Quiz de fin de journée.',
+          html: `
+            <div class="grid-4">
+              <div class="pane">
+                <div class="pane-title"><span>1. Zéro Heredoc</span></div>
+                <p class="pane-body">Chaque fichier se crée proprement avec <span class="chip">nano</span> + bouton <strong>Copier &lt;fichier&gt; (nano)</strong> en 1 clic.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>2. Jours Indépendants</span></div>
+                <p class="pane-body">Chaque dossier <span class="chip">day-01</span>.. <span class="chip">day-05</span> contient 100 % de ses fichiers, récupérable en 1 commande <span class="chip">curl | tar -xz</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>3. Recherche Ctrl+K</span></div>
+                <p class="pane-body">Trouvez instantanément n’importe quelle commande, erreur, catastrophe Git ou question de quiz.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>4. Quiz Certifiant</span></div>
+                <p class="pane-body">10 mises en situation réelles à la fin de chaque journée (50 questions au total) pour valider vos acquis.</p>
+              </div>
+            </div>
+          `,
+        },
+
+        /* ==================== JOUR 1 : GIT & GITEA (9 SLIDES) ==================== */
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Fondamentaux du Contrôle de Version',
+          title: 'Jour 1 : C’est Quoi Git ? (Et Pourquoi Git ≠ GitHub)',
+          lead: 'Git est une machine à remonter le temps installée localement sur votre ordinateur. GitHub, GitLab ou Gitea ne sont que des serveurs d’équipe où l’on partage ses sauvegardes.',
+          notes: 'Beaucoup de débutants croient que Git ne marche pas sans Internet ou sans compte GitHub. Démontrez d’emblée que 90 % de Git se passe dans le dossier caché .git/ local.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Sans Git (Le chaos des copies manuelles)</span></div>
+                <div class="code-pre mono">projet_v1.zip
+projet_v2_final.zip
+projet_v2_VRAIMENT_FINAL_mardi.zip</div>
+                <p class="pane-body">Impossible de travailler à 5 sur le même fichier sans écraser le travail du voisin, ni de savoir quelle ligne a cassé la facturation il y a 3 semaines.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Avec Git (Snapshots cryptographiques locaux)</span></div>
+                <ul class="bullet-list">
+                  <li><strong>Git (l’outil Linux) :</strong> 100 % gratuit et hors-ligne, stocke tout dans <span class="chip">.git/</span>.</li>
+                  <li><strong>Serveur Bare / Gitea (:3000) :</strong> votre propre forge Git privée en banque/industrie.</li>
+                  <li><strong>GitHub / GitLab Cloud :</strong> simple hébergeur distant optionnel sur Internet.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Le Modèle Mental Indispensable',
+          title: 'Les 4 Zones de Git (L’Analogie de l’Atelier & du Carton)',
+          lead: '95 % des erreurs viennent du fait de croire qu’il n’y a que « mon PC » et « le serveur ». En réalité, votre code traverse 4 zones distinctes.',
+          notes: 'Faites visualiser le carton ouvert sur la table (Staging Area / Index) : c’est grâce à lui qu’on ne mélange pas 6 fichiers brouillons dans un même commit.',
+          html: `
+            <div class="flow-row">
+              <div class="flow-step">
+                <div class="fg-accent mono">1. WORKING DIR</div>
+                <strong>Votre Établi</strong>
+                <div class="pane-body">Fichiers modifiés dans <span class="chip">nano</span> / VS Code. Rien n’est encore préparé.</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">git add &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">2. STAGING (INDEX)</div>
+                <strong>Le Carton Ouvert</strong>
+                <div class="pane-body">Sélection chirurgicale des seuls fichiers prêts à être emballés (<span class="chip">git diff --staged</span>).</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">git commit &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">3. DÉPÔT LOCAL</div>
+                <strong>Archive Scellée (.git/)</strong>
+                <div class="pane-body">Snapshot immuable numéroté (SHA) sur votre disque dur, 100 % hors-ligne.</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">git push &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">4. REMOTE ORIGIN</div>
+                <strong>Entrepôt d’Équipe</strong>
+                <div class="pane-body">Serveur partagé (dépôt <span class="chip">--bare</span>, Gitea interne ou GitHub).</div>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Collaboration & Intégration',
+          title: 'Branches, Pull Requests & La Règle d’Or Merge vs Rebase',
+          lead: 'En DevOps, la branche main est verrouillée : chaque fonctionnalité naît sur une branche isolée et passe par une revue de code.',
+          notes: 'Expliquez l’image de la vitrine de boulangerie (main) : on fait ses essais en cuisine (feature/promo), jamais directement dans la vitrine devant les clients !',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span>1. Branche Isolée + PR</span></div>
+                <p class="pane-body"><span class="chip">git switch -c feature/promo</span> crée une piste parallèle en 1 ms (fichier de 41 octets). La <strong>Pull Request</strong> est la salle d’attente où tests auto + collègues valident avant fusion.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-success">2. git merge (Sûr &amp; Fidèle)</span></div>
+                <p class="pane-body">Relie deux branches par un commit de fusion explicite sans jamais modifier les numéros SHA existants. Choix standard pour intégrer dans <span class="chip">main</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-warn">3. git rebase (Solo Uniquement !)</span></div>
+                <p class="pane-body">Réécrit vos commits locaux au bout de <span class="chip">main</span> (nouveaux SHA !). <strong>RÈGLE D’OR :</strong> jamais de rebase sur une branche déjà partagée avec des collègues.</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Éradiquer le Copier-Coller Aveugle',
+          title: 'Arrêter d’Utiliser Git à l’Aveugle : Les 7 Réflexes Qui Causent des Drames',
+          lead: 'Remplacez les habitudes mécaniques dangereuses par les commandes chirurgicales d’un ingénieur.',
+          notes: 'Passez 2 minutes sur ce tableau : chaque stagiaire va reconnaître au moins 3 erreurs qu’il faisait sans le savoir.',
+          html: `
+            <div class="slide-table-wrap">
+              <table class="slide-table">
+                <thead>
+                  <tr>
+                    <th>Réflexe à l’aveugle (À bannir)</th>
+                    <th>Ce qui se passe vraiment (Le Danger)</th>
+                    <th>Réflexe d’Ingénieur Conscient</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono fg-danger">git add .</td>
+                    <td>Embarque mots de passe (<span class="chip">.env</span>), <span class="chip">print("DEBUG")</span> et fichiers hors-sujet.</td>
+                    <td class="mono fg-success">git status -s &rarr; git diff &rarr; git add -p &rarr; git diff --staged</td>
+                  </tr>
+                  <tr>
+                    <td class="mono fg-danger">git pull (machinal)</td>
+                    <td>Exécute <span class="chip">fetch + merge</span> sans prévenir et pollue votre établi en cours.</td>
+                    <td class="mono fg-success">git fetch origin &rarr; git log HEAD..origin/main</td>
+                  </tr>
+                  <tr>
+                    <td class="mono fg-danger">git push --force (-f)</td>
+                    <td>Écrase silencieusement les commits poussés par un collègue 2 minutes plus tôt !</td>
+                    <td class="mono fg-success">git push --force-with-lease (jamais sur main !)</td>
+                  </tr>
+                  <tr>
+                    <td class="mono fg-danger">git checkout &lt;tout&gt;</td>
+                    <td>Couteau suisse ambigu (branche ET écrasement de fichier).</td>
+                    <td class="mono fg-success">git switch &lt;branche&gt; / git restore &lt;fichier&gt;</td>
+                  </tr>
+                  <tr>
+                    <td class="mono fg-danger">git commit -m "fix" / "wip"</td>
+                    <td>Rend l’enquête impossible lors d’une panne critique à 3h du matin.</td>
+                    <td class="mono fg-success">feat:/fix: atomiques &rarr; débloque git blame &amp; git bisect</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Boussole de Réparation Sans Stress',
+          title: 'Arbre de Décision : « Oups, J’ai Fait une Bêtise — Quelle Commande Choisir ? »',
+          lead: 'La bonne commande dépend uniquement de la ZONE où se trouve actuellement votre erreur.',
+          notes: 'Montrez la différence cruciale entre un commit uniquement local (amend / reset --soft) et un commit déjà poussé devant toute l’équipe (revert obligatoire !).',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span>1. Dans l’Éditeur (pas de git add)</span></div>
+                <div class="code-pre mono">git restore src/config.py</div>
+                <p class="pane-body">Annule vos essais brouillons et remet le fichier propre du dernier commit.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>2. Dans le Carton (git add fait)</span></div>
+                <div class="code-pre mono">git restore --staged .env</div>
+                <p class="pane-body">Sort le fichier du carton ouvert SANS effacer votre code sur le disque.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>3. Commité en Local (pas poussé)</span></div>
+                <div class="code-pre mono">git commit --amend
+# ou : git reset --soft HEAD~1</div>
+                <p class="pane-body">Corrige le dernier commit ou le remet sagement dans le carton.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-warn">4. Déjà Poussé sur main Partagé</span></div>
+                <div class="code-pre mono">git revert &lt;sha&gt; --no-edit</div>
+                <p class="pane-body">Crée un nouveau commit inverse propre sans jamais casser l’historique des collègues.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-success">5. Commit ou Branche « Disparus »</span></div>
+                <div class="code-pre mono">git reflog -n 10
+git reset --hard &lt;sha&gt;</div>
+                <p class="pane-body">La boîte noire locale garde tout pendant 90 jours : résurrection en 5 secondes !</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">6. Coincé en Plein Conflit Géant</span></div>
+                <div class="code-pre mono">git merge --abort
+git rebase --abort</div>
+                <p class="pane-body">Siège éjectable immédiat : retour 100 % propre à l’état d’avant l’opération.</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Dossier Noir & Forensics',
+          title: 'Les Grandes Catastrophes Git d’Entreprise (& Comment Tout Sauver)',
+          lead: 'Même les pires scénarios du vendredi soir se réparent proprement quand on comprend le stockage distribué de Git.',
+          notes: 'Insistez particulièrement sur la Catastrophe 4 : la SEULE vraie perte irréversible dans Git est git clean -fdx ou git restore sur du code jamais passé par git add.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">1. 4 000 commits de main écrasés (push --force)</span></div>
+                <p class="pane-body"><strong>Sauvetage :</strong> Git est distribué ! Le PC d’un collègue (avant pull) ou <span class="chip">git reflog show origin/main</span> détient toujours le bon SHA &rarr; <span class="chip">git push --force-with-lease origin &lt;BON_SHA&gt;:main</span>. Verrouillez ensuite <span class="chip">receive.denyNonFastForwards</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">2. Rebase sur branche partagée (Commits doublés !)</span></div>
+                <p class="pane-body"><strong>Pourquoi :</strong> le rebase change les SHA (<span class="chip">C1 &rarr; C1'</span>) ; le <span class="chip">git pull</span> d’un collègue fusionne ancien + nouveau monde ! <strong>Sauvetage :</strong> <span class="chip">git fetch origin &amp;&amp; git reset --hard origin/&lt;branche&gt;</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">3. La SEULE perte définitive : git clean -fdx sans git add</span></div>
+                <p class="pane-body">Sans <span class="chip">git add</span>, aucun Blob n’existe dans <span class="chip">.git/objects/</span> ! Toujours tester <span class="chip">git clean -nd</span> avant. <em>Secret senior :</em> si <span class="chip">git add</span> avait été fait une fois, <span class="chip">git fsck --lost-found</span> récupère le code !</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">4. Clé secrète (.env) déjà poussée sur le serveur</span></div>
+                <p class="pane-body">Un 2e commit <span class="chip">git rm .env</span> est inutile : le secret reste lisible dans <span class="chip">git log -p</span> ! <strong>Réflexe :</strong> 1) Révoquer la clé en &lt; 60s ; 2) Purger l’historique via <span class="chip">git filter-repo --path .env --invert-paths</span>.</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Configuration Propre (git config)',
+          title: 'Maîtriser git config : Les 3 Niveaux & Les Défauts d’Usine Piégeux',
+          lead: 'Par défaut, Git utilise encore des réglages de 2005 (branche master, éditeur vim, blocage au pull). Configurez-le consciemment dès la minute 1.',
+          notes: 'Rappelez que --local (.git/config) écrase toujours --global (~/.gitconfig), qui écrase --system (/etc/gitconfig) — et que --show-origin --show-scope révèle tout.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Les 3 Portées (Priorité : Local &gt; Global &gt; System)</span></div>
+                <ul class="bullet-list">
+                  <li><span class="chip">--system</span> (<span class="chip">/etc/gitconfig</span>) : tous les utilisateurs de la VM.</li>
+                  <li><span class="chip">--global</span> (<span class="chip">~/.gitconfig</span>) : vos défauts personnels (95 % des cas).</li>
+                  <li><span class="chip">--local</span> (<span class="chip">.git/config</span>) : surcharge pour CE dépôt client uniquement !</li>
+                  <li><strong>Diagnostic :</strong> <span class="chip">git config --list --show-origin --show-scope</span></li>
+                </ul>
+              </div>
+              <div class="code-box">
+                <div class="code-header"><span>Les réglages essentiels sur votre VM Ubuntu</span></div>
+                <pre class="code-pre">git config --global user.name "Prénom Nom"
+git config --global user.email "vous@exemple.com"
+git config --global init.defaultBranch main
+git config --global core.editor "nano"
+git config --global pull.rebase false
+git config --global push.autoSetupRemote true
+git config --global fetch.prune true
+git config --global core.autocrlf input
+git config --global rerere.enabled true</pre>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Internes .git/ & Multi-OS',
+          title: 'Sous le Capot de .git/ & Pièges Linux (ext4) vs Windows (NTFS)',
+          lead: 'Dans .git/objects/, tout n’est que 4 objets compressés en zlib : Commit -> Tree -> Blob + Tag.',
+          notes: 'Montrez pourquoi cloner dans /mnt/c/ sous WSL ou oublier .gitattributes provoque l’erreur bash\\r: No such file or directory sur les serveurs Linux.',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span>Graphe d’Objets Immuables</span></div>
+                <p class="pane-body"><span class="chip">HEAD</span> pointe vers <span class="chip">refs/heads/main</span> (41 octets), qui pointe vers un <strong>Commit</strong> &rarr; <strong>Tree</strong> (noms + permissions) &rarr; <strong>Blobs</strong> (contenu pur dédupliqué).</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Conflits Windows / Ubuntu</span></div>
+                <p class="pane-body">Ajoutez <span class="chip">.gitattributes</span> (<span class="chip">* text=auto eol=lf</span>) pour bannir les <span class="chip">\\r</span> Windows, et <span class="chip">git update-index --chmod=+x</span> pour le bit exécutable <span class="chip">100755</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Gros Binaires : Git LFS</span></div>
+                <p class="pane-body">Un <span class="chip">.onnx</span> ou <span class="chip">.zip</span> de 300 Mo alourdit <span class="chip">.git/</span> à vie même supprimé ! <span class="chip">git lfs track</span> le remplace par un pointeur léger de 130 octets.</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-01',
+          moduleLabel: 'Jour 1 · Place à la Pratique sur Ubuntu 24.04',
+          title: 'Feuille de Route du TP Jour 1 : De git init jusqu’à Votre Forge Gitea (:3000)',
+          lead: 'Vous êtes prêts ! Voici ce que vous allez réaliser concrètement maintenant sur votre VM Ubuntu :',
+          notes: 'C’est le moment de basculer sur l’application : cliquez sur « Ouvrir le Cours & TP » en haut à droite pour lancer le TP Jour 1 avec la classe.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Étapes 0 à 8 (100 % Local Offline-First)</span></div>
+                <ul class="bullet-list">
+                  <li>Configurer <span class="chip">~/.gitconfig</span> et inspecter l’intérieur réel de <span class="chip">.git/</span>.</li>
+                  <li>Créer votre propre serveur Git <span class="chip">--bare</span> local + branche + tag <span class="chip">v0.1.0</span>.</li>
+                  <li>Provoquer et résoudre un vrai conflit sur <span class="chip">src/config.py</span>.</li>
+                  <li>Réparer une fuite <span class="chip">.env</span> (<span class="chip">git rm --cached</span>) + ressusciter un commit effacé via <span class="chip">git reflog</span> !</li>
+                  <li>Coder un vrai hook <span class="chip">.git/hooks/pre-commit</span> bloqueur de secrets.</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Étapes 9 à 11 (Équipe &amp; Forge Souveraine Gitea)</span></div>
+                <ul class="bullet-list">
+                  <li>Travailler en équipe : Pull Request, Code Review (<span class="chip">Approve</span>) &amp; conflit à 2 développeurs.</li>
+                  <li>Lancer votre propre forge Git souveraine <strong>Gitea</strong> en binaire Linux natif sur <span class="chip">http://127.0.0.1:3000</span> (sans Docker !).</li>
+                  <li>Valider votre score sur le <strong>Quiz Certifiant Jour 1 (10 questions)</strong>.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+
+        /* ==================== JOUR 2 : CI, SONAR & NEXUS (5 SLIDES) ==================== */
+        {
+          deck: 'day-02',
+          moduleLabel: 'Jour 2 · Intégration Continue & Qualité Automatisée',
+          title: 'Jour 2 : La Fin du « Ça Marche sur Mon PC » & Portail Fail-Fast',
+          lead: 'À chaque changement, un banc d’essai vierge et neutre vérifie style, sécurité, logique métier, API HTTP et couverture avant d’autoriser la fusion.',
+          notes: 'Rappelez l’analogie de l’usine automobile : assembler les pièces tous les jours en 10 secondes coûte 100x moins cher que d’attendre la veille de la mise en production.',
+          html: `
+            <div class="flow-row">
+              <div class="flow-step">
+                <div class="fg-accent mono">ÉTAPE 1</div>
+                <strong>Ruff Linter</strong>
+                <div class="pane-body">Syntaxe, imports morts, bugs statiques en &lt; 50 ms.</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">exit 0 &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">ÉTAPE 2</div>
+                <strong>Bandit &amp; pip-audit</strong>
+                <div class="pane-body">SAST (secrets/failles Python) + SCA (CVE des librairies).</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">exit 0 &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">ÉTAPE 3</div>
+                <strong>Pytest Unitaires</strong>
+                <div class="pane-body">Calculs métier <span class="chip">pricing.py</span>, remises et cas limites.</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">exit 0 &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">ÉTAPE 4</div>
+                <strong>API Tornado + Cov</strong>
+                <div class="pane-body"><span class="chip">AsyncHTTPTestCase</span> (<span class="chip">/healthz</span>, <span class="chip">/api/quote</span>) &amp; couverture &ge; 80 %.</div>
+              </div>
+            </div>
+            <div class="callout-bar">
+              <strong>Principe Fail-Fast :</strong> dès qu’une étape renvoie un code de sortie non nul (<span class="chip">exit != 0</span>), le pipeline s’arrête immédiatement et bloque la Pull Request.
+            </div>
+          `,
+        },
+        {
+          deck: 'day-02',
+          moduleLabel: 'Jour 2 · Stratégie de Test',
+          title: 'La Pyramide des Tests (70 / 20 / 10) & L’Anti-Pattern du Cône de Glace',
+          lead: 'Pourquoi combiner tests unitaires ultra-rapides et tests d’intégration HTTP réels est indispensable.',
+          notes: 'Montrez le cas concret du TP : tous les tests unitaires de calcul sont VERTS, mais une faute de route dans Tornado renvoie HTTP 500 -> seul le test d’intégration l’attrape !',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span>Base (~70 %) : Unitaires</span></div>
+                <p class="pane-body"><strong>&lt; 5 ms par test.</strong> Vérifient une fonction pure isolée (<span class="chip">calculate_order_summary</span>) : panier vide, TVA, code promo, prix négatif &rarr; <span class="chip">ValueError</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Milieu (~20 %) : Intégration API</span></div>
+                <p class="pane-body"><strong>~100 ms.</strong> Démarrent le vrai serveur Tornado en mémoire et vérifient les routes HTTP JSON (<span class="chip">200 OK</span> vs <span class="chip">400 Bad Request</span>).</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Sommet (~10 %) : End-to-End</span></div>
+                <p class="pane-body"><strong>Quelques secondes.</strong> Parcours critique complet. Évitez le « Cône de Glace » (100 % de tests manuels lents et 0 test unitaire) !</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-02',
+          moduleLabel: 'Jour 2 · Éradiquer les Faux Verts',
+          title: 'Zéro Commande à l’Aveugle au Jour 2 : Les 4 Pièges Classiques en Python & CI',
+          lead: 'Un pipeline mal écrit peut afficher VERT alors que le code est cassé !',
+          notes: 'Faites taper echo $? aux stagiaires pendant le TP pour qu’ils voient de leurs propres yeux comment Linux communique le succès (0) ou l’échec (1..255).',
+          html: `
+            <div class="slide-table-wrap">
+              <table class="slide-table">
+                <thead>
+                  <tr>
+                    <th>Habitude à l’aveugle</th>
+                    <th>Pourquoi c’est dangereux</th>
+                    <th>Pratique Ingénieur</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="mono fg-danger">pip install hors .venv</td>
+                    <td>Casse le Python système Ubuntu (PEP 668) et dérive par rapport au runner CI.</td>
+                    <td class="mono fg-success">python3 -m venv .venv + requirements.txt épinglé (==)</td>
+                  </tr>
+                  <tr>
+                    <td class="mono fg-danger">« pytest passe = 100 % sûr »</td>
+                    <td>2 tests triviaux passent au VERT en laissant 85 % du code jamais exécuté !</td>
+                    <td class="mono fg-success">pytest --cov=src --cov-report=term-missing --cov-fail-under=80</td>
+                  </tr>
+                  <tr>
+                    <td class="mono fg-danger">Script CI sans set -euo pipefail</td>
+                    <td>Si ruff échoue en haut mais echo réussit en bas, le script renvoie exit 0 (faux VERT !).</td>
+                    <td class="mono fg-success">#!/usr/bin/env bash + set -euo pipefail</td>
+                  </tr>
+                  <tr>
+                    <td class="mono fg-danger">Ajouter # noqa sans lire</td>
+                    <td>Éteint l’alarme sur un vrai bug ou un mot de passe oublié dans le code.</td>
+                    <td class="mono fg-success">Corriger la cause racine signalée par Ruff / Bandit</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-02',
+          moduleLabel: 'Jour 2 · Usine Logicielle Souveraine',
+          title: 'SonarQube (:9000) & Dépôt de Paquets Offline (Nexus :8081 / Wheels)',
+          lead: 'Comment les banques et réseaux isolés installent leurs librairies Python sans Internet et gouvernent la dette technique.',
+          notes: 'Expliquez le concept de wheelhouse locale : on télécharge et audite une seule fois les .whl, puis toute l’équipe et Jenkins installent à vitesse disque sans Internet.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Cache PyPI Offline &amp; Sonatype Nexus (:8081)</span></div>
+                <div class="code-pre mono"># 1. Mettre en cache les paquets vérifiés :
+pip download -r requirements.txt -d ./wheels
+
+# 2. Installer à 0 octet Internet (Air-Gapped) :
+pip install --no-index --find-links=./wheels -r requirements.txt</div>
+                <p class="pane-body">En entreprise, Nexus OSS centralise ce cache pour 200 développeurs et bloque les versions corrompues.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>SonarQube Community (:9000) — Quality Gate</span></div>
+                <ul class="bullet-list">
+                  <li>Tableau de bord centralisé sur le <strong>Nouveau Code</strong> (Clean as You Code).</li>
+                  <li>Bloque automatiquement si : <strong>0 nouveau bug</strong> non respecté, couverture &lt; 80 %, ou duplication &gt; 3 %.</li>
+                  <li>Complète parfaitement votre script local <span class="chip">scripts/ci-gate.sh</span>.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-02',
+          moduleLabel: 'Jour 2 · Place à la Pratique sur Ubuntu 24.04',
+          title: 'Feuille de Route du TP Jour 2 : Portail Qualité Complet PulseOrder',
+          lead: 'Ce que vous allez construire et tester en direct sur votre VM Ubuntu :',
+          notes: 'Cliquez sur « Ouvrir le Cours & TP » pour basculer vers le cours détaillé et le TP Jour 2.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Construction &amp; Sabotage Contrôlé</span></div>
+                <ul class="bullet-list">
+                  <li>Isoler l’environnement <span class="chip">.venv</span> et coder le moteur <span class="chip">src/pricing.py</span> + API Tornado <span class="chip">src/app.py</span>.</li>
+                  <li>Écrire les tests unitaires + tests d’intégration HTTP asynchrones.</li>
+                  <li>Assembler <span class="chip">scripts/ci-gate.sh</span> (Ruff + Bandit + Pytest + Coverage &ge; 80 %).</li>
+                  <li>Introduire volontairement un bug métier et vérifier que le portail bloque avec <span class="chip">exit 1</span> !</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Mode Offline Souverain</span></div>
+                <ul class="bullet-list">
+                  <li>Construire votre propre cache <span class="chip">./wheels</span> et réussir une installation complète <span class="chip">--no-index</span> hors-ligne.</li>
+                  <li>Valider vos réflexes CI avec le <strong>Quiz Certifiant Jour 2 (10 questions)</strong>.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+
+        /* ==================== JOUR 3 : DOCKER, REGISTRY & TRIVY (5 SLIDES) ==================== */
+        {
+          deck: 'day-03',
+          moduleLabel: 'Jour 3 · Conteneurisation & Artefacts Immuables',
+          title: 'Jour 3 : « Build Once, Deploy Anywhere » — VM vs Conteneur Docker',
+          lead: 'On ne copie jamais des fichiers .py en vrac sur le serveur de production : on scelle une seule fois une Image immuable qui traversera Staging puis Production.',
+          notes: 'Insistez sur la différence entre VMware (matériel virtualisé + noyau complet = Go de RAM) et Docker (isolation par namespaces et cgroups sur le noyau Linux hôte = démarrage en 0,2s).',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Machine Virtuelle (VMware)</span></div>
+                <ul class="bullet-list">
+                  <li>Embarque un OS invité complet + son propre noyau Linux.</li>
+                  <li>Pèse plusieurs Go, démarre en 20 à 40 secondes.</li>
+                  <li>Idéale pour isoler fortement tout un serveur d’infrastructure.</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Conteneur Linux (Docker Engine)</span></div>
+                <ul class="bullet-list">
+                  <li>Partage le noyau Linux de l’hôte via <strong>Namespaces</strong> (vue isolée) + <strong>cgroups</strong> (limites RAM/CPU) + <strong>OverlayFS</strong>.</li>
+                  <li>Pèse ~50 Mo (<span class="chip">python:3.12.8-slim</span>), démarre en 200 millisecondes !</li>
+                  <li>Garantit les mêmes octets exacts du poste dév jusqu’à la prod.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-03',
+          moduleLabel: 'Jour 3 · Ingénierie du Dockerfile',
+          title: 'Anatomie d’un Dockerfile de Production & Cache par Couches',
+          lead: 'Docker met chaque instruction en cache : on place ce qui change rarement en haut (requirements.txt) et ce qui change tout le temps en bas (src/).',
+          notes: 'Si on met COPY . . avant pip install, modifier une seule ligne dans src/app.py force Docker à retélécharger tous les paquets pip à chaque build !',
+          html: `
+            <div class="grid-2">
+              <div class="code-box">
+                <div class="code-header"><span>Dockerfile durci (6 règles d’or respectées)</span></div>
+                <pre class="code-pre">FROM python:3.12.8-slim
+WORKDIR /app
+RUN useradd --uid 10001 --create-home appuser
+
+# Couche en cache tant que requirements.txt ne bouge pas :
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Code applicatif copié en dernier (rebuild en &lt; 1s !) :
+COPY src/ ./src/
+USER appuser
+EXPOSE 8888
+HEALTHCHECK --interval=15s --timeout=3s CMD python -c \
+  "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz')"
+CMD ["python", "-m", "src.app"]</pre>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Pourquoi chaque ligne compte</span></div>
+                <ul class="bullet-list">
+                  <li><strong>Tag exact (<span class="chip">3.12.8-slim</span>) :</strong> zéro surprise de mise à jour cassante.</li>
+                  <li><strong><span class="chip">.dockerignore</span> :</strong> exclut <span class="chip">.git/</span>, <span class="chip">.venv/</span> et <span class="chip">.env</span> de l’image !</li>
+                  <li><strong><span class="chip">USER appuser</span> (UID 10001) :</strong> jamais <span class="chip">root</span> dans le conteneur.</li>
+                  <li><strong><span class="chip">CMD ["python", ...]</span> :</strong> Python reçoit directement <span class="chip">SIGTERM</span> en PID 1.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-03',
+          moduleLabel: 'Jour 3 · Réseau & Sécurité Conteneur',
+          title: 'Le Piège Réseau N°1 : 0.0.0.0 Interne vs 127.0.0.1 Hôte (-p)',
+          lead: 'Comprendre pourquoi une API qui écoute sur 127.0.0.1 à l’intérieur d’un conteneur est injoignable depuis la VM Ubuntu.',
+          notes: 'Dessinez mentalement la boîte du conteneur : le loopback 127.0.0.1 du conteneur n’est PAS le loopback 127.0.0.1 de votre VM Ubuntu !',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">À l’intérieur du conteneur Python</span></div>
+                <div class="code-pre mono"># OBLIGATOIRE dans src/app.py :
+app.listen(8888, address="0.0.0.0")</div>
+                <p class="pane-body">Si Tornado écoute sur <span class="chip">127.0.0.1</span> dans le conteneur, il rejette tout paquet venant du pont réseau Docker (<span class="chip">Empty reply from server</span>).</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-success">Sur la VM Ubuntu hôte (docker run)</span></div>
+                <div class="code-pre mono"># N'expose le port qu'à Nginx local (pas sur le Wi-Fi !) :
+docker run -d -p 127.0.0.1:8881:8888 pulse-order:1.0.0</div>
+                <p class="pane-body">Sans le préfixe <span class="chip">127.0.0.1:</span>, Docker ouvre le port sur <span class="chip">0.0.0.0</span> et contourne le pare-feu <span class="chip">ufw</span> d’Ubuntu !</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-03',
+          moduleLabel: 'Jour 3 · Supply-Chain Souveraine',
+          title: 'Registry Privé (:5000 / Harbor), Scan CVE Trivy & SBOM SHA-256',
+          lead: 'Ne jamais pousser le code interne de l’entreprise sur Docker Hub public : hébergez, scannez et scellez tout localement.',
+          notes: 'Expliquez le rôle du SBOM (Software Bill of Materials) : quand une faille mondiale type Log4Shell sort, vous savez en 2 secondes quelles images sont touchées.',
+          html: `
+            <div class="flow-row">
+              <div class="flow-step">
+                <div class="fg-accent mono">1. BUILD</div>
+                <strong>Image Versionnée</strong>
+                <div class="pane-body"><span class="chip">docker build -t localhost:5000/pulse-order:1.0.0 .</span></div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">2. TRIVY SCAN</div>
+                <strong>Zéro CVE Critique</strong>
+                <div class="pane-body"><span class="chip">trivy image --severity CRITICAL --exit-code 1</span> (mode offline supporté).</div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">3. SBOM + SHA256</div>
+                <strong>Inventaire &amp; Sceau</strong>
+                <div class="pane-body">Génération <span class="chip">sbom.json</span> + empreinte immuable <span class="chip">sha256:...</span></div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">4. PUSH PRIVÉ</div>
+                <strong>Registry Interne</strong>
+                <div class="pane-body"><span class="chip">docker push localhost:5000/pulse-order:1.0.0</span> (ou Harbor).</div>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-03',
+          moduleLabel: 'Jour 3 · Place à la Pratique sur Ubuntu 24.04',
+          title: 'Feuille de Route du TP Jour 3 : Docker, Registry Privé & Trivy',
+          lead: 'Ce que vous allez exécuter maintenant étape par étape sur votre VM Ubuntu :',
+          notes: 'Cliquez sur « Ouvrir le Cours & TP » en haut à droite pour démarrer le TP Jour 3.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Conteneurisation &amp; Audit</span></div>
+                <ul class="bullet-list">
+                  <li>Installer Docker Engine officiel sur Ubuntu 24.04 et configurer votre groupe utilisateur.</li>
+                  <li>Écrire <span class="chip">.dockerignore</span> + <span class="chip">Dockerfile</span> durci non-root et vérifier l’audit automatique des 6 règles.</li>
+                  <li>Lancer le conteneur, vérifier <span class="chip">whoami &rarr; appuser</span>, la sonde <span class="chip">healthy</span> et <span class="chip">/healthz</span>.</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Registry Local &amp; Sécurité Supply-Chain</span></div>
+                <ul class="bullet-list">
+                  <li>Déployer votre propre <strong>Registry Docker privé</strong> sur <span class="chip">127.0.0.1:5000</span> et y pousser <span class="chip">pulse-order:1.0.0</span>.</li>
+                  <li>Scanner l’image avec <strong>Trivy</strong> et générer l’archive scellée SHA-256 + <span class="chip">sbom.json</span>.</li>
+                  <li>Valider vos acquis sur le <strong>Quiz Certifiant Jour 3</strong>.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+
+        /* ==================== JOUR 4 : JENKINS LTS & VAULT (5 SLIDES) ==================== */
+        {
+          deck: 'day-04',
+          moduleLabel: 'Jour 4 · Orchestration Automatisée des Pipelines',
+          title: 'Jour 4 : Jenkins LTS On-Premise (:8090) & Pipeline-as-Code',
+          lead: 'Plus personne ne lance les scripts à la main : Jenkins écoute votre forge Git interne et orchestre Lint, Tests, Build Docker et Smoke Test à chaque push.',
+          notes: 'Insistez sur le fait que nous commençons par Jenkins LTS natif sur Ubuntu + dépôt Git local/Gitea (100 % hors-ligne), puis nous voyons l’équivalent YAML GitHub/GitLab.',
+          html: `
+            <div class="flow-row">
+              <div class="flow-step">
+                <div class="fg-accent mono">DÉPÔT GIT INTERNE</div>
+                <strong>Bare / Gitea (:3000)</strong>
+                <div class="pane-body">Code + <span class="chip">Jenkinsfile</span> versionné à la racine du projet.</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">Webhook &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">CONTROLLER (:8090)</div>
+                <strong>Jenkins LTS (systemd)</strong>
+                <div class="pane-body">Planifie les jobs, affiche les logs par stage et protège les accès.</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">Exécute &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">STAGES 1 &rarr; 3</div>
+                <strong>Agent Linux / Docker</strong>
+                <div class="pane-body">1. Ruff + Audit &rarr; 2. Pytest Cov &ge; 80 % &rarr; 3. Build Docker + Smoke Test <span class="chip">/healthz</span>.</div>
+              </div>
+              <div class="flow-arrow"><span class="mono">Push &rarr;</span></div>
+              <div class="flow-step">
+                <div class="fg-accent mono">REGISTRY PRIVÉ</div>
+                <strong>localhost:5000</strong>
+                <div class="pane-body">Image taguée <span class="chip">:${'${BUILD_NUMBER}'}</span> prête pour la prod.</div>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-04',
+          moduleLabel: 'Jour 4 · Syntaxe Jenkinsfile Déclaratif',
+          title: 'Lire & Écrire un Jenkinsfile Professionnel Sans Aucune Magie',
+          lead: 'Pourquoi un fichier Jenkinsfile commité dans Git remplace définitivement les anciens jobs « Freestyle » cliqués à la souris.',
+          notes: 'Montrez le bloc post { always { ... } } : même si le Smoke Test échoue à l’étape 3, le conteneur temporaire est toujours nettoyé proprement !',
+          html: `
+            <div class="grid-2">
+              <div class="code-box">
+                <div class="code-header"><span>Structure clé d’un Jenkinsfile déclaratif</span></div>
+                <pre class="code-pre">pipeline {
+  agent any
+  environment { APP = 'pulse-order-tornado' }
+  stages {
+    stage('1. Lint & Audit') {
+      steps { sh 'set -euo pipefail && ruff check .' }
+    }
+    stage('2. Tests & Cov >= 80%') {
+      steps { sh '.venv/bin/pytest --cov=src --cov-fail-under=80' }
+    }
+    stage('3. Build & Smoke Test') {
+      when { branch 'main' }
+      steps { sh 'docker build -t $APP:$BUILD_NUMBER .' }
+    }
+  }
+  post {
+    always { sh 'docker rm -f jk-smoke-$BUILD_NUMBER || true' }
+  }
+}</pre>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Les 4 Garanties du Pipeline-as-Code</span></div>
+                <ul class="bullet-list">
+                  <li><strong>Historique &amp; Audit :</strong> toute modification du pipeline passe par une Pull Request relue.</li>
+                  <li><strong><span class="chip">when { branch 'main' }</span> :</strong> les PR lancent uniquement les tests ; seul <span class="chip">main</span> publie l’image de release.</li>
+                  <li><strong><span class="chip">set -euo pipefail</span> :</strong> aucun échec silencieux dans les blocs <span class="chip">sh</span>.</li>
+                  <li><strong>Bloc <span class="chip">post { always }</span> :</strong> garantit zéro conteneur zombie sur l’agent.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-04',
+          moduleLabel: 'Jour 4 · Coffre-Fort de Secrets Souverain',
+          title: 'Zéro Secret dans Git : HashiCorp Vault (:8200) & Credentials Jenkins',
+          lead: 'Comment injecter mots de passe DB, tokens Registry et clés API à la volée en mémoire pour quelques secondes seulement.',
+          notes: 'Expliquez AppRole dans Vault : Jenkins prouve son identité avec role_id + secret_id, reçoit un token à durée de vie courte, lit le secret, et rien n’est jamais écrit sur disque.',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">Interdit Absolu</span></div>
+                <p class="pane-body">Écrire un mot de passe dans <span class="chip">Jenkinsfile</span>, <span class="chip">ci.yml</span>, <span class="chip">Dockerfile</span> (<span class="chip">ENV</span>) ou commiter <span class="chip">.env</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>withCredentials (Jenkins)</span></div>
+                <p class="pane-body">Stockage chiffré dans Jenkins ; injecté uniquement dans la variable d’environnement du step et masqué automatiquement par <span class="chip">****</span> dans les logs.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-success">HashiCorp Vault (:8200)</span></div>
+                <p class="pane-body">Coffre-fort central de l’entreprise (<span class="chip">vault kv put secret/pulse-order</span>) : versionnement des secrets, audit complet, rotation et révocation instantanée.</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-04',
+          moduleLabel: 'Jour 4 · Équivalence Universelle des Orchestrateurs',
+          title: 'Jenkinsfile vs GitHub Actions / GitLab CI YAML : Même Logique !',
+          lead: 'Quand vous maîtrisez les concepts profonds d’un pipeline, passer de Jenkins à GitHub Actions ou GitLab CI prend 15 minutes.',
+          notes: 'Rassurez les stagiaires : les recruteurs adorent les profils qui comprennent que stage/steps (Jenkins) et jobs/steps/needs (YAML) expriment exactement le même graphe orienté acyclique (DAG).',
+          html: `
+            <div class="slide-table-wrap">
+              <table class="slide-table">
+                <thead>
+                  <tr>
+                    <th>Concept DevOps</th>
+                    <th>Jenkins LTS On-Premise</th>
+                    <th>GitHub Actions / GitLab CI (YAML)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Fichier versionné</strong></td>
+                    <td class="mono">Jenkinsfile</td>
+                    <td class="mono">.github/workflows/ci.yml / .gitlab-ci.yml</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Machine d’exécution</strong></td>
+                    <td class="mono">agent any / agent { label 'docker' }</td>
+                    <td class="mono">runs-on: self-hosted / ubuntu-latest</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Ordre &amp; Dépendances</strong></td>
+                    <td class="mono">stages { stage('A') ... stage('B') }</td>
+                    <td class="mono">jobs: build: needs: [lint, test]</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Condition de branche</strong></td>
+                    <td class="mono">when { branch 'main' }</td>
+                    <td class="mono">if: github.ref == 'refs/heads/main'</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Injection de secret</strong></td>
+                    <td class="mono">withCredentials([...]) / Vault</td>
+                    <td class="mono">${'${{ secrets.REGISTRY_TOKEN }}'} / OIDC</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-04',
+          moduleLabel: 'Jour 4 · Place à la Pratique sur Ubuntu 24.04',
+          title: 'Feuille de Route du TP Jour 4 : Jenkins LTS (:8090) & HashiCorp Vault (:8200)',
+          lead: 'Ce que vous allez déployer et automatiser maintenant sur votre VM Ubuntu :',
+          notes: 'Cliquez sur « Ouvrir le Cours & TP » pour lancer le TP Jour 4 (Jenkins en Étapes 0–3, puis option YAML en Étapes 4–6).',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Voie Principale 100 % Locale (Étapes 0 à 3)</span></div>
+                <ul class="bullet-list">
+                  <li>Installer Java 21 + <strong>Jenkins LTS natif (<span class="chip">systemd</span>)</strong> sur <span class="chip">http://127.0.0.1:8090</span> et autoriser Docker + checkout local.</li>
+                  <li>Écrire le <span class="chip">Jenkinsfile</span> complet de <span class="chip">PulseOrder</span> et obtenir les 3 stages au <strong>VERT</strong>.</li>
+                  <li>Déployer <strong>HashiCorp Vault</strong> sur <span class="chip">:8200</span>, stocker un secret chiffré et l’injecter dynamiquement dans le pipeline sans rien écrire en dur !</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Bonus Cloud / Hybride (Étapes 4 à 6)</span></div>
+                <ul class="bullet-list">
+                  <li>Traduire le même pipeline en YAML (<span class="chip">.github/workflows/ci.yml</span>) validé localement.</li>
+                  <li>Option Runner Self-Hosted sur votre VM Ubuntu et validation via le <strong>Quiz Certifiant Jour 4</strong>.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+
+        /* ==================== JOUR 5 : PROD ZERO-DOWNTIME & OBSERVABILITÉ (6 SLIDES) ==================== */
+        {
+          deck: 'day-05',
+          moduleLabel: 'Jour 5 · Mise en Production Sans Coupure & Résilience',
+          title: 'Jour 5 : Livrer à Midi Sans Couper Un Seul Client (Zero-Downtime)',
+          lead: 'Arrêter l’ancien conteneur pour démarrer le nouveau provoque 15 secondes d’erreur 502 Bad Gateway. En production moderne, on bascule par aiguillage réseau instantané.',
+          notes: 'Posez la question à la classe : « Combien d’entreprises déploient encore à 23h le samedi par peur de tout couper ? » Aujourd’hui ils apprennent à déployer sereinement à 14h.',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span>Continuous Delivery</span></div>
+                <p class="pane-body">Chaque build vert est prêt à partir en prod à tout instant ; un responsable valide le clic final de bascule.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Continuous Deployment</span></div>
+                <p class="pane-body">100 % automatisé : tout commit qui franchit la CI, Trivy et le Smoke Test staging bascule seul en production.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>3 Environnements Isolés</span></div>
+                <p class="pane-body"><strong>Dev</strong> (poste Ubuntu) &rarr; <strong>Staging</strong> (sosie exact de la prod) &rarr; <strong>Production</strong> (clients réels derrière Nginx TLS).</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-05',
+          moduleLabel: 'Jour 5 · Architecture Blue / Green & Warm Standby',
+          title: 'Bascule Blue / Green derrière Nginx & Rollback en Moins d’1 Seconde',
+          lead: 'Deux pistes parallèles (Slot Bleu :8881 et Slot Vert :8882) : on démarre v2 dans l’ombre, on vérifie sa santé, puis Nginx tourne l’aiguillage en 0 ms.',
+          notes: 'Insistez sur DEUX secrets critiques : (1) sudo nginx -t && sudo systemctl reload nginx (jamais restart !), et (2) garder l’ancien slot allumé en Warm Standby pour un rollback immédiat !',
+          html: `
+            <div class="flow-row">
+              <div class="flow-step">
+                <div class="fg-accent mono">CLIENTS HTTPS</div>
+                <strong>Nginx (:80 / :443)</strong>
+                <div class="pane-body">Terminaison TLS + fichier d’aiguillage <span class="chip">pulse_upstream.inc</span>.</div>
+              </div>
+              <div class="flow-arrow">&rarr;</div>
+              <div class="flow-step">
+                <div class="fg-success mono">SLOT BLEU (:8881)</div>
+                <strong>v1.0.0 (En ligne)</strong>
+                <div class="pane-body">Sert 100 % des clients pendant que Vert démarre. Passe ensuite en <strong>Warm Standby</strong>.</div>
+              </div>
+              <div class="flow-arrow">&harr;</div>
+              <div class="flow-step">
+                <div class="fg-accent mono">SLOT VERT (:8882)</div>
+                <strong>v2.0.0 (Candidat)</strong>
+                <div class="pane-body">Démarre en coulisse &rarr; testé par <span class="chip">curl /healthz</span> &rarr; reçoit 100 % du trafic après <span class="chip">nginx reload</span> !</div>
+              </div>
+            </div>
+            <div class="callout-bar">
+              <strong>Rollback &lt; 1 seconde :</strong> si une alerte remonte sur v2.0.0, on remet <span class="chip">127.0.0.1:8881</span> dans Nginx + <span class="chip">systemctl reload nginx</span> — sans rien recompiler ni redémarrer !
+            </div>
+          `,
+        },
+        {
+          deck: 'day-05',
+          moduleLabel: 'Jour 5 · Base de Données & Sécurité TLS',
+          title: 'Le Piège Caché du Blue/Green : Migrations SQL (Expand & Contract) & TLS Interne',
+          lead: 'Pendant une bascule ou un rollback, v1 et v2 partagent la MÊME base de données : casser une colonne SQL casse instantanément le rollback !',
+          notes: 'Cet exemple sépare les juniors des seniors en entretien d’embauche : ne jamais faire ALTER TABLE RENAME COLUMN en une seule étape !',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Pattern Expand &amp; Contract (3 étapes sans coupure)</span></div>
+                <ul class="bullet-list">
+                  <li><strong>1. Expand :</strong> ajouter la nouvelle colonne nullable (<span class="chip">v1</span> continue de fonctionner !).</li>
+                  <li><strong>2. Dual-Write + Backfill :</strong> déployer <span class="chip">v2</span> qui écrit dans les deux et migrer l’historique (rollback vers <span class="chip">v1</span> toujours 100 % sûr !).</li>
+                  <li><strong>3. Contract :</strong> supprimer l’ancienne colonne quelques jours plus tard quand <span class="chip">v2</span> est définitivement validée.</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>HTTPS Souverain : PKI Interne vs Let’s Encrypt</span></div>
+                <ul class="bullet-list">
+                  <li><strong>Réseau privé / Banque (Offline) :</strong> Autorité de Certification interne (<strong>HashiCorp Vault PKI</strong> ou OpenSSL d’entreprise) installée dans <span class="chip">/usr/local/share/ca-certificates/</span>.</li>
+                  <li><strong>Serveur public Internet :</strong> certificat gratuit auto-renouvelé via <span class="chip">certbot --nginx</span>.</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-05',
+          moduleLabel: 'Jour 5 · Passer de 1 Serveur à 50 Serveurs',
+          title: 'Industrialisation : Ansible (VMs Sans Agent) & ArgoCD (Kubernetes GitOps)',
+          lead: 'On ne se connecte jamais à la main en SSH sur 20 serveurs de production : on automatise de manière déclarative et idempotente.',
+          notes: 'Expliquez la différence Push vs Pull : Ansible pousse la configuration en SSH vers vos VMs Linux ; ArgoCD tourne dans Kubernetes et tire lui-même l’état désiré depuis Git.',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Ansible (Mode Push SSH — Sans aucun agent)</span></div>
+                <div class="code-pre mono">ansible-playbook -i inventory.ini deploy-pulse.yml</div>
+                <p class="pane-body">Idempotent : relancer 10 fois le playbook ne modifie que ce qui a dérivé. Idéal pour piloter Nginx, systemd, Docker et pare-feu sur une flotte de VMs Ubuntu.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Kubernetes + ArgoCD (Mode Pull GitOps)</span></div>
+                <div class="code-pre mono"># Git = unique source de vérité :
+git commit -m "chore(release): bump image to 2.0.0"</div>
+                <p class="pane-body">ArgoCD compare en boucle le cluster Kubernetes (Minikube / K8s interne) avec Git, applique le Rolling Update et répare toute modification manuelle (<span class="chip">selfHeal: true</span>).</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-05',
+          moduleLabel: 'Jour 5 · Observabilité & SRE',
+          title: 'Observabilité Souveraine : Sondes /healthz, Prometheus (:9090) & Grafana (:3001)',
+          lead: '« docker ps affiche Up » ne veut PAS dire que vos clients peuvent payer ! Surveillez les 4 Signaux d’Or en temps réel.',
+          notes: 'Expliquez les 4 Golden Signals du SRE Google : Latence (P95/P99), Trafic (req/s), Erreurs (taux 5xx) et Saturation (RAM / CPU / connexions DB).',
+          html: `
+            <div class="grid-4">
+              <div class="pane">
+                <div class="pane-title"><span>1. Latence (P95)</span></div>
+                <p class="pane-body">Combien de ms prennent les 5 % de requêtes les plus lentes (bien plus révélateur que la moyenne !).</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>2. Trafic (RPS)</span></div>
+                <p class="pane-body">Volume temps réel de commandes par seconde reçues par <span class="chip">/api/quote</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span class="fg-danger">3. Erreurs (5xx)</span></div>
+                <p class="pane-body">Alerte immédiate et rollback automatique dès que le taux de <span class="chip">HTTP 5xx</span> dépasse 1 %.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>4. Saturation</span></div>
+                <p class="pane-body">Mémoire conteneur, CPU, espace disque <span class="chip">/var/lib/docker</span> et descripteurs réseau.</p>
+              </div>
+            </div>
+          `,
+        },
+        {
+          deck: 'day-05',
+          moduleLabel: 'Jour 5 · Bouquet Final sur Ubuntu 24.04',
+          title: 'Feuille de Route du TP Jour 5 & Validation Finale du Bootcamp',
+          lead: 'Le grand final pratique sur votre VM Ubuntu :',
+          notes: 'Félicitez l’équipe avant ce dernier TP : ils vont vivre une vraie bascule Blue/Green sans perdre une seule requête sous tir continu curl, puis déclencher un vrai rollback en moins d’une seconde !',
+          html: `
+            <div class="grid-2">
+              <div class="pane">
+                <div class="pane-title"><span>Déploiement Zero-Downtime &amp; Chaos Test</span></div>
+                <ul class="bullet-list">
+                  <li>Construire <span class="chip">v1.0.0</span> et <span class="chip">v2.0.0</span> dans ce dossier 100 % autonome + configurer Nginx Reverse Proxy.</li>
+                  <li>Exécuter <span class="chip">deploy-blue-green.sh</span> pour basculer de Bleu (<span class="chip">:8881</span>) vers Vert (<span class="chip">:8882</span>) avec <strong>0 erreur client</strong>.</li>
+                  <li>Simuler une version cassée (<span class="chip">/healthz &rarr; 503</span>) : constater le rejet automatique + exécuter <span class="chip">rollback.sh</span> en <strong>&lt; 1 seconde</strong> !</li>
+                </ul>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>Ansible, Monitoring &amp; Certification</span></div>
+                <ul class="bullet-list">
+                  <li>Automatiser le déploiement par playbook <strong>Ansible</strong> local et explorer le déploiement Kubernetes.</li>
+                  <li>Scruter les métriques réelles <span class="chip">/metrics</span> dans <strong>Prometheus (:9090)</strong> &amp; <strong>Grafana (:3001)</strong>.</li>
+                  <li>Compléter le <strong>Quiz Certifiant Final (50 questions sur l’ensemble des 5 jours)</strong> !</li>
+                </ul>
+              </div>
+            </div>
+          `,
+        },
+
+        /* ==================== ADDENDUM : ATELIERS ON-PREMISE (2 SLIDES) ==================== */
+        {
+          deck: 'addendum',
+          moduleLabel: 'Addendum · 6 Ateliers Demi-Journée Souverains (Offline)',
+          title: 'Les 6 Ateliers Spécialisés Stack On-Premise + Bash & Kubernetes',
+          lead: 'Pour aller encore plus loin après les 5 jours : 6 ateliers complets de 3h à 4h chacun pour bâtir toute l’infrastructure d’entreprise hors-ligne.',
+          notes: 'Montrez que l’onglet Addendum contient 6 mini-formations complètes autonomes pour les administrateurs DevOps / SRE en environnement bancaire ou industriel.',
+          html: `
+            <div class="grid-3">
+              <div class="pane">
+                <div class="pane-title"><span>1. Gitea / Forgejo (:3000)</span></div>
+                <p class="pane-body">Forge Git souveraine, organisations, règles de protection <span class="chip">main</span>, Webhooks vers Jenkins et sauvegardes <span class="chip">gitea dump</span>.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>2. Nexus (:8081) &amp; Harbor</span></div>
+                <p class="pane-body">Proxy PyPI / apt / Docker interne, quarantaine des dépendances et cache Air-Gapped.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>3. SonarQube (:9000) &amp; Trivy</span></div>
+                <p class="pane-body">Serveur Quality Gate PostgreSQL + miroir local de la base CVE Trivy hors-ligne.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>4. HashiCorp Vault (:8200)</span></div>
+                <p class="pane-body">KV v2, politiques moindre privilège HCL, authentification machine AppRole et autorité PKI TLS interne.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>5. Ansible &amp; ArgoCD GitOps</span></div>
+                <p class="pane-body">Rôles Ansible + Ansible Vault chiffré + réconciliation continue Kubernetes sur Minikube.</p>
+              </div>
+              <div class="pane">
+                <div class="pane-title"><span>6. Prometheus, Grafana &amp; Loki</span></div>
+                <p class="pane-body">Scraping PromQL, tableaux de bord SRE temps réel, centralisation des logs et règles d’alerte.</p>
+              </div>
+            </div>
+          `,
+        },
+      ];
+
+      // State & Initialization from Query/Hash (?day=day-01 or ?slide=5)
+      const params = new URLSearchParams(window.location.search);
+      const requestedDay = params.get('day');
+      let currentIndex = 0;
+      if (requestedDay) {
+        const idx = SLIDES.findIndex((s) => s.deck === requestedDay);
+        if (idx >= 0) currentIndex = idx;
+      }
+      const requestedSlide = Number(params.get('slide'));
+      if (!Number.isNaN(requestedSlide) && requestedSlide >= 1 && requestedSlide <= SLIDES.length) {
+        currentIndex = requestedSlide - 1;
+      }
+
+      let showNotes = false;
+      let showGrid = false;
+
+      const deckTabsEl = document.getElementById('deckTabs');
+      const slideFrameEl = document.getElementById('slideFrame');
+      const slideCounterEl = document.getElementById('slideCounter');
+      const progressFillEl = document.getElementById('progressFill');
+      const speakerNotesEl = document.getElementById('speakerNotes');
+      const btnOpenCourseEl = document.getElementById('btnOpenCourse');
+      const themeLabelEl = document.getElementById('themeLabel');
+      const fsLabelEl = document.getElementById('fsLabel');
+      const gridOverlayEl = document.getElementById('gridOverlay');
+      const gridBodyEl = document.getElementById('gridBody');
+
+      function updateThemeButton() {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        themeLabelEl.textContent = cur === 'light' ? 'Mode Nuit (T)' : 'Mode Jour (T)';
+      }
+
+      function toggleTheme() {
+        const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try {
+          localStorage.setItem('cicd-theme', next);
+        } catch (e) {}
+        updateThemeButton();
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      document.addEventListener('fullscreenchange', () => {
+        fsLabelEl.textContent = document.fullscreenElement ? 'Quitter plein écran (F)' : 'Plein écran (F)';
+      });
+
+      function renderTabs(activeDeckId) {
+        deckTabsEl.innerHTML = '';
+        DECKS.forEach((d) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'deck-tab' + (d.id === activeDeckId ? ' active' : '');
+          btn.textContent = d.label;
+          btn.onclick = () => {
+            const targetIdx = SLIDES.findIndex((s) => s.deck === d.id);
+            if (targetIdx >= 0) goToSlide(targetIdx);
+          };
+          deckTabsEl.appendChild(btn);
+        });
+      }
+
+      function renderGrid() {
+        gridBodyEl.innerHTML = '';
+        SLIDES.forEach((s, idx) => {
+          const deckObj = DECKS.find((d) => d.id === s.deck);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'grid-card' + (idx === currentIndex ? ' current' : '');
+          card.innerHTML = `
+            <div class="mono" style="font-size:12px;color:var(--accent-fg);font-weight:600">
+              Slide ${String(idx + 1).padStart(2, '0')} · ${deckObj ? deckObj.label : s.deck}
+            </div>
+            <div style="font-size:15px;font-weight:600;color:var(--text-primary);line-height:1.35">
+              ${s.title}
+            </div>
+          `;
+          card.onclick = () => {
+            showGrid = false;
+            gridOverlayEl.classList.remove('open');
+            goToSlide(idx);
+          };
+          gridBodyEl.appendChild(card);
+        });
+      }
+
+      function renderSlide() {
+        const s = SLIDES[currentIndex];
+        const deckObj = DECKS.find((d) => d.id === s.deck) || DECKS[0];
+        const deckSlides = SLIDES.filter((x) => x.deck === s.deck);
+        const posInDeck = deckSlides.indexOf(s) + 1;
+
+        renderTabs(s.deck);
+
+        slideFrameEl.innerHTML = `
+          <div class="slide-kicker">
+            <span>${s.moduleLabel}</span>
+            <span class="slide-kicker-right mono">${deckObj.label} (${posInDeck}/${deckSlides.length})</span>
+          </div>
+          <h1 class="slide-title">${s.title}</h1>
+          <p class="slide-lead">${s.lead}</p>
+          ${s.html}
+        `;
+
+        slideCounterEl.textContent = `Slide ${String(currentIndex + 1).padStart(2, '0')} / ${SLIDES.length} · ${deckObj.label}`;
+        progressFillEl.style.width = `${((currentIndex + 1) / SLIDES.length) * 100}%`;
+
+        btnOpenCourseEl.href = `/${deckObj.courseHash}`;
+        btnOpenCourseEl.querySelector('span').textContent =
+          s.deck === 'intro'
+            ? 'Plonger dans le Bootcamp'
+            : s.deck === 'addendum'
+            ? 'Ouvrir les Ateliers On-Premise'
+            : `Plonger dans le ${deckObj.label.split(' :')[0]}`;
+
+        if (showNotes && s.notes) {
+          speakerNotesEl.style.display = 'block';
+          speakerNotesEl.innerHTML = `<strong>Note Formateur (avant le TP) :</strong> ${s.notes}`;
+        } else {
+          speakerNotesEl.style.display = 'none';
+        }
+
+        document.getElementById('btnPrev').disabled = currentIndex === 0;
+        document.getElementById('btnNext').disabled = currentIndex === SLIDES.length - 1;
+
+        const nextUrl = `${window.location.pathname}?day=${encodeURIComponent(s.deck)}&slide=${currentIndex + 1}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+
+      function goToSlide(idx) {
+        if (idx < 0 || idx >= SLIDES.length) return;
+        currentIndex = idx;
+        renderSlide();
+        document.getElementById('slideStage').scrollTop = 0;
+      }
+
+      document.getElementById('btnPrev').onclick = () => goToSlide(currentIndex - 1);
+      document.getElementById('btnNext').onclick = () => goToSlide(currentIndex + 1);
+      document.getElementById('btnTheme').onclick = toggleTheme;
+      document.getElementById('btnFullscreen').onclick = toggleFullscreen;
+      document.getElementById('btnNotes').onclick = () => {
+        showNotes = !showNotes;
+        renderSlide();
+      };
+      document.getElementById('btnGrid').onclick = () => {
+        showGrid = !showGrid;
+        if (showGrid) {
+          renderGrid();
+          gridOverlayEl.classList.add('open');
+        } else {
+          gridOverlayEl.classList.remove('open');
+        }
+      };
+      document.getElementById('btnCloseGrid').onclick = () => {
+        showGrid = false;
+        gridOverlayEl.classList.remove('open');
+      };
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key === 'Escape' && showGrid) {
+          showGrid = false;
+          gridOverlayEl.classList.remove('open');
+          return;
+        }
+        if (showGrid) return;
+
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+          e.preventDefault();
+          goToSlide(currentIndex + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          goToSlide(currentIndex - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          goToSlide(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          goToSlide(SLIDES.length - 1);
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleFullscreen();
+        } else if (e.key === 't' || e.key === 'T') {
+          e.preventDefault();
+          toggleTheme();
+        } else if (e.key === 'n' || e.key === 'N') {
+          e.preventDefault();
+          showNotes = !showNotes;
+          renderSlide();
+        } else if (e.key === 'g' || e.key === 'G') {
+          e.preventDefault();
+          document.getElementById('btnGrid').click();
+        }
+      });
+
+      updateThemeButton();
+      renderSlide();
+    </script>
+  </body>
+</html>

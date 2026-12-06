@@ -12,6 +12,7 @@ import {
   Download,
   Copy,
   Check,
+  Presentation,
 } from 'lucide-react';
 import { searchCurriculum, SEARCH_INDEX } from './searchIndex.js';
 import {
@@ -396,6 +397,15 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 text-[15px]">
+            <a
+              href={`/slides.html?day=${currentDay.id === 'day-01' ? 'intro' : currentDay.id}`}
+              title="Ouvrir la présentation HTML plein écran (Slides)"
+              className="btn"
+            >
+              <Presentation className="w-4 h-4 text-[var(--accent-fg)]" />
+              <span className="hidden md:inline">Slides HTML</span>
+            </a>
+
             <button
               type="button"
               onClick={() => setStatusModalOpen(true)}
@@ -516,9 +526,23 @@ export default function App() {
         <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
           {/* En-tête du Jour + Onglets */}
           <div className="px-6 sm:px-10 pt-6 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-            <div className="text-[15px] text-[var(--text-secondary)] mb-1.5">
-              {isAddendum ? 'Cours Compagnon' : `Jour ${currentDay.dayNumber} sur 5`} ·{' '}
-              <code className="font-mono text-sm">{currentDay.folder}/</code>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+              <div className="text-[15px] text-[var(--text-secondary)]">
+                {isAddendum ? 'Cours Compagnon' : `Jour ${currentDay.dayNumber} sur 5`} ·{' '}
+                <code className="font-mono text-sm">{currentDay.folder}/</code>
+              </div>
+              <a
+                href={`/slides.html?day=${currentDay.id}`}
+                className="btn btn-primary"
+                title="Ouvrir le diaporama HTML plein écran de cette journée avant de plonger dans le cours"
+              >
+                <Presentation className="w-4 h-4" />
+                <span>
+                  {isAddendum
+                    ? 'Slides Stack On-Premise (Plein Écran)'
+                    : `Slides Jour ${currentDay.dayNumber} — Présentation (Plein Écran)`}
+                </span>
+              </a>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
               {dayHeader?.title || currentDay.title}
