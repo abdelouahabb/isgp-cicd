@@ -14,6 +14,12 @@ import {
   StandardDayTheoryView,
   PracticalLabView,
 } from './TheoryViews.jsx';
+import {
+  AddendumShellView,
+  AddendumKubernetesView,
+  AddendumLinuxView,
+  AddendumGlossaryView,
+} from './AddendumView.jsx';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 
 const DAY_HEADERS_FR = {
@@ -41,6 +47,11 @@ const DAY_HEADERS_FR = {
     tabLabel: 'Jour 5 : Déploiement & Rollback',
     title: 'Jour 5 : Déploiement Continu (CD), Stratégies Zero-Downtime & Observabilité',
     subtitle: 'Blue/Green, Canary, sondes /healthz, rollback automatique et surveillance en production.',
+  },
+  addendum: {
+    tabLabel: 'Addendum : Shell, K8s & Linux',
+    title: 'Addendum : Cours Compagnon DevOps (Bash, Kubernetes Minikube, Linux & Glossaire)',
+    subtitle: 'Ressources dédiées pour approfondir le scripting Shell, orchestrer Tornado sur Minikube et maîtriser Ubuntu.',
   },
 };
 
@@ -116,16 +127,16 @@ export default function App() {
 
   const currentDay = curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
   const isDay1 = currentDay?.id === 'day-01';
+  const isAddendum = currentDay?.id === 'addendum';
   const hasPracticalLab = currentDay ? Boolean(PRACTICAL_LABS_FR[currentDay.id]) : false;
   const dayHeader = currentDay ? DAY_HEADERS_FR[currentDay.id] : null;
   const lineCount = fileContent ? fileContent.split('\n').length : 1;
 
   const handleSelectDay = (day) => {
     setSelectedDayId(day.id);
-    if (
-      (day.id !== 'day-01' && activeTab === 'conflicts') ||
-      (activeTab === 'practical' && !PRACTICAL_LABS_FR[day.id])
-    ) {
+    if (day.id === 'addendum') {
+      setActiveTab('add-shell');
+    } else {
       setActiveTab('theory');
     }
     loadDayFile(day.id, day.defaultFile);
@@ -290,7 +301,7 @@ export default function App() {
           {/* En-tête du Jour + Onglets */}
           <div className="px-6 sm:px-8 pt-5 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
             <div className="text-sm text-[var(--text-secondary)] mb-1">
-              Jour {currentDay.dayNumber} sur 5 ·{' '}
+              {isAddendum ? 'Cours Compagnon' : `Jour ${currentDay.dayNumber} sur 5`} ·{' '}
               <code className="font-mono text-[13px]">{currentDay.folder}/</code>
             </div>
             <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
@@ -300,69 +311,132 @@ export default function App() {
               {dayHeader?.subtitle || currentDay.subtitle}
             </p>
 
-            <div className="flex flex-wrap items-center gap-6 mt-4">
-              <button
-                onClick={() => setActiveTab('theory')}
-                className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
-                  activeTab === 'theory'
-                    ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
-                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {isDay1 ? '1. Cours Complet Git & Commandes' : '1. Cours Théorique Complet'}
-              </button>
-
-              {isDay1 && (
+            {isAddendum ? (
+              <div className="flex flex-wrap items-center gap-6 mt-4">
                 <button
-                  onClick={() => setActiveTab('conflicts')}
+                  onClick={() => setActiveTab('add-shell')}
                   className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
-                    activeTab === 'conflicts'
+                    activeTab === 'add-shell'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  2. Conflits de Fusion & Guide de Survie
+                  1. Scripting Shell & Bash
                 </button>
-              )}
-
-              {hasPracticalLab && (
                 <button
-                  onClick={() => setActiveTab('practical')}
+                  onClick={() => setActiveTab('add-k8s')}
                   className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
-                    activeTab === 'practical'
+                    activeTab === 'add-k8s'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {isDay1 ? '3. TP Réel (VM Ubuntu)' : '2. TP Réel (VM Ubuntu)'}
+                  2. Kubernetes (Minikube)
                 </button>
-              )}
+                <button
+                  onClick={() => setActiveTab('add-linux')}
+                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                    activeTab === 'add-linux'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  3. Linux, Réseau & Docker Compose
+                </button>
+                <button
+                  onClick={() => setActiveTab('add-glossary')}
+                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                    activeTab === 'add-glossary'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  4. Glossaire DevOps A–Z
+                </button>
+                <button
+                  onClick={() => setActiveTab('files')}
+                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                    activeTab === 'files'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  5. Fichiers Addendum
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-6 mt-4">
+                <button
+                  onClick={() => setActiveTab('theory')}
+                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                    activeTab === 'theory'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isDay1 ? '1. Cours Complet Git & Commandes' : '1. Cours Théorique Complet'}
+                </button>
 
-              <button
-                onClick={() => setActiveTab('files')}
-                className={`pb-2.5 text-sm border-b-2 flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'files'
-                    ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
-                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <span>
-                  {isDay1
-                    ? '4. Fichiers du Dossier'
-                    : hasPracticalLab
-                    ? '3. Fichiers du Dossier'
-                    : '2. Fichiers du Dossier'}
-                </span>
-                {selectedFilePath && (
-                  <code className="font-mono text-xs text-[var(--text-muted)]">
-                    ({selectedFilePath})
-                  </code>
+                {isDay1 && (
+                  <button
+                    onClick={() => setActiveTab('conflicts')}
+                    className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                      activeTab === 'conflicts'
+                        ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    2. Conflits de Fusion & Guide de Survie
+                  </button>
                 )}
-              </button>
-            </div>
+
+                {hasPracticalLab && (
+                  <button
+                    onClick={() => setActiveTab('practical')}
+                    className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                      activeTab === 'practical'
+                        ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {isDay1 ? '3. TP Réel (VM Ubuntu)' : '2. TP Réel (VM Ubuntu)'}
+                  </button>
+                )}
+
+                <button
+                  onClick={() => setActiveTab('files')}
+                  className={`pb-2.5 text-sm border-b-2 flex items-center gap-1.5 cursor-pointer ${
+                    activeTab === 'files'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span>
+                    {isDay1
+                      ? '4. Fichiers du Dossier'
+                      : hasPracticalLab
+                      ? '3. Fichiers du Dossier'
+                      : '2. Fichiers du Dossier'}
+                  </span>
+                  {selectedFilePath && (
+                    <code className="font-mono text-xs text-[var(--text-muted)]">
+                      ({selectedFilePath})
+                    </code>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
-          {activeTab === 'theory' ? (
+          {isAddendum && activeTab === 'add-shell' ? (
+            <AddendumShellView />
+          ) : isAddendum && activeTab === 'add-k8s' ? (
+            <AddendumKubernetesView />
+          ) : isAddendum && activeTab === 'add-linux' ? (
+            <AddendumLinuxView />
+          ) : isAddendum && activeTab === 'add-glossary' ? (
+            <AddendumGlossaryView />
+          ) : activeTab === 'theory' ? (
             isDay1 ? (
               <Day1TheoryView
                 onOpenConflictsTab={() => setActiveTab('conflicts')}

@@ -1,0 +1,402 @@
+import React, { useState } from 'react';
+import { Copy, Check, CheckSquare, Square } from 'lucide-react';
+import {
+  SHELL_COURSE_FR,
+  K8S_COURSE_FR,
+  LINUX_COMPANION_FR,
+  DEVOPS_GLOSSARY_FR,
+} from './addendumDataFr.js';
+import { MermaidDiagram } from './MermaidDiagram.jsx';
+
+function CopyBtn({ text, label = 'Copier' }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <button onClick={handleCopy} className="btn" title={`Copier : ${text}`}>
+      {copied ? (
+        <>
+          <Check className="w-3.5 h-3.5 text-[var(--success-fg)]" />
+          <span>Copié</span>
+        </>
+      ) : (
+        <>
+          <Copy className="w-3.5 h-3.5" />
+          <span>{label}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+export function AddendumShellView() {
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            1. Pourquoi le Scripting Shell (Bash) est indispensable en DevOps
+          </h2>
+          <p className="text-base text-[var(--text-secondary)] leading-7">
+            {SHELL_COURSE_FR.intro}
+          </p>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            2. En-tête de Production : Shebang & Mode Strict (set -euo pipefail)
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold w-56">Instruction</th>
+                  <th className="px-4 py-2.5 font-semibold w-60">Rôle</th>
+                  <th className="px-4 py-2.5 font-semibold">Pourquoi l’utiliser partout</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {SHELL_COURSE_FR.strictModeTable.map((row) => (
+                  <tr key={row.option}>
+                    <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[var(--accent-fg)]">
+                      {row.option}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{row.role}</td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                      {row.why}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            3. Syntaxe Essentielle Bash (Variables, Arguments, Tests & Redirections)
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold w-52">Notion</th>
+                  <th className="px-4 py-2.5 font-semibold">Syntaxe</th>
+                  <th className="px-4 py-2.5 font-semibold">À retenir</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {SHELL_COURSE_FR.syntaxReference.map((row) => (
+                  <tr key={row.concept}>
+                    <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
+                      {row.concept}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[13px] text-[var(--text-primary)]">
+                      {row.syntax}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                      {row.note}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            4. Les 6 Outils CLI DevOps à Connaître (grep, sed, awk, jq, curl, cron)
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+            <table className="w-full text-left border-collapse">
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {SHELL_COURSE_FR.devopsToolsTable.map((row) => (
+                  <tr key={row.tool} className="hover:bg-[var(--bg-surface)]">
+                    <td className="px-4 py-2.5 font-mono text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap w-80">
+                      {row.tool}
+                    </td>
+                    <td className="px-4 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                      {row.use}
+                    </td>
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap w-28">
+                      <CopyBtn text={row.tool} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-5">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            5. Scripts DevOps Prêts à Tester sur votre VM Ubuntu
+          </h2>
+          {SHELL_COURSE_FR.practicalScripts.map((sc) => (
+            <div
+              key={sc.title}
+              className="border border-[var(--border-default)] rounded-md overflow-hidden"
+            >
+              <div className="px-4 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[15px] font-semibold text-[var(--text-primary)]">
+                    {sc.title}
+                  </div>
+                  <div className="text-sm text-[var(--text-secondary)]">{sc.description}</div>
+                </div>
+                <CopyBtn text={sc.code} label="Copier le script" />
+              </div>
+              <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-sm overflow-x-auto leading-relaxed m-0">
+                {sc.code}
+              </pre>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export function AddendumKubernetesView() {
+  const [doneSteps, setDoneSteps] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('cicd-k8s-tp-steps') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleStep = (id) => {
+    setDoneSteps((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem('cicd-k8s-tp-steps', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            1. Pourquoi Kubernetes ? (Orchestration de vos Conteneurs Tornado)
+          </h2>
+          <p className="text-base text-[var(--text-secondary)] leading-7">{K8S_COURSE_FR.intro}</p>
+          <MermaidDiagram
+            chart={K8S_COURSE_FR.mermaidDiagram}
+            caption={K8S_COURSE_FR.mermaidCaption}
+          />
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            2. Les 6 Objets Fondamentaux de Kubernetes
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold w-52">Objet K8s</th>
+                  <th className="px-4 py-2.5 font-semibold w-64">Image simple</th>
+                  <th className="px-4 py-2.5 font-semibold">Rôle technique</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {K8S_COURSE_FR.objectsTable.map((row) => (
+                  <tr key={row.obj}>
+                    <td className="px-4 py-3 font-mono text-[13px] font-semibold text-[var(--text-primary)]">
+                      {row.obj}
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-primary)]">{row.analogie}</td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                      {row.role}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-5">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            3. TP Réel Complet sur VM Ubuntu 24.04 : Déployer Tornado sur Minikube
+          </h2>
+          <div className="space-y-6">
+            {K8S_COURSE_FR.minikubeSteps.map((step) => {
+              const isDone = Boolean(doneSteps[step.id]);
+              return (
+                <div
+                  key={step.id}
+                  className="border border-[var(--border-default)] rounded-md overflow-hidden"
+                >
+                  <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      onClick={() => toggleStep(step.id)}
+                      className="flex items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      {isDone ? (
+                        <CheckSquare className="w-5 h-5 text-[var(--success-fg)] shrink-0" />
+                      ) : (
+                        <Square className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
+                      )}
+                      <span
+                        className={`text-base font-semibold ${
+                          isDone
+                            ? 'line-through text-[var(--text-muted)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {step.title}
+                      </span>
+                    </button>
+                    <CopyBtn text={step.commands} label="Copier les commandes" />
+                  </div>
+                  <div className="p-5 space-y-4">
+                    <p className="text-[15px] text-[var(--text-secondary)]">
+                      <strong className="text-[var(--text-primary)]">Objectif :</strong> {step.goal}
+                    </p>
+                    <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-sm overflow-x-auto leading-relaxed m-0">
+                      {step.commands}
+                    </pre>
+                    <div className="text-sm text-[var(--text-secondary)]">
+                      <strong className="text-[var(--success-fg)]">Résultat attendu :</strong>{' '}
+                      <span className="font-mono text-[13px]">{step.expected}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            4. Aide-Mémoire des Commandes kubectl & Minikube
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+            <table className="w-full text-left border-collapse">
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {K8S_COURSE_FR.kubectlCheatsheet.map((row) => (
+                  <tr key={row.cmd} className="hover:bg-[var(--bg-surface)]">
+                    <td className="px-4 py-2.5 font-mono text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
+                      {row.cmd}
+                    </td>
+                    <td className="px-4 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                      {row.desc}
+                    </td>
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap w-28">
+                      <CopyBtn text={row.cmd} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export function AddendumLinuxView() {
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-10">
+        <p className="text-base text-[var(--text-secondary)] leading-7">
+          {LINUX_COMPANION_FR.intro}
+        </p>
+
+        {LINUX_COMPANION_FR.sections.map((sec) => (
+          <section key={sec.title} className="space-y-4">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+              {sec.title}
+            </h2>
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+              <table className="w-full text-left border-collapse">
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {sec.rows.map((r) => (
+                    <tr key={r.cmd} className="hover:bg-[var(--bg-surface)]">
+                      <td className="px-4 py-2.5 font-mono text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
+                        {r.cmd}
+                      </td>
+                      <td className="px-4 py-2.5 text-[var(--text-secondary)] leading-relaxed">
+                        {r.desc}
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap w-28">
+                        <CopyBtn text={r.cmd} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ))}
+
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+            4. Orchestration locale multi-conteneurs : Docker Compose
+          </h2>
+          <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+            <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
+              <span className="font-mono font-medium">docker-compose.yml</span>
+              <CopyBtn text={LINUX_COMPANION_FR.dockerComposeExample} label="Copier le YAML" />
+            </div>
+            <pre className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-sm overflow-x-auto leading-relaxed m-0">
+              {LINUX_COMPANION_FR.dockerComposeExample}
+            </pre>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export function AddendumGlossaryView() {
+  return (
+    <div className="p-6 sm:p-8 overflow-y-auto text-base leading-7">
+      <div className="w-full space-y-6">
+        <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+          Glossaire DevOps & CI/CD de A à Z
+        </h2>
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold w-64">Terme / Acronyme</th>
+                <th className="px-4 py-2.5 font-semibold">Définition simple</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {DEVOPS_GLOSSARY_FR.map((item) => (
+                <tr key={item.term}>
+                  <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
+                    {item.term}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {item.def}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -36,6 +36,12 @@ const DAYS = [
     folder: 'day-05-cd-release-and-rollback',
     defaultFile: 'COURS_COMPLET_CD_DEPLOIEMENT_FR.md',
   },
+  {
+    id: 'addendum',
+    dayNumber: 6,
+    folder: 'addendum-companion-course',
+    defaultFile: '01_SCRIPTING_SHELL_BASH_FR.md',
+  },
 ];
 
 function listFilesRecursive(baseDir, currentRel = '') {
