@@ -149,9 +149,21 @@ function buildSearchIndex() {
       id: `d1-rescue-${idx}`,
       dayId: 'day-01',
       tab: 'conflicts',
+      anchorId: 'sec-rescue-matrix',
       location: 'Jour 1 · Guide de Survie Git',
       title: r.fix,
       body: `${r.panic} — ${r.note}`,
+    });
+  });
+  (GIT_CONFLICT_COURSE_FR.catastrophes || []).forEach((cat) => {
+    addDoc({
+      id: `d1-${cat.id}`,
+      dayId: 'day-01',
+      tab: 'conflicts',
+      anchorId: cat.id,
+      location: 'Jour 1 · Catastrophe Git & Sauvetage',
+      title: cat.title,
+      body: `${cat.story} ${cat.underTheHood} ${cat.rescueCommands} ${cat.prevention}`,
     });
   });
 

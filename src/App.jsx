@@ -612,7 +612,7 @@ export default function App() {
                         : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    2. Conflits de Fusion & Guide de Survie
+                    2. Conflits, Catastrophes Git & Survie
                   </button>
                 )}
 

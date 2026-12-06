@@ -199,10 +199,90 @@ git push --force-with-lease origin feature/ma-branche
 git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de chaque ligne`
   },
   {
+    id: 'ch-accidents',
+    title: '7. Les 8 Grands Accidents & Catastrophes Git d’Entreprise (Historique effacé, Rebase partagé, Fuite de secret...)',
+    paragraphs: [
+      "Tout ingénieur a déjà entendu ces histoires d'horreur du vendredi à 17h30 : « Un stagiaire a écrasé 3 ans d'historique sur main avec un force push ! », « Quelqu'un a fait un git rebase sur une branche d'équipe et tous nos commits apparaissent en double avec 40 conflits ! », ou encore « J'ai tapé git clean -fd et toute ma journée a disparu ! ».",
+      "Comprendre COMMENT ces 8 accidents réels se produisent mécaniquement dans .git/ vous donne un double super-pouvoir : (1) savoir exactement comment sauver l'équipe en 2 minutes sans paniquer, et (2) verrouiller vos serveurs Git pour rendre ces accidents impossibles."
+    ],
+    mermaidDiagram: `flowchart TD
+  subgraph AVANT["1. Avant le drame : Dev A et Dev B partagent la même branche"]
+    M0["main"] --> C1["Commit C1 (SHA: a1b2)"] --> C2["Commit C2 (SHA: c3d4)"]
+  end
+  subgraph DRAME["2. L'erreur : Dev A fait git rebase + git push --force"]
+    M1["main (avancé)"] --> C1P["Nouveau C1' (SHA: 99e1 !)"] --> C2P["Nouveau C2' (SHA: 88f2 !)"]
+  end
+  subgraph EXPLOSION["3. L'explosion : Dev B fait git pull (fusionne anciens + nouveaux SHA !)"]
+    C2 --> MERGE["Commit de fusion monstrueux :\nC1 + C1' + C2 + C2' en DOUBLE\n+ conflits en boucle !"]
+    C2P --> MERGE
+  end`,
+    mermaidCaption: 'Pourquoi un git rebase sur une branche partagée sème le chaos : réécrire les SHA duplique tout l’historique dès qu’un collègue fait git pull.',
+    rulesTable: [
+      {
+        regle: '1. Historique de main écrasé\n(git push --force origin main)',
+        risque: 'Un développeur fait un rebase malheureux ou un git init neuf et force le push : 3 ans et 4 000 commits disparaissent du serveur distant en 1 seconde !',
+        bonnePratique: 'Git est DISTRIBUÉ : le PC d’un collègue (avant fetch) ou git reflog possède toujours le vrai SHA ! Poussez git push --force-with-lease origin <BON_SHA>:main'
+      },
+      {
+        regle: '2. git rebase sur une\nbranche partagée à plusieurs',
+        risque: 'Le rebase change les numéros SHA de tous les commits. Quand les collègues font git pull, Git fusionne les anciens SHA et les nouveaux SHA : commits doublés et conflits infinis !',
+        bonnePratique: 'Règle absolue : rebase UNIQUEMENT sur sa branche solo. Si un collègue a rebasé : git fetch origin && git reset --hard origin/<branche> (ou rebase --onto)'
+      },
+      {
+        regle: '3. Branche de 2 semaines\nsupprimée (git branch -D)',
+        risque: 'On tape git branch -D feature/paiement (majuscule -D force sans vérifier la fusion !) avant de réaliser que la Pull Request n’avait jamais été fusionnée.',
+        bonnePratique: 'Supprimer une branche n’efface qu’un pointeur de 41 octets ! Retrouvez le dernier SHA dans git reflog puis tapez : git branch feature/paiement <SHA>'
+      },
+      {
+        regle: '4. La SEULE perte définitive :\ngit clean -fdx / restore .',
+        risque: 'Contrairement aux commits (protégés par .git/objects/), un fichier JAMAIS passé par git add ni git commit est effacé DÉFINITIVEMENT du disque dur par git clean -fd ou git restore !',
+        bonnePratique: 'Toujours simuler avec git clean -nd (--dry-run) avant -fd ! (Secret pro : si git add avait été fait une fois, git fsck --lost-found sauve le Blob !)'
+      },
+      {
+        regle: '5. Supprimer .git/ (rm -rf .git)\nvs supprimer src/ (rm -rf src)',
+        risque: 'rm -rf src/ n’est pas grave (.git/ restaure tout en 0,1s). En revanche, rm -rf .git détruit toute votre base locale (commits non poussés, stashs, reflog) !',
+        bonnePratique: 'Si src/ est effacé : git restore . — Si .git/ est effacé : recloner origin à côté, copier vos fichiers modifiés dedans et vérifier avec git diff'
+      },
+      {
+        regle: '6. Commits fantômes en\nmode « HEAD détaché »',
+        risque: 'Vous inspectez un tag (git checkout v0.1.0), codez pendant 4 heures (5 commits), puis tapez git switch main : vos 5 commits disparaissent car aucune branche ne les retient !',
+        bonnePratique: 'Ouvrez immédiatement git reflog, repérez le SHA de votre 5e commit et attachez-lui une vraie branche : git branch sauvetage-head <SHA>'
+      },
+      {
+        regle: '7. Clé AWS / mot de passe DB\nou fichier 500 Mo déjà poussé',
+        risque: 'Faire un 2e commit avec git rm .env NE SERT À RIEN : le mot de passe reste lisible en clair par tout le monde dans le commit précédent (git log -p) !',
+        bonnePratique: '1) Révoquer/changer le secret en < 60 secondes !  2) Purger tout l’historique avec git filter-repo --path .env --invert-paths'
+      },
+      {
+        regle: '8. Coincé à l’étape 7/24\nd’un rebase ou merge cassé',
+        risque: 'Des dizaines de fichiers en conflit, le projet ne compile plus, et continuer à taper git add / commit à l’aveugle aggrave le carnage.',
+        bonnePratique: 'Utilisez le siège éjectable d’urgence : git rebase --abort (ou git merge --abort / git cherry-pick --abort) -> retour instantané à l’état propre !'
+      }
+    ],
+    callout: {
+      title: 'Playbooks Complets d’Urgence dans l’Onglet 2 (« Conflits, Catastrophes Git & Guide de Survie »)',
+      body: "Retrouvez dans le 2e onglet en haut de cette page les 8 fiches d'intervention complètes (avec les commandes exactes copiables en 1 clic) pour réparer chacune de ces catastrophes en situation réelle."
+    },
+    codeLabel: 'Commandes médico-légales (Forensics) & Verrouillage anti-catastrophe d’un serveur Git',
+    codeExample: `# 1. Verrouiller un serveur Git bare / interne contre TOUT force-push destructeur :
+git --git-dir=~/serveur-git/pulse-order.git config receive.denyNonFastForwards true
+git --git-dir=~/serveur-git/pulse-order.git config receive.denyDeletes true
+
+# 2. Sauver un fichier qui avait reçu "git add" mais JAMAIS "git commit" avant un reset --hard :
+git fsck --lost-found
+ls -la .git/lost-found/other/          # Liste tous les Blobs orphelins retrouvés dans .git/objects/ !
+git cat-file -p <SHA_DU_BLOB> > fichier_ressuscite.py
+
+# 3. Restaurer main sur le serveur après le force-push malheureux d'un collègue :
+# (À lancer depuis un poste sain AVANT de faire git pull, ou via git reflog origin/main)
+git reflog show origin/main -n 5
+git push --force-with-lease origin <DERNIER_BON_SHA>:main`
+  },
+  {
     id: 'ch-config',
     collapsible: true,
     collapsibleSummary: '3 niveaux, tous les arguments & 9 valeurs par défaut',
-    title: '7. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
+    title: '8. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
     paragraphs: [
       "Maintenant que toute la logique de Git est claire (branches, main, pull, rebase, remote), voyons pourquoi 90 % des blocages viennent du fait que les gens laissent Git avec ses valeurs d'usine par défaut (héritées de 2005) ! Par défaut, Git ne connaît pas votre identité (il refuse votre 1er commit), crée une branche nommée master au lieu de main, ouvre l'éditeur austère vim où les débutants restent coincés, et bloque git pull dès que deux branches divergent.",
       "Voici comment fonctionnent les 3 niveaux d'héritage de git config, tous ses drapeaux d'inspection/édition, et les 9 réglages par défaut à remplacer sur votre VM Ubuntu :"
@@ -320,7 +400,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch6',
-    title: '8. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
+    title: '9. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
     paragraphs: [
       "Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de compte lorsque vous faites un git push dans le terminal (message d'erreur : « Support for password authentication was removed »). Pour relier votre VM Ubuntu en toute sécurité, Git propose deux méthodes officielles :"
     ],
@@ -343,7 +423,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch7',
-    title: '9. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
+    title: '10. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
     paragraphs: [
       "Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).",
       "Chaque développeur commence donc par un « git clone » de ce dépôt unique sur sa VM Ubuntu, crée SA propre branche (ex : feature/prenom-vip), pousse sa branche, puis ouvre une Pull Request (PR) vers main. Personne ne peut fusionner sans qu'un collègue ou le Tech Lead relise le code et clique sur « Approve »."
@@ -399,7 +479,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch8',
-    title: '10. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
+    title: '11. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
     paragraphs: [
       "Pour passer d'utilisateur occasionnel à vrai ingénieur DevOps, il faut comprendre ce qui se passe réellement dans le dossier caché .git/. Git n'est pas un outil qui enregistre des « diffs lettre par lettre » : c'est un système de stockage adressable par contenu (Content-Addressable Storage).",
       "À chaque fichier ajouté dans Git, le moteur calcule le hash cryptographique de « blob <taille>\\0<contenu> », compresse le fichier entier avec zlib, et le range dans .git/objects/<2 premiers caractères>/<38 suivants>. Deux conséquences majeures : (1) si deux dossiers contiennent un fichier identique, Git ne le stocke qu'UNE SEULE fois (déduplication automatique) ; (2) les lignes rouges/vertes de git diff et les conflits sont calculés à la volée ligne par ligne (algorithme Myers diff) entre deux Blobs."
@@ -482,7 +562,7 @@ git lfs ls-files`
   },
   {
     id: 'ch9',
-    title: '11. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
+    title: '12. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
     paragraphs: [
       "Git a été conçu à l'origine par Linus Torvalds pour le noyau Linux et son modèle POSIX (ext4). Lorsque votre équipe mêle des postes Windows (NTFS) et des serveurs/VMs Ubuntu (ext4), le système de fichiers sous-jacent influence directement le comportement, les permissions et la vitesse de Git.",
       "Comprendre ces 6 différences techniques évite 90 % des bugs « mystérieux » entre collègues Windows et serveurs CI/CD Linux :"
@@ -544,7 +624,7 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
   },
   {
     id: 'ch10',
-    title: '12. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
+    title: '13. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
     paragraphs: [
       "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
       "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
@@ -610,6 +690,7 @@ export const GIT_COMMAND_GROUPS_FR = [
       { cmd: 'git merge --no-ff <branche>', description: 'Fusionne <branche> dans la branche active en conservant toujours un commit de fusion explicite.' },
       { cmd: 'git merge --abort', description: 'Annule immédiatement une fusion en conflit et remet le dépôt dans son état d’origine.' },
       { cmd: 'git rebase main', description: 'Rejoue vos commits personnels au bout du dernier main (uniquement sur une branche locale non partagée !).' },
+      { cmd: 'git rebase --abort', description: 'Siège éjectable : annule immédiatement un rebase bloqué en plein conflit et restaure l’état exact d’avant.' },
       { cmd: 'git cherry-pick <sha>', description: 'Copie uniquement UN commit précis d’une autre branche vers votre branche active (utile pour un hotfix).' },
       { cmd: 'git branch -d <branche>', description: 'Supprime localement une branche déjà fusionnée (-D pour forcer la suppression).' }
     ]
@@ -637,7 +718,10 @@ export const GIT_COMMAND_GROUPS_FR = [
       { cmd: 'git reset --soft HEAD~1', description: 'Annule le dernier commit local tout en gardant vos modifications prêtes dans la Staging Area.' },
       { cmd: 'git reset --hard origin/main', description: 'Réaligne brutalement votre branche locale sur origin/main (efface les commits locaux non poussés !).' },
       { cmd: 'git revert <sha> --no-edit', description: 'Annule proprement un commit déjà poussé sur main en créant un nouveau commit inverse (100 % sûr en équipe).' },
-      { cmd: 'git reflog -n 15', description: 'Boîte noire locale : liste vos 15 derniers déplacements de HEAD pour retrouver un commit supprimé.' }
+      { cmd: 'git reflog -n 15', description: 'Boîte noire locale : liste vos 15 derniers déplacements de HEAD pour retrouver un commit ou une branche supprimée.' },
+      { cmd: 'git fsck --lost-found', description: 'Scanner médico-légal : retrouve dans .git/objects/ les commits orphelins et même les Blobs (git add) non commités !' },
+      { cmd: 'git clean -nd', description: 'Mode simulation (--dry-run) obligatoire avant git clean -fd pour voir quels fichiers non suivis seraient détruits.' },
+      { cmd: 'git filter-repo --path .env --invert-paths', description: 'Purge chirurgicalement un fichier secret ou binaire lourd de TOUS les anciens commits de l’historique.' }
     ]
   },
   {
@@ -740,6 +824,147 @@ DEFAULT_TAX_RATE = 0.09
       panic: 'Je vois « HEAD detached » (HEAD détaché), je ne suis plus sur aucune branche !',
       fix: 'git switch main   (ou git switch -c ma-branche pour garder vos essais)',
       note: 'Rattache immédiatement votre curseur à une vraie branche.'
+    }
+  ],
+  forcePushRescueDiagram: `sequenceDiagram
+  actor DevA as Dev A (Auteur de la gaffe)
+  participant SRV as Serveur Git (origin/main)
+  actor DevB as Dev B (Collègue / Agent Jenkins)
+  DevA->>SRV: 1. OUPS : git push --force origin main (4 000 commits écrasés !)
+  Note over SRV: main ne contient plus qu'1 commit... Panique générale !
+  Note over DevB: STOP : Dev B ne fait PAS git pull ! Son .git/objects/ contient toujours les 4 000 commits intacts !
+  DevB->>SRV: 2. git push --force-with-lease origin <DERNIER_BON_SHA>:main
+  Note over SRV: 100 % des 3 ans d'historique sont restaurés en 10 secondes !`,
+  catastrophes: [
+    {
+      id: 'cat-1-wipe-history',
+      severity: 'CRITIQUE',
+      title: 'Catastrophe N°1 — Tout l’historique du serveur écrasé (git push --force sur main)',
+      story: "Un développeur initialise un nouveau dossier vide (git init), ajoute 1 fichier, relie origin et tape git push -f origin main (ou force un vieux rebase) : 3 ans et 4 000 commits de toute l'entreprise disparaissent instantanément de GitHub / GitLab / Gitea !",
+      underTheHood: "Git est un système DISTRIBUÉ : le serveur distant n'est qu'une copie parmi d'autres ! Tant qu'un seul collègue (ou le dernier workspace Jenkins CI, ou le reflog de l'auteur) n'a pas purgé son .git/objects/, le graphe complet des 4 000 commits existe toujours intégralement.",
+      rescueCommands: `# CAS A — Depuis le PC d'un collègue qui n'a PAS encore fait git fetch/pull :
+git log origin/main --oneline -n 5          # Vérifier le dernier bon SHA (ex: 7f3a91c)
+git push --force-with-lease origin 7f3a91c:main
+
+# CAS B — Depuis le PC même de celui qui a fait la bêtise (grâce au reflog de origin/main) :
+git reflog show origin/main -n 10           # Retrouver l'ancien SHA juste avant le force-push
+git push --force-with-lease origin <ANCIEN_SHA_SAIN>:main`,
+      prevention: 'Activez immédiatement Branch Protection sur main ( GitHub / Gitea ) ou git config receive.denyNonFastForwards true sur un serveur bare : le serveur rejettera catégoriquement tout --force !'
+    },
+    {
+      id: 'cat-2-shared-rebase',
+      severity: 'MAJEUR',
+      title: 'Catastrophe N°2 — Le cauchemar du git rebase sur une branche partagée (Commits doublés !)',
+      story: "Deux développeurs travaillent ensemble sur feature/panier. Dev A fait git rebase main puis git push -f. Dev B (qui possède encore les anciens commits sur sa VM) fait un simple git pull puis git push : soudain, 30 commits apparaissent EN DOUBLE dans l'historique et les mêmes conflits reviennent en boucle !",
+      underTheHood: "Un rebase ne déplace pas les commits : il fabrique de NOUVEAUX commits avec de nouveaux numéros SHA (C1 -> C1'). Quand Dev B fait git pull (merge), Git croit que C1 et C1' sont deux travaux différents et fusionne les deux lignées !",
+      rescueCommands: `# 1. Si vous êtes actuellement coincé au milieu d'un rebase infernal (étape 4/18) :
+git rebase --abort
+
+# 2. Si votre collègue a rebasé la branche partagée et que vous n'avez PAS de commit local inédit :
+git fetch origin
+git switch feature/panier
+git reset --hard origin/feature/panier      # S'aligne proprement sur les nouveaux SHA sans fusionner !
+
+# 3. Si vous aviez 1 commit personnel inédit au-dessus de l'ancienne branche :
+git fetch origin
+git rebase --onto origin/feature/panier <ANCIEN_SHA_PARTAGE> feature/panier`,
+      prevention: "Règle d'Or absolue : on ne fait git rebase QUE sur une branche strictement personnelle. Dès que 2 humains poussent sur la même branche, utilisez uniquement git merge."
+    },
+    {
+      id: 'cat-3-deleted-branch',
+      severity: 'FRÉQUENT',
+      title: 'Catastrophe N°3 — Branche de 2 semaines supprimée avant fusion (git branch -D)',
+      story: "En voulant faire le ménage dans ses branches locales, un développeur tape git branch -D feature/facturation (avec un -D majuscule qui ignore l'alerte de sécurité), puis réalise avec horreur que sa branche n'avait jamais été poussée ni fusionnée dans main !",
+      underTheHood: "Une branche dans Git n'est PAS un dossier contenant vos fichiers : ce n'est qu'un post-it texte de 41 octets (.git/refs/heads/feature/facturation). Le supprimer retire le post-it, mais tous vos commits restent intacts pendant 90 jours dans .git/objects/ !",
+      rescueCommands: `# 1. Ouvrir la boîte noire reflog et repérer le dernier message de commit de la branche :
+git reflog -n 20
+
+# 2. Recréer la branche exactement sur ce numéro SHA :
+git branch feature/facturation <SHA_RETROUVE>
+git switch feature/facturation              # Vos 2 semaines de code sont de retour à 100 % !`,
+      prevention: 'Utilisez toujours git branch -d (minuscule) au quotidien : Git refusera poliment de supprimer toute branche non fusionnée.'
+    },
+    {
+      id: 'cat-4-clean-untracked',
+      severity: 'IRRÉVERSIBLE',
+      title: 'Catastrophe N°4 — La SEULE vraie perte définitive : git clean -fdx ou git restore . sans git add',
+      story: "Vous codez toute la matinée sur 4 nouveaux fichiers sans faire aucun git add ni git commit. En voulant nettoyer des fichiers temporaires, vous copiez-collez git clean -fdx (ou git restore . sur un fichier modifié) : tout votre travail de la matinée est désintégré.",
+      underTheHood: "C'est la frontière vitale à connaître : tant qu'un fichier n'a JAMAIS été passé par git add, aucun objet Blob n'existe dans .git/objects/ (ni dans reflog). En revanche, si vous aviez fait ne serait-ce qu'UN SEUL git add (même sans commit !), le Blob existe bel et bien dans .git/objects/ !",
+      rescueCommands: `# 1. Si vous aviez fait au moins UN "git add" avant un reset --hard malheureux :
+git fsck --lost-found                       # Extrait tous les Blobs orphelins dans .git/lost-found/other/ !
+ls -la .git/lost-found/other/
+git cat-file -p <SHA_DU_BLOB>               # Affiche le code source sauvé !
+
+# 2. Si aucun git add n'avait jamais été fait :
+# Git ne peut rien faire -> vérifiez immédiatement l'historique local de votre éditeur (VS Code Timeline) !
+
+# 3. Réflexe préventif OBLIGATOIRE avant tout git clean : toujours lancer -nd (--dry-run) !
+git clean -nd                               # Affiche la liste sans RIEN supprimer`,
+      prevention: 'Ne tapez JAMAIS git clean -fd sans avoir d’abord vérifié la liste avec git clean -nd, et faites des commits de brouillon réguliers sur votre branche (ou git stash -u).'
+    },
+    {
+      id: 'cat-5-rm-dot-git',
+      severity: 'MAJEUR',
+      title: 'Catastrophe N°5 — Supprimer le dossier .git/ (rm -rf .git) vs supprimer src/ (rm -rf src/)',
+      story: "Deux erreurs opposées : (A) un script mal écrit fait rm -rf src/ et efface tout votre code Python ; (B) un débutant voulant « réinitialiser un conflit » tape rm -rf .git !",
+      underTheHood: "Dans le cas A (rm -rf src/), votre code est intact dans .git/objects/ : réparation en 0,1s. Dans le cas B (rm -rf .git), vos fichiers .py sont toujours là sur l'établi, mais vous avez détruit tout l'historique, les branches et le lien avec origin !",
+      rescueCommands: `# CAS A — Vous avez supprimé vos fichiers source (rm -rf src/), mais .git/ est toujours là :
+git restore .                               # 100 % du projet réapparaît en un éclair !
+
+# CAS B — Vous avez détruit .git/ (rm -rf .git), mais le dépôt existe sur origin :
+cd ..
+git clone <URL_ORIGIN> pulse-order-rescue   # Recloner l'historique propre à côté
+cp -r pulse-order/src/* pulse-order-rescue/src/
+cd pulse-order-rescue && git status && git diff`,
+      prevention: "Ne touchez jamais manuellement à rm dans .git/ (à la seule exception d'un fichier verrou fantôme .git/index.lock après un crash avéré)."
+    },
+    {
+      id: 'cat-6-detached-commits',
+      severity: 'FRÉQUENT',
+      title: 'Catastrophe N°6 — Commiter pendant 4 heures en « HEAD détaché » puis les voir disparaître',
+      story: "Vous faites git checkout v0.1.0 pour tester une ancienne version, vous oubliez que vous êtes en Detached HEAD, vous codez et faites 4 commits, puis vous tapez git switch main : vos 4 commits se volatilisent instantanément !",
+      underTheHood: "En mode HEAD détaché, HEAD avançait directement de commit en commit sans faire avancer aucun nom de branche. Dès que HEAD repart sur main, vos 4 commits deviennent « orphelins » (dangling commits) — mais restent protégés 90 jours par reflog !",
+      rescueCommands: `# 1. Retrouver le SHA du dernier commit créé avant le "git switch main" :
+git reflog -n 10
+
+# 2. Poser immédiatement une vraie branche sur ce SHA pour le sauver :
+git branch feature/sauvetage-detached <SHA_ORPHELIN>
+git switch main
+git merge feature/sauvetage-detached`,
+      prevention: 'Pour repartir d’un tag ou d’un ancien commit afin de coder, créez toujours une branche dès la première seconde : git switch -c hotfix/v0.1.1 v0.1.0.'
+    },
+    {
+      id: 'cat-7-leaked-secret',
+      severity: 'SÉCURITÉ',
+      title: 'Catastrophe N°7 — Clé secrète (.env / mot de passe DB / clé Cloud) ou fichier 500 Mo déjà poussé',
+      story: "Un développeur pousse par erreur un fichier .env contenant le mot de passe de production (ou une archive vidéo de 500 Mo). Paniqué, il fait vite git rm .env && git commit -m \"suppression\" && git push en croyant avoir effacé sa trace.",
+      underTheHood: "FAUX SENTIMENT DE SÉCURITÉ : le commit n°2 ne fait qu'enregistrer que .env n'est plus présent dans l'arbre actuel, mais le commit n°1 contenant le mot de passe en clair (ou le Blob de 500 Mo) reste téléchargeable par n'importe qui via git log -p !",
+      rescueCommands: `# ÉTAPE 1 ABSOLUE (< 60 secondes) : RÉVOQUER / CHANGER LE MOT DE PASSE !
+# Des robots scannent les dépôts publics en moins de 10 secondes : un secret poussé est grillé à vie.
+
+# ÉTAPE 2 : Réécrire tout l'historique pour expurger définitivement le fichier de tous les commits :
+sudo apt install -y git-filter-repo
+git filter-repo --path .env --invert-paths
+
+# ÉTAPE 3 : Ajouter dans .gitignore puis pousser l'historique nettoyé en prévenant l'équipe :
+echo ".env" >> .gitignore && git add .gitignore && git commit -m "chore: ignore .env"
+git push --force origin --all`,
+      prevention: 'Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 8 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.'
+    },
+    {
+      id: 'cat-8-stuck-rebase-merge',
+      severity: 'FRÉQUENT',
+      title: 'Catastrophe N°8 — Coincé dans un champ de ruines au milieu d’un rebase ou merge géant',
+      story: "Vous lancez un rebase ou un merge de 25 commits : des conflits éclatent partout, vous éditez à moitié 6 fichiers, rien ne marche plus, et Git refuse de changer de branche (« error: you need to resolve your current index first »).",
+      underTheHood: "Tant que le dossier temporaire .git/rebase-merge/ ou le fichier .git/MERGE_HEAD existe, Git est dans un état transactionnel intermédiaire — et garde précieusement le SHA exact d'avant l'opération dans ORIG_HEAD !",
+      rescueCommands: `# 1. Vérifier quelle opération exacte est bloquée :
+git status
+
+# 2. Appuyer sur le bouton d'annulation correspondant (retour 100 % propre garanti !) :
+git merge --abort                           # Si un merge est en cours
+git rebase --abort                          # Si un rebase est en cours
+git cherry-pick --abort                     # Si un cherry-pick est en cours`,
+      prevention: 'Avant une opération délicate (gros rebase), posez un tag ou une branche témoin gratuite en 1 seconde : git branch sauvegarde-avant-rebase.'
     }
   ]
 };

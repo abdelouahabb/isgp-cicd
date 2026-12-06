@@ -16,14 +16,14 @@ const INLINE_CODE_REGEX = new RegExp(
     '\\bgit@[a-zA-Z0-9_.-]+:[a-zA-Z0-9_./-]+',
     '\\bactions\\/[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+',
     // 2. Explicit DevOps CLI commands with strict CLI_ARG tails (zero French word swallowing)
-    `\\bgit\\s+(?:init|clone|status|add|commit|push|pull|fetch|switch|checkout|branch|merge|rebase|cherry-pick|stash|restore|reset|revert|reflog|rm|mv|tag|log|diff|show|blame|bisect|remote|config|gc|prune|cat-file|count-objects|update-index|filter-repo|lfs|rev-list)(?:\\s+${CLI_ARG}){0,4}`,
+    `\\bgit\\s+(?:init|clone|status|add|commit|push|pull|fetch|switch|checkout|branch|merge|rebase|cherry-pick|stash|restore|reset|revert|reflog|rm|mv|tag|log|diff|show|blame|bisect|remote|config|gc|prune|fsck|clean|cat-file|count-objects|update-index|filter-repo|lfs|rev-list|rev-parse)\\b(?:\\s+${CLI_ARG}){0,4}`,
     `\\bdocker\\s+(?:build|run|ps|logs|exec|inspect|stats|images|history|rm|restart|stop|start|tag|push|pull|login|system|compose|save|load)(?:\\s+${CLI_ARG}){0,4}`,
     `\\bkubectl\\s+(?:apply|get|describe|logs|exec|scale|rollout|set|patch|delete|edit|port-forward)(?:\\s+${CLI_ARG}){0,4}`,
     `\\bminikube\\s+(?:start|stop|status|service|image|docker-env|dashboard)(?:\\s+${CLI_ARG}){0,3}`,
     `\\bsudo\\s+(?:apt|systemctl|nginx|certbot|openssl|sysctl|tee|ss|ufw|chown|chmod|journalctl|usermod)(?:\\s+(?:install|update|upgrade|reload|restart|status|enable|edit|req|x509|${CLI_ARG})){0,4}`,
     `\\b(?:pip\\s+(?:install|download|freeze|list)\\b|ruff\\s+(?:check|format)\\b|trivy\\s+(?:image|config|fs)\\b|ansible-playbook\\b|ansible-vault\\s+(?:encrypt|decrypt|view)\\b|vault\\s+(?:kv\\s+(?:put|get|rollback)|policy\\s+write|token\\s+create|audit\\s+enable|auth\\s+enable)\\b|systemctl\\s+(?:reload|restart|status|enable|edit)\\b|gitea\\s+dump\\b)(?:\\s+${CLI_ARG}){0,4}`,
     `\\b(?:pytest|pip-audit|bandit|python3?|chmod|curl|nginx|certbot|openssl|sha256sum|ssh-keygen|yamllint)\\s+${CLI_ARG}(?:\\s+${CLI_ARG}){0,3}`,
-    '\\b(?:set\\s+-[euo]+(?:\\s+-o\\s+pipefail)?|echo\\s+\\$\\?|rm\\s+-rf?\\s+[-a-zA-Z0-9_./]+|ps\\s+aux)\\b',
+    '\\b(?:set\\s+-[euo]+(?:\\s+-o\\s+pipefail)?\\b|echo\\s+\\$\\?|rm\\s+-rf?\\s+[-a-zA-Z0-9_./]+|ps\\s+aux\\b)',
     // 3. Decorators (only after whitespace/start) & Python function calls with balanced parens
     '(?<=^|[\\s(«\'"`])@[a-zA-Z_][a-zA-Z0-9_.]*|\\b[a-zA-Z_][a-zA-Z0-9_.]*\\([^()]{0,45}\\)',
     // 4. Home/relative paths, known Unix paths/API routes, real dotfiles, and explicit project files (strict boundaries so decimals like 24.04 or French word/word never match)
@@ -33,7 +33,7 @@ const INLINE_CODE_REGEX = new RegExp(
     '(?<![a-zA-Z0-9À-ÿ_.:/])(?:(?:src|tests|scripts|dist|k8s)\\/[a-zA-Z0-9_.*-]+(?:\\/[a-zA-Z0-9_.*-]+)*|Dockerfile|Jenkinsfile|Makefile|README\\.md|requirements\\.txt|pyproject\\.toml|[a-zA-Z0-9_-]+\\.(?:py|sh|yml|yaml|json|txt|tar\\.gz|tar|gz|zip|onnx|mp4|log|inc|lock|crt|key|j2|conf|ini))\\b',
     // 5. YAML keys/snippets, Git config keys, flags, localhost/IP:port, and UPPER_SNAKE_CASE constants/ENV vars
     "python-version:\\s*'[^']+'|uses:\\s*[a-zA-Z0-9_./@-]+|run:\\s*\\||-\\s+(?:name|run):\\s*\\.{3}",
-    '\\b(?:needs:|runs-on:|steps:|jobs:|rules:|if:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|(?:core|user|init|pull|push|fetch|rerere|diff|merge|credential|gc|http|color)\\.[a-zA-Z0-9_-]+(?:\\s*=\\s*[a-zA-Z0-9_-]+)?|HTTP\\s+[2345]\\d\\d|localhost:\\d+|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
+    '\\b(?:needs:|runs-on:|steps:|jobs:|rules:|if:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|(?:core|user|init|pull|push|fetch|rerere|diff|merge|credential|gc|http|color|receive)\\.[a-zA-Z0-9_-]+(?:\\s*=\\s*[a-zA-Z0-9_-]+)?|HTTP\\s+[2345]\\d\\d|localhost:\\d+|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
     '(?<=^|[\\s(])--[a-zA-Z0-9-]+(?:=[a-zA-Z0-9_./+-]+)?',
     '\\b[A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)+\\b',
     '\\b(?:HEAD|SIGTERM|CRLF|LF|PID\\s+1|ValueError|AsyncHTTPTestCase|RequestHandler|OverlayFS|cgroups|ext4|NTFS|stdout|stderr)\\b',

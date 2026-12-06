@@ -525,7 +525,7 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
           commandGroups={GIT_COMMAND_GROUPS_FR}
           actionSlot={
             <button onClick={onOpenConflictsTab} className="btn btn-primary shrink-0">
-              <span>Conflits & Guide de Survie</span>
+              <span>Conflits, Catastrophes & Survie</span>
             </button>
           }
         />
@@ -543,19 +543,63 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
 
 export function Day1ConflictsView({ onOpenPracticalTab }) {
   const c = GIT_CONFLICT_COURSE_FR;
+  const jumpTo = (id) => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
-        <section className="space-y-4">
+        <nav
+          aria-label="Sommaire Conflits & Catastrophes"
+          className="p-4 sm:p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)] mb-3">
+            <List className="w-4 h-4 text-[var(--accent-fg)]" />
+            <span>Accès rapide — Conflits, Catastrophes d’Entreprise & Sauvetage</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-[15px]">
+            <button
+              type="button"
+              onClick={() => jumpTo('sec-conflicts')}
+              className="text-left text-[var(--text-secondary)] hover:text-[var(--accent-fg)] truncate py-0.5 cursor-pointer"
+            >
+              A. Comprendre & résoudre un Conflit de Fusion en 5 étapes
+            </button>
+            <button
+              type="button"
+              onClick={() => jumpTo('sec-catastrophes')}
+              className="text-left font-medium text-[var(--text-primary)] hover:text-[var(--accent-fg)] truncate py-0.5 cursor-pointer"
+            >
+              B. Les 8 Grandes Catastrophes Git & Playbooks de Sauvetage
+            </button>
+            {c.catastrophes?.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => jumpTo(cat.id)}
+                className="text-left text-[var(--text-secondary)] hover:text-[var(--accent-fg)] truncate py-0.5 cursor-pointer"
+                title={cat.title}
+              >
+                {cat.title}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => jumpTo('sec-rescue-matrix')}
+              className="text-left text-[var(--text-secondary)] hover:text-[var(--accent-fg)] truncate py-0.5 cursor-pointer"
+            >
+              C. Matrice Rapide : « Comment réparer ma bêtise en 1 commande ? »
+            </button>
+          </div>
+        </nav>
+
+        <section id="sec-conflicts" className="space-y-4 scroll-mt-6">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
             {c.introTitle}
           </h2>
-          {c.introParagraphs.map((p, i) => (
-            <p key={i} className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
-              {p}
-            </p>
-          ))}
+          <ParagraphList paragraphs={c.introParagraphs} />
         </section>
 
         <section className="space-y-4">
@@ -582,7 +626,7 @@ export function Day1ConflictsView({ onOpenPracticalTab }) {
                       {m.marker}
                     </td>
                     <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
-                      {m.meaning}
+                      <InlineCodeText text={m.meaning} />
                     </td>
                   </tr>
                 ))}
@@ -601,15 +645,94 @@ export function Day1ConflictsView({ onOpenPracticalTab }) {
                 key={idx}
                 className="px-5 py-3.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md leading-7"
               >
-                {step}
+                <InlineCodeText text={step} />
               </li>
             ))}
           </ol>
         </section>
 
-        <section className="space-y-4">
+        {c.catastrophes && (
+          <section id="sec-catastrophes" className="space-y-6 scroll-mt-6">
+            <div className="space-y-2 pb-2.5 border-b border-[var(--border-default)]">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                Dossier Noir : Les 8 Grandes Catastrophes Git d’Entreprise & Playbooks de Sauvetage
+              </h2>
+              <p className="text-base text-[var(--text-secondary)]">
+                Historique écrasé par un force-push, rebase malheureux sur une branche d’équipe, branche supprimée avant fusion, secret poussé en clair : voici exactement ce qui se passe sous le capot et comment sauver la situation.
+              </p>
+            </div>
+
+            {c.forcePushRescueDiagram && (
+              <MermaidDiagram
+                chart={c.forcePushRescueDiagram}
+                caption="Pourquoi Git distribué sauve votre entreprise après un git push --force destructeur sur main."
+              />
+            )}
+
+            <div className="space-y-6">
+              {c.catastrophes.map((cat) => (
+                <article
+                  key={cat.id}
+                  id={cat.id}
+                  className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)] scroll-mt-6"
+                >
+                  <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-lg font-bold text-[var(--text-primary)]">
+                      <InlineCodeText text={cat.title} />
+                    </h3>
+                    <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded border border-[var(--border-default)] text-[var(--danger-fg)] bg-[var(--bg-canvas)]">
+                      {cat.severity}
+                    </span>
+                  </div>
+
+                  <div className="p-5 space-y-4 text-base">
+                    <div>
+                      <div className="font-semibold text-[var(--text-primary)] mb-1">
+                        Le scénario réel en entreprise :
+                      </div>
+                      <p className="text-[var(--text-secondary)] leading-relaxed">
+                        <InlineCodeText text={cat.story} />
+                      </p>
+                    </div>
+
+                    <div>
+                      <div className="font-semibold text-[var(--text-primary)] mb-1">
+                        Ce qui se passe vraiment sous le capot (.git/) :
+                      </div>
+                      <p className="text-[var(--text-secondary)] leading-relaxed">
+                        <InlineCodeText text={cat.underTheHood} />
+                      </p>
+                    </div>
+
+                    <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+                      <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
+                        <span className="font-medium text-[var(--text-primary)]">
+                          Protocole de sauvetage pas-à-pas
+                        </span>
+                        <CopyButton text={cat.rescueCommands} label="Copier le sauvetage" />
+                      </div>
+                      <CodePre
+                        code={cat.rescueCommands}
+                        className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[14.5px] overflow-x-auto leading-7 m-0"
+                      />
+                    </div>
+
+                    <div className="pt-2 border-t border-[var(--border-muted)] text-[15px] text-[var(--text-secondary)]">
+                      <span className="font-semibold text-[var(--success-fg)]">
+                        Bouclier préventif :{' '}
+                      </span>
+                      <InlineCodeText text={cat.prevention} />
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section id="sec-rescue-matrix" className="space-y-4 scroll-mt-6">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            Guide de Survie : « Au secours, comment réparer ma bêtise dans Git ? »
+            Matrice Rapide : « Au secours, comment réparer ma bêtise en 1 commande ? »
           </h2>
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
             <table className="w-full text-left border-collapse">
@@ -624,13 +747,13 @@ export function Day1ConflictsView({ onOpenPracticalTab }) {
                 {c.rescueMatrix.map((row, idx) => (
                   <tr key={idx}>
                     <td className="px-4 py-3.5 text-[var(--text-primary)] leading-relaxed">
-                      {row.panic}
+                      <InlineCodeText text={row.panic} />
                     </td>
                     <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--accent-fg)]">
                       {row.fix}
                     </td>
                     <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
-                      {row.note}
+                      <InlineCodeText text={row.note} />
                     </td>
                   </tr>
                 ))}
