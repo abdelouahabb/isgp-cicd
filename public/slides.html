@@ -192,34 +192,43 @@
         transition: width 0.18s ease;
       }
 
-      /* Main Lecture Stage — Full Widescreen Width */
+      /* Main Lecture Stage — Full Widescreen Width & Full Viewport Height */
       .stage {
         flex: 1;
         width: 100%;
         overflow-y: auto;
         display: flex;
-        align-items: center;
+        align-items: stretch;
         justify-content: flex-start;
-        padding: 28px clamp(24px, 3.2vw, 52px);
+        padding: clamp(12px, 1.6vh, 22px) clamp(20px, 2.5vw, 44px);
       }
 
       .slide-frame {
         width: 100%;
+        min-height: 100%;
         max-width: none;
         display: flex;
         flex-direction: column;
-        gap: 26px;
+        justify-content: space-between;
+        gap: clamp(12px, 1.6vh, 20px);
+      }
+
+      .slide-header {
+        display: flex;
+        flex-direction: column;
+        gap: clamp(6px, 0.9vh, 12px);
+        flex-shrink: 0;
       }
 
       .slide-kicker {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 14.5px;
+        font-size: 14px;
         font-weight: 600;
         color: var(--accent-fg);
         border-bottom: 1px solid var(--border-default);
-        padding-bottom: 10px;
+        padding-bottom: 8px;
       }
 
       .slide-kicker-right {
@@ -228,51 +237,51 @@
       }
 
       .slide-title {
-        font-size: clamp(30px, 3.1vw, 48px);
+        font-size: clamp(26px, 3.6vh, 44px);
         font-weight: 700;
         letter-spacing: -0.02em;
-        line-height: 1.18;
+        line-height: 1.15;
         color: var(--text-primary);
       }
 
       .slide-subtitle {
-        font-size: clamp(18.5px, 1.5vw, 25px);
-        line-height: 1.55;
+        font-size: clamp(17px, 2.15vh, 23px);
+        line-height: 1.45;
         color: var(--text-secondary);
         width: 100%;
         max-width: none;
       }
 
-      /* Spacious Definition Bullet Lists (The Heart of Every Slide) */
+      /* Full-Height Distributed Definition Rows */
       .def-list {
+        flex: 1;
         list-style: none;
         display: flex;
         flex-direction: column;
-        gap: 18px;
-        margin-top: 4px;
+        justify-content: space-between;
+        gap: clamp(8px, 1.2vh, 14px);
         width: 100%;
       }
 
       .def-list li {
-        position: relative;
-        padding-left: 26px;
-        font-size: clamp(18px, 1.42vw, 24px);
-        line-height: 1.6;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-default);
+        border-left: 3px solid var(--accent-fg);
+        border-radius: 4px;
+        padding: clamp(10px, 1.4vh, 18px) clamp(16px, 1.8vw, 26px);
+      }
+
+      .def-item-body {
+        font-size: clamp(17px, 2.1vh, 23px);
+        line-height: 1.5;
         color: var(--text-secondary);
+        width: 100%;
       }
 
-      .def-list li::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 0.62em;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--accent-fg);
-      }
-
-      .def-list li strong {
+      .def-item-body strong {
         color: var(--text-primary);
         font-weight: 700;
       }
@@ -1155,7 +1164,9 @@
         renderTabs(s.deck);
 
         const bulletsHtml = s.bullets
-          ? `<ul class="def-list">${s.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`
+          ? `<ul class="def-list">${s.bullets
+              .map((b) => `<li><div class="def-item-body">${b}</div></li>`)
+              .join('')}</ul>`
           : '';
 
         const miniCodeHtml = s.miniCode
@@ -1168,12 +1179,14 @@
         const takeawayHtml = s.takeaway ? `<div class="takeaway">${s.takeaway}</div>` : '';
 
         slideFrameEl.innerHTML = `
-          <div class="slide-kicker">
-            <span>${s.kicker}</span>
-            <span class="slide-kicker-right mono">${deckObj.label} (${posInDeck}/${deckSlides.length})</span>
+          <div class="slide-header">
+            <div class="slide-kicker">
+              <span>${s.kicker}</span>
+              <span class="slide-kicker-right mono">${deckObj.label} (${posInDeck}/${deckSlides.length})</span>
+            </div>
+            <h1 class="slide-title">${s.title}</h1>
+            <p class="slide-subtitle">${s.subtitle}</p>
           </div>
-          <h1 class="slide-title">${s.title}</h1>
-          <p class="slide-subtitle">${s.subtitle}</p>
           ${bulletsHtml}
           ${miniCodeHtml}
           ${takeawayHtml}
