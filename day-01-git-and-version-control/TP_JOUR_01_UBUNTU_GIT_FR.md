@@ -233,8 +233,46 @@ EOF
 chmod +x .git/hooks/pre-commit
 
 # Test : tenter de commiter un secret -> Git doit le bloquer !
-echo 'export const API_SECRET = "sk_live_123456";' >> src/config.js
-git add src/config.js
+echo 'API_SECRET = "sk_live_123456"' >> src/config.py
+git add src/config.py
 git commit -m "test: secret interdit" || echo "Parfait : le hook a bloqué le commit !"
-git restore --staged src/config.js && git restore src/config.js
+git restore --staged src/config.py && git restore src/config.py
+```
+
+---
+
+## Étape 9 : Scénario 100 % Entreprise — Protéger `main`, Ouvrir une Pull Request & Approbation (Code Review)
+
+Dans 100 % des vraies équipes DevOps, **`main` est protégée** : personne ne peut faire `git push origin main` directement. Chaque fusion exige une **Pull Request (PR)** relue et **approuvée** par un collègue.
+
+1. Sur GitHub : **Settings -> Branches -> Add classic branch protection rule** (`main`) :
+   - Cochez **Require a pull request before merging**
+   - Cochez **Require approvals** (`1`) et **Do not allow bypassing the above settings**
+2. Testez le blocage puis suivez le vrai cycle professionnel :
+
+```bash
+# 1. Tenter un push direct sur main -> GitHub rejette (protected branch hook declined)
+git switch main
+echo "# test push direct interdit" >> README.md
+git add README.md
+git commit -m "test: tentative push direct sur main"
+git push origin main || echo "NORMAL : GitHub bloque tout push direct sur main !"
+
+# 2. Déplacer proprement le commit sur une branche feature et pousser
+git switch -c feature/vip-discount
+git push -u origin feature/vip-discount
+
+# 3. Réaligner votre main locale sur origin/main
+git switch main
+git reset --hard origin/main
+```
+
+3. Sur GitHub, ouvrez la **Pull Request** (`feature/vip-discount` -> `main`), demandez à un binôme de relire le diff (**Comment** / **Request Changes** / **Approve**), puis cliquez sur **Squash and merge**.
+4. Synchronisez enfin votre VM Ubuntu :
+
+```bash
+git switch main
+git pull --rebase origin main
+git branch -d feature/vip-discount
+git log --oneline -n 5
 ```

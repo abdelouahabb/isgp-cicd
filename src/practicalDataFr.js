@@ -231,16 +231,48 @@ git commit -m "test: secret interdit" || echo "Parfait : le hook a bloqué le co
 git restore --staged src/config.py
 git restore src/config.py`,
         expected: '[BLOQUÉ] Secret codé en dur détecté dans src/ ! — Git refuse d’enregistrer le commit.'
+      },
+      {
+        id: 'd1-s9',
+        title: 'Étape 9 — Scénario 100 % Entreprise : Protéger main, Ouvrir une Pull Request & Approbation (Code Review)',
+        goal: 'Verrouiller main sur GitHub pour interdire les push directs, vivre le rejet « protected branch », puis suivre le vrai flux professionnel : branche feature -> Pull Request -> Relecture / Approbation -> Merge -> synchro locale.',
+        commands: `# 1. Sur GitHub : Settings -> Branches -> Add classic branch protection rule
+#    - Branch name pattern : main
+#    - Cochez : "Require a pull request before merging"
+#    - Cochez : "Require approvals" (1 reviewer) et "Do not allow bypassing the above settings"
+#
+# 2. Testez ce qui arrive si vous essayez de pousser directement sur main :
+git switch main
+echo "# test push direct interdit" >> README.md
+git add README.md
+git commit -m "test: tentative push direct sur main"
+git push origin main || echo "NORMAL : GitHub bloque tout push direct sur main !"
+
+# 3. Rattrapage propre en 2 secondes : déplacer le commit vers une branche feature !
+git switch -c feature/vip-discount
+git push -u origin feature/vip-discount
+
+# Remettre votre branche main locale exactement comme origin/main :
+git switch main
+git reset --hard origin/main`,
+        note: 'Ouvrez maintenant GitHub -> onglet Pull Requests -> "Compare & pull request" (feature/vip-discount -> main). Assignez un binôme (Reviewer) pour qu’il relise le diff, laisse un commentaire ou clique sur "Approve", puis cliquez sur "Squash and merge" et supprimez la branche distante.',
+        followUpCommands: `# 4. Une fois la Pull Request approuvée et fusionnée sur GitHub, synchronisez votre VM Ubuntu :
+git switch main
+git pull --rebase origin main
+git branch -d feature/vip-discount
+git log --oneline -n 5`,
+        expected: 'Le push direct sur main est rejeté par GitHub, la PR est approuvée puis fusionnée proprement dans main, et votre VM Ubuntu est synchronisée.'
       }
     ],
     checklist: [
       'Git, Python 3 et open-vm-tools-desktop installés sur ma VM Ubuntu 24.04.',
-      'Clé SSH Ed25519 générée et identité Git configurée.',
+      'Clé SSH Ed25519 ou Token HTTPS (PAT) configuré et identité Git définie.',
       'Dépôt Python pulse-order initialisé, commité et relié à origin.',
       'Branche feature créée, fusionnée (--no-ff) et taggée v0.1.0.',
       'Conflit réel provoqué sur src/config.py, nettoyé dans nano et résolu proprement.',
       'Fichier .env retiré de Git via git rm --cached tout en restant sur disque.',
-      'Hook .git/hooks/pre-commit actif et testé contre une fuite de secret.'
+      'Hook .git/hooks/pre-commit actif et testé contre une fuite de secret.',
+      'Branche main protégée sur GitHub et cycle complet Pull Request -> Approbation -> Merge pratiqué.'
     ]
   },
 

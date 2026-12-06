@@ -62,7 +62,11 @@ Dans une vraie entreprise DevOps, **personne n'a le droit de pousser directement
 3. Je code, je vérifie (`git status`, `git diff`), je prépare (`git add`) et je valide (`git commit -m "feat: ajout du code promo"`).
 4. J'envoie ma branche sur le serveur : `git push -u origin feature/code-promo`.
 5. Sur GitHub/GitLab, j'ouvre une **Pull Request (PR)** (appelée **Merge Request** sur GitLab) : c'est une demande officielle disant *« Voici mes changements, pouvez-vous les vérifier avant de les fusionner dans `main` ? »*.
-6. **Les robots CI/CD (Jours 2 à 4)** lancent automatiquement les tests unitaires et les contrôles de sécurité, puis un collègue relit le code. Si tout est au vert, on clique sur **Merge** !
+6. **Les robots CI/CD (Jours 2 à 4)** lancent automatiquement les tests unitaires et les contrôles de sécurité, puis un collègue (**Reviewer**) relit le diff ligne par ligne :
+   - **Comment** : question ou suggestion non bloquante.
+   - **Request Changes** : bloque le bouton *Merge* tant que le développeur n'a pas poussé un commit correctif sur la *même* branche.
+   - **Approve** : approbation verte qui débloque enfin le bouton **Squash & Merge** dans `main` !
+7. **Protection de branche (`Branch Protection Rules`)** : Si un développeur tente `git push origin main` directement, GitHub rejette l'envoi (`protected branch hook declined`). Il suffit de sauver son commit sur une branche (`git switch -c feature/fix && git push -u origin feature/fix`) et de réaligner `main` (`git switch main && git reset --hard origin/main`).
 
 ---
 
