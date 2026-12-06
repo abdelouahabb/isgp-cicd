@@ -15,6 +15,7 @@ import {
 } from './curriculumFr.js';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
+import { CodePre } from './CodeBlock.jsx';
 
 function CopyButton({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -265,9 +266,10 @@ function ChapterBlock({ ch }) {
             <span className="font-medium">{ch.codeLabel || 'Exemple de code'}</span>
             <CopyButton text={ch.codeExample} />
           </div>
-          <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0">
-            {ch.codeExample}
-          </pre>
+          <CodePre
+            code={ch.codeExample}
+            className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+          />
         </div>
       )}
 
@@ -277,9 +279,10 @@ function ChapterBlock({ ch }) {
             <span className="font-medium">{ch.secondaryCodeLabel || 'Exemple alternatif'}</span>
             <CopyButton text={ch.secondaryCodeExample} />
           </div>
-          <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0">
-            {ch.secondaryCodeExample}
-          </pre>
+          <CodePre
+            code={ch.secondaryCodeExample}
+            className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+          />
         </div>
       )}
     </section>
@@ -396,9 +399,10 @@ export function Day1ConflictsView({ onOpenPracticalTab }) {
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
             Comment lire les balises d’un conflit ligne par ligne
           </h2>
-          <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7">
-            {c.markerExample}
-          </pre>
+          <CodePre
+            code={c.markerExample}
+            className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7"
+          />
 
           <div className="border border-[var(--border-default)] rounded-md overflow-hidden text-base">
             <table className="w-full text-left border-collapse">
@@ -621,9 +625,10 @@ export function PracticalLabView({ dayId }) {
                     <strong className="text-[var(--text-primary)]">Objectif :</strong> {step.goal}
                   </p>
 
-                  <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7 m-0">
-                    {step.commands}
-                  </pre>
+                  <CodePre
+                    code={step.commands}
+                    className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7 m-0"
+                  />
 
                   {step.note && (
                     <div className="p-4 bg-[var(--bg-surface)] border-l-3 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md text-base text-[var(--text-secondary)] leading-7">
@@ -638,9 +643,10 @@ export function PracticalLabView({ dayId }) {
                         <span className="font-medium">Suite des commandes après édition</span>
                         <CopyButton text={step.followUpCommands} />
                       </div>
-                      <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0">
-                        {step.followUpCommands}
-                      </pre>
+                      <CodePre
+                        code={step.followUpCommands}
+                        className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+                      />
                     </div>
                   )}
 

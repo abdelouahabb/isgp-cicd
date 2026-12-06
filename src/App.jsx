@@ -23,6 +23,7 @@ import {
   AddendumGlossaryView,
 } from './AddendumView.jsx';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
+import { CodePre } from './CodeBlock.jsx';
 
 const DAY_HEADERS_FR = {
   'day-01': {
@@ -615,9 +616,10 @@ export default function App() {
                       <div key={idx + 1}>{idx + 1}</div>
                     ))}
                   </div>
-                  <pre className="flex-1 p-5 font-mono text-[15px] leading-7 text-[var(--text-primary)] m-0 overflow-x-auto">
-                    {fileContent}
-                  </pre>
+                  <CodePre
+                    code={fileContent}
+                    className="flex-1 p-5 font-mono text-[15px] leading-7 text-[var(--text-primary)] m-0 overflow-x-auto"
+                  />
                 </div>
               )}
             </div>

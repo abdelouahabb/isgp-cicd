@@ -7,6 +7,7 @@ import {
   DEVOPS_GLOSSARY_FR,
 } from './addendumDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
+import { CodePre } from './CodeBlock.jsx';
 
 function CopyBtn({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -156,9 +157,10 @@ export function AddendumShellView() {
                 </div>
                 <CopyBtn text={sc.code} label="Copier le script" />
               </div>
-              <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0">
-                {sc.code}
-              </pre>
+              <CodePre
+                code={sc.code}
+                className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+              />
             </div>
           ))}
         </section>
@@ -326,9 +328,10 @@ export function AddendumKubernetesView() {
                     <p className="text-base text-[var(--text-secondary)] leading-7">
                       <strong className="text-[var(--text-primary)]">Objectif :</strong> {step.goal}
                     </p>
-                    <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7 m-0">
-                      {step.commands}
-                    </pre>
+                    <CodePre
+                      code={step.commands}
+                      className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[15px] overflow-x-auto leading-7 m-0"
+                    />
                     <div className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
                       <strong className="text-[var(--success-fg)]">Résultat attendu :</strong>{' '}
                       <span className="font-mono text-[15px]">{step.expected}</span>
@@ -413,9 +416,10 @@ export function AddendumLinuxView() {
               <span className="font-mono font-medium">docker-compose.yml</span>
               <CopyBtn text={LINUX_COMPANION_FR.dockerComposeExample} label="Copier le YAML" />
             </div>
-            <pre className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0">
-              {LINUX_COMPANION_FR.dockerComposeExample}
-            </pre>
+            <CodePre
+              code={LINUX_COMPANION_FR.dockerComposeExample}
+              className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+            />
           </div>
         </section>
       </div>
