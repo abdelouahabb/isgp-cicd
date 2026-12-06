@@ -970,13 +970,14 @@ git push origin main --tags`,
   },
 
   'day-04': {
-    title: 'TP Jour 4 : Pipelines CI/CD en Code (GitHub Actions, yamllint & Runner Ubuntu)',
-    environmentBadge: 'Ubuntu 24.04 LTS · GitHub Actions YAML · yamllint · Self-Hosted Runner',
+    title: 'TP Jour 4 : Orchestration CI/CD — On-Premise Offline-First (Jenkins LTS) & Option Cloud (GitHub Actions YAML)',
+    environmentBadge: 'Ubuntu 24.04 LTS · On-Premise Jenkins LTS · yamllint · Option GitHub Actions',
     intro:
-      'Vous automatisez aujourd’hui les contrôles des Jours 2 et 3 dans un vrai workflow .github/workflows/ci-pipeline.yml, validez sa syntaxe avec yamllint, testez le Fail-Fast sur une Pull Request, puis connectez un Runner auto-hébergé sur votre VM Ubuntu.',
+      'Fidèle à notre approche Offline-First (réplicable en banque ou réseau privé sans cloud tiers), vous orchestrez votre chaîne 100 % en local sur votre VM Ubuntu avec Jenkins LTS + Jenkinsfile (relié à votre dépôt Git local ~/serveur-git/pulse-order.git), ET vous maîtrisez l’équivalent YAML déclaratif (.github/workflows/ci-pipeline.yml) validé localement avec yamllint.',
     prerequisites: [
-      'Avoir terminé les TPs Jours 1 à 3 (dépôt ~/bootcamp-cicd/pulse-order poussé sur GitHub avec Dockerfile et tests).',
-      'VM Ubuntu 24.04 LTS connectée à Internet (mode NAT).'
+      'Avoir terminé les TPs Jours 1 à 3 (dépôt ~/bootcamp-cicd/pulse-order avec Dockerfile et tests verts).',
+      'Voie On-Premise (recommandée, zéro cloud) : votre dépôt local ~/serveur-git/pulse-order.git + Jenkins LTS sur la VM Ubuntu.',
+      'Option Cloud (facultative) : un compte GitHub pour observer l’exécution de .github/workflows/ci-pipeline.yml en ligne.'
     ],
     steps: [
       {
@@ -1123,8 +1124,8 @@ sudo ./svc.sh status`,
       },
       {
         id: 'd4-s5',
-        title: 'Étape 5 — (Atelier Entreprise) Démarrer un vrai Serveur Jenkins LTS sur Ubuntu & Exécuter un Jenkinsfile',
-        goal: 'Déployer Jenkins LTS en 1 commande via Docker (avec volume persistant jenkins_home), déverrouiller l’interface web et lancer un vrai Pipeline Déclaratif depuis un Jenkinsfile.',
+        title: 'Étape 5 — (Voie Souveraine 100 % On-Premise) Jenkins LTS sur VM Ubuntu + Jenkinsfile (Zéro GitHub requis !)',
+        goal: 'Déployer Jenkins LTS localement sur votre VM Ubuntu et exécuter votre pipeline directement depuis votre dépôt Git local (file:///home/VOTRE_USER/serveur-git/pulse-order.git) sans aucune dépendance cloud externe.',
         commands: `# 1. Démarrer Jenkins LTS sur le port 8090 (volume persistant jenkins_home)
 docker rm -f jenkins 2>/dev/null || true
 docker run -d --name jenkins --restart unless-stopped \\
@@ -1135,8 +1136,8 @@ docker run -d --name jenkins --restart unless-stopped \\
 # 2. Attendre ~20 secondes que Jenkins s'initialise, puis récupérer le mot de passe admin initial :
 sleep 20
 docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`,
-        note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : 1) Collez le mot de passe initial -> cliquez "Install suggested plugins" -> créez votre compte admin. 2) Cliquez "New Item" -> nom "pulse-order-pipeline" -> sélectionnez "Pipeline" -> OK. 3) Dans la section Pipeline, choisissez "Pipeline script from SCM" -> Git -> collez l’URL de votre dépôt (qui contient le fichier Jenkinsfile à la racine) -> Save -> "Build Now" !',
-        expected: 'L’interface Jenkins s’ouvre sur http://127.0.0.1:8090 et le Stage View affiche chaque étape du Jenkinsfile en vert.'
+        note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : 1) Collez le mot de passe initial -> "Install suggested plugins" -> créez votre compte admin. 2) "New Item" -> "pulse-order-pipeline" -> "Pipeline" -> OK. 3) "Pipeline script from SCM" -> Git -> URL locale (ex: file:///home/VOTRE_USER/serveur-git/pulse-order.git ou votre GitLab/Gitea interne, zéro besoin de GitHub !) -> Script Path : Jenkinsfile -> Save -> "Build Now". (Pour l’installation native systemd complète + Docker, consultez le tutoriel dédié dans Addendum -> 3. Jenkins.)',
+        expected: 'L’interface Jenkins s’ouvre sur http://127.0.0.1:8090 et exécute votre Jenkinsfile 100 % en local sur la VM Ubuntu.'
       }
     ],
     checklist: [

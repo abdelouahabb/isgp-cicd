@@ -1148,12 +1148,12 @@ export const DAY3_DIAGNOSTIC_MATRIX_FR = [
 export const DAY4_THEORY_CHAPTERS_FR = [
   {
     id: 'd4-ch1',
-    title: '1. De l’artisanat à la chaîne de montage : Pourquoi GitHub Actions d’abord, puis GitLab CI & Jenkins ?',
+    title: '1. Stratégie Offline-First (On-Premise) : De ci-gate.sh à Jenkins (Souverain), puis GitHub Actions / GitLab CI',
     paragraphs: [
-      "Au Jour 2, nous avons écrit un script local (scripts/ci-gate.sh) pour lancer Ruff et Pytest sur notre VM Ubuntu. C'est un excellent début, mais cela repose encore sur la discipline humaine : si un développeur pressé un vendredi soir oublie de lancer ./scripts/ci-gate.sh avant son git push, du code cassé part sur le serveur !",
-      "Un orchestrateur CI/CD supprime cet oubli en exécutant automatiquement toute la chaîne dès qu'un commit ou une Pull Request arrive dans Git, à partir d'un fichier versionné dans le dépôt (« Pipeline as Code »). Voici la progression pédagogique choisie pour cette journée :",
-      "• 1. On commence avec GitHub Actions (.github/workflows/ci-pipeline.yml) : Déjà intégré dans GitHub, zéro serveur à installer ni à administrer, gratuit sur les dépôts publics — parfait pour maîtriser les concepts universels (déclencheurs, parallélisme, needs:, matrices et secrets).",
-      "• 2. Transition vers les moteurs d'entreprise (GitLab CI & Jenkins) : Dans les grandes entreprises (banques, télécoms, infrastructures privées on-premise soumises à des audits stricts), on rencontre massivement GitLab CI (.gitlab-ci.yml) et surtout Jenkins (Jenkinsfile — avec son tutoriel complet dédié dans l'onglet Addendum -> 3. Jenkins). Bonne nouvelle : les commandes exécutées dedans (ruff, pytest, docker build) sont 100 % identiques, seule la syntaxe de l'enveloppe change !"
+      "Au Jour 2, nous avons écrit un script local (scripts/ci-gate.sh) exécuté manuellement sur notre VM Ubuntu. Pour supprimer le risque d'oubli humain, on confie l'exécution automatique à un orchestrateur CI/CD piloté par un fichier versionné dans Git (« Pipeline as Code »).",
+      "Philosophie de ce Bootcamp — Offline-First & Souveraineté Entreprise : Si vous travaillez dans une banque, un opérateur télécom ou une administration, il est souvent STRICTEMENT INTERDIT d'envoyer le code source vers un cloud tiers comme GitHub ! C'est exactement pourquoi nous travaillons sur une VM Ubuntu VMware capable de faire tourner toute la chaîne 100 % en local (on-premise) :",
+      "• 1. Voie Principale On-Premise / Souveraine — Jenkins (Jenkinsfile) : S'installe directement sur votre serveur Ubuntu interne, relié à votre dépôt Git local (git init --bare ou GitLab/Gitea interne), sans aucune dépendance Internet ni SaaS. (Voir aussi le tutoriel complet dédié dans l'onglet Addendum -> 3. Jenkins.)",
+      "• 2. Option Cloud / SaaS — GitHub Actions (.github/workflows/ci-pipeline.yml) & GitLab CI (.gitlab-ci.yml) : Si votre entreprise utilise GitHub ou un GitLab interne, la syntaxe YAML déclarative applique exactement les mêmes principes (déclencheurs, parallélisme, needs:, matrices, secrets) et exécute exactement les mêmes commandes (ruff, pytest, docker build) !"
     ],
     mermaidDiagram: `flowchart LR
   EVT["Événement Git\n(push / Pull Request)"] --> J1["Job 1a : Linter\n& Secrets"]
