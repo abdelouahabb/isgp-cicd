@@ -6,7 +6,7 @@ import React from 'react';
 // numbers (600, 50, 1), or known DevOps targets (main, origin, HEAD, jenkins, nginx, pulse-order, true, false).
 // Never swallows arbitrary French prose words like "ou", "et", "dans", "suffit", "affiche", "bloque", etc.
 const CLI_ARG =
-  '(?:--?[a-zA-Z0-9][a-zA-Z0-9_.:/=+-]*|[a-zA-Z0-9_.*~<>@-]*[/.:@=~<>][a-zA-Z0-9_.*~<>:@/=-]*|\\d+(?:[smh])?\\b|\\.(?=\\s|$|[.,;!?)]|$)|\\b(?:main|origin|HEAD|HEAD~1|jenkins|nginx|gitea|vault|appuser|pulse-order|pulse-api|true|false)\\b)';
+  '(?:--?[a-zA-Z0-9][a-zA-Z0-9_.:/=+-]*|[a-zA-Z0-9_.*~<>@-]*[/.:@=~<>][a-zA-Z0-9_.*~<>:@/=-]*|\\d+(?:[smh])?\\b|\\.(?=\\s|$|[.,;!?)]|$)|\\b(?:main|master|origin|HEAD|HEAD~1|nano|vim|jenkins|nginx|gitea|vault|appuser|pulse-order|pulse-api|true|false|input|zebra|zdiff3)\\b)';
 
 const INLINE_CODE_REGEX = new RegExp(
   [
@@ -33,7 +33,7 @@ const INLINE_CODE_REGEX = new RegExp(
     '(?<![a-zA-Z0-9À-ÿ_.:/])(?:(?:src|tests|scripts|dist|k8s)\\/[a-zA-Z0-9_.*-]+(?:\\/[a-zA-Z0-9_.*-]+)*|Dockerfile|Jenkinsfile|Makefile|README\\.md|requirements\\.txt|pyproject\\.toml|[a-zA-Z0-9_-]+\\.(?:py|sh|yml|yaml|json|txt|tar\\.gz|tar|gz|zip|onnx|mp4|log|inc|lock|crt|key|j2|conf|ini))\\b',
     // 5. YAML keys/snippets, Git config keys, flags, localhost/IP:port, and UPPER_SNAKE_CASE constants/ENV vars
     "python-version:\\s*'[^']+'|uses:\\s*[a-zA-Z0-9_./@-]+|run:\\s*\\||-\\s+(?:name|run):\\s*\\.{3}",
-    '\\b(?:needs:|runs-on:|steps:|jobs:|rules:|if:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|core\\.[a-z]+(?:\\s*=\\s*\\w+)?|gc\\.[a-zA-Z]+|HTTP\\s+[2345]\\d\\d|localhost:\\d+|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
+    '\\b(?:needs:|runs-on:|steps:|jobs:|rules:|if:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|(?:core|user|init|pull|push|fetch|rerere|diff|merge|credential|gc|http|color)\\.[a-zA-Z0-9_-]+(?:\\s*=\\s*[a-zA-Z0-9_-]+)?|HTTP\\s+[2345]\\d\\d|localhost:\\d+|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
     '(?<=^|[\\s(])--[a-zA-Z0-9-]+(?:=[a-zA-Z0-9_./+-]+)?',
     '\\b[A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)+\\b',
     '\\b(?:HEAD|SIGTERM|CRLF|LF|PID\\s+1|ValueError|AsyncHTTPTestCase|RequestHandler|OverlayFS|cgroups|ext4|NTFS|stdout|stderr)\\b',

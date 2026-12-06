@@ -15,8 +15,126 @@ export const GIT_THEORY_CHAPTERS_FR = [
     }
   },
   {
+    id: 'ch-config',
+    title: '2. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
+    paragraphs: [
+      "En entreprise, 90 % des blocages du premier jour viennent du fait que les développeurs utilisent Git avec ses valeurs d'usine par défaut (héritées de 2005) ! Par défaut, Git ne connaît pas votre identité (il refuse votre 1er commit), crée une branche nommée master au lieu de main, ouvre l'éditeur austère vim où les débutants restent coincés, et refuse git pull dès que deux branches divergent.",
+      "Avant même de créer un projet, il est donc essentiel de comprendre OÙ Git range sa configuration (les 3 niveaux d'héritage) et TOUS les arguments de la commande git config :"
+    ],
+    mermaidDiagram: `flowchart LR
+  SYS["1. Niveau --system\n/etc/gitconfig\n(Tous les comptes de la VM)"] -->|"Écrasé par"| GLOB["2. Niveau --global\n~/.gitconfig\n(Votre compte Ubuntu : défaut perso)"]
+  GLOB -->|"Écrasé par"| LOC["3. Niveau --local (défaut)\n.git/config\n(Ce projet uniquement : prioritaire !)"]`,
+    mermaidCaption: 'Règle de priorité Git : le réglage le plus proche du projet (--local) gagne toujours sur --global, qui gagne sur --system.',
+    comparisonTable: [
+      {
+        methode: '--system\n(/etc/gitconfig)',
+        principe: 'S’applique à tous les utilisateurs Linux de la machine. Nécessite les droits administrateur sudo.',
+        quand: 'Sur un serveur CI/Jenkins partagé ou un poste préconfiguré par le service informatique.'
+      },
+      {
+        methode: '--global\n(~/.gitconfig)',
+        principe: 'Enregistre le réglage dans le fichier caché ~/.gitconfig de votre dossier personnel Ubuntu.',
+        quand: 'Le niveau que vous utilisez 95 % du temps : configure une bonne fois pour toutes vos préférences pour tous vos projets.'
+      },
+      {
+        methode: '--local (par défaut)\n(.git/config)',
+        principe: 'S’applique UNIQUEMENT au dépôt courant (priorité maximale, écrase --global). Si vous omettez --global, Git utilise --local !',
+        quand: 'Exemple typique : garder votre email perso en --global, mais forcer user.email "prenom.nom@banque.fr" sur le dépôt de votre client.'
+      },
+      {
+        methode: '--list (-l)\n--show-origin --show-scope',
+        principe: 'Affiche toutes les clés actives, le niveau (global/local) ET le chemin exact du fichier qui définit chaque valeur.',
+        quand: 'Réflexe N°1 de diagnostic quand Git n’utilise pas l’email, l’éditeur ou le proxy attendu.'
+      },
+      {
+        methode: '--get <clé>\n--unset <clé>',
+        principe: '--get lit la valeur effective d’une seule option (ex: user.email) ; --unset supprime proprement une clé entrée par erreur.',
+        quand: 'Pour vérifier une valeur précise ou effacer une surcharge --local qui masquait votre réglage --global.'
+      },
+      {
+        methode: '--edit (-e)',
+        principe: 'Ouvre directement le fichier de configuration (.git/config ou ~/.gitconfig avec --global) dans votre éditeur texte.',
+        quand: 'Pratique pour inspecter ou nettoyer d’un coup toute la configuration dans nano.'
+      }
+    ],
+    rulesTable: [
+      {
+        regle: '1. user.name & user.email',
+        risque: 'Défaut : vide ! Git bloque catégoriquement votre 1er commit avec « Author identity unknown — Please tell me who you are ».',
+        bonnePratique: 'git config --global user.name "Prénom Nom" && git config --global user.email "vous@exemple.com"'
+      },
+      {
+        regle: '2. init.defaultBranch',
+        risque: 'Défaut historique : crée une branche "master" avec un avertissement jaune, faisant échouer tous vos git push -u origin main !',
+        bonnePratique: 'git config --global init.defaultBranch main'
+      },
+      {
+        regle: '3. core.editor',
+        risque: 'Défaut sur beaucoup de systèmes : ouvre vi / vim lors d’un merge ! Les débutants ne savent pas taper Échap puis :wq pour sortir.',
+        bonnePratique: 'git config --global core.editor "nano"'
+      },
+      {
+        regle: '4. pull.rebase',
+        risque: 'Défaut : non défini ! Dès que votre branche et origin divergent, git pull échoue avec le pavé jaune « Need to specify how to reconcile divergent branches ».',
+        bonnePratique: 'git config --global pull.rebase false   # (fusion classique sûre ; ou true si votre équipe impose rebase)'
+      },
+      {
+        regle: '5. push.autoSetupRemote',
+        risque: 'Défaut : false ! À chaque nouvelle branche, git push échoue avec « fatal: The current branch has no upstream branch ».',
+        bonnePratique: 'git config --global push.autoSetupRemote true   # (relie automatiquement la branche distante dès Git 2.37+)'
+      },
+      {
+        regle: '6. fetch.prune',
+        risque: 'Défaut : false ! Les branches supprimées sur le serveur restent affichées comme des branches fantômes dans git branch -a pendant des mois.',
+        bonnePratique: 'git config --global fetch.prune true   # (nettoie automatiquement les références distantes supprimées)'
+      },
+      {
+        regle: '7. core.autocrlf',
+        risque: 'Défaut : false ! En équipe mixte Windows/Linux, des retours chariot Windows (\\r) peuvent polluer les scripts Bash et les faire planter.',
+        bonnePratique: 'git config --global core.autocrlf input   # (sur Ubuntu/macOS ; mettre true sous Windows)'
+      },
+      {
+        regle: '8. rerere.enabled',
+        risque: 'Défaut : false ! Si vous rencontrez deux fois le même conflit (longue branche ou rebase), vous devez tout re-résoudre à la main.',
+        bonnePratique: 'git config --global rerere.enabled true   # (Reuse Recorded Resolution : mémorise vos résolutions !)'
+      },
+      {
+        regle: '9. credential.helper',
+        risque: 'Défaut : vide (redemande votre Token HTTPS à chaque push). PIÈGE : "store" écrit votre Token EN CLAIR dans ~/.git-credentials !',
+        bonnePratique: "git config --global credential.helper 'cache --timeout=3600'   # (garde en RAM 1h, zéro fichier en clair)"
+      }
+    ],
+    codeLabel: 'Ce que génère réellement git config --global dans votre fichier ~/.gitconfig sur Ubuntu',
+    codeExample: `# Inspecter toutes vos options actives + le fichier exact d'où vient chacune :
+git config --list --show-origin --show-scope
+
+# Lire à quoi ressemble votre fichier ~/.gitconfig généré :
+cat ~/.gitconfig
+# [user]
+#     name = Sarah Benali
+#     email = sarah.benali@exemple.com
+# [init]
+#     defaultBranch = main
+# [core]
+#     editor = nano
+#     autocrlf = input
+# [pull]
+#     rebase = false
+# [push]
+#     autoSetupRemote = true
+# [fetch]
+#     prune = true
+# [rerere]
+#     enabled = true
+
+# Surcharger l'email UNIQUEMENT sur un dépôt professionnel (--local, dans .git/config) :
+git config --local user.email "sarah.benali@banque-interne.local"
+git config --get user.email                  # -> affiche sarah.benali@banque-interne.local dans ce dossier !
+git config --local --unset user.email        # -> supprime la surcharge locale et revient au --global`
+  },
+  {
     id: 'ch2',
-    title: "2. Les 4 Zones de Git (L'analogie du colis postal)",
+    title: "3. Les 4 Zones de Git (L'analogie du colis postal)",
     paragraphs: [
       "Presque toutes les confusions des débutants viennent du fait qu'ils pensent que Git n'a que deux endroits (« mon PC » et « Internet »). En réalité, vos fichiers traversent 4 zones bien distinctes. Imaginez que vous prépariez des cartons d'expédition dans votre atelier :"
     ],
@@ -61,7 +179,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch3',
-    title: '3. Branches, Pull Requests (PR) et travail en équipe DevOps',
+    title: '4. Branches, Pull Requests (PR) et travail en équipe DevOps',
     paragraphs: [
       "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
       "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
@@ -80,7 +198,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch4',
-    title: '4. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)',
+    title: '5. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)',
     paragraphs: [
       "Pendant que vous travailliez sur votre branche pendant deux jours, vos collègues ont peut-être fait avancer main. Comment réunir les deux pistes ? Il existe deux écoles :"
     ],
@@ -104,7 +222,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch5',
-    title: '5. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
+    title: '6. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
     paragraphs: [
       "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
     ],
@@ -129,7 +247,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch6',
-    title: '6. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
+    title: '7. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
     paragraphs: [
       "Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de compte lorsque vous faites un git push dans le terminal (message d'erreur : « Support for password authentication was removed »). Pour relier votre VM Ubuntu en toute sécurité, Git propose deux méthodes officielles :"
     ],
@@ -152,7 +270,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch7',
-    title: '7. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
+    title: '8. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
     paragraphs: [
       "Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).",
       "Chaque développeur commence donc par un « git clone » de ce dépôt unique sur sa VM Ubuntu, crée SA propre branche (ex : feature/prenom-vip), pousse sa branche, puis ouvre une Pull Request (PR) vers main. Personne ne peut fusionner sans qu'un collègue ou le Tech Lead relise le code et clique sur « Approve »."
@@ -208,7 +326,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch8',
-    title: '8. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
+    title: '9. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
     paragraphs: [
       "Pour passer d'utilisateur occasionnel à vrai ingénieur DevOps, il faut comprendre ce qui se passe réellement dans le dossier caché .git/. Git n'est pas un outil qui enregistre des « diffs lettre par lettre » : c'est un système de stockage adressable par contenu (Content-Addressable Storage).",
       "À chaque fichier ajouté dans Git, le moteur calcule le hash cryptographique de « blob <taille>\\0<contenu> », compresse le fichier entier avec zlib, et le range dans .git/objects/<2 premiers caractères>/<38 suivants>. Deux conséquences majeures : (1) si deux dossiers contiennent un fichier identique, Git ne le stocke qu'UNE SEULE fois (déduplication automatique) ; (2) les lignes rouges/vertes de git diff et les conflits sont calculés à la volée ligne par ligne (algorithme Myers diff) entre deux Blobs."
@@ -291,7 +409,7 @@ git lfs ls-files`
   },
   {
     id: 'ch9',
-    title: '9. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
+    title: '10. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
     paragraphs: [
       "Git a été conçu à l'origine par Linus Torvalds pour le noyau Linux et son modèle POSIX (ext4). Lorsque votre équipe mêle des postes Windows (NTFS) et des serveurs/VMs Ubuntu (ext4), le système de fichiers sous-jacent influence directement le comportement, les permissions et la vitesse de Git.",
       "Comprendre ces 6 différences techniques évite 90 % des bugs « mystérieux » entre collègues Windows et serveurs CI/CD Linux :"
@@ -353,7 +471,7 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
   },
   {
     id: 'ch10',
-    title: '10. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
+    title: '11. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
     paragraphs: [
       "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
       "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
@@ -368,16 +486,21 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
 
 export const GIT_COMMAND_GROUPS_FR = [
   {
-    category: '1. Démarrer, Cloner & Configurer son Identité / Authentification',
+    category: '1. Démarrer, Cloner & Configurer Git (git config : global, local, inspection)',
     commands: [
+      { cmd: 'git config --global user.name "Votre Nom"', description: 'Définit votre nom d’auteur dans ~/.gitconfig (sans lui, Git refuse tout commit avec Author identity unknown).' },
+      { cmd: 'git config --global user.email "vous@domaine.com"', description: 'Définit votre email par défaut pour tous vos projets sur la VM Ubuntu.' },
+      { cmd: 'git config --local user.email "vous@banque.interne"', description: 'Surcharge l’email UNIQUEMENT dans le dépôt courant (.git/config, prioritaire sur --global).' },
+      { cmd: 'git config --global init.defaultBranch main', description: 'Remplace le défaut historique "master" par "main" lors de chaque git init.' },
+      { cmd: 'git config --global core.editor "nano"', description: 'Remplace vi/vim par nano pour éditer les messages de commit et de fusion.' },
+      { cmd: 'git config --global pull.rebase false', description: 'Définit la stratégie par défaut de git pull (fusion explicite) et supprime le blocage divergent branches.' },
+      { cmd: 'git config --global fetch.prune true && git config --global push.autoSetupRemote true', description: 'Nettoie les vieilles branches distantes supprimées et relie automatiquement vos nouvelles branches au push.' },
+      { cmd: 'git config --list --show-origin --show-scope', description: 'Affiche TOUTES les options actives avec leur portée (global/local) et le fichier exact d’où elles viennent.' },
+      { cmd: 'git config --get user.email && git config --local --unset user.email', description: 'Lit une clé précise (--get) ou supprime proprement une clé erronée (--unset).' },
       { cmd: 'git init -b main', description: 'Initialise un nouveau dépôt Git local (crée .git/) avec une branche principale nommée main.' },
       { cmd: 'git clone <url>', description: 'Télécharge une copie complète d’un dépôt partagé existant (historique + branches + remote origin).' },
       { cmd: 'git clone --depth 1 <url>', description: 'Clone rapide (« shallow clone ») ne récupérant que le dernier commit (très utilisé dans les pipelines CI).' },
-      { cmd: 'git config --global user.name "Votre Nom"', description: 'Définit votre nom d’auteur pour tous vos dépôts sur la machine.' },
-      { cmd: 'git config --global user.email "vous@domaine.com"', description: 'Définit votre email d’auteur (doit correspondre à votre compte GitHub/GitLab).' },
-      { cmd: 'git config --list --show-origin', description: 'Affiche toutes les options Git actives et le fichier exact (~/.gitconfig ou .git/config) où chacune est définie.' },
-      { cmd: 'ssh-keygen -t ed25519 -C "vous@domaine.com"', description: 'Génère une paire de clés SSH Ed25519 moderne pour pousser sur GitHub sans mot de passe.' },
-      { cmd: 'ssh -T git@github.com', description: 'Teste immédiatement que votre clé SSH est bien reconnue par GitHub.' }
+      { cmd: 'ssh-keygen -t ed25519 -C "vous@domaine.com" && ssh -T git@github.com', description: 'Génère une paire de clés SSH Ed25519 moderne et teste la connexion sans mot de passe.' }
     ]
   },
   {

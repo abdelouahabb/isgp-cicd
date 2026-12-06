@@ -25,30 +25,35 @@ git --version && python3 --version`,
       },
       {
         id: 'd1-s1',
-        title: 'Étape 1 — Configurer votre identité Git locale (et, en option pour les Étapes 9–10, clé SSH ou Token HTTPS)',
-        goal: 'Définir votre identité Git locale (obligatoire dans tous les cas). La configuration SSH ou Token PAT n’est utile que si vous connectez une forge distante (GitLab interne ou GitHub pour les Étapes 9–10).',
-        commands: `# 1. Identité Git (obligatoire dans tous les cas)
-git config --global user.name "Votre Prénom Nom"
-git config --global user.email "votre.email@exemple.com"
-git config --global init.defaultBranch main
-git config --global core.editor "nano"
-git config --global pull.rebase false
-git config --global --list
+        title: 'Étape 1 — Remplacer les valeurs par défaut piégeuses de Git (git config) & Option SSH/Token',
+        goal: 'Configurer proprement ~/.gitconfig (--global) pour éviter les 6 pièges d’usine de Git (identité vide, branche master, éditeur vim, blocage git pull, branches fantômes, retours chariot CRLF), puis inspecter le résultat avec --list --show-origin.',
+        commands: `# 1. Remplacer les valeurs par défaut d'usine de Git (--global écrit dans ~/.gitconfig) :
+git config --global user.name "Votre Prénom Nom"            # Défaut vide -> sans lui, git commit échoue !
+git config --global user.email "votre.email@exemple.com"    # Défaut vide -> identifie l'auteur de chaque commit
+git config --global init.defaultBranch main                 # Défaut "master" -> aligne git init sur "main"
+git config --global core.editor "nano"                      # Défaut vi/vim -> ouvre nano (Ctrl+O / Ctrl+X)
+git config --global pull.rebase false                       # Défaut non défini -> évite le blocage au git pull
+git config --global push.autoSetupRemote true               # Défaut false -> évite l'erreur "no upstream branch"
+git config --global fetch.prune true                        # Défaut false -> nettoie les vieilles branches distantes
+git config --global core.autocrlf input                     # Défaut false -> protège Linux contre les \\r Windows
+git config --global rerere.enabled true                     # Défaut false -> mémorise vos résolutions de conflits
 
-# --- MÉTHODE A : CLÉ SSH Ed25519 (recommandée) ---
+# 2. Vérifier TOUTES les valeurs actives + le niveau (global/local) + le fichier exact sur disque :
+git config --list --show-origin --show-scope
+cat ~/.gitconfig
+
+# --- OPTIONNEL (uniquement pour les Étapes 9–10 sur GitHub ou une forge GitLab/Gitea distante) ---
+# MÉTHODE A : CLÉ SSH Ed25519 (recommandée, port 22)
 ssh-keygen -t ed25519 -C "votre.email@exemple.com" -f ~/.ssh/id_ed25519 -N ""
 chmod 600 ~/.ssh/id_ed25519
 eval "$(ssh-agent -s)"
 ssh-add ~/.ssh/id_ed25519
 cat ~/.ssh/id_ed25519.pub
 
-# --- MÉTHODE B : HTTPS + SECRET GÉNÉRÉ (Personal Access Token / PAT) ---
-# Sur GitHub : Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens
-# Droits requis : Repository access (pulse-order) + Contents (Read and write)
-# Activer le cache RAM (1 heure) pour éviter de recoller le token à chaque push :
+# MÉTHODE B : HTTPS + Token PAT (port 443) -> cache en RAM 1h (JAMAIS "store" qui écrit en clair sur disque !)
 git config --global credential.helper 'cache --timeout=3600'`,
-        note: 'Si vous utilisez la Méthode A (SSH), collez la clé ssh-ed25519 dans GitHub -> Settings -> SSH and GPG keys puis testez avec : ssh -T git@github.com. Si vous utilisez la Méthode B (HTTPS + PAT), vous collerez votre token github_pat_... à la place du mot de passe à l’Étape 3 !',
-        expected: 'Méthode A : "Hi <pseudo>! You\'ve successfully authenticated". Méthode B : credential.helper activé.'
+        note: 'Astuce Entreprise : à l’Étape 2, une fois dans un projet, vous pourrez taper git config --local user.email "prenom.nom@banque.interne" pour surcharger l’email uniquement dans ce dossier (.git/config écrase ~/.gitconfig), ou git config --local --unset user.email pour l’annuler !',
+        expected: 'git config --list --show-origin affiche chaque clé précédée de "global file:/home/.../.gitconfig".'
       },
       {
         id: 'd1-s2',
