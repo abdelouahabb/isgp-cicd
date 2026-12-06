@@ -7,6 +7,20 @@
 export const SHELL_COURSE_FR = {
   intro:
     "Le Shell Bash est la colle universelle du DevOps : les hooks Git, les scripts CI (ci-gate.sh), les étapes run: des pipelines YAML, les Dockerfiles et les scripts de déploiement Blue/Green sont tous écrits en Shell. Maîtriser ces fondamentaux vous rend autonome sur n'importe quel serveur Linux.",
+  fundamentals: [
+    {
+      subtitle: 'Terminal vs Shell (Bash) vs Noyau Linux : qui fait quoi ?',
+      text: "Le Terminal est simplement la fenêtre graphique où vous tapez du texte. Le Shell (Bash = Bourne Again Shell) est le programme qui lit vos commandes, remplace les variables ($HOME, $(date)) et demande au Noyau Linux (Kernel) de lancer les vrais programmes (/usr/bin/git, /usr/bin/python3). Quand vous tapez une commande sans chemin complet (ex : ruff), Bash cherche dans chaque dossier listé dans la variable $PATH."
+    },
+    {
+      subtitle: "Variables locales vs Variables d'environnement (export) & Guillemets ('...' vs \"...\")",
+      text: "Une variable simple (APP=\"pulse\") n'existe que dans le terminal actuel. Pour qu'un programme enfant (ex : python -m src.app) puisse la lire via os.environ, il faut écrire « export APP=\"pulse\" » (ou la passer devant la commande : PORT=8881 python -m src.app). Côté guillemets : les guillemets SIMPLES ('...') figent le texte brut ('$APP' affiche littéralement $APP), tandis que les guillemets DOUBLES (\"$APP\") remplacent la variable ET protègent contre les espaces dans les noms de fichiers."
+    },
+    {
+      subtitle: 'Nettoyage garanti en cas de crash : la commande trap',
+      text: "En production, si un script crée un fichier temporaire ou un conteneur de test puis échoue en plein milieu (set -e), ce fichier reste bloqué sur le disque. Ajouter « trap 'rm -f /tmp/mon-lock' EXIT » en haut du script garantit que Bash exécutera toujours ce nettoyage quoi qu'il arrive (succès, erreur ou Ctrl+C)."
+    }
+  ],
   strictModeTable: [
     {
       option: '#!/usr/bin/env bash',
@@ -74,12 +88,16 @@ export const SHELL_COURSE_FR = {
       title: 'Script Pratique 1 — Sonde de supervision avec tentatives (healthcheck-retry.sh)',
       description: 'Attend qu’un serveur Tornado ou Docker soit prêt en réessayant jusqu’à 5 fois toutes les 2 secondes (très utilisé dans les pipelines CI/CD).',
       code: `#!/usr/bin/env bash
+# Mode strict : stoppe à la 1re erreur (-e), interdit variables vides (-u), propage erreurs dans les pipes
 set -euo pipefail
 
+# Paramètre $1 avec valeur par défaut sûre si aucun argument n'est fourni
 URL="\${1:-http://127.0.0.1:8888/healthz}"
 MAX_RETRIES=5
 
+# Boucle de 1 à 5 : utile car un conteneur Docker/Tornado met ~1-2s à ouvrir son port TCP
 for i in $(seq 1 "\${MAX_RETRIES}"); do
+  # -f échoue sur HTTP 4xx/5xx, -s silencieux, -S affiche erreur, --max-time évite un blocage infini
   if curl -fsS --max-time 2 "\${URL}" >/dev/null; then
     echo "[OK] Service prêt sur \${URL} (tentative \${i}/\${MAX_RETRIES})"
     exit 0
@@ -88,6 +106,7 @@ for i in $(seq 1 "\${MAX_RETRIES}"); do
   sleep 2
 done
 
+# >&2 envoie le message d'erreur sur le flux standard d'erreur (stderr, fd 2)
 echo "[ERREUR] Le service sur \${URL} n'a pas répondu après \${MAX_RETRIES} tentatives." >&2
 exit 1`
     },
@@ -99,14 +118,17 @@ set -euo pipefail
 
 SRC_DIR="\${1:-$HOME/bootcamp-cicd/pulse-order/src}"
 BACKUP_DIR="$HOME/backups"
+# Date triable alphabétiquement (AAAAMMJJ-HHMMSS) pour un classement chronologique naturel
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 ARCHIVE="\${BACKUP_DIR}/pulse-order-\${TIMESTAMP}.tar.gz"
 
 mkdir -p "\${BACKUP_DIR}"
+# -c créer, -z compresser gzip, -f fichier cible, -C se placer dans le dossier parent
 tar -czf "\${ARCHIVE}" -C "$(dirname "\${SRC_DIR}")" "$(basename "\${SRC_DIR}")"
 echo "[BACKUP OK] Archive créée : \${ARCHIVE}"
 
-# Rotation : supprimer les sauvegardes au-delà des 5 plus récentes
+# Rotation : ls -1t trie du plus récent au plus ancien ; tail -n +6 sélectionne à partir du 6e ;
+# xargs -r rm -f supprime les plus anciens (-r évite une erreur s'il y a <= 5 fichiers)
 ls -1t "\${BACKUP_DIR}"/pulse-order-*.tar.gz | tail -n +6 | xargs -r rm -f
 echo "[ROTATION] Sauvegardes conservées :"
 ls -lh "\${BACKUP_DIR}"/pulse-order-*.tar.gz`
@@ -432,12 +454,49 @@ curl -s "\${BG_URL}/healthz" && echo ""    # -> "version": "1.0.0-blue"`,
     { cmd: "kubectl patch service pulse-bg-svc -p '{\"spec\":{\"selector\":{\"app\":\"pulse-bg\",\"slot\":\"blue\"}}}'", desc: 'Bascule ou Rollback Blue/Green instantané (< 1s) en changeant le sélecteur du Service.' },
     { cmd: 'minikube dashboard', desc: 'Ouvrir l’interface web officielle de supervision Kubernetes.' },
     { cmd: 'minikube stop', desc: 'Mettre en pause le cluster pour libérer la RAM sur votre VM Ubuntu.' }
+  ],
+  troubleshootingTable: [
+    {
+      symptome: 'ErrImagePull / ImagePullBackOff',
+      cause: 'L’image locale existe sur Ubuntu mais pas dans le stockage interne de Minikube, ou imagePullPolicy vaut Always.',
+      action: 'Exécutez minikube image load pulse-order-tornado:1.0.0 et vérifiez imagePullPolicy: IfNotPresent dans le YAML.'
+    },
+    {
+      symptome: 'CrashLoopBackOff',
+      cause: 'Le conteneur démarre puis plante immédiatement (exception Python, module manquant ou port déjà occupé).',
+      action: 'Lisez les logs du crash précédent : kubectl logs <nom-pod> --previous.'
+    },
+    {
+      symptome: 'Pod bloqué en Pending',
+      cause: 'Le cluster Minikube n’a plus assez de CPU/RAM libre pour satisfaire resources.requests.',
+      action: 'Inspectez la section Events en bas de : kubectl describe pod <nom-pod>.'
+    },
+    {
+      symptome: 'OOMKilled (Exit Code 137)',
+      cause: 'Le noyau Linux (cgroup) a tué le conteneur car il a dépassé sa limite resources.limits.memory.',
+      action: 'Augmentez limits.memory dans deployment.yaml (ex: 128Mi -> 256Mi) ou traquez une fuite mémoire.'
+    },
+    {
+      symptome: 'Service ne répond pas (Connection refused / Timeout)',
+      cause: 'Le selector du Service ne correspond pas aux labels des Pods, ou la readinessProbe (/healthz) est rouge.',
+      action: 'Vérifiez que des IP de Pods apparaissent bien dans : kubectl get endpoints pulse-order-svc.'
+    }
   ]
 };
 
 export const LINUX_COMPANION_FR = {
   intro:
-    "Pour être à l'aise sur une VM Ubuntu en entreprise, voici la boîte à outils système, réseau, SSH et Docker Compose qui accompagne les 5 jours du bootcamp.",
+    "Pour être à l'aise sur une VM Ubuntu en entreprise, voici la boîte à outils système, permissions octales, réseau, SSH et Docker Compose qui accompagne les 5 jours du bootcamp.",
+  linuxConcepts: [
+    {
+      subtitle: 'Comprendre les permissions Linux en 30 secondes (La règle 4 / 2 / 1)',
+      text: "Chaque fichier Linux possède 3 groupes de droits : Propriétaire (User), Groupe (Group) et Autres (Others). Chaque chiffre octal est simplement la somme de : 4 = Lire (r), 2 = Écrire (w), 1 = Exécuter (x). Exemple : 6 = 4+2 (rw-), 7 = 4+2+1 (rwx). Donc chmod 600 .env = rw------- (seul le propriétaire lit/écrit, obligatoire pour les secrets et clés SSH), chmod 644 = rw-r--r-- (fichiers texte normaux), chmod 755 = rwxr-xr-x (scripts exécutables)."
+    },
+    {
+      subtitle: 'systemd & Ports TCP (127.0.0.1 vs 0.0.0.0)',
+      text: "Sur Ubuntu, systemd (PID 1) démarre et surveille les services système (nginx, docker, ssh). Utilisez toujours « systemctl reload » (rechargement sans coupure) plutôt que « restart » en production. Côté réseau, écouter sur 127.0.0.1 signifie « accessible uniquement depuis cette VM » (idéal pour vos conteneurs Tornado derrière Nginx), tandis que 0.0.0.0 signifie « accessible sur toutes les interfaces réseau »."
+    }
+  ],
   sections: [
     {
       title: '1. Permissions Linux & Propriétaires (chmod / chown)',
@@ -491,21 +550,31 @@ services:
 
 export const DEVOPS_GLOSSARY_FR = [
   { term: 'Artefact', def: 'Paquet immuable et versionné produit par le build (.tar.gz, roue Python .whl ou image Docker), prêt à être déployé sans reconstruction.' },
-  { term: 'Blue / Green', def: 'Stratégie de déploiement avec deux environnements identiques permettant une bascule instantanée et un rollback en 1 seconde.' },
+  { term: 'AST (Abstract Syntax Tree)', def: 'Représentation en arbre de votre code source utilisée par les linters (Ruff, Bandit) pour détecter bugs et failles sans exécuter le programme.' },
+  { term: 'Blue / Green & Warm Standby', def: 'Stratégie de déploiement avec deux environnements parallèles permettant une bascule instantanée et un rollback en < 1 seconde grâce à l’ancien slot gardé chaud en veille.' },
   { term: 'Canary Release', def: 'Envoi progressif d’une petite fraction du trafic réel (ex: 5 %) sur la nouvelle version avant généralisation.' },
+  { term: 'cgroups (Control Groups)', def: 'Mécanisme du noyau Linux utilisé par Docker/Kubernetes pour plafonner le CPU et la mémoire RAM qu’un conteneur a le droit de consommer.' },
   { term: 'CI (Intégration Continue)', def: 'Pratique consistant à lint, tester et vérifier automatiquement chaque changement Git dans un environnement neutre.' },
   { term: 'CD (Livraison / Déploiement Continu)', def: 'Automatisation de la mise en production sécurisée dès que les contrôles CI sont verts.' },
-  { term: 'Conteneur (Docker)', def: 'Instance isolée d’une image embarquant le code et son runtime exact (Python 3.12 + Tornado).' },
+  { term: 'Conteneur (Docker)', def: 'Processus Linux isolé (Namespaces + cgroups) embarquant votre application et son runtime exact (Python 3.12 + Tornado) tout en partageant le noyau hôte.' },
+  { term: 'CVE / CVSS', def: 'Identifiant mondial d’une faille de sécurité publique (CVE) accompagné d’une note de gravité de 0 à 10 (CVSS).' },
   { term: 'DAG (Directed Acyclic Graph)', def: 'Graphe d’étapes ordonnées avec dépendances (needs:) garantissant l’ordre d’exécution sans boucle.' },
   { term: 'Fail-Fast', def: 'Arrêter immédiatement un pipeline dès la première erreur (code de sortie != 0) pour alerter vite et économiser des ressources.' },
+  { term: 'Git LFS (Large File Storage)', def: 'Extension Git qui stocke un minuscule pointeur de 130 octets dans .git/ et déporte les gros fichiers binaires (.zip, .onnx, .mp4) sur un stockage externe.' },
   { term: 'Idempotence', def: 'Propriété d’une commande (ex: kubectl apply) pouvant être exécutée 1 fois ou 10 fois en produisant exactement le même état final.' },
   { term: 'Liveness / Readiness Probe', def: 'Sondes HTTP (/healthz) indiquant si un conteneur est vivant (Liveness) et prêt à recevoir du trafic utilisateur (Readiness).' },
+  { term: 'Namespace Linux', def: 'Isolation du noyau Linux donnant à chaque conteneur sa propre vue des processus (PID), du réseau (NET) et des fichiers (MNT).' },
+  { term: 'OIDC (OpenID Connect)', def: 'Authentification sans secret statique : le Runner CI obtient un jeton cloud valable 5 minutes au lieu de stocker une clé permanente.' },
+  { term: 'OverlayFS', def: 'Système de fichiers en couches utilisé par Docker : couches d’image en lecture seule + fine couche d’écriture éphémère par conteneur.' },
+  { term: 'Packfile (.git/objects/pack)', def: 'Format compressé interne de Git créé par git gc qui stocke les versions proches en deltas binaires pour diviser la taille de .git/.' },
   { term: 'Pipeline as Code', def: 'Écrire la définition complète de la chaîne CI/CD dans un fichier YAML versionné dans Git.' },
   { term: 'Pod (Kubernetes)', def: 'Plus petite unité déployable dans Kubernetes, encapsulant un conteneur et son réseau local.' },
   { term: 'Reverse Proxy (Nginx)', def: 'Serveur frontal recevant les requêtes HTTPS des clients et les relayant vers vos services applicatifs internes.' },
   { term: 'Rollback', def: 'Retour immédiat à la dernière version stable connue lorsqu’un déploiement échoue ou provoque des erreurs.' },
+  { term: 'SAST / SCA', def: 'SAST (Bandit) analyse votre code source contre les failles ; SCA (pip-audit) vérifie si vos dépendances tierces ont des CVE connues.' },
   { term: 'SBOM', def: 'Software Bill of Materials : liste complète des dépendances embarquées dans un artefact (comme les ingrédients sur un emballage).' },
   { term: 'SHA-256', def: 'Empreinte cryptographique unique permettant de prouver qu’un fichier n’a subi aucune altération même d’un seul octet.' },
   { term: 'SLI / SLO', def: 'Indicateur mesuré (SLI) et objectif cible de fiabilité (SLO, ex: 99,9 % de disponibilité) d’un service en production.' },
+  { term: 'Trunk-Based Development', def: 'Pratique consistant à fusionner de petites Pull Requests fréquentes sur main chaque jour plutôt que de laisser diverger des branches pendant des semaines.' },
   { term: 'Zero-Downtime', def: 'Mise à jour en production réalisée sans aucune interruption perceptible pour les utilisateurs connectés.' }
 ];

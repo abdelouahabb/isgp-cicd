@@ -50,6 +50,18 @@ export function AddendumShellView() {
           <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
             {SHELL_COURSE_FR.intro}
           </p>
+          {SHELL_COURSE_FR.fundamentals && (
+            <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
+              {SHELL_COURSE_FR.fundamentals.map((st, idx) => (
+                <div key={idx} className="p-5 space-y-2">
+                  <div className="text-lg font-semibold text-[var(--text-primary)]">
+                    {st.subtitle}
+                  </div>
+                  <p className="text-base text-[var(--text-secondary)] leading-7">{st.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="space-y-4">
@@ -367,6 +379,40 @@ export function AddendumKubernetesView() {
             </table>
           </div>
         </section>
+
+        {K8S_COURSE_FR.troubleshootingTable && (
+          <section className="space-y-4">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+              6. Guide de Diagnostic Kubernetes (Erreurs Fréquentes sur Minikube & en Production)
+            </h2>
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Statut / Erreur Pod</th>
+                    <th className="px-4 py-3 font-semibold">Cause probable</th>
+                    <th className="px-4 py-3 font-semibold">Commande / Réflexe</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {K8S_COURSE_FR.troubleshootingTable.map((row, idx) => (
+                    <tr key={idx}>
+                      <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--danger-fg)]">
+                        {row.symptome}
+                      </td>
+                      <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed">
+                        {row.cause}
+                      </td>
+                      <td className="px-4 py-3.5 text-[var(--text-primary)] leading-relaxed">
+                        {row.action}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
@@ -379,6 +425,19 @@ export function AddendumLinuxView() {
         <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
           {LINUX_COMPANION_FR.intro}
         </p>
+
+        {LINUX_COMPANION_FR.linuxConcepts && (
+          <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
+            {LINUX_COMPANION_FR.linuxConcepts.map((st, idx) => (
+              <div key={idx} className="p-5 space-y-2">
+                <div className="text-lg font-semibold text-[var(--text-primary)]">
+                  {st.subtitle}
+                </div>
+                <p className="text-base text-[var(--text-secondary)] leading-7">{st.text}</p>
+              </div>
+            ))}
+          </div>
+        )}
 
         {LINUX_COMPANION_FR.sections.map((sec) => (
           <section key={sec.title} className="space-y-4">
