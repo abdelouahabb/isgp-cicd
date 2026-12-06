@@ -111,7 +111,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
     subTopics: [
       {
         subtitle: 'Le fichier .gitignore (et le piège du fichier .env déjà commité !)',
-        text: "On ne met jamais dans Git les mots de passe (.env), les dossiers géants téléchargés automatiquement (node_modules/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit. (Vous pouvez pratiquer ce piège exact en 1 clic dans le laboratoire !)"
+        text: "On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 6 du TP Ubuntu !)."
       },
       {
         subtitle: "L'état « HEAD détaché » (Detached HEAD)",
@@ -230,7 +230,7 @@ export const GIT_COMMAND_GROUPS_FR = [
   {
     category: '3. Préparer le carton et enregistrer des sauvegardes (Commits)',
     commands: [
-      { cmd: 'git add <fichier>', description: 'Place un fichier précis (nouveau, modifié ou dont le conflit vient d’être résolu) dans la Zone de préparation.', example: 'git add src/config.js' },
+      { cmd: 'git add <fichier>', description: 'Place un fichier précis (nouveau, modifié ou dont le conflit vient d’être résolu) dans la Zone de préparation.', example: 'git add src/config.py' },
       { cmd: 'git add .', description: 'Place d’un seul coup toutes les modifications du dossier dans la Zone de préparation.', example: 'git add .' },
       { cmd: 'git commit -m "feat: message clair"', description: 'Scelle le carton préparé dans votre historique local avec un message expliquant la modification.', example: 'git commit -m "feat: ajustement de la configuration"' },
       { cmd: 'git tag v0.2.0', description: 'Pose une étiquette de version officielle (ex: v0.2.0) sur le commit actuel.', example: 'git tag -l' }
@@ -393,47 +393,55 @@ export const CI_THEORY_CHAPTERS_FR = [
       {
         niveau: '1. Tests Unitaires (Base)',
         vitesse: 'Ultra-rapides (< 5 ms)',
-        role: 'Testent une seule fonction isolée (ex: calculateOrderSummary) avec des cas normaux et des cas pièges (panier vide, prix négatif).',
+        role: 'Testent une seule fonction pure isolée (ex: calculate_order_summary dans src/pricing.py) avec des cas normaux, des codes promo et des cas pièges (panier vide, prix négatif -> ValueError).',
         fichier: 'tests/test_pricing.py'
       },
       {
         niveau: "2. Tests d'Intégration (Milieu)",
         vitesse: 'Rapides (~50-200 ms)',
-        role: "Vérifient l'assemblage réel entre plusieurs composants : ici, démarrer notre vrai serveur HTTP et appeler POST /api/quote et GET /healthz.",
+        role: "Vérifient l'assemblage réel entre plusieurs composants via tornado.testing.AsyncHTTPTestCase : démarrage d'un vrai serveur Tornado en mémoire + requêtes GET /healthz et POST /api/quote.",
         fichier: 'tests/test_api_integration.py'
       },
       {
         niveau: '3. Tests End-to-End / E2E (Sommet)',
         vitesse: 'Plus lents (secondes)',
-        role: "Pilotent un vrai navigateur complet du clic « Ajouter au panier » jusqu'à la confirmation de paiement.",
+        role: "Pilotent un vrai navigateur complet (Playwright / Cypress) du clic « Ajouter au panier » jusqu'à la confirmation de paiement.",
         fichier: '(Utilisés en pré-production / Jour 5)'
       }
     ]
   },
   {
     id: 'ci-ch3',
-    title: '3. Linter, Couverture de Code et Codes de sortie UNIX (exit 0 vs exit 1)',
+    title: '3. Linter Ruff, Environnement .venv, Couverture & Codes de sortie UNIX (exit 0 vs exit 1)',
     paragraphs: [
-      "Comment le serveur CI sait-il si une étape a réussi ou échoué ? Il ne lit pas le français dans vos logs : il regarde uniquement le « code de sortie » (exit code) renvoyé par le programme à la fin de son exécution. Par convention universelle sous Linux/UNIX : 0 signifie SUCCÈS, tout autre nombre (1, 2, 127...) signifie ÉCHEC et déclenche l'arrêt immédiat (Fail-Fast)."
+      "Comment le serveur CI sait-il si une étape a réussi ou échoué ? Il ne lit pas le français dans vos logs : il regarde uniquement le « code de sortie » (exit code, consultable sur Ubuntu avec echo $?) renvoyé par le programme. Convention universelle UNIX/Linux : 0 = SUCCÈS, 1 = erreur générale (test/lint échoué), 2 = mauvaise syntaxe de commande, 127 = outil introuvable. Dès qu'un code != 0 survient, le script Bash en mode strict (set -euo pipefail) s'arrête immédiatement (Fail-Fast)."
     ],
     subTopics: [
       {
-        subtitle: "L'Analyse Statique (Linter) — le correcteur orthographique du code",
-        text: "Le Linter relit votre code SANS même l'exécuter. Il vérifie la syntaxe (node --check) et bloque les mauvaises pratiques dangereuses comme un point d'arrêt oublié (debugger;), un appel eval() faillible ou l'ancien mot-clé var."
+        subtitle: "L'Analyse Statique Python avec Ruff — le correcteur ultra-rapide du code",
+        text: "Ruff relit tout votre code Python SANS même l'exécuter (en quelques millisecondes). Il détecte les erreurs de syntaxe, les imports inutilisés (F401), les variables non définies (F821) et les mauvaises pratiques avant même de lancer Pytest."
       },
       {
-        subtitle: 'La Couverture de Code (Code Coverage) — et son piège classique !',
-        text: "La couverture indique quel pourcentage de vos lignes et conditions (if / else) ont effectivement été traversées pendant l'exécution des tests (notre portail exige >= 80 %). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient de vérifier le résultat calculé ! La couverture sert surtout à repérer les morceaux de code que personne n'a jamais testés."
+        subtitle: 'Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)',
+        text: "Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.4.2, pytest==8.3.4). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !"
+      },
+      {
+        subtitle: 'La Couverture de Code (pytest-cov) — et son piège classique !',
+        text: "L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure exactement quelles lignes de src/ ont été exécutées par vos tests et affiche les numéros de lignes non couvertes (Missing). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient les assertions (assert) ! La couverture sert avant tout à repérer les branches if/else oubliées."
       }
     ]
   },
   {
     id: 'ci-ch4',
-    title: '4. Comment écrire un test propre : la règle des 3 A (Arrange, Act, Assert)',
+    title: '4. Écrire des Tests Professionnels : Règle AAA, Cas d’Erreur (pytest.raises) & Test HTTP Tornado',
     paragraphs: [
-      "Un bon test automatisé se lit comme une petite histoire en 3 temps, appelée le modèle AAA :"
+      "Un bon test automatisé se lit comme une petite histoire en 3 temps (modèle AAA : Arrange, Act, Assert). Pensez toujours à tester à la fois le « chemin heureux » (données valides) ET les cas d'erreur (panier vide, quantité négative, JSON malformé) :"
     ],
-    codeExample: `def test_promo_devops20_and_free_shipping():
+    codeLabel: 'Test Unitaire Pytest — Cas nominal + cas d’erreur (tests/test_pricing.py)',
+    codeExample: `import pytest
+from src.pricing import calculate_order_summary
+
+def test_promo_devops20_and_free_shipping():
     # 1. ARRANGE (Préparer les données d'entrée)
     items = [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
 
@@ -443,35 +451,53 @@ export const CI_THEORY_CHAPTERS_FR = [
     # 3. ASSERT (Vérifier que le résultat réel correspond au résultat attendu)
     assert result["discounted_subtotal"] == 120.0
     assert result["shipping"] == 0.0
-    assert result["total"] == 129.6`
+    assert result["total"] == 129.6
+
+def test_empty_cart_raises_value_error():
+    # Vérifier qu'une entrée invalide déclenche bien l'exception attendue
+    with pytest.raises(ValueError, match="vide"):
+        calculate_order_summary([])`,
+    secondaryCodeLabel: 'Test d’Intégration HTTP réel Tornado (tests/test_api_integration.py)',
+    secondaryCodeExample: `import json
+from tornado.testing import AsyncHTTPTestCase
+from src.app import make_app
+
+class TestPulseOrderApi(AsyncHTTPTestCase):
+    def get_app(self):
+        return make_app()   # Démarre l'application Tornado sur un port éphémère
+
+    def test_healthz_returns_200(self):
+        response = self.fetch("/healthz")
+        assert response.code == 200
+        assert json.loads(response.body)["status"] == "ok"`
   }
 ];
 
 export const CI_DIAGNOSTIC_MATRIX_FR = [
   {
-    symptome: 'LINT ÉCHOUÉ (Étape 1 rouge, étapes 2-4 ignorées)',
-    cause: 'Faute de syntaxe JavaScript ou instruction interdite (debugger, eval, var) détectée avant les tests.',
-    action: "Ouvrez le fichier et la ligne indiqués par le linter, corrigez l'instruction et relancez."
+    symptome: 'ruff check . échoue (exit 1 — Étape 1 rouge, Pytest ignoré)',
+    cause: 'Erreur de syntaxe Python, import inutilisé (F401) ou variable non définie (F821) détectée avant les tests.',
+    action: "Lisez le fichier et la ligne affichés par Ruff (ex: src/pricing.py:1:8), corrigez (ou testez ruff check --fix) et relancez."
   },
   {
-    symptome: 'AssertionError : Expected 0 to strictly equal 12 (Étape 2 rouge)',
-    cause: 'Régression métier ! Une formule de calcul (ex: seuil de port gratuit ou TVA) ne respecte plus le contrat.',
-    action: 'Comparez la valeur attendue (Expected) vs obtenue (Actual) et corrigez src/pricing.py.'
+    symptome: 'AssertionError : assert 0.0 == 12.0 (Étape 2 rouge)',
+    cause: 'Régression métier ! Une formule de calcul (seuil de port gratuit, remise promo ou TVA) ne respecte plus le contrat.',
+    action: 'Comparez la valeur obtenue vs attendue dans la sortie Pytest et corrigez src/pricing.py.'
   },
   {
-    symptome: "Unitaires VERTS, mais Test d'Intégration ROUGE (HTTP 500 au lieu de 200)",
-    cause: 'La fonction de calcul est juste, mais la plomberie HTTP (route, statut ou format JSON dans src/app.py) est cassée.',
-    action: "Inspectez src/app.py (handlers Tornado) : c'est la preuve concrète qu'il faut combiner tests unitaires ET intégration !"
+    symptome: "Unitaires VERTS, mais Test d'Intégration Tornado ROUGE (HTTP 500 au lieu de 200)",
+    cause: 'La fonction de calcul est juste, mais la plomberie HTTP (route, désérialisation JSON ou statut dans src/app.py) est cassée.',
+    action: "Inspectez les handlers Tornado dans src/app.py : c'est la preuve concrète qu'il faut combiner tests unitaires ET intégration !"
   },
   {
-    symptome: 'SEUIL NON ATTEINT : Couverture lignes < 80% (Étape 4 rouge)',
+    symptome: 'FAIL Required test coverage of 80% not reached (Étape 4 rouge)',
     cause: 'De nouvelles branches if/else ont été ajoutées sans écrire les tests correspondants.',
-    action: 'Ajoutez un test couvrant le nouveau cas dans tests/test_pricing.py ou tests/test_api_integration.py.'
+    action: 'Regardez la colonne "Missing" de pytest --cov-report=term-missing et ajoutez un test pour ces lignes exactes.'
   },
   {
     symptome: 'Test « Flaky » (passe parfois au vert, échoue parfois au rouge sans rien changer)',
-    cause: "Le test dépend d'une donnée imprévisible : l'heure actuelle (Date.now()), Math.random() ou une API externe.",
-    action: 'Rendez le test déterministe en passant des valeurs fixes en paramètres (comme notre taxRate).'
+    cause: "Le test dépend d'une donnée imprévisible : l'heure système (datetime.now()), random ou une API Internet externe.",
+    action: 'Rendez le test 100 % déterministe en passant des valeurs fixes en paramètres (comme tax_rate=0.08).'
   }
 ];
 
@@ -481,12 +507,12 @@ export const DAY3_THEORY_CHAPTERS_FR = [
     title: '1. Le principe « Build Once, Deploy Anywhere » (Construire une fois, déployer partout)',
     paragraphs: [
       "Maintenant que votre code est proprement versionné (Jour 1) et validé par des tests automatisés (Jour 2), une question cruciale se pose : comment transporter cette application jusqu'aux serveurs de pré-production puis de production sans mauvaise surprise ?",
-      "L'erreur classique consiste à copier les fichiers source bruts sur chaque serveur puis à relancer npm install sur place. Si un serveur a une version différente de Node.js, si une librairie a changé entre-temps ou si un transfert réseau échoue à moitié, la production tombe en panne.",
-      "En DevOps, on fabrique un seul paquet scellé, numéroté et immuable appelé un Artefact (une archive .tar.gz signée ou une Image de Conteneur Docker). Ce paquet exact traverse tous les environnements sans jamais être reconstruit : seules les variables d'environnement (URL de base de données, port, clés API) changent selon qu'il tourne en test ou en production."
+      "L'erreur classique consiste à copier les fichiers source bruts sur chaque serveur puis à relancer pip install sur place. Si un serveur a une version différente de Python (ex : 3.10 au lieu de 3.12), si un paquet PyPI a changé entre-temps ou si le réseau coupe à moitié, la production tombe en panne.",
+      "En DevOps, on fabrique un seul paquet scellé, numéroté et immuable appelé un Artefact (une Image de Conteneur Docker ou une archive .tar.gz scellée en SHA-256). Ce paquet exact traverse tous les environnements sans jamais être reconstruit : seules les variables d'environnement (URL de base de données, port, clés API) changent selon qu'il tourne en Staging ou en Production."
     ],
     mermaidDiagram: `flowchart LR
   SRC["Code validé (CI Verte)"] --> AUDIT["1. Audit Sécurité\nDockerfile (6 règles)"]
-  AUDIT --> PKG["2. Build Artefact Immuable\npulse-order-api-1.0.0.tar.gz"]
+  AUDIT --> PKG["2. Build Image Immuable\npulse-order-tornado:1.0.0"]
   PKG --> SHA["3. Scellé SHA-256\n+ SBOM (sbom.json)"]
   SHA --> STG["Pré-production\n(ENV=staging)"]
   SHA --> PRD["Production\n(ENV=production)"]`,
@@ -494,21 +520,21 @@ export const DAY3_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'd3-ch2',
-    title: '2. Conteneurs Docker, Images, Dockerfile et Cache par Couches',
+    title: '2. Conteneurs Docker, Images, Réseau (-p), Multi-Stage & Cache par Couches',
     paragraphs: [
       "Avant les années 1950, charger un cargo prenait une semaine car les sacs de blé, les caisses en bois et les tonneaux avaient tous des tailles différentes. L'invention du conteneur maritime standardisé a révolutionné le commerce mondial : peu importe ce qu'il y a à l'intérieur, n'importe quel bateau, train ou camion sait le transporter.",
-      "Un Conteneur Docker applique exactement cette idée au logiciel : il enferme dans une boîte standardisée votre application + la version exacte de Node.js + ses dépendances système. Que vous lanciez ce conteneur sur votre ordinateur portable, sur un serveur Linux d'entreprise ou sur Google Cloud Run, il se comporte au millimètre près de la même façon."
+      "Un Conteneur Docker applique exactement cette idée au logiciel : il enferme dans une boîte standardisée votre application + Python 3.12.8 exact + Tornado + ses dépendances système. Que vous lanciez ce conteneur sur votre VM Ubuntu, sur un serveur d'entreprise ou sur Kubernetes/Cloud Run, il se comporte au millimètre près de la même façon."
     ],
     vocabTable: [
       {
         terme: 'Dockerfile',
         analogie: 'La recette de cuisine écrite',
-        role: "Fichier texte versionné dans Git listant étape par étape comment assembler l'image (FROM, COPY, USER, HEALTHCHECK, CMD)."
+        role: "Fichier texte versionné dans Git listant étape par étape comment assembler l'image (FROM, COPY, RUN, USER, HEALTHCHECK, CMD)."
       },
       {
         terme: 'Image Docker',
         analogie: 'Le moule figé / l’instantané en lecture seule',
-        role: "Paquet immuable généré à partir du Dockerfile (ex: pulse-order-api:1.0.0). Ne change jamais une fois créé."
+        role: "Paquet immuable généré à partir du Dockerfile (ex: pulse-order-tornado:1.0.0). Ne change jamais une fois créé."
       },
       {
         terme: 'Conteneur',
@@ -516,9 +542,9 @@ export const DAY3_THEORY_CHAPTERS_FR = [
         role: "Une instance vivante d'une Image. On peut lancer 1, 10 ou 100 conteneurs identiques à partir d'une seule Image."
       },
       {
-        terme: 'Registry',
-        analogie: 'La bibliothèque centrale (Docker Hub, Artifact Registry)',
-        role: 'Serveur sécurisé où la CI pousse les Images construites et où la production vient les télécharger.'
+        terme: 'Registry (GHCR / Docker Hub)',
+        analogie: 'La bibliothèque centrale d’images',
+        role: 'Serveur sécurisé où la CI pousse les Images (docker push ghcr.io/org/app:1.0.0) et où la production les télécharge (docker pull).'
       }
     ],
     mermaidDiagram: `flowchart TB
@@ -528,13 +554,23 @@ export const DAY3_THEORY_CHAPTERS_FR = [
   L4["Couche 4 : HEALTHCHECK + CMD [python, -m, src.app]\nSonde santé et démarrage propre"]
 
   L1 --> L2 --> L3 --> L4`,
-    mermaidCaption: 'Empilement en couches Docker : on place ce qui change rarement en haut (en cache) et le code en bas.'
+    mermaidCaption: 'Empilement en couches Docker : on place ce qui change rarement en haut (en cache) et le code en bas.',
+    subTopics: [
+      {
+        subtitle: 'Le piège réseau classique : 0.0.0.0 dans le conteneur vs -p 127.0.0.1:8888:8888 sur l’hôte',
+        text: "Dans un conteneur Docker, votre serveur Tornado DOIT écouter sur address='0.0.0.0' (toutes les interfaces du conteneur) — s'il écoute sur 127.0.0.1 à l'intérieur, aucun trafic venant de l'extérieur du conteneur ne pourra l'atteindre ! Côté hôte Ubuntu, -p 127.0.0.1:8881:8888 relie le port local 8881 de la VM (accessible uniquement à Nginx) au port 8888 du conteneur."
+      },
+      {
+        subtitle: 'Aller plus loin en production : le Multi-Stage Build (Build en 2 étapes)',
+        text: "Si votre projet Python ou Go/Rust a besoin de compilateurs lourds (gcc, build-essential, 400 Mo) uniquement pour compiler les paquets, utilisez un Multi-Stage Build : une étape 'FROM python:3.12.8 AS builder' compile les roues (.whl), puis l'image finale 'FROM python:3.12.8-slim' copie uniquement les paquets compilés sans aucun compilateur — image 3x plus petite et surface d'attaque minimale !"
+      }
+    ]
   },
   {
     id: 'd3-ch3',
     title: '3. Les 6 Règles d’Or d’un Dockerfile de Production',
     paragraphs: [
-      "Un Dockerfile mal écrit peut transformer une petite faille applicative en prise de contrôle totale du serveur ou faire fuiter vos mots de passe dans le Registry. Notre auditeur automatisé (scripts/audit-dockerfile.js) vérifie ces 6 règles réelles :"
+      "Un Dockerfile mal écrit peut transformer une petite faille applicative en prise de contrôle totale du serveur ou faire fuiter vos mots de passe dans le Registry. Voici les 6 règles vérifiées en entreprise (et dans notre pipeline du Jour 4) :"
     ],
     rulesTable: [
       {
@@ -545,16 +581,16 @@ export const DAY3_THEORY_CHAPTERS_FR = [
       {
         regle: '2. Utilisateur non-root (USER)',
         risque: "Par défaut, un conteneur tourne en super-administrateur root ! Si un attaquant compromet l'API, il a tous les droits.",
-        bonnePratique: 'adduser -S appuser puis USER appuser'
+        bonnePratique: 'groupadd --system appgroup && useradd --system --gid appgroup appuser puis USER appuser'
       },
       {
         regle: '3. Sonde de santé (HEALTHCHECK)',
         risque: "Si l'application gèle sans planter, Docker ou l'orchestrateur continue de lui envoyer des utilisateurs.",
-        bonnePratique: 'HEALTHCHECK CMD wget -qO- .../healthz || exit 1'
+        bonnePratique: 'HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen(\'http://127.0.0.1:8888/healthz\')" || exit 1'
       },
       {
         regle: '4. CMD au format tableau JSON',
-        risque: 'Écrire CMD python -m src.app passe par un shell intermédiaire qui avale le signal d’arrêt propre SIGTERM.',
+        risque: 'Écrire CMD python -m src.app passe par un shell /bin/sh qui avale le signal d’arrêt propre SIGTERM (arrêt brutal au bout de 10s).',
         bonnePratique: 'CMD ["python", "-m", "src.app"]'
       },
       {
@@ -565,41 +601,53 @@ export const DAY3_THEORY_CHAPTERS_FR = [
       {
         regle: '6. Zéro secret dans ENV ou ARG',
         risque: 'Toute personne qui inspecte l’image (docker history) peut lire en clair les variables ENV gravées dans le Dockerfile.',
-        bonnePratique: 'Injecter les secrets uniquement au démarrage (runtime)'
+        bonnePratique: 'Injecter les secrets uniquement au démarrage (docker run -e ... ou --env-file)'
       }
     ]
   },
   {
     id: 'd3-ch4',
-    title: '4. Empreinte Cryptographique SHA-256 & SBOM (Sécurité de la Chaîne Logistique)',
+    title: '4. Empreinte Cryptographique SHA-256, SBOM & Cycle Registry (tag / push / pull)',
     paragraphs: [
-      "Comment prouver qu'une archive téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, sans aucune altération ni virus injecté en route ?",
-      "• L'Empreinte SHA-256 (sha256sums.txt) : C'est une signature mathématique de 64 caractères calculée sur tous les octets du fichier. Si un seul bit (même un espace ou un retour à la ligne !) change dans l'archive .tar.gz, l'empreinte change totalement et la commande sha256sum -c bloque le déploiement.",
-      "• Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Node.js et chaque librairie embarquée (express, yaml, etc.). Si une faille de sécurité publique (CVE) est annoncée demain sur une dépendance, votre équipe sait en 2 secondes quels services mettre à jour."
-    ]
+      "Comment prouver qu'une image ou archive téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, sans aucune altération ?",
+      "• L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : C'est une signature mathématique de 64 caractères calculée sur tous les octets du fichier. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.",
+      "• Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Python et chaque paquet embarqué (tornado==6.4.2, etc.). Si une faille publique (CVE) est publiée demain, votre équipe sait en 2 secondes quels services mettre à jour."
+    ],
+    codeLabel: 'Cycle complet vers un Registry (GitHub Container Registry — ghcr.io)',
+    codeExample: `# 1. Se connecter au Registry avec un Token (jamais le mot de passe du compte)
+echo "$GHCR_TOKEN" | docker login ghcr.io -u VOTRE_PSEUDO --password-stdin
+
+# 2. Étiqueter (tag) l'image locale avec l'adresse du Registry + version immuable
+docker tag pulse-order-tornado:1.0.0 ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
+
+# 3. Pousser l'image construite vers le Registry central
+docker push ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
+
+# 4. Sur le serveur de production : télécharger et lancer exactement cette image
+docker pull ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0`
   }
 ];
 
 export const DAY3_DIAGNOSTIC_MATRIX_FR = [
   {
-    symptome: 'ÉCHEC : Image de base avec version figée (FROM node:latest)',
+    symptome: 'ÉCHEC : Image de base non figée (FROM python:latest)',
     cause: 'Le tag :latest est un tag flottant non reproductible interdit en production.',
     action: 'Remplacez :latest par une version précise et légère, ex : FROM python:3.12.8-slim.'
   },
   {
     symptome: 'ÉCHEC : Abandon des droits root via USER dédié',
-    cause: 'Aucune instruction USER non-root détectée avant CMD.',
-    action: 'Décommentez ou ajoutez USER appuser avant CMD dans Dockerfile.'
+    cause: 'Aucune instruction USER non-root détectée avant CMD (docker exec ... whoami renvoie root).',
+    action: 'Créez appuser et ajoutez USER appuser avant CMD dans Dockerfile.'
   },
   {
-    symptome: 'ÉCHEC : Aucun secret en clair dans ENV ou ARG',
-    cause: 'Une variable contenant PASSWORD, SECRET, TOKEN ou API_KEY est écrite en dur dans le Dockerfile.',
-    action: 'Supprimez la ligne ENV secrète du Dockerfile et passez-la via le gestionnaire de secrets au démarrage.'
+    symptome: 'curl: (56) Recv failure / Connection reset sur le conteneur',
+    cause: "Tornado écoute sur 127.0.0.1 à l'intérieur du conteneur au lieu de 0.0.0.0, ou le port exposé (-p) ne correspond pas à PORT=8888.",
+    action: 'Vérifiez app.listen(port, address="0.0.0.0") dans src/app.py et le mapping -p 8888:8888.'
   },
   {
-    symptome: 'pulse-order-api-1.0.0.tar.gz: FAILED (sha256sum -c)',
+    symptome: 'pulse-order-tornado-1.0.0.tar.gz: FAILED (sha256sum -c)',
     cause: "L'archive a été modifiée ou corrompue après la génération de sha256sums.txt.",
-    action: 'Ne déployez jamais un artefact corrompu ! Reconstruisez proprement via "2. Construire l\'Artefact + SBOM".'
+    action: 'Ne déployez jamais un artefact corrompu ! Reconstruisez proprement à partir du commit Git validé.'
   }
 ];
 
@@ -633,7 +681,7 @@ export const DAY4_THEORY_CHAPTERS_FR = [
       },
       {
         subtitle: 'Règle 2 : Les paires « clé: valeur » (toujours un espace après les deux-points)',
-        text: "Écrivez node-version: '22' et jamais node-version:'22'. Les commentaires commencent par le symbole #."
+        text: "Écrivez python-version: '3.12' et jamais python-version:'3.12'. Les commentaires commencent par le symbole #."
       },
       {
         subtitle: 'Règle 3 : Les listes commencent par un tiret suivi d’un espace (- )',
@@ -688,23 +736,27 @@ jobs:
       {
         terme: 'Artefacts & Cache',
         analogie: 'Le tapis roulant entre postes',
-        role: 'Les artefacts transmettent un fichier construit (.tar.gz, rapport) d’un job à l’autre ; le cache évite de retélécharger node_modules.'
+        role: 'Les artefacts (actions/upload-artifact@v4) transmettent un fichier construit (rapport de tests, archive) d’un job à l’autre ; cache: "pip" évite de retélécharger Tornado/Pytest à chaque run.'
       },
       {
         terme: 'Secrets (${{ secrets.TOKEN }})',
         analogie: 'Le coffre-fort chiffré',
-        role: 'Stocke mots de passe, clés SSH et tokens hors de Git, injectés en mémoire uniquement pendant l’exécution.'
+        role: 'Configurés dans GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret. Injectés en mémoire uniquement pendant le run et masqués automatiquement (***) dans les logs.'
       }
-    ]
+    ],
+    callout: {
+      title: 'Relier le Pipeline du Jour 4 à la Protection de Branche du Jour 1 (Quality Gate obligatoire)',
+      body: "Une fois votre workflow GitHub Actions exécuté une première fois, retournez dans Settings -> Branches -> règle main -> cochez « Require status checks to pass before merging » et sélectionnez vos jobs (lint-and-docker-audit, tests-matrix). Désormais, même un administrateur ne pourra plus fusionner une Pull Request dont les tests sont ROUGES !"
+    }
   },
   {
     id: 'd4-ch4',
     title: '4. Parallélisme, Matrices (matrix), Conditions (if:) & Équivalent GitLab CI',
     paragraphs: [
       "Pour passer d'un pipeline basique à un pipeline d'entreprise rapide et sûr, trois mécanismes sont essentiels :",
-      "• Parallélisme : Deux jobs qui n'ont pas de lien needs: entre eux démarrent exactement en même temps. Si le Linter prend 30s et l'audit Docker prend 30s, les lancer en parallèle divise l'attente par deux.",
-      "• Matrice (strategy.matrix) : Permet de tester automatiquement votre application sur Node 20 ET Node 22 sans copier-coller votre fichier YAML.",
-      "• Conditions (if: / rules:) : On veut que les tests tournent sur TOUTES les Pull Requests, mais on veut interdire le déploiement depuis une PR ! Grâce à if: github.ref == 'refs/heads/main', seule la branche principale déclenche le packaging final."
+      "• Parallélisme : Deux jobs qui n'ont pas de lien needs: entre eux démarrent exactement en même temps. Si Ruff/Docker-Audit prend 20s et Pytest prend 25s, les lancer en parallèle divise l'attente par deux.",
+      "• Matrice (strategy.matrix) : Permet de tester automatiquement votre application Tornado sur Python 3.11 ET Python 3.12 sans copier-coller votre fichier YAML.",
+      "• Conditions (if: / rules:) : On veut que les tests tournent sur TOUTES les Pull Requests, mais on veut interdire le build/déploiement final depuis une PR ! Grâce à if: github.event_name == 'push' && github.ref == 'refs/heads/main', seule la branche principale déclenche le packaging final."
     ],
     codeLabel: 'Exemple A — GitHub Actions (.github/workflows/ci-pipeline.yml)',
     codeExample: `name: PulseOrder Tornado CI/CD Pipeline
@@ -855,7 +907,17 @@ export const DAY5_THEORY_CHAPTERS_FR = [
   NGINX -.->|"Bascule Blue/Green\n(127.0.0.1:8882)"| GREEN["Conteneur Tornado Vert\nv2.0.0 (Candidate / Standby)"]
   BLUE --> DB[("Base de Données\n& Cache")]
   GREEN --> DB`,
-    mermaidCaption: 'Architecture type sur VM Ubuntu : Nginx gère le HTTPS et aiguille le trafic entre les slots applicatifs.'
+    mermaidCaption: 'Architecture type sur VM Ubuntu : Nginx gère le HTTPS et aiguille le trafic entre les slots applicatifs.',
+    subTopics: [
+      {
+        subtitle: 'Pourquoi sudo systemctl reload nginx (et JAMAIS restart) en production ?',
+        text: "systemctl restart nginx coupe brutalement le processus maître et interrompt toutes les connexions HTTP en cours (les utilisateurs voient une erreur réseau). Au contraire, sudo nginx -t && sudo systemctl reload nginx vérifie d'abord la syntaxe, lance de nouveaux workers avec la nouvelle configuration (ex: port 8882), et laisse les anciens workers finir proprement leurs requêtes en cours : 0 requête perdue !"
+      },
+      {
+        subtitle: 'Activer HTTPS (Certificat TLS gratuit Let’s Encrypt) sur un vrai nom de domaine',
+        text: "Sur un serveur Ubuntu public avec un nom de domaine (ex: api.mon-entreprise.com pointant sur l'IP du serveur), 2 commandes suffisent pour passer en HTTPS avec renouvellement automatique tous les 90 jours : sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d api.mon-entreprise.com."
+      }
+    ]
   },
   {
     id: 'd5-ch3',
