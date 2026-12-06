@@ -330,7 +330,9 @@ git lfs ls-files`
     ],
     codeLabel: 'Fichier .gitattributes de référence pour éliminer 100 % des conflits Windows / Ubuntu',
     codeExample: `# À placer à la racine du dépôt Git (commité dans main pour toute l'équipe !)
-cat << 'EOF' > .gitattributes
+# Ouvrir .gitattributes avec nano :
+nano .gitattributes
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 # Normaliser automatiquement tous les fichiers texte en LF (\\n) dans le dépôt
 * text=auto eol=lf
 
@@ -345,7 +347,6 @@ Dockerfile text eol=lf
 *.jpg binary
 *.pdf binary
 *.tar.gz binary
-EOF
 
 # Marquer un script exécutable dans l'Index Git (fonctionne même depuis Windows !)
 git update-index --chmod=+x scripts/deploy-blue-green.sh`

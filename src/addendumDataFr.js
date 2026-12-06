@@ -253,7 +253,9 @@ minikube image ls | grep pulse-order`,
       goal: 'Déclarer de manière idempotente 2 réplicas Tornado avec sondes /healthz, limites CPU/RAM et exposition NodePort.',
       commands: `mkdir -p k8s
 
-cat << 'EOF' > k8s/configmap.yaml
+# Ouvrir k8s/configmap.yaml avec nano :
+nano k8s/configmap.yaml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -261,9 +263,10 @@ metadata:
 data:
   APP_VERSION: "1.0.0"
   CACHE_READY: "true"
-EOF
 
-cat << 'EOF' > k8s/deployment.yaml
+# Ouvrir k8s/deployment.yaml avec nano :
+nano k8s/deployment.yaml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -306,9 +309,10 @@ spec:
             limits:
               cpu: "250m"
               memory: "128Mi"
-EOF
 
-cat << 'EOF' > k8s/service.yaml
+# Ouvrir k8s/service.yaml avec nano :
+nano k8s/service.yaml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 apiVersion: v1
 kind: Service
 metadata:
@@ -320,8 +324,7 @@ spec:
   ports:
     - port: 80
       targetPort: 8888
-      nodePort: 30080
-EOF`,
+      nodePort: 30080`,
       expected: '3 fichiers YAML propres prêts dans k8s/.'
     },
     {
@@ -366,7 +369,9 @@ kubectl rollout status deployment/pulse-order`,
       title: 'Étape 5 — Déploiement Blue/Green & Rollback en 1 seconde dans Kubernetes (Sélecteur de Service)',
       goal: 'Reproduire le pattern Blue/Green dans Minikube : 2 Deployments (pulse-blue v1.0.0 et pulse-green v2.0.0) tournent en parallèle, et le Service bascule 100 % du trafic instantanément en changeant son label selector (slot: blue <-> slot: green).',
       commands: `# 1. Créer les 2 Deployments Blue (v1.0.0) et Green (v2.0.0) + le Service pointant sur Blue
-cat << 'EOF' > k8s/blue-green.yaml
+# Ouvrir k8s/blue-green.yaml avec nano :
+nano k8s/blue-green.yaml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -422,7 +427,6 @@ spec:
     - port: 80
       targetPort: 8888
       nodePort: 30081
-EOF
 
 kubectl apply -f k8s/blue-green.yaml
 kubectl rollout status deployment/pulse-blue
@@ -613,7 +617,9 @@ sudo -u jenkins bash -c "python3 --version && git --version && docker --version"
       goal: 'Créer le fichier Jenkinsfile à la racine de ~/bootcamp-cicd/pulse-order avec 3 stages (Lint Ruff, Tests Pytest + Couverture >= 80%, Docker Build + Smoke Test) et un bloc post de nettoyage garanti.',
       commands: `cd ~/bootcamp-cicd/pulse-order
 
-cat << 'EOF' > Jenkinsfile
+# Ouvrir Jenkinsfile avec nano :
+nano Jenkinsfile
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 // Jenkinsfile — Pipeline Déclaratif versionné dans Git (Python 3.12 + Tornado + Docker)
 pipeline {
     // Exécute les stages sur l'Agent Linux disponible
@@ -676,7 +682,6 @@ pipeline {
         }
     }
 }
-EOF
 
 git add Jenkinsfile
 git commit -m "ci(jenkins): ajout du Jenkinsfile déclaratif Python/Tornado + Docker"
@@ -1002,14 +1007,15 @@ volumes:
   grafana_data:`,
   composeCommands: `# 1. Créer le dossier et la configuration minimale de Prometheus
 mkdir -p ~/onprem-stack && cd ~/onprem-stack
-cat << 'EOF' > prometheus.yml
+# Ouvrir prometheus.yml avec nano :
+nano prometheus.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 global:
   scrape_interval: 15s
 scrape_configs:
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
-EOF
 
 # 2. Enregistrer le docker-compose.yml ci-dessus dans ~/onprem-stack/docker-compose.yml puis démarrer :
 docker compose up -d
@@ -1021,7 +1027,7 @@ docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog`,
   offlineCheatsheet: [
     {
-      cmd: 'cat << EOF | sudo tee /etc/pip.conf\n[global]\nindex-url = http://nexus.interne:8081/repository/pypi-group/simple\ntrusted-host = nexus.interne\nEOF',
+      cmd: 'sudo nano /etc/pip.conf\n# Coller :\n[global]\nindex-url = http://nexus.interne:8081/repository/pypi-group/simple\ntrusted-host = nexus.interne',
       desc: 'Configure pip sur Ubuntu pour télécharger tous les paquets Python depuis votre Nexus interne (offline).'
     },
     {

@@ -246,11 +246,12 @@ docker exec nexus cat /nexus-data/admin.password`,
         goal: 'Tester un vrai pip install routé via votre proxy Nexus et observer les paquets mis en cache.',
         commands: `# 1. Configurer pip au niveau utilisateur (~/.config/pip/pip.conf) ou système (/etc/pip.conf) :
 mkdir -p ~/.config/pip
-cat << 'EOF' > ~/.config/pip/pip.conf
+# Ouvrir ~/.config/pip/pip.conf avec nano :
+nano ~/.config/pip/pip.conf
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 [global]
 index-url = http://127.0.0.1:8081/repository/pypi-proxy/simple
 trusted-host = 127.0.0.1
-EOF
 
 # 2. Tester l'installation de tornado dans un venv temporaire via votre Nexus local :
 python3 -m venv /tmp/venv-nexus-test
@@ -281,7 +282,6 @@ docker load -i ~/pulse-order-1.0.0.tar`,
         title: 'Étape 6 — Intégrer le Push vers le Registry Privé dans votre Jenkinsfile',
         goal: 'Publier automatiquement chaque image validée par Jenkins dans localhost:5000 avec son numéro de build.',
         commands: `# Extrait de stage à ajouter dans votre Jenkinsfile (après le Smoke Test réussi) :
-cat << 'EOF'
         stage('4. Publication Registry Privé On-Premise') {
             steps {
                 sh """
@@ -289,8 +289,7 @@ cat << 'EOF'
                     docker push localhost:5000/pulse-order-tornado:\${BUILD_NUMBER}
                 """
             }
-        }
-EOF`,
+        }`,
         expected: 'Chaque build vert de Jenkins publie une image versionnée immuable dans votre Registry privé interne.'
       }
     ],
@@ -433,12 +432,13 @@ docker run --rm --network host \\
         commands: `cd ~/bootcamp-cicd/pulse-order
 
 # 1. Ajouter temporairement une fonction vulnérable dans src/pricing.py
-cat << 'EOF' >> src/pricing.py
+# Ouvrir src/pricing.py avec nano :
+nano src/pricing.py
+# Ajouter les lignes ci-dessous à la fin du fichier, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 
 def insecure_debug_eval(expr):
     password = "HardcodedBankPassword123!"
     return eval(expr)
-EOF
 
 # 2. Relancer SonarScanner -> observer le Security Hotspot & Vulnerability dans http://127.0.0.1:9000
 # 3. Nettoyer après l'exercice :
@@ -450,7 +450,6 @@ git checkout -- src/pricing.py`,
         title: 'Étape 6 — Brancher SonarQube + Trivy comme verrous bloquants dans le Jenkinsfile',
         goal: 'Garantir qu’aucune image vulnérable ni code non conforme ne puisse être déployé en production.',
         commands: `# Extrait de stages DevSecOps à ajouter dans votre Jenkinsfile :
-cat << 'EOF'
         stage('Qualité SonarQube') {
             steps {
                 sh '.venv/bin/pytest --cov=src --cov-report=xml:coverage.xml'
@@ -469,8 +468,7 @@ cat << 'EOF'
             steps {
                 sh 'trivy image --cache-dir ~/trivy-cache --skip-db-update --offline-scan --severity CRITICAL --exit-code 1 pulse-order-tornado:\${BUILD_NUMBER}'
             }
-        }
-EOF`,
+        }`,
         expected: 'Avec -Dsonar.qualitygate.wait=true et --exit-code 1, Jenkins échoue automatiquement dès qu’un seuil sécurité est franchi.'
       }
     ],
@@ -574,13 +572,17 @@ docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vau
         id: 'onprem-vault-s3',
         title: 'Étape 3 — Créer une Policy Moindre Privilège + Authentification AppRole pour Jenkins',
         goal: 'Configurer une authentification machine-à-machine sécurisée (RoleID + SecretID -> token éphémère 15 min).',
-        commands: `# 1. Créer une policy HCL lecture seule strictement limitée à secret/data/pulse-order/*
-docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
-  vault policy write jenkins-pulse-read - << 'EOF'
+        commands: `# 1. Créer le fichier de policy HCL avec nano :
+nano ~/jenkins-pulse-read.hcl
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 path "secret/data/pulse-order/*" {
   capabilities = ["read"]
 }
-EOF
+
+# Charger la policy dans Vault :
+docker cp ~/jenkins-pulse-read.hcl vault:/tmp/jenkins-pulse-read.hcl
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
+  vault policy write jenkins-pulse-read /tmp/jenkins-pulse-read.hcl
 
 # 2. Activer AppRole et créer un rôle dédié à Jenkins (token TTL 15 minutes)
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault sh -c '
@@ -734,21 +736,25 @@ ansible --version`,
         commands: `mkdir -p ~/ansible-pulse/templates && cd ~/ansible-pulse
 
 # 1. Inventaire pointant sur votre VM locale (en entreprise : liste des IPs serveurs prod)
-cat << 'EOF' > inventory.ini
+# Ouvrir inventory.ini avec nano :
+nano inventory.ini
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 [prod_servers]
 localhost ansible_connection=local
-EOF
 
 # 2. Template Jinja2 pour l'upstream Blue/Green
-cat << 'EOF' > templates/upstream.inc.j2
+# Ouvrir templates/upstream.inc.j2 avec nano :
+nano templates/upstream.inc.j2
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 # Généré automatiquement par Ansible — ne pas éditer à la main !
 upstream pulse_order_backend {
     server 127.0.0.1:{{ app_port }};
 }
-EOF
 
 # 3. Playbook déclaratif idempotent avec Template + Handler + Sonde /healthz
-cat << 'EOF' > deploy-pulse.yml
+# Ouvrir deploy-pulse.yml avec nano :
+nano deploy-pulse.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 ---
 - name: Déploiement On-Premise PulseOrder Tornado
   hosts: prod_servers
@@ -786,8 +792,7 @@ cat << 'EOF' > deploy-pulse.yml
   handlers:
     - name: Afficher rechargement Nginx
       ansible.builtin.debug:
-        msg: "Configuration upstream modifiée -> sudo nginx -t && sudo systemctl reload nginx déclenché !"
-EOF`,
+        msg: "Configuration upstream modifiée -> sudo nginx -t && sudo systemctl reload nginx déclenché !"`,
         expected: 'Inventaire, template Jinja2 et playbook créés proprement dans ~/ansible-pulse.'
       },
       {
@@ -852,7 +857,9 @@ kubectl -n argocd port-forward svc/argocd-server 8443:443`,
         title: 'Étape 6 — Déclarer une Application GitOps ArgoCD (Auto-Sync + Self-Heal)',
         goal: 'Comprendre le manifest declaratif Application qui relie votre dépôt Gitea interne à Kubernetes.',
         commands: `# Manifest GitOps déclaratif reliant Gitea (:3000) à votre cluster Kubernetes :
-cat << 'EOF' > ~/ansible-pulse/argocd-pulse-app.yaml
+# Ouvrir ~/ansible-pulse/argocd-pulse-app.yaml avec nano :
+nano ~/ansible-pulse/argocd-pulse-app.yaml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -871,7 +878,6 @@ spec:
     automated:
       prune: true      # Supprime les ressources retirées de Git
       selfHeal: true   # Annule automatiquement tout kubectl edit manuel !
-EOF
 cat ~/ansible-pulse/argocd-pulse-app.yaml`,
         expected: 'Manifest GitOps prêt : tout commit dans k8s/ sur Gitea met automatiquement le cluster à jour.'
       }
@@ -946,7 +952,9 @@ cat ~/ansible-pulse/argocd-pulse-app.yaml`,
         commands: `mkdir -p ~/onprem-obs && cd ~/onprem-obs
 
 # 1. Règle d'alerte Prometheus : alerte dès qu'une cible tombe pendant plus de 15s
-cat << 'EOF' > alerts.yml
+# Ouvrir alerts.yml avec nano :
+nano alerts.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 groups:
   - name: pulse_order_alerts
     rules:
@@ -958,10 +966,11 @@ groups:
         annotations:
           summary: "Service hors-ligne ({{ $labels.instance }})"
           description: "La cible {{ $labels.job }} ne répond plus au scrape Prometheus depuis 15 secondes."
-EOF
 
 # 2. Configuration Prometheus : scrape Prometheus + Node Exporter + charge alerts.yml
-cat << 'EOF' > prometheus.yml
+# Ouvrir prometheus.yml avec nano :
+nano prometheus.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 global:
   scrape_interval: 5s
   evaluation_interval: 5s
@@ -977,10 +986,11 @@ scrape_configs:
   - job_name: 'ubuntu-vm'
     static_configs:
       - targets: ['node-exporter:9100']
-EOF
 
 # 3. Stack Docker Compose souveraine
-cat << 'EOF' > docker-compose.yml
+# Ouvrir docker-compose.yml avec nano :
+nano docker-compose.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 services:
   node-exporter:
     image: prom/node-exporter:v1.8.2
@@ -1013,7 +1023,6 @@ services:
 
 volumes:
   grafana_obs_data:
-EOF
 
 docker compose up -d
 docker compose ps`,
@@ -1064,7 +1073,6 @@ curl -fsS http://127.0.0.1:3001/api/health`,
         title: 'Étape 5 — Exposer de vraies métriques métier (/metrics) depuis votre API Python/Tornado',
         goal: 'Comprendre comment instrumenter PulseOrder pour compter les commandes réussies et erreurs HTTP 5xx.',
         commands: `# Exemple de handler /metrics au format Prometheus à ajouter dans src/app.py (zéro lib externe requise !) :
-cat << 'EOF'
 METRICS = {"quotes_total": 0, "errors_5xx_total": 0}
 
 class MetricsHandler(tornado.web.RequestHandler):
@@ -1077,8 +1085,7 @@ class MetricsHandler(tornado.web.RequestHandler):
             "# HELP pulse_errors_5xx_total Nombre total d'erreurs serveur 5xx\n"
             "# TYPE pulse_errors_5xx_total counter\n"
             f"pulse_errors_5xx_total {METRICS['errors_5xx_total']}\n"
-        )
-EOF`,
+        )`,
         expected: 'Prometheus peut désormais scraper directement votre API Tornado sur /metrics et alerter sur rate(pulse_errors_5xx_total[5m]) > 0 !'
       }
     ],

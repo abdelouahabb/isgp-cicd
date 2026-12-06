@@ -58,16 +58,18 @@ git config --global credential.helper 'cache --timeout=3600'`,
 cd ~/bootcamp-cicd/pulse-order
 git init
 
-cat << 'EOF' > README.md
+# Ouvrir README.md avec nano :
+nano README.md
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 # PulseOrder — Projet Bootcamp DevOps & CI/CD (Python + Tornado)
 Service web construit et déployé du Jour 1 au Jour 5.
-EOF
 
-cat << 'EOF' > src/config.py
+# Ouvrir src/config.py avec nano :
+nano src/config.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 SERVICE_NAME = "pulse-order"
 REQUEST_TIMEOUT_MS = 5000
 DEFAULT_TAX_RATE = 0.08
-EOF
 
 git status
 git add README.md src/config.py
@@ -106,9 +108,10 @@ git remote -v`,
         goal: 'Isoler les codes promo sur une branche dédiée, fusionner proprement dans main, nettoyer la branche et poser le tag v0.1.0.',
         commands: `git switch -c feature/promo-codes
 
-cat << 'EOF' >> src/config.py
+# Ouvrir src/config.py avec nano :
+nano src/config.py
+# Ajouter les lignes ci-dessous à la fin du fichier, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}
-EOF
 
 git diff
 git add src/config.py
@@ -163,7 +166,9 @@ git add .env
 git commit -m "wip: ajout accidentel de .env"
 
 # Création d'un .gitignore Python propre (mais Git suit encore .env !)
-cat << 'EOF' > .gitignore
+# Ouvrir .gitignore avec nano :
+nano .gitignore
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 .env
 .venv/
 __pycache__/
@@ -171,7 +176,6 @@ __pycache__/
 .pytest_cache/
 .coverage
 *.log
-EOF
 git ls-files .env
 
 # Réparation propre : retirer de l'Index Git sans supprimer le fichier physique
@@ -209,7 +213,9 @@ git reflog -n 10`,
         id: 'd1-s8',
         title: 'Étape 8 — Installer un vrai Hook de sécurité .git/hooks/pre-commit',
         goal: 'Automatiser le blocage local des balises de conflit oubliées et des secrets écrits en dur avant même la création du commit.',
-        commands: `cat << 'EOF' > .git/hooks/pre-commit
+        commands: `# Ouvrir .git/hooks/pre-commit avec nano :
+nano .git/hooks/pre-commit
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
 set -euo pipefail
 if grep -rnE '^(<<<<<<<|=======|>>>>>>>)' src/ 2>/dev/null; then
@@ -221,7 +227,6 @@ if grep -rnE '(API_SECRET|DB_PASSWORD)\s*=' src/ 2>/dev/null; then
   exit 1
 fi
 echo "[PRE-COMMIT OK] Aucun conflit ni secret détecté."
-EOF
 
 chmod +x .git/hooks/pre-commit
 
@@ -350,10 +355,11 @@ cat team-config.py
 # PARTIE B — DEV A (sur VM Ubuntu 1) : modifie ligne 1 -> 2500 et ouvre PR #1
 # ==============================================================================
 git switch -c feature/devA-timeout
-cat << 'EOF' > team-config.py
+# Ouvrir team-config.py avec nano :
+nano team-config.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 REQUEST_TIMEOUT_MS = 2500
 MAX_RETRIES = 3
-EOF
 git diff team-config.py
 git add team-config.py
 git commit -m "perf(config): réduction du timeout à 2500ms (Dev A)"
@@ -363,10 +369,11 @@ git push -u origin feature/devA-timeout
 # PARTIE C — DEV B (en même temps sur VM Ubuntu 2) : modifie ligne 1 -> 8000 et ouvre PR #2
 # ==============================================================================
 git switch -c feature/devB-timeout
-cat << 'EOF' > team-config.py
+# Ouvrir team-config.py avec nano :
+nano team-config.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 REQUEST_TIMEOUT_MS = 8000
 MAX_RETRIES = 3
-EOF
 git diff team-config.py
 git add team-config.py
 git commit -m "feat(config): augmentation du timeout à 8000ms (Dev B)"
@@ -399,10 +406,11 @@ cat team-config.py
 #    Option 1 (éditeur nano) : nano team-config.py -> supprimer les 3 lignes <<<<<<<, =======, >>>>>>>
 #    puis Ctrl+O (Enregistrer), Entrée, Ctrl+X (Quitter).
 #    Option 2 (remplacement propre garanti sans aucune balise résiduelle) :
-cat << 'EOF' > team-config.py
+# Ouvrir team-config.py avec nano :
+nano team-config.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 REQUEST_TIMEOUT_MS = 5000
 MAX_RETRIES = 3
-EOF
 
 # 4. Vérifier qu'AUCUNE balise de conflit ne subsiste (la commande ne doit rien afficher !) :
 grep -rnE '^(<<<<<<<|=======|>>>>>>>)' team-config.py || echo "PROPRE : 0 balise restante !"
@@ -474,7 +482,9 @@ touch src/__init__.py tests/__init__.py
 # ==============================================================================
 # FICHIER 1 : src/pricing.py — Logique métier PURE (zéro dépendance HTTP/Tornado)
 # ==============================================================================
-cat << 'EOF' > src/pricing.py
+# Ouvrir src/pricing.py avec nano :
+nano src/pricing.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 from src.config import DEFAULT_TAX_RATE, PROMO_CODES
 
 # Règles métier centralisées en constantes (faciles à modifier et à tester)
@@ -518,12 +528,13 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
         "total": total,
         "applied_promo": normalized if discount_rate > 0 else None,
     }
-EOF
 
 # ==============================================================================
 # FICHIER 2 : src/app.py — Couche HTTP Tornado (traduit HTTP <-> src/pricing.py)
 # ==============================================================================
-cat << 'EOF' > src/app.py
+# Ouvrir src/app.py avec nano :
+nano src/app.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
 import tornado.ioloop
@@ -577,8 +588,7 @@ if __name__ == "__main__":
     # address="0.0.0.0" : obligatoire pour accepter le trafic dans un conteneur Docker (Jour 3)
     app.listen(port, address="0.0.0.0")
     print(f"Serveur Tornado {SERVICE_NAME} démarré sur http://0.0.0.0:{port}")
-    tornado.ioloop.IOLoop.current().start()
-EOF`,
+    tornado.ioloop.IOLoop.current().start()`,
         note: 'Pourquoi cette séparation est-elle une règle d’or DevOps ? Parce que 70 % de vos bugs viennent de la logique métier (src/pricing.py) : en l’isolant de Tornado, on peut exécuter 100 tests unitaires en 50 millisecondes. Et grâce à make_app(), src/app.py reste testable en intégration HTTP sans lancer de vrai serveur à la main.',
         expected: 'Les deux modules commentés src/pricing.py et src/app.py sont créés proprement.'
       },
@@ -607,7 +617,9 @@ kill $TORNADO_PID`,
         id: 'd2-s3',
         title: 'Étape 3 — Configurer le Linter Statique Ruff et Pytest (pyproject.toml)',
         goal: 'Comprendre chaque famille de règles activées dans pyproject.toml (le fichier de configuration standard moderne en Python).',
-        commands: `cat << 'EOF' > pyproject.toml
+        commands: `# Ouvrir pyproject.toml avec nano :
+nano pyproject.toml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 [tool.ruff]
 line-length = 100          # Longueur max lisible d'une ligne en Code Review
 target-version = "py312"   # Cible explicitement Python 3.12 (Ubuntu 24.04)
@@ -623,7 +635,6 @@ select = ["E", "F", "W", "B"]
 [tool.pytest.ini_options]
 # Ajoute la racine du projet au PYTHONPATH pour que "from src.pricing import ..." fonctionne partout
 pythonpath = ["."]
-EOF
 
 # Lancer l'analyse statique sur tout le dépôt (sans exécuter le code !)
 ruff check .`,
@@ -633,7 +644,9 @@ ruff check .`,
         id: 'd2-s4',
         title: 'Étape 4 — Écrire les Tests Unitaires (Modèle AAA : tests/test_pricing.py)',
         goal: 'Protéger chaque règle métier critique (port payant < 100€, promo insensible à la casse + port gratuit >= 100€, et rejet des entrées invalides) sans aucun serveur réseau.',
-        commands: `cat << 'EOF' > tests/test_pricing.py
+        commands: `# Ouvrir tests/test_pricing.py avec nano :
+nano tests/test_pricing.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import pytest
 from src.pricing import calculate_order_summary
 
@@ -668,7 +681,6 @@ def test_rejects_empty_cart_and_negative_price():
 
     with pytest.raises(ValueError, match="Article invalide"):
         calculate_order_summary([{"name": "Bug", "price": -5, "quantity": 1}])
-EOF
 
 pytest -v tests/test_pricing.py`,
         expected: '3 passed in ~0.05s.'
@@ -677,7 +689,9 @@ pytest -v tests/test_pricing.py`,
         id: 'd2-s5',
         title: 'Étape 5 — Écrire les Tests d’Intégration HTTP Tornado (tests/test_api_integration.py)',
         goal: 'Vérifier le câblage complet (routage URL + JSON + codes HTTP 200/400) grâce à tornado.testing.AsyncHTTPTestCase qui démarre un vrai serveur éphémère en local.',
-        commands: `cat << 'EOF' > tests/test_api_integration.py
+        commands: `# Ouvrir tests/test_api_integration.py avec nano :
+nano tests/test_api_integration.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 from tornado.testing import AsyncHTTPTestCase
 from src.app import make_app
@@ -716,7 +730,6 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
         assert response.code == 400
         body = json.loads(response.body)
         assert body["ok"] is False
-EOF
 
 pytest -v tests/test_api_integration.py`,
         expected: '3 passed — les routes HTTP Tornado /healthz et /api/quote sont vérifiées automatiquement.'
@@ -725,7 +738,9 @@ pytest -v tests/test_api_integration.py`,
         id: 'd2-s6',
         title: 'Étape 6 — Assembler le Portail CI Fail-Fast avec Couverture >= 80 %',
         goal: 'Réunir Ruff + Pytest + Couverture dans un seul script exécutable scripts/ci-gate.sh qui échoue immédiatement (set -euo pipefail) au premier problème.',
-        commands: `cat << 'EOF' > scripts/ci-gate.sh
+        commands: `# Ouvrir scripts/ci-gate.sh avec nano :
+nano scripts/ci-gate.sh
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
 # Mode strict Bash : -e arrête le script au 1er exit != 0 (Fail-Fast !), -u interdit variables vides
 set -euo pipefail
@@ -739,7 +754,6 @@ echo "==> [2/2] Tests Unitaires + Intégration Tornado + Couverture >= 80%"
 pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
 
 echo "==> [CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !"
-EOF
 
 chmod +x scripts/ci-gate.sh
 ./scripts/ci-gate.sh`,
@@ -819,7 +833,9 @@ docker run --rm hello-world`,
         goal: 'Exclure .git/.env/.venv du contexte Docker, épingler python:3.12.8-slim, optimiser le cache par couches, créer USER appuser, ajouter HEALTHCHECK et CMD en tableau JSON.',
         commands: `cd ~/bootcamp-cicd/pulse-order
 
-cat << 'EOF' > .dockerignore
+# Ouvrir .dockerignore avec nano :
+nano .dockerignore
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 .git
 .venv
 .env
@@ -831,9 +847,10 @@ __pycache__
 tests
 dist
 *.log
-EOF
 
-cat << 'EOF' > Dockerfile
+# Ouvrir Dockerfile avec nano :
+nano Dockerfile
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 # 1. Image de base officielle épinglée (JAMAIS :latest) et légère (-slim = Debian minimal)
 FROM python:3.12.8-slim
 
@@ -869,8 +886,7 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \\
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
 
 # Format tableau JSON (exec form) : Python devient PID 1 et reçoit proprement SIGTERM
-CMD ["python", "-m", "src.app"]
-EOF`,
+CMD ["python", "-m", "src.app"]`,
         note: 'Remarquez l’ordre stratégique des lignes du Dockerfile : ce qui change rarement (OS + requirements.txt) est en haut pour profiter du cache Docker ; ce qui change souvent (src/) est tout en bas !',
         expected: 'Les fichiers .dockerignore et Dockerfile respectent les 6 règles d’or de sécurité.'
       },
@@ -919,7 +935,9 @@ sha256sum dist/pulse-order-tornado-1.0.0.tar.gz > dist/sha256sums.txt
 cat dist/sha256sums.txt
 sha256sum -c dist/sha256sums.txt
 
-python3 - << 'EOF'
+# Ouvrir scripts/generate_sbom.py avec nano :
+nano scripts/generate_sbom.py
+# Coller le script Python ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json, subprocess, datetime
 deps = subprocess.check_output(
     ["docker", "run", "--rm", "pulse-order-tornado:1.0.0", "pip", "freeze"],
@@ -934,7 +952,9 @@ sbom = {
 with open("dist/sbom.json", "w") as f:
     json.dump(sbom, f, indent=2)
 print("SBOM généré dans dist/sbom.json :", len(deps), "paquets recensés.")
-EOF
+
+# Exécuter le script puis afficher le SBOM généré :
+python3 scripts/generate_sbom.py
 cat dist/sbom.json`,
         expected: 'dist/pulse-order-tornado-1.0.0.tar.gz: OK et dist/sbom.json affiche la liste exacte des dépendances.'
       },
@@ -1007,7 +1027,9 @@ docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`,
         commands: `cd ~/bootcamp-cicd/pulse-order
 
 # Créer un Jenkinsfile déclaratif (Pipeline-as-Code 100 % souverain)
-cat << 'EOF' > Jenkinsfile
+# Ouvrir Jenkinsfile avec nano :
+nano Jenkinsfile
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 pipeline {
     agent any
 
@@ -1048,7 +1070,6 @@ pipeline {
         }
     }
 }
-EOF
 
 git add Jenkinsfile
 git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
@@ -1085,7 +1106,9 @@ sudo apt update && sudo apt install -y yamllint jq
 cd ~/bootcamp-cicd/pulse-order
 mkdir -p .github/workflows
 
-cat << 'EOF' > .github/workflows/ci-pipeline.yml
+# Ouvrir .github/workflows/ci-pipeline.yml avec nano :
+nano .github/workflows/ci-pipeline.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 name: PulseOrder Tornado CI/CD
 
 on:
@@ -1161,7 +1184,6 @@ jobs:
           sleep 2
           curl -fsS http://127.0.0.1:8888/healthz
           docker rm -f ci-smoke
-EOF
 
 # 3. Valider la syntaxe YAML 100 % en local (offline) :
 yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml`,
@@ -1245,7 +1267,9 @@ curl -I http://127.0.0.1`,
         goal: 'Permettre de voir quelle version répond en production et de tester un vrai échec HTTP 503 pour déclencher l’Auto-Rollback.',
         commands: `cd ~/bootcamp-cicd/pulse-order
 
-cat << 'EOF' > src/app.py
+# Ouvrir src/app.py avec nano :
+nano src/app.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
 import tornado.ioloop
@@ -1309,7 +1333,6 @@ if __name__ == "__main__":
     app.listen(port, address="0.0.0.0")
     print(f"Tornado {SERVICE_NAME} v{APP_VERSION} sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
-EOF
 
 docker build -t pulse-order-tornado:1.0.0 .
 docker build -t pulse-order-tornado:1.1.0 .
@@ -1328,7 +1351,9 @@ docker run -d --name pulse-blue --restart unless-stopped \\
 
 echo "proxy_pass http://127.0.0.1:8881;" | sudo tee /etc/nginx/conf.d/pulse-upstream.inc > /dev/null
 
-sudo tee /etc/nginx/sites-available/pulse-order > /dev/null << 'EOF'
+# Ouvrir /etc/nginx/sites-available/pulse-order avec sudo nano :
+sudo nano /etc/nginx/sites-available/pulse-order
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 server {
     listen 80 default_server;
     server_name _;
@@ -1340,7 +1365,6 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 }
-EOF
 
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/pulse-order /etc/nginx/sites-enabled/pulse-order
@@ -1354,7 +1378,9 @@ curl -s http://127.0.0.1/healthz && echo ""`,
         id: 'd5-s3',
         title: 'Étape 3 — Écrire les Scripts Blue/Green (Déploiement Warm Standby + Rollback en 1 seconde)',
         goal: 'Automatiser la bascule Nginx zéro-coupure en gardant l’ancien slot chaud en veille (Warm Standby), et créer rollback-blue-green.sh pour revenir en arrière en < 1 seconde.',
-        commands: `cat << 'EOF' > scripts/deploy-blue-green.sh
+        commands: `# Ouvrir scripts/deploy-blue-green.sh avec nano :
+nano scripts/deploy-blue-green.sh
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -1400,9 +1426,10 @@ else
   echo "[ROLLBACK OK] Trafic 100% préservé sur \${ACTIVE_SLOT} (:\${ACTIVE_PORT})."
   exit 1
 fi
-EOF
 
-cat << 'EOF' > scripts/rollback-blue-green.sh
+# Ouvrir scripts/rollback-blue-green.sh avec nano :
+nano scripts/rollback-blue-green.sh
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -1423,7 +1450,6 @@ echo "==> [ROLLBACK INSTANTANÉ] Bascule Nginx vers \${STANDBY_SLOT} (:\${STANDB
 echo "proxy_pass http://127.0.0.1:\${STANDBY_PORT};" | sudo tee "\${UPSTREAM_FILE}" >/dev/null
 sudo nginx -t && sudo systemctl reload nginx
 curl -fsS http://127.0.0.1/healthz && echo ""
-EOF
 
 chmod +x scripts/deploy-blue-green.sh scripts/rollback-blue-green.sh`,
         expected: 'Scripts deploy-blue-green.sh et rollback-blue-green.sh prêts et exécutables.'
