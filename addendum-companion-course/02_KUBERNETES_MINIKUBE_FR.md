@@ -31,9 +31,25 @@ minikube start --driver=docker
 kubectl get nodes
 ```
 
-### Étape 1 : Charger votre Image Docker Tornado dans Minikube
+### Étape 1 : Comprendre « Images Docker Hôte » vs « Images Minikube » (Le Piège N°1 !)
+
+> **ATTENTION** : Sur votre VM Ubuntu, il existe **DEUX stockages d'images séparés** :
+> 1. Le **Docker Engine de votre VM Ubuntu** (`docker images`), où `docker build` enregistre vos images.
+> 2. Le **stockage interne isolé du nœud Minikube** (`minikube image ls`), où Kubernetes va réellement chercher les images pour démarrer vos Pods !
+>
+> Si vous lancez `kubectl apply` sans transférer l'image dans Minikube, Kubernetes essaie de la télécharger sur Docker Hub et échoue avec **`ErrImagePull` / `ImagePullBackOff`**.
+
+**Les 3 méthodes pour rendre votre image visible dans Minikube :**
+1. **Copier depuis le Docker hôte (la plus simple)** : `minikube image load pulse-order-tornado:1.0.0`
+2. **Construire directement dans Minikube** : `minikube image build -t pulse-order-tornado:1.0.0 .`
+3. **Basculer votre terminal sur le Docker interne de Minikube** : `eval $(minikube docker-env)` puis `docker build ...` *(et `eval $(minikube docker-env -u)` pour revenir au Docker d'Ubuntu)*.
+
+**Règle YAML obligatoire** : Ajoutez toujours `imagePullPolicy: Never` (ou `IfNotPresent`) avec un tag précis (`1.0.0`, jamais `:latest` qui force `Always`).
+
 ```bash
 cd ~/bootcamp-cicd/pulse-order
+# Vérifier le stockage hôte Ubuntu vs stockage interne Minikube :
+docker images | grep pulse-order
 minikube image load pulse-order-tornado:1.0.0
 minikube image load pulse-order-tornado:1.1.0
 minikube image ls | grep pulse-order

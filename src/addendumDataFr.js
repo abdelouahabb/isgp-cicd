@@ -158,6 +158,44 @@ export const K8S_COURSE_FR = {
       role: 'readinessProbe contrôle si le Pod peut recevoir du trafic ; livenessProbe redémarre un Pod bloqué.'
     }
   ],
+  imageIsolation: {
+    title: '3. Le Piège N°1 : Images Docker (VM Ubuntu) vs Images Minikube (Deux Mondes Séparés !)',
+    paragraphs: [
+      "C'est l'erreur que rencontrent 100 % des débutants lors de leur premier déploiement sur Minikube : vous venez de construire votre image avec docker build -t pulse-order-tornado:1.0.0 ., vous la voyez bien dans docker images, puis vous lancez kubectl apply -f k8s/… et votre Pod reste bloqué en rouge sur ErrImagePull ou ImagePullBackOff !",
+      "Pourquoi ? Parce que votre VM Ubuntu possède son propre moteur Docker hôte (Stockage A), tandis que Minikube tourne à l'intérieur d'un conteneur/nœud isolé qui possède son PROPRE moteur et son PROPRE stockage d'images (Stockage B). Les deux stockages ne communiquent pas automatiquement ! Quand Kubernetes démarre un Pod, il cherche uniquement dans le Stockage B ; ne trouvant rien, il tente de télécharger l'image sur Docker Hub Internet et échoue."
+    ],
+    mermaidDiagram: `flowchart LR
+  subgraph HOST["VM Ubuntu (Votre Terminal Normal)"]
+    DB["docker build"] --> STORE_A[("Stockage A : Docker Hôte\n(visible via: docker images)")]
+  end
+
+  subgraph MK["Nœud Minikube (Isolé)"]
+    STORE_B[("Stockage B : Interne Minikube\n(visible via: minikube image ls)")] --> POD["Pods Kubernetes\n(Tornado :8888)"]
+  end
+
+  STORE_A -->|"Méthode 1 : minikube image load"| STORE_B
+  DB -.->|"Méthode 2 : minikube image build\nou Méthode 3 : eval $(minikube docker-env)"| STORE_B`,
+    mermaidCaption: 'Deux stockages d’images distincts : une image construite sur Ubuntu doit être chargée ou construite dans Minikube.',
+    methodsTable: [
+      {
+        methode: '1. Copier l’image (Recommandé)',
+        commande: 'minikube image load pulse-order-tornado:1.0.0',
+        explication: 'Copie une image déjà construite sur votre Docker hôte Ubuntu vers le stockage interne de Minikube. Simple, explicite et sans effet de bord sur votre terminal.'
+      },
+      {
+        methode: '2. Construire dans Minikube',
+        commande: 'minikube image build -t pulse-order-tornado:1.0.0 .',
+        explication: 'Demande directement à Minikube de lire le Dockerfile et de construire l’image dans son propre stockage interne (aucune copie nécessaire).'
+      },
+      {
+        methode: '3. Basculer le terminal sur Minikube',
+        commande: 'eval $(minikube docker-env)',
+        explication: 'Redirige temporairement la commande docker de CE terminal vers le Docker interne de Minikube. Tapez eval $(minikube docker-env -u) pour revenir au Docker normal d’Ubuntu.'
+      }
+    ],
+    pullPolicyNote:
+      'Attention à imagePullPolicy dans k8s/deployment.yaml : si vous utilisez le tag :latest, Kubernetes force imagePullPolicy: Always (il essaie de télécharger depuis Internet et ignore votre image locale !). Utilisez TOUJOURS un tag de version précis (1.0.0) avec imagePullPolicy: Never (ou IfNotPresent).'
+  },
   minikubeSteps: [
     {
       id: 'k8s-s0',

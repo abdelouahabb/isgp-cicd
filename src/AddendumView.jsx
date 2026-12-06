@@ -232,9 +232,65 @@ export function AddendumKubernetesView() {
           </div>
         </section>
 
+        {/* Section dédiée : Images Docker Hôte vs Images Minikube */}
+        {K8S_COURSE_FR.imageIsolation && (
+          <section className="space-y-4">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
+              {K8S_COURSE_FR.imageIsolation.title}
+            </h2>
+
+            {K8S_COURSE_FR.imageIsolation.paragraphs.map((p, idx) => (
+              <p key={idx} className="text-base text-[var(--text-secondary)] leading-7">
+                {p}
+              </p>
+            ))}
+
+            <MermaidDiagram
+              chart={K8S_COURSE_FR.imageIsolation.mermaidDiagram}
+              caption={K8S_COURSE_FR.imageIsolation.mermaidCaption}
+            />
+
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                  <tr>
+                    <th className="px-4 py-2.5 font-semibold w-56">Méthode</th>
+                    <th className="px-4 py-2.5 font-semibold">Commande sur Ubuntu</th>
+                    <th className="px-4 py-2.5 font-semibold">Comment ça fonctionne</th>
+                    <th className="px-4 py-2.5 font-semibold w-28 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {K8S_COURSE_FR.imageIsolation.methodsTable.map((row) => (
+                    <tr key={row.methode} className="hover:bg-[var(--bg-surface)]">
+                      <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
+                        {row.methode}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[13px] text-[var(--accent-fg)]">
+                        {row.commande}
+                      </td>
+                      <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                        {row.explication}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <CopyBtn text={row.commande} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="p-4 bg-[var(--bg-surface)] border-l-2 border-l-[var(--warn-fg)] border border-[var(--border-default)] rounded-r-md text-[15px] text-[var(--text-secondary)] leading-relaxed">
+              <strong className="text-[var(--text-primary)]">Règle YAML indispensable :</strong>{' '}
+              {K8S_COURSE_FR.imageIsolation.pullPolicyNote}
+            </div>
+          </section>
+        )}
+
         <section className="space-y-5">
           <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
-            3. TP Réel Complet sur VM Ubuntu 24.04 : Déployer Tornado sur Minikube
+            4. TP Réel Complet sur VM Ubuntu 24.04 : Déployer Tornado sur Minikube
           </h2>
           <div className="space-y-6">
             {K8S_COURSE_FR.minikubeSteps.map((step) => {
@@ -286,7 +342,7 @@ export function AddendumKubernetesView() {
 
         <section className="space-y-4">
           <h2 className="text-lg font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-default)]">
-            4. Aide-Mémoire des Commandes kubectl & Minikube
+            5. Aide-Mémoire des Commandes kubectl & Minikube
           </h2>
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-sm">
             <table className="w-full text-left border-collapse">
