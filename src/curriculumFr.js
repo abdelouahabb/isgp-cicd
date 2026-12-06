@@ -641,106 +641,500 @@ export const GIT_COMMAND_GROUPS_FR = [
   {
     category: '1. Démarrer, Cloner & Configurer Git (git config : global, local, inspection)',
     commands: [
-      { cmd: 'git config --global user.name "Votre Nom"', description: 'Définit votre nom d’auteur dans ~/.gitconfig (sans lui, Git refuse tout commit avec Author identity unknown).' },
-      { cmd: 'git config --global user.email "vous@domaine.com"', description: 'Définit votre email par défaut pour tous vos projets sur la VM Ubuntu.' },
-      { cmd: 'git config --local user.email "vous@banque.interne"', description: 'Surcharge l’email UNIQUEMENT dans le dépôt courant (.git/config, prioritaire sur --global).' },
-      { cmd: 'git config --global init.defaultBranch main', description: 'Remplace le défaut historique "master" par "main" lors de chaque git init.' },
-      { cmd: 'git config --global core.editor "nano"', description: 'Remplace vi/vim par nano pour éditer les messages de commit et de fusion.' },
-      { cmd: 'git config --global pull.rebase false', description: 'Définit la stratégie par défaut de git pull (fusion explicite) et supprime le blocage divergent branches.' },
-      { cmd: 'git config --global fetch.prune true && git config --global push.autoSetupRemote true', description: 'Nettoie les vieilles branches distantes supprimées et relie automatiquement vos nouvelles branches au push.' },
-      { cmd: 'git config --list --show-origin --show-scope', description: 'Affiche TOUTES les options actives avec leur portée (global/local) et le fichier exact d’où elles viennent.' },
-      { cmd: 'git config --get user.email && git config --local --unset user.email', description: 'Lit une clé précise (--get) ou supprime proprement une clé erronée (--unset).' },
-      { cmd: 'git init -b main', description: 'Initialise un nouveau dépôt Git local (crée .git/) avec une branche principale nommée main.' },
-      { cmd: 'git clone <url>', description: 'Télécharge une copie complète d’un dépôt partagé existant (historique + branches + remote origin).' },
-      { cmd: 'git clone --depth 1 <url>', description: 'Clone rapide (« shallow clone ») ne récupérant que le dernier commit (très utilisé dans les pipelines CI).' },
-      { cmd: 'ssh-keygen -t ed25519 -C "vous@domaine.com" && ssh -T git@github.com', description: 'Génère une paire de clés SSH Ed25519 moderne et teste la connexion sans mot de passe.' }
-    ]
+      {
+        cmd: 'git config --global user.name "Votre Nom"',
+        description: 'Définit votre nom d’auteur dans ~/.gitconfig (sans lui, Git refuse tout commit avec Author identity unknown).',
+        example: 'git config --global user.name "Sarah Benali"',
+        output: 'Écrit name = Sarah Benali dans ~/.gitconfig'
+      },
+      {
+        cmd: 'git config --global user.email "vous@domaine.com"',
+        description: 'Définit votre email par défaut pour tous vos projets sur la VM Ubuntu.',
+        example: 'git config --global user.email "sarah.benali@exemple.com"',
+        output: 'Écrit email = sarah.benali@exemple.com dans ~/.gitconfig'
+      },
+      {
+        cmd: 'git config --local user.email "vous@banque.interne"',
+        description: 'Surcharge l’email UNIQUEMENT dans le dépôt courant (.git/config, prioritaire sur --global).',
+        example: 'git config --local user.email "s.benali@banque-interne.fr"',
+        output: 'Prioritaire dans ce dossier uniquement (.git/config)'
+      },
+      {
+        cmd: 'git config --global init.defaultBranch main',
+        description: 'Remplace le défaut historique "master" par "main" lors de chaque git init.',
+        example: 'git config --global init.defaultBranch main',
+        output: 'Tout futur git init créera directement la branche main'
+      },
+      {
+        cmd: 'git config --global core.editor "nano"',
+        description: 'Remplace vi/vim par nano pour éditer les messages de commit et de fusion.',
+        example: 'git config --global core.editor "nano"',
+        output: 'Ouvre nano (Ctrl+O / Ctrl+X) au lieu de vim lors des merges'
+      },
+      {
+        cmd: 'git config --global pull.rebase false',
+        description: 'Définit la stratégie par défaut de git pull (fusion explicite) et supprime le blocage divergent branches.',
+        example: 'git config --global pull.rebase false',
+        output: 'Supprime l’erreur jaune "Need to specify how to reconcile"'
+      },
+      {
+        cmd: 'git config --global fetch.prune true && git config --global push.autoSetupRemote true',
+        description: 'Nettoie les vieilles branches distantes supprimées et relie automatiquement vos nouvelles branches au push.',
+        example: 'git config --global fetch.prune true && git config --global push.autoSetupRemote true',
+        output: 'Plus jamais d’erreur "has no upstream branch" au 1er git push'
+      },
+      {
+        cmd: 'git config --list --show-origin --show-scope',
+        description: 'Affiche TOUTES les options actives avec leur portée (global/local) et le fichier exact d’où elles viennent.',
+        example: 'git config --list --show-origin --show-scope',
+        output: 'global  file:/home/ubuntu/.gitconfig  user.name=Sarah Benali'
+      },
+      {
+        cmd: 'git config --get <clé> / --unset <clé>',
+        description: 'Lit la valeur effective d’une clé précise (--get) ou supprime proprement une clé erronée (--unset).',
+        example: 'git config --get user.email && git config --local --unset user.email',
+        output: 'Affiche l’email actif puis retire la surcharge locale'
+      },
+      {
+        cmd: 'git init -b main',
+        description: 'Initialise un nouveau dépôt Git local (crée .git/) avec une branche principale nommée main.',
+        example: 'mkdir -p ~/pulse-order && cd ~/pulse-order && git init -b main',
+        output: 'Initialized empty Git repository in /home/ubuntu/pulse-order/.git/'
+      },
+      {
+        cmd: 'git clone <url> [dossier]',
+        description: 'Télécharge une copie complète d’un dépôt partagé existant (historique + branches + remote origin).',
+        example: 'git clone ~/serveur-git/pulse-order.git pulse-order-copie',
+        output: 'Cloning into \'pulse-order-copie\'... done.'
+      },
+      {
+        cmd: 'git clone --depth 1 <url>',
+        description: 'Clone rapide (« shallow clone ») ne récupérant que le dernier commit (très utilisé dans les pipelines CI).',
+        example: 'git clone --depth 1 http://127.0.0.1:3000/devops/pulse-order.git ci-build',
+        output: 'Télécharge uniquement le dernier snapshot (10x plus rapide en CI)'
+      },
+      {
+        cmd: 'ssh-keygen -t ed25519 -C "email"',
+        description: 'Génère une paire de clés SSH Ed25519 moderne (clé privée secrète + clé publique .pub à déposer sur la forge).',
+        example: 'ssh-keygen -t ed25519 -C "sarah@exemple.com" -f ~/.ssh/id_ed25519 -N ""',
+        output: 'Crée ~/.ssh/id_ed25519 (privée) et ~/.ssh/id_ed25519.pub (publique)'
+      }
+    ],
+    sessionTitle: 'Séparer son email personnel (--global) et son email d’entreprise (--local) sur un projet client',
+    sessionCode: `# 1. Votre identité globale par défaut sur la VM Ubuntu :
+git config --global user.email "sarah.perso@gmail.com"
+
+# 2. Vous clonez le projet interne de la banque : surchargez l'email UNIQUEMENT dans ce dossier !
+git clone ~/serveur-git/pulse-order.git ~/projets/banque-pulse && cd ~/projets/banque-pulse
+git config --local user.email "sarah.benali@banque-interne.local"
+
+# 3. Vérifier quel réglage gagne dans ce dossier et d'où il vient :
+git config --show-origin --show-scope user.email
+# -> local   file:.git/config   user.email=sarah.benali@banque-interne.local`
   },
   {
     category: '2. Observer, Comparer (Diff), Enquêter (Blame / Bisect) & Lire l’Historique',
     commands: [
-      { cmd: 'git status -s', description: 'Version compacte de git status (M = modifié, A = ajouté, ?? = non suivi, UU = en conflit).' },
-      { cmd: 'git diff', description: 'Affiche ligne par ligne vos modifications locales pas encore passées par git add.' },
-      { cmd: 'git diff --staged', description: 'Affiche exactement ce qui se trouve dans la Staging Area prêt à être commité.' },
-      { cmd: 'git diff main..feature/ma-branche', description: 'Compare toutes les différences entre la branche main et votre branche feature.' },
-      { cmd: 'git log --oneline --graph --decorate --all', description: 'Dessine l’arbre complet des commits, branches et tags en une ligne par sauvegarde.' },
-      { cmd: 'git show <sha>', description: 'Ouvre un commit précis (ou HEAD) : auteur, date, message et diff complet.' },
-      { cmd: 'git blame <fichier>', description: 'Indique ligne par ligne quel commit et quel développeur a modifié chaque ligne d’un fichier.' },
-      { cmd: 'git bisect start', description: 'Lance une recherche dichotomique automatique pour trouver exactement quel commit ancien a introduit un bug.' }
-    ]
+      {
+        cmd: 'git status -s',
+        description: 'Version compacte de git status (M = modifié, A = ajouté au carton, ?? = non suivi, UU = en conflit).',
+        example: 'git status -s',
+        output: ' M src/config.py   ?? .env.local'
+      },
+      {
+        cmd: 'git diff [fichier]',
+        description: 'Affiche ligne par ligne vos modifications dans l’éditeur pas encore passées par git add.',
+        example: 'git diff src/config.py',
+        output: '-REQUEST_TIMEOUT_MS = 5000  /  +REQUEST_TIMEOUT_MS = 8000'
+      },
+      {
+        cmd: 'git diff --staged',
+        description: 'Affiche exactement ce qui se trouve dans le carton ouvert (Staging Area) juste avant git commit.',
+        example: 'git diff --staged',
+        output: 'Montre uniquement les lignes validées par git add'
+      },
+      {
+        cmd: 'git diff <brancheA>..<brancheB>',
+        description: 'Compare toutes les différences de code entre deux branches ou deux tags (ex: v0.1.0..v0.2.0).',
+        example: 'git diff main..feature/promo-codes',
+        output: '+PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}'
+      },
+      {
+        cmd: 'git log --oneline --graph --decorate --all',
+        description: 'Dessine l’arbre visuel complet des commits, branches et tags en une ligne par sauvegarde.',
+        example: 'git log --oneline --graph --decorate --all -n 5',
+        output: '* 8f2c1a4 (HEAD -> main, tag: v0.1.0) feat(config): ajout codes promo'
+      },
+      {
+        cmd: 'git show <sha_ou_tag>',
+        description: 'Ouvre la carte d’identité complète d’un commit ou d’un tag : auteur, date, message et lignes modifiées.',
+        example: 'git show v0.1.0',
+        output: 'Affiche le message du tag v0.1.0 + le diff complet du commit'
+      },
+      {
+        cmd: 'git blame -L <début>,<fin> <fichier>',
+        description: 'Révèle ligne par ligne quel commit, quelle date et quel développeur a écrit un bloc précis.',
+        example: 'git blame -L 1,5 src/config.py',
+        output: '8f2c1a49 (Sarah Benali 2026-05-12 10:14) REQUEST_TIMEOUT_MS = 5000'
+      },
+      {
+        cmd: 'git bisect start / bad / good',
+        description: 'Recherche dichotomique (coupe l’historique en 2 à chaque étape) pour démasquer le commit exact qui a introduit un bug.',
+        example: 'git bisect start && git bisect bad HEAD && git bisect good v0.1.0',
+        output: 'Bisecting: 4 revisions left to test after this (roughly 2 steps)'
+      }
+    ],
+    sessionTitle: 'Trouver en 30 secondes quel commit a cassé les tests parmi 64 commits avec git bisect',
+    sessionCode: `# Un bug de calcul vient d'être découvert sur HEAD, alors que le tag v0.1.0 marchait parfaitement :
+git bisect start
+git bisect bad HEAD                # On déclare la version actuelle cassée
+git bisect good v0.1.0             # On déclare v0.1.0 saine
+
+# Mode 100 % automatique : Git teste lui-même pytest à chaque milieu jusqu'au coupable !
+git bisect run pytest -q
+# -> a91d3f2 is the first bad commit (affiche l'auteur et la ligne fautive !)
+git bisect reset                   # Revient proprement sur main une fois le coupable trouvé`
   },
   {
     category: '3. Préparer (Staging), Commiter & Gérer les Tags de Version',
     commands: [
-      { cmd: 'git add <fichier>', description: 'Place un fichier précis (ou un fichier dont le conflit vient d’être résolu) dans la Zone de préparation.' },
-      { cmd: 'git add -p', description: 'Ajoute vos modifications morceau par morceau de manière interactive (idéal pour faire des commits propres).' },
-      { cmd: 'git commit -m "feat(scope): message clair"', description: 'Enregistre le snapshot préparé avec un message au format Conventional Commits.' },
-      { cmd: 'git commit --amend -m "nouveau message"', description: 'Corrige le message (ou ajoute un fichier oublié) du dernier commit local NON encore poussé.' },
-      { cmd: 'git mv Ancien.py nouveau.py', description: 'Renomme ou déplace un fichier proprement dans Git (indispensable sous Windows/NTFS pour changer la casse !).' },
-      { cmd: 'git tag -a v1.0.0 -m "Release v1.0.0"', description: 'Pose une étiquette de version annotée immuable sur le commit actuel.' },
-      { cmd: 'git push origin --tags', description: 'Envoie tous vos tags locaux vers le serveur distant (souvent le déclencheur d’une release CD).' }
-    ]
+      {
+        cmd: 'git add <fichier>',
+        description: 'Glisse un fichier précis (ou un fichier dont le conflit vient d’être résolu) dans la Zone de préparation.',
+        example: 'git add src/config.py tests/test_pricing.py',
+        output: 'Prépare uniquement ces 2 fichiers sans toucher aux brouillons voisins'
+      },
+      {
+        cmd: 'git add -p <fichier>',
+        description: 'Découpe vos modifications bloc par bloc de manière interactive (y = prendre, n = laisser pour un autre commit).',
+        example: 'git add -p src/pricing.py',
+        output: 'Stage this hunk [y,n,q,a,d,s,e,?]? -> tapez y ou n par bloc !'
+      },
+      {
+        cmd: 'git commit -m "type(scope): résumé"',
+        description: 'Scelle le carton préparé dans .git/ avec un message clair au format Conventional Commits.',
+        example: 'git commit -m "feat(pricing): ajout remise automatique de 10% dès 200 EUR"',
+        output: '[feature/remise 4b91e02] feat(pricing): ajout remise automatique...'
+      },
+      {
+        cmd: 'git commit --amend -m "nouveau message"',
+        description: 'Corrige le message (ou intègre un fichier oublié via git add) du tout dernier commit NON encore poussé.',
+        example: 'git add README.md && git commit --amend -m "feat(pricing): remise 10% + doc"',
+        output: 'Remplace proprement le dernier commit local sans créer de 2e commit "oups"'
+      },
+      {
+        cmd: 'git mv <ancien> <nouveau>',
+        description: 'Renomme ou déplace un fichier tout en conservant son historique intact (vital sous Windows/NTFS pour la casse).',
+        example: 'git mv src/Config.py src/config.py',
+        output: 'renamed: src/Config.py -> src/config.py (prêt dans le Staging)'
+      },
+      {
+        cmd: 'git tag -a <version> -m "note"',
+        description: 'Pose une étiquette de version annotée immuable (auteur + date + message) sur le commit actuel.',
+        example: 'git tag -a v1.0.0 -m "Première version validée pour la production"',
+        output: 'Crée l’objet tag annoté v1.0.0 dans .git/refs/tags/'
+      },
+      {
+        cmd: 'git push origin --tags',
+        description: 'Envoie tous vos tags locaux vers le serveur distant (déclenche souvent le pipeline de Release CD).',
+        example: 'git push origin main --tags',
+        output: ' * [new tag]         v1.0.0 -> v1.0.0'
+      }
+    ],
+    sessionTitle: 'Oups, j’ai oublié un fichier dans mon commit local il y a 10 secondes (--amend)',
+    sessionCode: `# Vous venez de commiter src/pricing.py, mais vous avez oublié d'inclure tests/test_pricing.py !
+git add src/pricing.py
+git commit -m "feat(pricing): calcul TVA dynamique"
+
+# Au lieu de faire un vilain 2e commit "oups oubli test", fusionnez-le dans le commit précédent :
+git add tests/test_pricing.py
+git commit --amend --no-edit       # Garde le même message et ajoute le fichier oublié !
+git show --stat HEAD               # -> Affiche bien src/pricing.py ET tests/test_pricing.py ensemble`
   },
   {
     category: '4. Branches, Fusion (Merge), Rebase & Cherry-Pick',
     commands: [
-      { cmd: 'git branch -a', description: 'Liste toutes les branches locales ainsi que les branches distantes (remotes/origin/...).' },
-      { cmd: 'git switch -c feature/nom-tache', description: 'Crée une nouvelle branche isolée à partir de HEAD et bascule immédiatement dessus.' },
-      { cmd: 'git switch main', description: 'Bascule proprement vers la branche principale main.' },
-      { cmd: 'git merge --no-ff <branche>', description: 'Fusionne <branche> dans la branche active en conservant toujours un commit de fusion explicite.' },
-      { cmd: 'git merge --abort', description: 'Annule immédiatement une fusion en conflit et remet le dépôt dans son état d’origine.' },
-      { cmd: 'git rebase main', description: 'Rejoue vos commits personnels au bout du dernier main (uniquement sur une branche locale non partagée !).' },
-      { cmd: 'git rebase --abort', description: 'Siège éjectable : annule immédiatement un rebase bloqué en plein conflit et restaure l’état exact d’avant.' },
-      { cmd: 'git cherry-pick <sha>', description: 'Copie uniquement UN commit précis d’une autre branche vers votre branche active (utile pour un hotfix).' },
-      { cmd: 'git branch -d <branche>', description: 'Supprime localement une branche déjà fusionnée (-D pour forcer la suppression).' }
-    ]
+      {
+        cmd: 'git branch -a',
+        description: 'Liste toutes vos branches locales (* = active) ainsi que les branches connues sur le serveur distant.',
+        example: 'git branch -a',
+        output: '* main   feature/promo-codes   remotes/origin/main'
+      },
+      {
+        cmd: 'git switch -c <nouvelle-branche>',
+        description: 'Crée une nouvelle branche isolée à partir de votre position actuelle et bascule dessus en 1 milliseconde.',
+        example: 'git switch -c feature/promo-codes',
+        output: 'Switched to a new branch \'feature/promo-codes\''
+      },
+      {
+        cmd: 'git switch <branche>',
+        description: 'Bascule proprement d’une branche existante à une autre (remplace de façon sûre l’ancien git checkout).',
+        example: 'git switch main',
+        output: 'Switched to branch \'main\''
+      },
+      {
+        cmd: 'git merge --no-ff <branche>',
+        description: 'Fusionne une branche terminée dans la branche active en conservant toujours une trace explicite de la branche.',
+        example: 'git switch main && git merge --no-ff feature/promo-codes',
+        output: 'Merge made by the \'ort\' strategy.  src/config.py | 1 +'
+      },
+      {
+        cmd: 'git merge --abort',
+        description: 'Bouton d’urgence : annule immédiatement une fusion en conflit et restaure vos fichiers tels qu’avant.',
+        example: 'git merge --abort',
+        output: 'Supprime MERGE_HEAD et nettoie tous les marqueurs <<<<<<<'
+      },
+      {
+        cmd: 'git rebase main',
+        description: 'Rejoue vos commits personnels tout au bout du dernier main (uniquement sur une branche solo non partagée !).',
+        example: 'git switch feature/ma-tache-solo && git rebase main',
+        output: 'Successfully rebased and updated refs/heads/feature/ma-tache-solo.'
+      },
+      {
+        cmd: 'git rebase --abort',
+        description: 'Siège éjectable : annule immédiatement un rebase bloqué en plein conflit et restaure l’état exact d’avant.',
+        example: 'git rebase --abort',
+        output: 'Revient instantanément sur ORIG_HEAD (avant le début du rebase)'
+      },
+      {
+        cmd: 'git cherry-pick <sha>',
+        description: 'Picore et copie UNIQUEMENT un commit précis d’une autre branche vers votre branche active (idéal pour un hotfix).',
+        example: 'git switch main && git cherry-pick 9d3e12a',
+        output: '[main 71c04f8] fix(api): correction urgente crash /healthz'
+      },
+      {
+        cmd: 'git branch -d <branche>',
+        description: 'Supprime proprement une branche locale déjà fusionnée (bloque par sécurité si elle contient du code non fusionné).',
+        example: 'git branch -d feature/promo-codes',
+        output: 'Deleted branch feature/promo-codes (was 8f2c1a4).'
+      }
+    ],
+    sessionTitle: 'Urgence en prod : récupérer UN seul correctif (cherry-pick) sans embarquer toute une branche en chantier',
+    sessionCode: `# Sur feature/refonte-v2 (pas prête à livrer), le commit 9d3e12a corrige un bug critique de TVA :
+git log feature/refonte-v2 --oneline -n 3
+# f44a001 wip: nouveau design (inachevé)
+# 9d3e12a fix(pricing): arrondi TVA à 2 décimales   <-- On ne veut QUE celui-ci !
+
+git switch main
+git switch -c hotfix/tva-arrondi
+git cherry-pick 9d3e12a            # Copie chirurgicalement ce seul commit !
+git push -u origin hotfix/tva-arrondi`
   },
   {
     category: '5. Travail en Équipe : Remote origin, Fetch, Pull & Push',
     commands: [
-      { cmd: 'git remote -v', description: 'Affiche les URLs distantes (SSH ou HTTPS) associées à origin.' },
-      { cmd: 'git remote set-url origin <nouvelle-url>', description: 'Bascule un dépôt existant d’HTTPS vers SSH (ou inversement) sans tout recloner.' },
-      { cmd: 'git fetch origin --prune', description: 'Télécharge les nouveautés du serveur SANS modifier vos fichiers locaux et nettoie les branches supprimées sur GitHub.' },
-      { cmd: 'git pull --rebase origin main', description: 'Récupère le dernier main de l’équipe et réaligne proprement vos éventuels commits locaux par-dessus.' },
-      { cmd: 'git push -u origin <branche>', description: 'Envoie votre branche vers le dépôt partagé et mémorise le lien amont (upstream) pour les prochains git push.' },
-      { cmd: 'git push --force-with-lease origin <branche>', description: 'Alternative sûre à --force après un rebase local : refuse d’écraser la branche si un collègue a poussé entre-temps.' },
-      { cmd: 'git push origin --delete <branche>', description: 'Supprime une ancienne branche feature sur le serveur GitHub/GitLab après fusion.' }
-    ]
+      {
+        cmd: 'git remote -v',
+        description: 'Affiche le nom et l’adresse exacte (locale, SSH ou HTTPS) du serveur distant associé à votre dépôt.',
+        example: 'git remote -v',
+        output: 'origin  /home/ubuntu/serveur-git/pulse-order.git (fetch / push)'
+      },
+      {
+        cmd: 'git remote set-url origin <url>',
+        description: 'Change l’adresse du serveur distant (ex: passer d’un dépôt bare local à Gitea ou d’HTTPS à SSH) sans recloner.',
+        example: 'git remote set-url origin http://127.0.0.1:3000/devops/pulse-order.git',
+        output: 'Met à jour [remote "origin"] dans .git/config'
+      },
+      {
+        cmd: 'git fetch origin --prune',
+        description: 'Télécharge les nouveaux commits de l’équipe dans origin/* SANS toucher à vos fichiers ouverts, et nettoie les branches mortes.',
+        example: 'git fetch origin --prune',
+        output: 'From origin  - [deleted] (none) -> origin/feature/ancienne'
+      },
+      {
+        cmd: 'git pull --rebase origin main',
+        description: 'Récupère le dernier main de l’équipe et repose vos petits commits locaux proprement au-dessus sans commit de fusion.',
+        example: 'git pull --rebase origin main',
+        output: 'Successfully rebased and updated refs/heads/feature/ma-branche.'
+      },
+      {
+        cmd: 'git push -u origin <branche>',
+        description: 'Envoie votre branche sur le serveur partagé et mémorise le lien (-u) pour les prochains git push.',
+        example: 'git push -u origin feature/promo-codes',
+        output: 'branch \'feature/promo-codes\' set up to track \'origin/feature/promo-codes\'.'
+      },
+      {
+        cmd: 'git push --force-with-lease origin <branche>',
+        description: 'Seule façon sûre de pousser après un rebase perso : refuse le push si un collègue a poussé sur la branche entre-temps !',
+        example: 'git push --force-with-lease origin feature/ma-tache-solo',
+        output: ' + 4a1b2c3...9f8e7d6 feature/ma-tache-solo -> origin (forced update safe)'
+      },
+      {
+        cmd: 'git push origin --delete <branche>',
+        description: 'Supprime une vieille branche feature sur le serveur distant une fois sa Pull Request fusionnée.',
+        example: 'git push origin --delete feature/promo-codes',
+        output: ' - [deleted]         feature/promo-codes'
+      }
+    ],
+    sessionTitle: 'Le rituel du matin sans jamais subir un git pull surprise',
+    sessionCode: `# 1. Télécharger silencieusement ce que l'équipe a fait hier soir (0 modification de vos fichiers) :
+git fetch origin --prune
+
+# 2. Regarder les commits entrants avant de les intégrer :
+git log HEAD..origin/main --oneline
+# -> c42f810 feat(api): ajout endpoint /metrics par Karim
+
+# 3. Intégrer en toute connaissance de cause :
+git merge origin/main`
   },
   {
-    category: '6. Stash, Annulations (Restore / Reset / Revert) & Sauvetage (Reflog)',
+    category: '6. Stash, Annulations (Restore / Reset / Revert) & Sauvetage (Reflog / Fsck)',
     commands: [
-      { cmd: 'git stash push -u -m "brouillon"', description: 'Range vos modifications en cours (y compris les fichiers non suivis grâce à -u) dans un tiroir temporaire.' },
-      { cmd: 'git stash list && git stash pop', description: 'Liste les brouillons rangés puis réapplique et supprime le plus récent du tiroir.' },
-      { cmd: 'git restore <fichier>', description: 'Annule vos modifications locales non préparées et restaure le fichier du dernier commit.' },
-      { cmd: 'git restore --staged <fichier>', description: 'Retire un fichier de la Staging Area (annule git add) SANS perdre votre code.' },
-      { cmd: 'git rm --cached <fichier>', description: 'Arrête de suivre dans Git un fichier commité par erreur (ex: .env) SANS le supprimer du disque.' },
-      { cmd: 'git reset --soft HEAD~1', description: 'Annule le dernier commit local tout en gardant vos modifications prêtes dans la Staging Area.' },
-      { cmd: 'git reset --hard origin/main', description: 'Réaligne brutalement votre branche locale sur origin/main (efface les commits locaux non poussés !).' },
-      { cmd: 'git revert <sha> --no-edit', description: 'Annule proprement un commit déjà poussé sur main en créant un nouveau commit inverse (100 % sûr en équipe).' },
-      { cmd: 'git reflog -n 15', description: 'Boîte noire locale : liste vos 15 derniers déplacements de HEAD pour retrouver un commit ou une branche supprimée.' },
-      { cmd: 'git fsck --lost-found', description: 'Scanner médico-légal : retrouve dans .git/objects/ les commits orphelins et même les Blobs (git add) non commités !' },
-      { cmd: 'git clean -nd', description: 'Mode simulation (--dry-run) obligatoire avant git clean -fd pour voir quels fichiers non suivis seraient détruits.' },
-      { cmd: 'git filter-repo --path .env --invert-paths', description: 'Purge chirurgicalement un fichier secret ou binaire lourd de TOUS les anciens commits de l’historique.' }
-    ]
+      {
+        cmd: 'git stash push -u -m "note"',
+        description: 'Range tout votre chantier en cours (même les fichiers neufs grâce à -u) dans un tiroir temporaire et nettoie l’établi.',
+        example: 'git stash push -u -m "wip: formulaire paiement à moitié écrit"',
+        output: 'Saved working directory and index state On feature/pay: wip...'
+      },
+      {
+        cmd: 'git stash list && git stash pop',
+        description: 'Affiche vos tiroirs sauvegardés (stash@{0}) puis remet vos fichiers exactement en place sur votre établi.',
+        example: 'git stash list && git stash pop',
+        output: 'Restaure vos modifications et vide le tiroir stash@{0}'
+      },
+      {
+        cmd: 'git restore <fichier>',
+        description: 'Jette vos essais ratés dans l’éditeur (non passés par git add) et remet le fichier propre du dernier commit.',
+        example: 'git restore src/config.py',
+        output: 'src/config.py redevient identique à HEAD'
+      },
+      {
+        cmd: 'git restore --staged <fichier>',
+        description: 'Sort un fichier du carton (annule git add) tout en CONSERVANT intact votre code modifié dans l’éditeur.',
+        example: 'git restore --staged .env',
+        output: 'Unstaged changes after reset: .env (votre fichier reste intact)'
+      },
+      {
+        cmd: 'git rm --cached <fichier>',
+        description: 'Retire du dépôt Git un fichier commité par erreur (ex: .env) SANS le supprimer de votre disque dur Ubuntu.',
+        example: 'git rm --cached .env && git commit -m "chore: untrack .env"',
+        output: 'rm \'.env\' (disparaît de Git, reste présent dans ls -la .env)'
+      },
+      {
+        cmd: 'git reset --soft HEAD~1',
+        description: 'Défait uniquement le dernier commit local : tout votre code reste sagement prêt dans le carton (Staging Area).',
+        example: 'git reset --soft HEAD~1',
+        output: 'Commit annulé, modifications conservées dans git diff --staged'
+      },
+      {
+        cmd: 'git reset --hard origin/main',
+        description: 'Force votre branche locale à redevenir le clone exact du serveur (attention : écrase les commits locaux non poussés).',
+        example: 'git fetch origin && git reset --hard origin/main',
+        output: 'HEAD is now at 8f2c1a4 feat(config): ajout codes promo'
+      },
+      {
+        cmd: 'git revert <sha> --no-edit',
+        description: 'Annule un commit buggé DÉJÀ poussé sur main en créant un nouveau commit inverse (ne casse jamais l’historique d’équipe).',
+        example: 'git revert 8f2c1a4 --no-edit && git push origin main',
+        output: '[main d30a119] Revert "feat(config): ajout codes promo"'
+      },
+      {
+        cmd: 'git reflog -n 15',
+        description: 'Boîte noire locale : trace tous vos mouvements depuis 90 jours pour ressusciter un commit ou une branche supprimée.',
+        example: 'git reflog -n 5 && git branch sauvetage 4b91e02',
+        output: '4b91e02 HEAD@{1}: commit: 4h de travail -> ressuscité !'
+      },
+      {
+        cmd: 'git fsck --lost-found',
+        description: 'Scanner médico-légal : retrouve dans .git/objects/ les commits orphelins et même les fichiers git add jamais commités !',
+        example: 'git fsck --lost-found && ls .git/lost-found/other/',
+        output: 'dangling blob 6e91a0... -> récupérable via git cat-file -p !'
+      },
+      {
+        cmd: 'git clean -nd',
+        description: 'Simulation obligatoire (--dry-run) avant git clean -fd : liste les fichiers non suivis qui seraient supprimés.',
+        example: 'git clean -nd',
+        output: 'Would remove tmp_debug.log (ne supprime rien sans -fd !)'
+      },
+      {
+        cmd: 'git filter-repo --path <f> --invert-paths',
+        description: 'Expurge définitivement un fichier secret (.env) ou un gros binaire de 100 % des anciens commits du dépôt.',
+        example: 'git filter-repo --path .env --invert-paths',
+        output: 'Parsed 42 commits... Completely removed .env from history'
+      }
+    ],
+    sessionTitle: 'Interrompre son code à moitié écrit pour corriger une panne urgente sur main (git stash)',
+    sessionCode: `# Vous êtes en plein milieu de src/pricing.py (ça ne compile même pas) quand une alerte tombe :
+git stash push -u -m "wip: refonte calcul panier"
+git status -s                      # -> Vide ! Votre établi est 100 % propre.
+
+# Vous basculez sur main, corrigez l'urgence, puis revenez reprendre votre brouillon à la virgule près :
+git switch main
+# ... (hotfix + commit + push) ...
+git switch feature/panier
+git stash pop                      # -> Tout votre chantier en cours réapparaît !`
   },
   {
     category: '7. Internes .git/, Maintenance (gc), Permissions & Multi-OS (NTFS / ext4)',
     commands: [
-      { cmd: 'git count-objects -vH', description: 'Affiche la taille des objets libres vs Packfiles dans le dossier caché .git/.' },
-      { cmd: 'git cat-file -p HEAD', description: 'Inspecte le contenu brut d’un objet interne (Commit, Tree ou Blob) stocké dans .git/objects/.' },
-      { cmd: 'git gc --aggressive', description: 'Lance le ramasse-miettes Git : compresse les objets en Packfiles delta et purge les anciens orphelins.' },
-      { cmd: 'git update-index --chmod=+x scripts/deploy.sh', description: 'Marque un script comme exécutable (100755) dans l’Index Git (indispensable si créé sous Windows/NTFS).' },
-      { cmd: 'git config --global core.longpaths true', description: 'Lève la limite historique Windows NTFS de 260 caractères par chemin de fichier.' }
-    ]
+      {
+        cmd: 'git count-objects -vH',
+        description: 'Mesure le nombre et le poids exact des objets libres (loose) et des archives compressées (Packfiles) dans .git/.',
+        example: 'git count-objects -vH',
+        output: 'count: 18, size: 72.00 KiB, in-pack: 140, size-pack: 36.50 KiB'
+      },
+      {
+        cmd: 'git cat-file -p <objet>',
+        description: 'Décompresse et affiche en clair n’importe quel objet interne (Commit, Tree ou Blob) stocké dans .git/objects/.',
+        example: 'git cat-file -p HEAD',
+        output: 'tree 3f2a19...  parent 1a8c04...  author Sarah Benali...'
+      },
+      {
+        cmd: 'git gc --aggressive',
+        description: 'Déclenche le ramasse-miettes : compacte les objets en deltas binaires (.pack) et nettoie les vieux orphelins.',
+        example: 'git gc --aggressive && du -sh .git/',
+        output: 'Enumerating objects... pack-objects done (taille .git/ divisée par 4)'
+      },
+      {
+        cmd: 'git update-index --chmod=+x <script>',
+        description: 'Enregistre la permission Linux exécutable (100755) dans Git (vital si un collègue a créé un .sh sous Windows !).',
+        example: 'git update-index --chmod=+x scripts/ci-gate.sh && git commit -m "chore: +x"',
+        output: 'Passe le mode du Blob de 100644 à 100755 sur les serveurs CI Linux'
+      },
+      {
+        cmd: 'git config --global core.longpaths true',
+        description: 'Débloque sous Windows (NTFS) les chemins de fichiers dépassant la vieille limite de 260 caractères.',
+        example: 'git config --global core.longpaths true',
+        output: 'Évite l’erreur "Filename too long" lors d’un git clone sous Windows'
+      }
+    ],
+    sessionTitle: 'Ouvrir le capot de .git/ : suivre la chaîne HEAD -> Commit -> Tree -> Blob',
+    sessionCode: `cat .git/HEAD                      # -> ref: refs/heads/main
+cat .git/refs/heads/main           # -> 8f2c1a49e7b1... (le SHA de 40 caractères !)
+git cat-file -p HEAD               # -> Affiche l'objet Commit (et le SHA de son Tree)
+git cat-file -p HEAD^{tree}        # -> 100644 blob 5c1e82...   README.md
+git cat-file -p HEAD:src/config.py # -> Affiche le contenu exact de src/config.py dans ce commit !`
   },
   {
     category: '8. Gros Fichiers Binaires avec Git LFS (Large File Storage)',
     commands: [
-      { cmd: 'sudo apt install -y git-lfs && git lfs install', description: 'Installe et active l’extension Git LFS sur Ubuntu 24.04 (une seule fois par machine).' },
-      { cmd: 'git lfs track "*.zip" "*.onnx" "*.mp4"', description: 'Déclare dans .gitattributes les extensions lourdes remplacées par un pointeur de 130 octets dans .git/.' },
-      { cmd: 'git lfs ls-files', description: 'Liste tous les fichiers binaires actuellement gérés par Git LFS dans le dépôt.' }
-    ]
+      {
+        cmd: 'sudo apt install -y git-lfs && git lfs install',
+        description: 'Installe l’extension Git LFS sur Ubuntu 24.04 et configure les filtres automatiques dans ~/.gitconfig.',
+        example: 'sudo apt install -y git-lfs && git lfs install',
+        output: 'Git LFS initialized.'
+      },
+      {
+        cmd: 'git lfs track "<motif>"',
+        description: 'Indique à Git de remplacer les gros fichiers correspondants par un pointeur léger de 130 octets via .gitattributes.',
+        example: 'git lfs track "*.onnx" "*.zip" && git add .gitattributes',
+        output: 'Tracking "*.onnx"   Tracking "*.zip"'
+      },
+      {
+        cmd: 'git lfs ls-files',
+        description: 'Vérifie quels fichiers binaires du projet sont bien stockés dans LFS plutôt que d’alourdir .git/objects/.',
+        example: 'git lfs ls-files',
+        output: 'b4e91c2a80 * models/fraud_detector.onnx'
+      }
+    ],
+    sessionTitle: 'Versionner un modèle IA de 250 Mo sans faire exploser la taille de .git/',
+    sessionCode: `git lfs install
+git lfs track "*.onnx"
+git add .gitattributes models/fraud_detector.onnx
+git commit -m "feat(ml): ajout modèle ONNX via Git LFS"
+# Preuve sous le capot : dans .git/objects/, le fichier ne pèse que 130 octets (pointeur SHA-256) !
+git cat-file -p HEAD:models/fraud_detector.onnx
+# -> version https://git-lfs.github.com/spec/v1  oid sha256:b4e91c...  size 262144000`
   }
 ];
 

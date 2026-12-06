@@ -474,33 +474,81 @@ function CollapsibleCheatsheet({ title, commandGroups, actionSlot }) {
       </div>
 
       {open && (
-        <div className="p-5 sm:p-6 border-t border-[var(--border-default)] space-y-6">
-          {commandGroups.map((group) => (
-            <div key={group.category} className="space-y-2.5">
-              <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                {group.category}
-              </h3>
-              <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
-                <table className="w-full text-left border-collapse">
-                  <tbody className="divide-y divide-[var(--border-muted)]">
-                    {group.commands.map((c) => (
-                      <tr key={c.cmd} className="hover:bg-[var(--bg-surface)]">
-                        <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
-                          {c.cmd}
-                        </td>
-                        <td className="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
-                          {c.description}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap w-28">
-                          <CopyButton text={c.cmd} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        <div className="p-5 sm:p-6 border-t border-[var(--border-default)] space-y-8">
+          {commandGroups.map((group) => {
+            const hasExamples = group.commands.some((c) => Boolean(c.example));
+            return (
+              <div key={group.category} className="space-y-3">
+                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+                  {group.category}
+                </h3>
+                <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+                  <table className="w-full text-left border-collapse">
+                    {hasExamples && (
+                      <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[14px]">
+                        <tr>
+                          <th className="px-4 py-2.5 font-semibold w-72">Syntaxe</th>
+                          <th className="px-4 py-2.5 font-semibold">Rôle & Quand l’utiliser</th>
+                          <th className="px-4 py-2.5 font-semibold">
+                            Exemple concret (PulseOrder) & Résultat
+                          </th>
+                          <th className="px-4 py-2.5 font-semibold text-right w-32">Action</th>
+                        </tr>
+                      </thead>
+                    )}
+                    <tbody className="divide-y divide-[var(--border-muted)]">
+                      {group.commands.map((c) => (
+                        <tr key={c.cmd} className="hover:bg-[var(--bg-surface)] align-top">
+                          <td className="px-4 py-3 font-mono text-[14.5px] font-semibold text-[var(--text-primary)] w-72">
+                            {c.cmd}
+                          </td>
+                          <td className="px-4 py-3 text-[15.5px] text-[var(--text-secondary)] leading-relaxed">
+                            <InlineCodeText text={c.description} />
+                          </td>
+                          {hasExamples && (
+                            <td className="px-4 py-3">
+                              {c.example && (
+                                <div className="font-mono text-[14px] font-semibold text-[var(--accent-fg)] break-words">
+                                  {c.example}
+                                </div>
+                              )}
+                              {c.output && (
+                                <div className="font-mono text-[13px] text-[var(--text-secondary)] mt-1 leading-snug">
+                                  {'-> '}
+                                  {c.output}
+                                </div>
+                              )}
+                            </td>
+                          )}
+                          <td className="px-4 py-3 text-right whitespace-nowrap w-32">
+                            <CopyButton
+                              text={c.example || c.cmd}
+                              label={c.example ? 'Copier ex.' : 'Copier'}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {group.sessionCode && (
+                  <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+                    <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+                      <span className="font-medium text-[var(--text-primary)]">
+                        Scénario concret en terminal — {group.sessionTitle}
+                      </span>
+                      <CopyButton text={group.sessionCode} label="Copier le scénario" />
+                    </div>
+                    <CodePre
+                      code={group.sessionCode}
+                      className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[14px] overflow-x-auto leading-6 m-0"
+                    />
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

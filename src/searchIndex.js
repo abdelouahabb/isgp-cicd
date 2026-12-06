@@ -104,8 +104,10 @@ function buildSearchIndex() {
         dayId: 'day-01',
         tab: 'theory',
         location: 'Jour 1 · Commande Git',
-        title: c.cmd,
-        body: `${group.category} — ${c.description}`,
+        title: c.example || c.cmd,
+        body: [group.category, c.cmd, c.description, c.example, c.output, group.sessionTitle]
+          .filter(Boolean)
+          .join(' — '),
       });
     });
   });
