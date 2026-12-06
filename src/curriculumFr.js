@@ -248,8 +248,8 @@ export const GIT_THEORY_CHAPTERS_FR = [
         text: "Au début, chaque commit crée de petits fichiers individuels (« loose objects ») dans .git/objects/. Périodiquement (ou manuellement via git gc), Git déclenche son ramasse-miettes : (1) Il compacte les objets dans un Packfile (.pack + index .idx) en stockant la version la plus récente en entier et les anciennes versions sous forme de deltas binaires compressés (gain d'espace x5 à x10 !). (2) Il ne purge JAMAIS un commit encore relié à une branche ou un tag. Seuls les objets orphelins (ex : vieux commits abandonnés après rebase ou reset --hard) sont purgés par git prune après un délai de grâce (90 jours dans reflog, 14 jours par défaut pour gc.pruneExpire)."
       },
       {
-        subtitle: 'Pourquoi un gros fichier supprimé fait-il quand même grossir .git/ ?',
-        text: "Si vous commitez une vidéo ou une archive .zip de 300 Mo puis la supprimez au commit suivant, le Blob de 300 Mo reste gravé dans le commit précédent pour que git checkout <ancien-commit> fonctionne toujours ! Règle d'or : ne commitez jamais de gros binaires (utilisez Git LFS). Si l'erreur est déjà faite, il faut réécrire l'historique avec l'outil officiel git filter-repo puis forcer un git gc --prune=now."
+        subtitle: 'Pourquoi un gros fichier supprimé fait-il quand même grossir .git/ — et comment fonctionne Git LFS ?',
+        text: "Si vous commitez un fichier binaire de 300 Mo (.zip, modèle IA .onnx, vidéo .mp4, dataset) puis le supprimez au commit suivant, son Blob de 300 Mo reste gravé dans le commit précédent (chaque collègue qui fait git clone téléchargera ces 300 Mo inutilement !). La solution officielle est Git LFS (Large File Storage) : au lieu de stocker les 300 Mo dans .git/objects/, Git LFS stocke dans Git un minuscule fichier texte « pointeur » de 130 octets (contenant l'empreinte SHA-256 et la taille), et range le vrai fichier binaire sur un serveur de stockage LFS séparé (inclus dans GitHub/GitLab). Lors d'un git checkout, seul le binaire de la version active est téléchargé ! (Et si un gros fichier a déjà contaminé l'historique, on le réécrit avec git filter-repo --path fichier.zip --invert-paths puis git gc --prune=now.)"
       },
       {
         subtitle: 'Écritures atomiques & le fichier .git/index.lock',
@@ -271,7 +271,23 @@ git gc --aggressive
 git count-objects -vH
 
 # 4. Lister les 5 plus gros Blobs cachés dans tout l'historique .git/
-git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '/^blob/ {print $2, $3}' | sort -nr | head -n 5`
+git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '/^blob/ {print $2, $3}' | sort -nr | head -n 5`,
+    secondaryCodeLabel: 'Installer et utiliser Git LFS sur Ubuntu 24.04 (pour gros fichiers binaires)',
+    secondaryCodeExample: `# 1. Installer Git LFS sur Ubuntu (1 seule fois sur la VM)
+sudo apt update && sudo apt install -y git-lfs
+git lfs install
+
+# 2. Déclarer les extensions lourdes à déléguer à LFS (met à jour .gitattributes)
+git lfs track "*.zip" "*.onnx" "*.mp4"
+git add .gitattributes
+
+# 3. Commiter et pousser normalement : Git n'envoie qu'un pointeur de 130 octets dans .git/ !
+git add datasets/model.onnx
+git commit -m "feat(data): ajout modèle binaire géré par Git LFS"
+git push origin main
+
+# 4. Vérifier les fichiers gérés par LFS
+git lfs ls-files`
   },
   {
     id: 'ch9',
