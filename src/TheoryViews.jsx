@@ -337,7 +337,7 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
         <section className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-default)]">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              8. Référence Complète des Commandes Git
+              9. Référence Complète des Commandes Git
             </h2>
             <button onClick={onOpenConflictsTab} className="btn btn-primary">
               <span>Lire la suite : Conflits & Guide de Survie</span>

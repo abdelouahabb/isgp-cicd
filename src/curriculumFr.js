@@ -205,6 +205,76 @@ export const GIT_THEORY_CHAPTERS_FR = [
       title: 'Oups ! J’ai commité directement sur main et GitHub refuse mon push (protected branch hook declined)',
       body: "Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/prenom-fix  (2) git push -u origin feature/prenom-fix  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main."
     }
+  },
+  {
+    id: 'ch8',
+    title: '8. Sous le Capot de Git : Snapshot vs Ligne, Dossier .git/, Compression (git gc) & NTFS vs ext4',
+    paragraphs: [
+      "Pour passer d'utilisateur occasionnel à vrai ingénieur DevOps, il faut comprendre comment Git fonctionne réellement sous le capot. Première idée reçue à corriger : en interne, Git NE stocke PAS vos modifications « lettre par lettre » ni « ligne par ligne » ! À chaque commit, Git enregistre un instantané complet (Snapshot) de chaque fichier modifié (compressé en zlib et identifié par son empreinte SHA : un objet Blob). Si un fichier n'a pas changé entre deux commits, Git ne le duplique pas : il réutilise simplement un pointeur vers le même Blob.",
+      "Alors d'où viennent les lignes rouges/vertes de « git diff » et les conflits ? Git les calcule à la volée lorsque vous lancez git diff ou git merge en comparant deux Blobs LIGNE PAR LIGNE (algorithme Myers diff). Conséquence concrète : changer une seule lettre sur une ligne marque TOUTE la ligne comme modifiée (et provoque un conflit si un collègue touche un autre mot sur cette même ligne)."
+    ],
+    mermaidDiagram: `flowchart LR
+  HEAD["HEAD\n(ref: refs/heads/main)"] --> REF["refs/heads/main\n(Fichier texte 41 octets\n= SHA du commit)"]
+  REF --> COMMIT["Objet Commit\nAuteur + Message\n+ Parent + Tree"]
+  COMMIT --> TREE["Objet Tree\n(Arborescence dossiers)"]
+  TREE --> B1["Blob 1 (zlib)\nsrc/app.py"]
+  TREE --> B2["Blob 2 (zlib)\nsrc/config.py"]`,
+    mermaidCaption: 'Modèle interne du dossier caché .git/ : une branche n’est qu’un minuscule fichier texte de 41 octets pointant vers un Commit.',
+    vocabTable: [
+      {
+        terme: '.git/objects/',
+        analogie: 'Le coffre-fort immuable (Blobs, Trees, Commits)',
+        role: 'Stocke tout l’historique compressé en zlib, indexé par son hash SHA (2 premiers caractères = sous-dossier, 38 suivants = nom de fichier).'
+      },
+      {
+        terme: '.git/refs/heads/',
+        analogie: 'Les étiquettes de branches (41 octets chacune)',
+        role: 'Chaque branche (main, feature/...) est littéralement un minuscule fichier texte contenant uniquement le hash SHA du dernier commit de la branche.'
+      },
+      {
+        terme: '.git/HEAD',
+        analogie: 'La flèche « Vous êtes ici »',
+        role: 'Contient une seule ligne (ex: ref: refs/heads/main) ou directement un SHA en mode HEAD détaché.'
+      },
+      {
+        terme: '.git/index & .git/logs/',
+        analogie: 'Le carton (Staging) & la boîte noire (reflog)',
+        role: 'index est le fichier binaire de la Staging Area ; logs/ conserve tous vos déplacements locaux pendant 90 jours (lu par git reflog).'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Le dossier .git/ grossit-il indéfiniment ? Compression (Packfiles) & Purge (git gc / prune)',
+        text: "OUI, .git/ grossit à chaque commit — et explose si vous commitez par erreur un gros fichier binaire (archive .zip, vidéo, dataset de 500 Mo) : même supprimé au commit suivant, son Blob reste dans l'historique ! (Utilisez Git LFS pour les gros binaires, ou git filter-repo pour purger un historique contaminé.) En revanche, Git optimise et purge automatiquement les objets orphelins via son ramasse-miettes (git gc) : il regroupe les objets dans des Packfiles (.git/objects/pack/*.pack) avec compression delta entre versions proches (divisant la taille disque par 5 à 10) et purge (git prune) les commits abandonnés après un délai de grâce par défaut de 90 jours (30 jours pour les objets inatteignables) — c'est cette fenêtre de sécurité qui rend git reflog possible !"
+      },
+      {
+        subtitle: 'NTFS (Windows) vs ext4 (Ubuntu/Linux) — Piège #1 : Sensibilité à la casse (Case Sensitivity)',
+        text: "Sous Linux (ext4), Config.py et config.py sont DEUX fichiers différents. Sous Windows (NTFS), le système de fichiers est insensible à la casse (Git active core.ignorecase = true) : si un collègue sous Linux crée les deux, Windows les écrase silencieusement ! Et pour renommer Config.py en config.py sous Windows, utilisez toujours « git mv Config.py config.py »."
+      },
+      {
+        subtitle: 'NTFS vs ext4 — Piège #2 : Droits d’exécution (chmod +x) et Fins de ligne (CRLF vs LF)',
+        text: "1) Permissions : ext4 stocke nativement le bit exécutable UNIX (100755 vs 100644), contrairement à NTFS (core.filemode = false). Un script deploy.sh créé sous Windows risque d'échouer sur Ubuntu avec « Permission denied » ; corrigez dans Git avec « git update-index --chmod=+x scripts/deploy.sh ».  2) Fins de ligne : Windows écrit CRLF (\\r\\n) et Linux LF (\\n). Sans fichier .gitattributes (* text=auto eol=lf), un script Bash édité sous Windows plante sur Ubuntu avec « /usr/bin/env: 'bash\\r': No such file or directory »."
+      },
+      {
+        subtitle: 'NTFS vs ext4 — Piège #3 : Performances I/O (et règle d’or sous WSL2 / VMware)',
+        text: "Git manipule des milliers de petits fichiers dans .git/objects/ et le Working Directory. Sur ext4 (Ubuntu natif ou VM VMware), git status et git checkout sont 3 à 5 fois plus rapides que sur NTFS. Sur Windows/WSL2, clonez toujours vos dépôts dans le système Linux ext4 (~/projets) et jamais dans /mnt/c/."
+      }
+    ],
+    codeLabel: 'Commandes pour inspecter la taille et l’intérieur de .git/ sur Ubuntu',
+    codeExample: `# 1. Mesurer la taille réelle du dossier caché .git/ et le nombre d'objets / packfiles
+du -sh .git/
+git count-objects -vH
+
+# 2. Voir le contenu brut de HEAD et de la branche main (41 octets !)
+cat .git/HEAD
+cat .git/refs/heads/main
+
+# 3. Lancer manuellement le ramasse-miettes et la compression Packfile
+git gc --prune=now --aggressive
+git count-objects -vH
+
+# 4. Empêcher définitivement les bugs CRLF (Windows) vs LF (Linux) dans un dépôt d'équipe
+printf "* text=auto eol=lf\n*.sh text eol=lf\n" > .gitattributes`
   }
 ];
 

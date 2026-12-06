@@ -189,3 +189,20 @@ git push origin --tags
 | J'ai poussé un commit buggé sur `main` devant toute l'équipe. | `git revert <sha> --no-edit` | Crée un **nouveau** commit qui fait l'exact inverse du bug, sans casser l'historique des collègues. |
 | Je suis perdu en plein conflit de fusion. | `git merge --abort` | Annule la fusion et remet tout comme avant. |
 | J'ai supprimé un commit par erreur avec `reset --hard` ! | `git reflog` puis `git switch -c sauvetage <sha>` | `reflog` est la boîte noire locale de Git : rien n'est vraiment effacé avant plusieurs semaines ! |
+
+---
+
+## Chapitre 8 : Sous le Capot de Git (Snapshots, `.git/`, `git gc` & NTFS vs `ext4`)
+
+1. **Snapshot vs Diff par ligne** : En interne, Git **ne stocke pas** les modifications lettre par lettre ni ligne par ligne. Chaque commit stocke un **instantané complet (Blob compressé en `zlib`)** de chaque fichier modifié et réutilise les pointeurs des fichiers inchangés. `git diff` et `git merge` comparent ensuite deux Blobs **ligne par ligne** à la volée (algorithme *Myers diff*).
+2. **Anatomie de `.git/`** :
+   - `.git/objects/` : base immuable (`Blob`, `Tree`, `Commit`, `Tag`).
+   - `.git/refs/heads/` : chaque branche est un simple fichier texte de **41 octets** contenant le SHA du dernier commit.
+   - `.git/HEAD` : pointeur « Vous êtes ici » (`ref: refs/heads/main`).
+   - `.git/index` (Staging Area) & `.git/logs/` (historique local lu par `git reflog`).
+3. **Croissance & Purge (`git gc`)** : `.git/` grossit à chaque commit (attention aux gros binaires — utilisez Git LFS). `git gc` compresse périodiquement les objets en **Packfiles** (`.git/objects/pack/*.pack` avec compression delta) et purge les objets orphelins (`git prune`) après un délai de grâce par défaut de **90 jours** (30 jours pour les objets inatteignables). Vérifiez avec `du -sh .git/` et `git count-objects -vH`.
+4. **NTFS (Windows) vs `ext4` (Ubuntu/Linux)** :
+   - **Casse** : `ext4` distingue `Config.py` et `config.py` ; `NTFS` est insensible à la casse (`core.ignorecase=true`).
+   - **Permissions** : `ext4` gère `chmod +x` (`100755`), pas `NTFS` (`git update-index --chmod=+x script.sh`).
+   - **Fins de ligne** : Windows (`CRLF \r\n`) vs Linux (`LF \n`) — ajoutez un `.gitattributes` (`* text=auto eol=lf`) pour éviter `bash\r: No such file or directory`.
+   - **Vitesse I/O** : `ext4` est 3× à 5× plus rapide que `NTFS` sur `git status` / `checkout`.
