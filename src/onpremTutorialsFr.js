@@ -1024,6 +1024,7 @@ services:
 volumes:
   grafana_obs_data:
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 docker compose up -d
 docker compose ps`,
         expected: 'Les 3 conteneurs (obs-node-exporter, obs-prometheus, obs-grafana) sont Up.'

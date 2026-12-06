@@ -6,7 +6,7 @@ export const PRACTICAL_LABS_FR = {
     title: 'TP Jour 1 : De Zéro à Héros Git sur VM Ubuntu 24.04 LTS (VMware Workstation)',
     environmentBadge: 'Ubuntu 24.04 LTS · VMware Workstation · Git + Python',
     intro:
-      'Exécutez ces 10 étapes dans l’ordre sur une machine virtuelle Ubuntu vierge. Stratégie Offline-First : les Étapes 0 à 8 fonctionnent 100 % en local sur votre VM Ubuntu (avec votre propre serveur Git bare ~/serveur-git/pulse-order.git, sans dépendre de GitHub) ; les Étapes 9–10 utilisent GitHub uniquement pour pratiquer les Pull Requests et conflits réels à plusieurs développeurs.',
+      'Exécutez les Étapes 0 à 10 dans l’ordre sur une machine virtuelle Ubuntu vierge. Stratégie Offline-First : les Étapes 0 à 8 fonctionnent 100 % en local sur votre VM Ubuntu (avec votre propre serveur Git bare ~/serveur-git/pulse-order.git, sans dépendre de GitHub) ; les Étapes 9–10 utilisent GitHub uniquement pour pratiquer les Pull Requests et conflits réels à plusieurs développeurs.',
     prerequisites: [
       'VMware Workstation avec une VM Ubuntu 24.04 LTS fraîchement installée (2 vCPU, 4 Go RAM, 30 Go disque).',
       'Carte réseau VMware réglée en mode NAT (pour apt lors de l’installation initiale et les Étapes 9–10 collaboratives).',
@@ -71,6 +71,7 @@ SERVICE_NAME = "pulse-order"
 REQUEST_TIMEOUT_MS = 5000
 DEFAULT_TAX_RATE = 0.08
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git status
 git add README.md src/config.py
 git diff --staged
@@ -113,6 +114,7 @@ nano src/config.py
 # Ajouter les lignes ci-dessous à la fin du fichier, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git diff
 git add src/config.py
 git commit -m "feat(config): ajout des codes promo BOOTCAMP10 et DEVOPS20"
@@ -176,6 +178,8 @@ __pycache__/
 .pytest_cache/
 .coverage
 *.log
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git ls-files .env
 
 # Réparation propre : retirer de l'Index Git sans supprimer le fichier physique
@@ -228,6 +232,7 @@ if grep -rnE '(API_SECRET|DB_PASSWORD)\s*=' src/ 2>/dev/null; then
 fi
 echo "[PRE-COMMIT OK] Aucun conflit ni secret détecté."
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 chmod +x .git/hooks/pre-commit
 
 # Test réel : tenter de commiter un secret -> le hook doit refuser !
@@ -1071,6 +1076,7 @@ pipeline {
     }
 }
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git add Jenkinsfile
 git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
 git push origin main`,
@@ -1366,6 +1372,7 @@ server {
     }
 }
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/pulse-order /etc/nginx/sites-enabled/pulse-order
 sudo nginx -t
