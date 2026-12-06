@@ -16,8 +16,9 @@ const INLINE_CODE_REGEX = new RegExp(
     '@[a-zA-Z0-9_.]+|\\b[a-zA-Z_][a-zA-Z0-9_.]*\\([^()]{0,40}\\)',
     // 3. Explicit paths, dotfiles, extensions, and API endpoints
     '(?:~\\/|\\.\\/|\\/[a-zA-Z0-9_.-]+(?:\\/[a-zA-Z0-9_.*-]+)*|\\.[a-zA-Z0-9_-]+(?:\\/[a-zA-Z0-9_.*-]+)*|\\b[a-zA-Z0-9_-]+\\/(?:[a-zA-Z0-9_.*-]+\\/?)+|\\b(?:Dockerfile|Makefile|README\\.md|requirements\\.txt|pyproject\\.toml|[a-zA-Z0-9_-]+\\.(?:py|sh|yml|yaml|json|txt|gz|zip|onnx|mp4|log|inc|lock|pack|idx)))',
-    // 4. YAML keys, Git config keys, flags, IP:port, and UPPER_SNAKE_CASE constants/ENV vars
-    '\\b(?:needs:|runs-on:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|core\\.[a-z]+(?:\\s*=\\s*\\w+)?|gc\\.[a-zA-Z]+|HTTP\\s+[2345]\\d\\d|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
+    // 4. YAML keys/snippets, Git config keys, flags, IP:port, and UPPER_SNAKE_CASE constants/ENV vars
+    "python-version:\\s*'[^']+'|uses:\\s*[a-zA-Z0-9_./@-]+|run:\\s*\\||-\\s+(?:name|run):\\s*\\.{3}",
+    '\\b(?:needs:|runs-on:|steps:|jobs:|rules:|if:|strategy\\.matrix|imagePullPolicy(?::\\s*\\w+)?|core\\.[a-z]+(?:\\s*=\\s*\\w+)?|gc\\.[a-zA-Z]+|Jenkinsfile|HTTP\\s+[2345]\\d\\d|\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?|100(?:644|755)|120000)\\b',
     '(?:^|\\s)(--[a-zA-Z0-9-]+(?:=[a-zA-Z0-9_./+-]+)?)',
     '\\b[A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)+\\b',
     '\\b(?:HEAD|SIGTERM|CRLF|LF|PID\\s+1|ValueError|AsyncHTTPTestCase|RequestHandler|OverlayFS|cgroups|ext4|NTFS|stdout|stderr)\\b',
@@ -54,8 +55,9 @@ export function InlineCodeText({ text }) {
     }
 
     // Trim trailing sentence punctuation accidentally attached to a command/path
-    const trailingPunct = token.match(/[.,;:!?)]+$/);
-    if (trailingPunct && !token.endsWith('()') && !token.endsWith('...)')) {
+    // Preserve intentional trailing colons on YAML keys (e.g. "steps:", "needs:", "runs-on:") and "..."
+    const trailingPunct = token.match(/[.,;!?)]+$/);
+    if (trailingPunct && !token.endsWith('()') && !token.endsWith('...)') && !token.endsWith('...')) {
       token = token.slice(0, -trailingPunct[0].length);
     }
 
@@ -82,19 +84,66 @@ export function InlineCodeText({ text }) {
 }
 
 /**
- * Formats a single text segment, bolding a leading "Label :" prefix
- * and highlighting inline code keywords in bold monospace.
+ * Finds the index of the first top-level colon (": ") outside parentheses and guillemets,
+ * so patterns like "(ex : runs-on: ubuntu-latest)" or "(if: / rules:)" are never split mid-phrase.
  */
-function renderBoldLead(text) {
+function findTopLevelColon(str) {
+  let parenDepth = 0;
+  let guillemetDepth = 0;
+  for (let i = 0; i < str.length - 1; i++) {
+    const ch = str[i];
+    if (ch === '(') parenDepth++;
+    else if (ch === ')' && parenDepth > 0) parenDepth--;
+    else if (ch === '«') guillemetDepth++;
+    else if (ch === '»' && guillemetDepth > 0) guillemetDepth--;
+    else if (ch === ':' && parenDepth === 0 && guillemetDepth === 0 && /\s/.test(str[i + 1])) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Formats a bullet item in ParagraphList ("• Label : description"),
+ * bolding only a clean top-level label outside parentheses/quotes.
+ */
+function renderBulletWithLead(text) {
   const trimmed = text.trim();
-  const match = trimmed.match(/^([^.!?]{3,75}?)\s*:\s+(.+)$/);
-  if (match && !match[1].includes('http') && !match[1].includes('«')) {
+  const colonIdx = findTopLevelColon(trimmed);
+  if (colonIdx >= 3 && colonIdx <= 105) {
+    const lead = trimmed.slice(0, colonIdx).trim();
+    const rest = trimmed.slice(colonIdx + 1).trim();
+    if (lead && rest && !/[.!?]\s/.test(lead) && !lead.includes('http')) {
+      return (
+        <>
+          <strong className="font-semibold text-[var(--text-primary)]">
+            <InlineCodeText text={lead} /> :
+          </strong>{' '}
+          <InlineCodeText text={rest} />
+        </>
+      );
+    }
+  }
+  return <InlineCodeText text={trimmed} />;
+}
+
+/**
+ * Formats a prose sentence inside SubTopicList (which already has its own <h3> subtitle).
+ * Only bolds explicit callout prefixes (ATTENTION :, IMPORTANT :, ASTUCE :) or numbered step markers (1) ...),
+ * never splitting normal French sentences or inline YAML/code examples on colons.
+ */
+function renderSubTopicSentence(text) {
+  const trimmed = text.trim();
+  const calloutMatch = trimmed.match(
+    /^(ATTENTION(?:\s+AU\s+PIÈGE(?:\s+N°\d+)?)?|IMPORTANT|ASTUCE|CONSEIL)\s*:\s+(.+)$/
+  );
+  if (calloutMatch) {
     return (
       <>
         <strong className="font-semibold text-[var(--text-primary)]">
-          <InlineCodeText text={match[1]} /> :
+          {calloutMatch[1]} :
         </strong>{' '}
-        <InlineCodeText text={match[2]} />
+        <InlineCodeText text={calloutMatch[2]} />
       </>
     );
   }
@@ -155,7 +204,7 @@ export function ParagraphList({ paragraphs = [] }) {
             className="list-disc pl-6 space-y-2.5 text-[17px] text-[var(--text-primary)] leading-[1.75]"
           >
             {block.items.map((item, bi) => (
-              <li key={bi}>{renderBoldLead(item)}</li>
+              <li key={bi}>{renderBulletWithLead(item)}</li>
             ))}
           </ul>
         ) : (
@@ -188,12 +237,12 @@ export function SubTopicList({ items = [] }) {
             {bullets.length > 1 ? (
               <ul className="list-disc pl-6 space-y-2 text-base text-[var(--text-secondary)] leading-7">
                 {bullets.map((b, bi) => (
-                  <li key={bi}>{renderBoldLead(b)}</li>
+                  <li key={bi}>{renderSubTopicSentence(b)}</li>
                 ))}
               </ul>
             ) : (
               <p className="text-base text-[var(--text-secondary)] leading-7">
-                {renderBoldLead(bullets[0] || '')}
+                {renderSubTopicSentence(bullets[0] || '')}
               </p>
             )}
           </div>
