@@ -8,6 +8,7 @@ import {
 } from './addendumDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
+import { SubTopicList } from './RichProse.jsx';
 
 function CopyBtn({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -50,18 +51,7 @@ export function AddendumShellView() {
           <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
             {SHELL_COURSE_FR.intro}
           </p>
-          {SHELL_COURSE_FR.fundamentals && (
-            <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
-              {SHELL_COURSE_FR.fundamentals.map((st, idx) => (
-                <div key={idx} className="p-5 space-y-2">
-                  <div className="text-lg font-semibold text-[var(--text-primary)]">
-                    {st.subtitle}
-                  </div>
-                  <p className="text-base text-[var(--text-secondary)] leading-7">{st.text}</p>
-                </div>
-              ))}
-            </div>
-          )}
+          {SHELL_COURSE_FR.fundamentals && <SubTopicList items={SHELL_COURSE_FR.fundamentals} />}
         </section>
 
         <section className="space-y-4">
@@ -426,18 +416,7 @@ export function AddendumLinuxView() {
           {LINUX_COMPANION_FR.intro}
         </p>
 
-        {LINUX_COMPANION_FR.linuxConcepts && (
-          <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
-            {LINUX_COMPANION_FR.linuxConcepts.map((st, idx) => (
-              <div key={idx} className="p-5 space-y-2">
-                <div className="text-lg font-semibold text-[var(--text-primary)]">
-                  {st.subtitle}
-                </div>
-                <p className="text-base text-[var(--text-secondary)] leading-7">{st.text}</p>
-              </div>
-            ))}
-          </div>
-        )}
+        {LINUX_COMPANION_FR.linuxConcepts && <SubTopicList items={LINUX_COMPANION_FR.linuxConcepts} />}
 
         {LINUX_COMPANION_FR.sections.map((sec) => (
           <section key={sec.title} className="space-y-4">

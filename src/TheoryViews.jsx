@@ -29,6 +29,7 @@ import {
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
+import { ParagraphList, SubTopicList } from './RichProse.jsx';
 
 function CopyButton({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -94,11 +95,7 @@ function ChapterBlock({ ch }) {
         {ch.title}
       </h2>
 
-      {ch.paragraphs?.map((p, idx) => (
-        <p key={idx} className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
-          {p}
-        </p>
-      ))}
+      {ch.paragraphs && <ParagraphList paragraphs={ch.paragraphs} />}
 
       {ch.callout && (
         <div className="p-5 bg-[var(--bg-surface)] border-l-3 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md">
@@ -260,18 +257,7 @@ function ChapterBlock({ ch }) {
         </div>
       )}
 
-      {ch.subTopics && (
-        <div className="divide-y divide-[var(--border-muted)] border border-[var(--border-default)] rounded-md">
-          {ch.subTopics.map((st, idx) => (
-            <div key={idx} className="p-5 space-y-2">
-              <div className="text-lg font-semibold text-[var(--text-primary)]">
-                {st.subtitle}
-              </div>
-              <p className="text-base text-[var(--text-secondary)] leading-7">{st.text}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      {ch.subTopics && <SubTopicList items={ch.subTopics} />}
 
       {ch.codeExample && (
         <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
