@@ -10,8 +10,8 @@ export const GIT_THEORY_CHAPTERS_FR = [
       "Mieux encore, Git est dit « distribué » : chaque développeur possède l'intégralité de l'historique sur son propre ordinateur. Vous pouvez coder dans le train sans Internet, tester une idée risquée à part, et revenir en arrière en une seconde si l'idée était mauvaise."
     ],
     callout: {
-      title: 'Ne confondez pas Git et GitHub / GitLab !',
-      body: "Git est le logiciel gratuit installé sur votre machine (la commande git dans le terminal). GitHub, GitLab ou Bitbucket sont des sites web qui hébergent vos dépôts Git en ligne pour partager le code avec l'équipe et déclencher les robots d'automatisation CI/CD. En bref : Git est à GitHub ce que la photo numérique est à Instagram."
+      title: 'Ne confondez pas Git et GitHub / GitLab ! (Approche Offline-First)',
+      body: "Git est le logiciel libre installé sur votre VM Ubuntu (la commande git dans le terminal) : il fonctionne 100 % hors-ligne, y compris avec un serveur Git local (git init --bare) ou une forge interne d'entreprise (GitLab CE, Gitea, Bitbucket Server) dans une banque où le code ne doit jamais sortir du réseau privé. GitHub est un hébergeur en ligne optionnel : nous ne l'utilisons dans ce bootcamp que lorsque le travail collaboratif en ligne est indispensable (Pull Requests et conflits à 2 développeurs)."
     }
   },
   {
@@ -24,7 +24,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   WD["1. Dossier de travail\n(Votre établi)"]
   ST["2. Zone de préparation\n(Index / Carton ouvert)"]
   LR["3. Dépôt local\n(.git/ scellé)"]
-  RM["4. Dépôt distant\n(origin : GitHub/GitLab)"]
+  RM["4. Dépôt distant\n(origin : Serveur local / GitLab / GitHub)"]
 
   WD -->|"git add"| ST
   ST -->|"git commit"| LR
@@ -54,7 +54,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
       {
         zone: '4. Dépôt distant (Remote origin)',
         analogie: "L'entrepôt central de l'équipe",
-        explication: "C'est la copie hébergée sur le serveur commun (GitHub, GitLab). git push expédie vos nouveaux cartons scellés vers l'équipe ; git fetch et git pull récupèrent ceux de vos collègues.",
+        explication: "C'est la copie hébergée sur le serveur commun (dépôt bare local, GitLab/Gitea interne en entreprise, ou GitHub en option). git push expédie vos nouveaux cartons scellés vers l'équipe ; git fetch et git pull récupèrent ceux de vos collègues.",
         commandes: 'git remote -v, git fetch origin, git pull, git push'
       }
     ]
@@ -932,9 +932,9 @@ export const DAY3_THEORY_CHAPTERS_FR = [
         role: 'Un conteneur est éphémère : ses fichiers internes disparaissent à docker rm. Un Volume persiste les données (ex : base PostgreSQL) sur l’hôte.'
       },
       {
-        terme: 'Registry (Docker Hub / GHCR)',
-        analogie: 'L’App Store privé de vos images',
-        role: 'Serveur central où la CI pousse vos images versionnées (docker push) et où la production les télécharge (docker pull).'
+        terme: 'Registry Privé (Harbor / registry:2 / GHCR)',
+        analogie: 'L’App Store interne de vos images',
+        role: 'Serveur privé interne (ex : localhost:5000, Harbor, Nexus en banque) ou cloud (GHCR) où la CI pousse vos images (docker push) et où la production les télécharge (docker pull).'
       },
       {
         terme: 'Empreinte SHA-256 (Digest)',
@@ -972,9 +972,9 @@ export const DAY3_THEORY_CHAPTERS_FR = [
         role: "Une instance vivante d'une Image. On peut lancer 1, 10 ou 100 conteneurs identiques à partir d'une seule Image."
       },
       {
-        terme: 'Registry (GHCR / Docker Hub)',
-        analogie: 'La bibliothèque centrale d’images',
-        role: 'Serveur sécurisé où la CI pousse les Images (docker push ghcr.io/org/app:1.0.0) et où la production les télécharge (docker pull).'
+        terme: 'Registry (Harbor / localhost:5000 / GHCR)',
+        analogie: 'La bibliothèque interne d’images',
+        role: 'Serveur privé (auto-hébergé on-premise ou cloud en option) où la CI pousse les Images (docker push) et où la production les télécharge (docker pull).'
       }
     ],
     mermaidDiagram: `flowchart TB
@@ -1043,18 +1043,24 @@ export const DAY3_THEORY_CHAPTERS_FR = [
       "• L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : C'est une signature mathématique de 64 caractères calculée sur tous les octets du fichier. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.",
       "• Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Python et chaque paquet embarqué (tornado==6.4.2, etc.). Si une faille publique (CVE) est publiée demain, votre équipe sait en 2 secondes quels services mettre à jour."
     ],
-    codeLabel: 'Cycle complet vers un Registry (GitHub Container Registry — ghcr.io)',
-    codeExample: `# 1. Se connecter au Registry avec un Token (jamais le mot de passe du compte)
-echo "$GHCR_TOKEN" | docker login ghcr.io -u VOTRE_PSEUDO --password-stdin
+    codeLabel: 'Cycle Registry : 100 % On-Premise / Offline-First (localhost:5000 ou Harbor) & Option Cloud (ghcr.io)',
+    codeExample: `# === VOIE 1 (OFFLINE-FIRST / ON-PREMISE) : Registry privé local sur votre VM Ubuntu ===
+# 1. Démarrer un Registry Docker privé interne sur le port 5000 (zéro cloud, zéro GitHub) :
+docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
 
-# 2. Étiqueter (tag) l'image locale avec l'adresse du Registry + version immuable
-docker tag pulse-order-tornado:1.0.0 ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
+# 2. Étiqueter (tag) et pousser l'image vers votre Registry privé (en entreprise : harbor.interne.local) :
+docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
+docker push localhost:5000/pulse-order-tornado:1.0.0
 
-# 3. Pousser l'image construite vers le Registry central
-docker push ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
+# 3. Télécharger l'image depuis le Registry privé (ou transfert air-gapped sans réseau : docker save / docker load) :
+docker pull localhost:5000/pulse-order-tornado:1.0.0
+# Transfert 100 % hors-ligne (clé USB / réseau air-gapped) :
+# docker save pulse-order-tornado:1.0.0 -o pulse-order-1.0.0.tar && docker load -i pulse-order-1.0.0.tar
 
-# 4. Sur le serveur de production : télécharger et lancer exactement cette image
-docker pull ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0`
+# === VOIE 2 (OPTION CLOUD) : GitHub Container Registry (ghcr.io) ===
+# echo "$GHCR_TOKEN" | docker login ghcr.io -u VOTRE_PSEUDO --password-stdin
+# docker tag pulse-order-tornado:1.0.0 ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
+# docker push ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0`
   },
   {
     id: 'd3-ch5',
@@ -1116,7 +1122,8 @@ export const DAY3_COMMAND_GROUPS_FR = [
     commands: [
       { cmd: 'docker rm -f pulse-api', description: 'Arrête et supprime immédiatement un conteneur par son nom.' },
       { cmd: 'docker system prune -f', description: 'Libère l’espace disque en supprimant conteneurs arrêtés, réseaux inutilisés et couches orphelines.' },
-      { cmd: 'docker tag pulse-order-tornado:1.0.0 ghcr.io/user/pulse-order-tornado:1.0.0', description: 'Prépare une image locale pour l’envoi vers un Registry distant (GHCR / Docker Hub).' },
+      { cmd: 'docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0 && docker push localhost:5000/pulse-order-tornado:1.0.0', description: 'Pousse l’image vers un Registry privé interne (localhost:5000, Harbor/Nexus en entreprise — zéro cloud requis).' },
+      { cmd: 'docker save pulse-order-tornado:1.0.0 -o pulse-order.tar && docker load -i pulse-order.tar', description: 'Exporte/importe une image Docker en archive .tar pour un transfert 100 % hors-ligne (réseau air-gapped).' },
       { cmd: 'sha256sum dist/app.tar.gz > dist/sha256sums.txt && sha256sum -c dist/sha256sums.txt', description: 'Génère puis vérifie l’empreinte cryptographique SHA-256 d’un artefact.' }
     ]
   }
@@ -1461,14 +1468,22 @@ pipeline {
 
 export const DAY4_COMMAND_GROUPS_FR = [
   {
-    category: '1. Valider la Syntaxe YAML avant de Pousser (Ubuntu)',
+    category: '1. (On-Premise Offline-First) Lancer & Administrer Jenkins LTS sur VM Ubuntu',
     commands: [
-      { cmd: 'yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml', description: 'Vérifie l’indentation (2 espaces, zéro Tab) et la syntaxe YAML en local avant git push.' },
+      { cmd: 'docker run -d --name jenkins -p 8090:8080 -p 50000:50000 -v jenkins_home:/var/jenkins_home jenkins/jenkins:lts-jdk21', description: 'Démarre votre serveur Jenkins LTS souverain (persistant via jenkins_home) sur http://127.0.0.1:8090, zéro cloud requis.' },
+      { cmd: 'docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword', description: 'Affiche le mot de passe administrateur initial généré au 1er démarrage de Jenkins.' },
+      { cmd: 'docker logs -f jenkins', description: 'Suit les logs du Controller Jenkins en direct.' }
+    ]
+  },
+  {
+    category: '2. Valider la Syntaxe YAML en local (Offline — Ubuntu)',
+    commands: [
+      { cmd: 'yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml', description: 'Vérifie l’indentation (2 espaces, zéro Tab) et la syntaxe YAML en local sans aucun besoin d’Internet.' },
       { cmd: 'python3 -c "import yaml; yaml.safe_load(open(\'.github/workflows/ci-pipeline.yml\'))"', description: 'Parseur Python rapide pour vérifier que le fichier YAML est 100 % valide.' }
     ]
   },
   {
-    category: '2. Piloter & Déboguer GitHub Actions depuis le Terminal (GitHub CLI gh)',
+    category: '3. (Option Cloud) Piloter & Déboguer GitHub Actions depuis le Terminal (GitHub CLI gh)',
     commands: [
       { cmd: 'gh run list --limit 5', description: 'Affiche les 5 dernières exécutions du pipeline CI avec leur statut (completed/failure) et durée.' },
       { cmd: 'gh run watch', description: 'Suit en direct l’exécution du pipeline dans votre terminal Ubuntu (comme dans l’onglet Actions).' },
@@ -1476,15 +1491,7 @@ export const DAY4_COMMAND_GROUPS_FR = [
     ]
   },
   {
-    category: '3. Lancer & Administrer Jenkins LTS en Conteneur sur VM Ubuntu',
-    commands: [
-      { cmd: 'docker run -d --name jenkins -p 8090:8080 -p 50000:50000 -v jenkins_home:/var/jenkins_home jenkins/jenkins:lts-jdk21', description: 'Démarre un vrai serveur Jenkins LTS persistant (volume jenkins_home) accessible sur http://127.0.0.1:8090.' },
-      { cmd: 'docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword', description: 'Affiche le mot de passe administrateur initial généré au 1er démarrage de Jenkins.' },
-      { cmd: 'docker logs -f jenkins', description: 'Suit les logs du Controller Jenkins en direct.' }
-    ]
-  },
-  {
-    category: '4. Gérer un Runner Auto-Hébergé GitHub sur VM Ubuntu (systemd)',
+    category: '4. (Option Hybride) Gérer un Runner Auto-Hébergé GitHub sur VM Ubuntu (systemd)',
     commands: [
       { cmd: 'sudo ./svc.sh status', description: 'Vérifie que votre Self-Hosted Runner écoute bien GitHub en HTTPS sortant (statut active/running).' },
       { cmd: 'sudo ./svc.sh restart', description: 'Redémarre proprement le service du Runner après une mise à jour de Docker ou Python sur la VM.' }
@@ -1588,8 +1595,8 @@ export const DAY5_THEORY_CHAPTERS_FR = [
         text: "systemctl restart nginx coupe brutalement le processus maître et interrompt toutes les connexions HTTP en cours (les utilisateurs voient une erreur réseau). Au contraire, sudo nginx -t && sudo systemctl reload nginx vérifie d'abord la syntaxe, lance de nouveaux workers avec la nouvelle configuration (ex: port 8882), et laisse les anciens workers finir proprement leurs requêtes en cours : 0 requête perdue !"
       },
       {
-        subtitle: 'Activer HTTPS (Certificat TLS gratuit Let’s Encrypt) sur un vrai nom de domaine',
-        text: "Sur un serveur Ubuntu public avec un nom de domaine (ex: api.mon-entreprise.com pointant sur l'IP du serveur), 2 commandes suffisent pour passer en HTTPS avec renouvellement automatique tous les 90 jours : sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d api.mon-entreprise.com."
+        subtitle: 'Activer HTTPS : Certificat Interne / PKI Entreprise (On-Premise Offline) vs Let’s Encrypt (Serveur Public)',
+        text: "En réseau interne / banque (Offline-First sans exposition Internet), on génère un certificat TLS signé par la PKI interne de l'entreprise (ou auto-signé en labo avec openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/pulse.key -out /etc/ssl/certs/pulse.crt). Sur un serveur Ubuntu exposé sur Internet avec un nom de domaine public (ex: api.mon-entreprise.com), Let's Encrypt automatise le renouvellement tous les 90 jours : sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d api.mon-entreprise.com."
       }
     ]
   },
@@ -1703,7 +1710,8 @@ export const DAY5_COMMAND_GROUPS_FR = [
     commands: [
       { cmd: 'sudo nginx -t && sudo systemctl reload nginx', description: 'Valide la syntaxe Nginx puis recharge la configuration SANS couper aucune connexion client active.' },
       { cmd: 'sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log', description: 'Suit en temps réel les requêtes HTTP entrantes et les éventuelles erreurs 502/503.' },
-      { cmd: 'sudo certbot --nginx -d api.mon-domaine.com', description: 'Génère et configure automatiquement un certificat HTTPS Let’s Encrypt gratuit (renouvelé auto).' }
+      { cmd: 'sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/pulse.key -out /etc/ssl/certs/pulse.crt -subj "/CN=pulse.local"', description: 'Génère un certificat TLS/HTTPS local 100 % offline pour Nginx (réseau interne / VM).' },
+      { cmd: 'sudo certbot --nginx -d api.mon-domaine.com', description: '(Option serveur public) Génère un certificat HTTPS Let’s Encrypt gratuit renouvelé automatiquement.' }
     ]
   },
   {

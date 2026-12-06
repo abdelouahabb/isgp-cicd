@@ -6,11 +6,12 @@ export const PRACTICAL_LABS_FR = {
     title: 'TP Jour 1 : De Zéro à Héros Git sur VM Ubuntu 24.04 LTS (VMware Workstation)',
     environmentBadge: 'Ubuntu 24.04 LTS · VMware Workstation · Git + Python',
     intro:
-      'Exécutez ces 9 étapes dans l’ordre sur une machine virtuelle Ubuntu vierge. Ce dépôt Python (PulseOrder) servira de fil rouge pendant les 5 jours jusqu’au déploiement Tornado en production.',
+      'Exécutez ces 10 étapes dans l’ordre sur une machine virtuelle Ubuntu vierge. Stratégie Offline-First : les Étapes 0 à 8 fonctionnent 100 % en local sur votre VM Ubuntu (avec votre propre serveur Git bare ~/serveur-git/pulse-order.git, sans dépendre de GitHub) ; les Étapes 9–10 utilisent GitHub uniquement pour pratiquer les Pull Requests et conflits réels à plusieurs développeurs.',
     prerequisites: [
       'VMware Workstation avec une VM Ubuntu 24.04 LTS fraîchement installée (2 vCPU, 4 Go RAM, 30 Go disque).',
-      'Carte réseau VMware réglée en mode NAT (pour accéder à Internet et apt/GitHub).',
-      'Un compte GitHub gratuit (facultatif : l’Étape 3 propose aussi une option 100 % locale sans Internet).'
+      'Carte réseau VMware réglée en mode NAT (pour apt lors de l’installation initiale et les Étapes 9–10 collaboratives).',
+      'Offline-First (Étapes 0 à 8) : zéro compte cloud requis — vous créez votre propre serveur Git local (git init --bare).',
+      'Pour les Étapes 9 et 10 uniquement (Pull Request & conflit à 2 développeurs) : un compte GitHub gratuit (équivalent en entreprise : GitLab CE / Gitea / Bitbucket Server interne).'
     ],
     steps: [
       {
@@ -24,8 +25,8 @@ git --version && python3 --version`,
       },
       {
         id: 'd1-s1',
-        title: 'Étape 1 — Configurer Git & Choisir votre méthode de connexion GitHub (SSH ou Token HTTPS)',
-        goal: 'Définir votre identité Git, puis configurer SOIT une clé SSH Ed25519 (port 22), SOIT un Personal Access Token (secret généré HTTPS sur port 443).',
+        title: 'Étape 1 — Configurer votre identité Git locale (et, en option pour les Étapes 9–10, clé SSH ou Token HTTPS)',
+        goal: 'Définir votre identité Git locale (obligatoire dans tous les cas). La configuration SSH ou Token PAT n’est utile que si vous connectez une forge distante (GitLab interne ou GitHub pour les Étapes 9–10).',
         commands: `# 1. Identité Git (obligatoire dans tous les cas)
 git config --global user.name "Votre Prénom Nom"
 git config --global user.email "votre.email@exemple.com"
@@ -77,21 +78,23 @@ git log --oneline --graph --decorate --all`,
       },
       {
         id: 'd1-s3',
-        title: 'Étape 3 — Relier le dépôt distant (origin) en SSH, en HTTPS+Token ou en local',
-        goal: 'Connecter votre dépôt local à GitHub (selon la méthode choisie à l’Étape 1) ou à un dépôt bare local sur Ubuntu si la salle n’a pas Internet.',
-        commands: `# OPTION A — GitHub via SSH (URL git@github.com:...) :
-git remote add origin git@github.com:VOTRE_PSEUDO/pulse-order.git
-git push -u origin main
-
-# OPTION B — GitHub via HTTPS + Secret généré (PAT github_pat_...) :
-git remote add origin https://github.com/VOTRE_PSEUDO/pulse-order.git
-git push -u origin main
-# -> Username : VOTRE_PSEUDO  |  Password : collez votre Token github_pat_...
-
-# OPTION C — 100 % local sur votre VM Ubuntu (sans Internet) :
+        title: 'Étape 3 — Relier le dépôt distant (origin) : Serveur Git local Offline-First (recommandé) ou Forge distante',
+        goal: 'Approche Offline-First : créer votre propre serveur Git bare 100 % local sur Ubuntu (zéro cloud, réutilisé par Jenkins au Jour 4), ou relier une forge distante (GitLab interne / GitHub) si souhaité.',
+        commands: `# OPTION A (RECOMMANDÉE — Offline-First 100 % local sur votre VM Ubuntu, sans Internet) :
+# Ce dépôt local servira aussi directement de source Git pour Jenkins LTS au Jour 4 !
+mkdir -p ~/serveur-git
 git init --bare ~/serveur-git/pulse-order.git
 git remote add origin ~/serveur-git/pulse-order.git
 git push -u origin main
+
+# --- OPTIONS EN LIGNE / FORGE DISTANTE (facultatives) ---
+# OPTION B — Forge distante (GitHub / GitLab interne) via SSH (URL git@...) :
+# git remote add origin git@github.com:VOTRE_PSEUDO/pulse-order.git
+# git push -u origin main
+
+# OPTION C — Forge distante via HTTPS + Secret généré (PAT github_pat_...) :
+# git remote add origin https://github.com/VOTRE_PSEUDO/pulse-order.git
+# git push -u origin main
 
 # Vérifier le lien distant (ou changer d'URL avec git remote set-url origin <url>) :
 git remote -v`,
@@ -234,8 +237,8 @@ git restore src/config.py`,
       },
       {
         id: 'd1-s9',
-        title: 'Étape 9 — Scénario Complet 100 % Entreprise : Dépôt Partagé, Protection main, Request Changes & Approbation',
-        goal: 'Dérouler de bout en bout — sans aucune étape implicite — le vrai cycle équipe : création du dépôt unique par le Chef de Projet, git clone, rejet du push direct, Pull Request, demande de modification (Request Changes), correction, Approbation (Approve), Merge et synchronisation.',
+        title: 'Étape 9 — (Collaboratif en ligne — GitHub requis ici) Dépôt Partagé, Protection main, Request Changes & Approbation',
+        goal: 'Pourquoi GitHub ici ? Pour pratiquer de vraies Pull Requests, revues de code et conflits entre deux stagiaires sur deux machines différentes (en banque ou réseau privé, le même workflow tourne sur GitLab CE, Gitea ou Bitbucket Server auto-hébergé).',
         commands: `# ==============================================================================
 # PARTIE A — CHEF DE PROJET / FORMATEUR (sur github.com, 1 seule fois)
 # ==============================================================================
@@ -982,18 +985,104 @@ git push origin main --tags`,
     steps: [
       {
         id: 'd4-s0',
-        title: 'Étape 0 — Installer yamllint et jq sur Ubuntu 24.04 LTS',
-        goal: 'Disposer d’un validateur YAML local pour détecter toute erreur d’indentation avant même de pousser sur GitHub.',
-        commands: `sudo apt update
-sudo apt install -y yamllint jq
-yamllint --version`,
-        expected: 'yamllint 1.35.x (ou équivalent Ubuntu 24.04).'
+        title: 'Étape 0 — (Voie Souveraine On-Premise) Démarrer Jenkins LTS en local sur votre VM Ubuntu',
+        goal: 'Déployer votre propre serveur Jenkins LTS localement (http://127.0.0.1:8090) avec un volume persistant jenkins_home — 100 % autonome, zéro compte GitHub ni cloud externe requis.',
+        commands: `# 1. Démarrer Jenkins LTS sur le port 8090 (volume persistant jenkins_home)
+docker rm -f jenkins 2>/dev/null || true
+docker run -d --name jenkins --restart unless-stopped \\
+  -p 8090:8080 -p 50000:50000 \\
+  -v jenkins_home:/var/jenkins_home \\
+  jenkins/jenkins:lts-jdk21
+
+# 2. Attendre ~20 secondes que Jenkins s'initialise, puis récupérer le mot de passe admin initial :
+sleep 20
+docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`,
+        note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : collez le mot de passe initial -> cliquez sur "Install suggested plugins" -> créez votre compte administrateur local. (Pour une installation native systemd avec accès direct à Docker et Python sur l’hôte, consultez le tutoriel complet dans Addendum -> 3. Jenkins.)',
+        expected: 'L’interface web Jenkins LTS s’ouvre sur http://127.0.0.1:8090 et affiche le tableau de bord.'
       },
       {
         id: 'd4-s1',
-        title: 'Étape 1 — Créer le workflow GitHub Actions (.github/workflows/ci-pipeline.yml)',
-        goal: 'Orchestrer 2 jobs parallèles (Ruff + Audit Dockerfile et Matrice Pytest Python 3.11/3.12), puis un job conditionnel Docker Build + Smoke Test réservé à la branche main.',
+        title: 'Étape 1 — (On-Premise) Créer votre Jenkinsfile déclaratif et exécuter le pipeline depuis votre dépôt Git local',
+        goal: 'Versionner la chaîne CI/CD (Lint Ruff + Tests Pytest >= 80 % + Build Docker + Smoke Test) dans un Jenkinsfile à la racine du dépôt, puis le lancer depuis Jenkins en pointant sur votre dépôt local ~/serveur-git/pulse-order.git.',
         commands: `cd ~/bootcamp-cicd/pulse-order
+
+# Créer un Jenkinsfile déclaratif (Pipeline-as-Code 100 % souverain)
+cat << 'EOF' > Jenkinsfile
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        timeout(time: 10, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('1. Lint & Sécurité (Ruff + Dockerfile)') {
+            steps {
+                sh 'ruff check .'
+                sh 'grep -qE "^USER appuser" Dockerfile'
+                sh 'grep -qE "^HEALTHCHECK" Dockerfile'
+            }
+        }
+        stage('2. Tests Pytest & Couverture >= 80%') {
+            steps {
+                sh '.venv/bin/pytest -v --cov=src --cov-fail-under=80'
+            }
+        }
+        stage('3. Build Docker & Smoke Test') {
+            steps {
+                sh 'docker build -t pulse-order-tornado:\${BUILD_NUMBER} .'
+                sh '''
+                    docker run -d --name ci-smoke-\${BUILD_NUMBER} -p 18888:8888 pulse-order-tornado:\${BUILD_NUMBER}
+                    sleep 2
+                    curl -fsS http://127.0.0.1:18888/healthz
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker rm -f ci-smoke-\${BUILD_NUMBER} 2>/dev/null || true'
+        }
+    }
+}
+EOF
+
+git add Jenkinsfile
+git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
+git push origin main`,
+        note: 'Dans Jenkins (http://127.0.0.1:8090) : "New Item" -> "pulse-order-pipeline" -> "Pipeline" -> OK -> section Pipeline -> "Pipeline script from SCM" -> Git -> Repository URL : file:///home/VOTRE_USER/serveur-git/pulse-order.git (ou votre forge interne GitLab/Gitea, aucun besoin de GitHub !) -> Branch : */main -> Script Path : Jenkinsfile -> Save -> "Build Now".',
+        expected: 'Le Jenkinsfile est versionné dans Git et les étapes du pipeline apparaissent dans la Stage View de Jenkins.'
+      },
+      {
+        id: 'd4-s2',
+        title: 'Étape 2 — (On-Premise) Tester le blocage Fail-Fast dans Jenkins (100 % local)',
+        goal: 'Prouver que Jenkins bloque automatiquement un commit contenant une erreur Ruff et empêche la construction de l’image Docker, puis repasse au vert après correction.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+
+# 1. Injecter volontairement un import inutilisé dans src/pricing.py et pousser sur le dépôt local
+sed -i '1i import os' src/pricing.py
+git add src/pricing.py
+git commit -m "test: vérification blocage Fail-Fast dans Jenkins"
+git push origin main`,
+        note: 'Cliquez sur "Build Now" dans Jenkins : l’étape 1 (Lint Ruff) échoue immédiatement en ROUGE et le Build Docker n’est jamais lancé ! Corrigez ensuite le fichier avec les commandes ci-dessous et relancez "Build Now" :',
+        followUpCommands: `sed -i '1d' src/pricing.py
+git add src/pricing.py
+git commit -m "fix: suppression import inutilisé"
+git push origin main`,
+        expected: 'Jenkins échoue en Fail-Fast sur l’import inutilisé, puis repasse immédiatement au VERT après le commit de correction.'
+      },
+      {
+        id: 'd4-s3',
+        title: 'Étape 3 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml',
+        goal: 'Savoir aussi traduire exactement le même pipeline en YAML déclaratif (GitHub Actions / GitLab CI) et le valider 100 % en local avec yamllint sans même avoir besoin d’Internet.',
+        commands: `# 1. Installer le validateur YAML local sur Ubuntu
+sudo apt update && sudo apt install -y yamllint jq
+
+# 2. Créer le workflow YAML déclaratif équivalent
+cd ~/bootcamp-cicd/pulse-order
 mkdir -p .github/workflows
 
 cat << 'EOF' > .github/workflows/ci-pipeline.yml
@@ -1072,42 +1161,39 @@ jobs:
           sleep 2
           curl -fsS http://127.0.0.1:8888/healthz
           docker rm -f ci-smoke
-EOF`,
-        expected: 'Fichier .github/workflows/ci-pipeline.yml créé proprement.'
+EOF
+
+# 3. Valider la syntaxe YAML 100 % en local (offline) :
+yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml`,
+        expected: 'yamllint ne renvoie aucune erreur (code 0) : votre workflow YAML déclaratif est valide.'
       },
       {
-        id: 'd4-s2',
-        title: 'Étape 2 — Valider le YAML localement avec yamllint et pousser sur GitHub',
-        goal: 'S’assurer qu’aucune tabulation ni faute d’indentation ne casse le pipeline, puis déclencher la première exécution réelle sur GitHub Actions.',
-        commands: `yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml
-
+        id: 'd4-s4',
+        title: 'Étape 4 — (Option Cloud GitHub uniquement) Pousser le workflow et tester le blocage sur une Pull Request',
+        goal: 'Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) et le blocage d’une Pull Request en ligne.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
 git add .github/workflows/ci-pipeline.yml
 git commit -m "ci: ajout workflow GitHub Actions Python/Tornado + matrice + Docker"
-git push origin main`,
-        note: 'Ouvrez votre dépôt sur GitHub -> onglet Actions pour observer les 2 jobs parallèles suivis du job build-and-smoke.',
-        expected: 'yamllint ne renvoie aucune erreur (code 0) et le workflow passe au VERT sur GitHub Actions.'
-      },
-      {
-        id: 'd4-s3',
-        title: 'Étape 3 — Tester le blocage Fail-Fast sur une vraie Pull Request',
-        goal: 'Constater que le pipeline bloque automatiquement une PR contenant une erreur Ruff et n’exécute pas le build final.',
-        commands: `git switch -c feature/test-pr-gate
+git push origin main
+
+# Tester le blocage Fail-Fast sur une Pull Request :
+git switch -c feature/test-pr-gate
 sed -i '1i import os' src/pricing.py
 git add src/pricing.py
 git commit -m "test: vérification blocage CI sur PR"
 git push -u origin feature/test-pr-gate`,
-        note: 'Ouvrez la Pull Request sur GitHub et observez le statut ROUGE. Ensuite, corrigez la branche avec les commandes ci-dessous :',
+        note: 'Ouvrez la Pull Request sur GitHub -> onglet Actions pour voir le statut ROUGE. Corrigez ensuite la branche avec les commandes ci-dessous :',
         followUpCommands: `sed -i '1d' src/pricing.py
 git add src/pricing.py
 git commit -m "fix: suppression import inutilisé"
 git push origin feature/test-pr-gate
 git switch main`,
-        expected: 'La PR repasse immédiatement au VERT dès que le correctif est poussé.'
+        expected: 'La PR repasse immédiatement au VERT sur GitHub Actions dès que le correctif est poussé.'
       },
       {
-        id: 'd4-s4',
-        title: 'Étape 4 — (Bonus Avancé) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
-        goal: 'Relier votre propre VM Ubuntu VMware à GitHub Actions en HTTPS sortant (sans ouvrir aucun port pare-feu).',
+        id: 'd4-s5',
+        title: 'Étape 5 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
+        goal: 'Pour les entreprises qui utilisent GitHub en ligne tout en gardant l’exécution des builds sur leurs serveurs internes (HTTPS sortant uniquement, zéro port pare-feu ouvert).',
         commands: `mkdir -p ~/actions-runner && cd ~/actions-runner
 curl -fsSL -o actions-runner-linux-x64.tar.gz \\
   https://github.com/actions/runner/releases/download/v2.322.0/actions-runner-linux-x64-2.322.0.tar.gz
@@ -1121,30 +1207,14 @@ sudo ./svc.sh install
 sudo ./svc.sh start
 sudo ./svc.sh status`,
         expected: 'Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.'
-      },
-      {
-        id: 'd4-s5',
-        title: 'Étape 5 — (Voie Souveraine 100 % On-Premise) Jenkins LTS sur VM Ubuntu + Jenkinsfile (Zéro GitHub requis !)',
-        goal: 'Déployer Jenkins LTS localement sur votre VM Ubuntu et exécuter votre pipeline directement depuis votre dépôt Git local (file:///home/VOTRE_USER/serveur-git/pulse-order.git) sans aucune dépendance cloud externe.',
-        commands: `# 1. Démarrer Jenkins LTS sur le port 8090 (volume persistant jenkins_home)
-docker rm -f jenkins 2>/dev/null || true
-docker run -d --name jenkins --restart unless-stopped \\
-  -p 8090:8080 -p 50000:50000 \\
-  -v jenkins_home:/var/jenkins_home \\
-  jenkins/jenkins:lts-jdk21
-
-# 2. Attendre ~20 secondes que Jenkins s'initialise, puis récupérer le mot de passe admin initial :
-sleep 20
-docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`,
-        note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : 1) Collez le mot de passe initial -> "Install suggested plugins" -> créez votre compte admin. 2) "New Item" -> "pulse-order-pipeline" -> "Pipeline" -> OK. 3) "Pipeline script from SCM" -> Git -> URL locale (ex: file:///home/VOTRE_USER/serveur-git/pulse-order.git ou votre GitLab/Gitea interne, zéro besoin de GitHub !) -> Script Path : Jenkinsfile -> Save -> "Build Now". (Pour l’installation native systemd complète + Docker, consultez le tutoriel dédié dans Addendum -> 3. Jenkins.)',
-        expected: 'L’interface Jenkins s’ouvre sur http://127.0.0.1:8090 et exécute votre Jenkinsfile 100 % en local sur la VM Ubuntu.'
       }
     ],
     checklist: [
-      'yamllint installé sur Ubuntu et workflow .github/workflows/ci-pipeline.yml validé.',
-      'Jobs parallèles (Ruff + Matrice Python 3.11/3.12) et job conditionnel Docker exécutés au vert sur GitHub Actions.',
-      'Blocage Fail-Fast observé en direct sur une Pull Request puis corrigé.',
-      '(Bonus) Runner auto-hébergé configuré en service systemd ou serveur Jenkins LTS + Jenkinsfile testé sur http://127.0.0.1:8090.'
+      'Serveur Jenkins LTS démarré en local sur la VM Ubuntu (http://127.0.0.1:8090, 100 % Offline-First).',
+      'Jenkinsfile déclaratif versionné dans Git et exécuté depuis votre dépôt local ~/serveur-git/pulse-order.git.',
+      'Blocage Fail-Fast vérifié en direct dans Jenkins (erreur Ruff -> ROUGE, correction -> VERT).',
+      'Équivalent YAML (.github/workflows/ci-pipeline.yml) créé et validé localement avec yamllint.',
+      '(Option Cloud) Pipeline et blocage PR observés sur GitHub Actions / Runner auto-hébergé.'
     ]
   },
 
