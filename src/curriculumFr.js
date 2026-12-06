@@ -178,8 +178,79 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
     ]
   },
   {
+    id: 'ch-blind',
+    title: '4. Arrêter d’utiliser Git à l’aveugle : Les 7 Réflexes Copier-Coller qui Causent des Catastrophes',
+    paragraphs: [
+      "En entreprise, beaucoup de personnes utilisent Git tous les jours « à l'aveugle » : elles ont mémorisé par cœur une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) sans savoir ce que chaque commande modifie réellement sur le disque. Tant que tout va bien, l'illusion tient. Mais à la première erreur ou au premier conflit, c'est la panique : on copie-colle une commande trouvée sur un forum (comme git push -f ou git reset --hard) et on écrase quatre heures de travail d'un collègue.",
+      "La vraie valeur d'apprendre Git en profondeur, c'est de passer de la peur à la maîtrise totale : savoir inspecter avant d'agir, choisir l'outil chirurgical adapté à la zone visée, et savoir qu'un commit validé dans Git n'est quasiment jamais perdu."
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'git add .\n(ou git commit -a)',
+        danger: "Glisse AVEUGLÉMENT tous les fichiers du dossier dans le carton : mots de passe temporaires (.env), print(\"DEBUG\"), fichiers de test cassés ou deux sujets différents mélangés dans le même commit.",
+        ingenieur: 'git status -s\ngit diff\ngit add -p\ngit diff --staged'
+      },
+      {
+        aveugle: 'git pull\n(tapé machinalement)',
+        danger: "git pull cache en réalité DEUX commandes d'un coup (git fetch + git merge ou git rebase) : il modifie immédiatement votre dossier de travail sans que vous ayez vu ce que vos collègues ont poussé.",
+        ingenieur: 'git fetch origin\ngit log HEAD..origin/main --oneline\ngit merge origin/main'
+      },
+      {
+        aveugle: 'git push --force\n(ou git push -f)',
+        danger: "Écrase brutalement l'historique du serveur distant : si un collègue a poussé 3 commits sur la même branche il y a 2 minutes, vous les effacez du serveur sans aucun avertissement !",
+        ingenieur: 'git push --force-with-lease\n(et JAMAIS sur main !)'
+      },
+      {
+        aveugle: 'git checkout <tout>\n(couteau suisse ambigu)',
+        danger: "Historiquement, git checkout servait à la fois à changer de branche ET à écraser un fichier local. Une faute de frappe suffit à perdre ses modifications non commitées ou à atterrir en HEAD détaché.",
+        ingenieur: 'git switch <branche>\ngit restore <fichier>'
+      },
+      {
+        aveugle: 'git reset --hard\n(puis paniquer et tout réécrire)',
+        danger: "Croire que git reset --hard a détruit vos commits ! En réalité, il n'a déplacé qu'un fichier pointeur de 41 octets : vos objets Commit restent intacts 90 jours dans .git/objects/.",
+        ingenieur: 'git reflog -n 10\ngit reset --hard <sha-retrouvé>'
+      },
+      {
+        aveugle: 'git commit -m "fix"\n/ "wip" / "modifs"',
+        danger: "Six mois plus tard, lors d'une panne critique en production à 3h du matin, personne ne sait pourquoi une ligne existe ni quel commit annuler sans casser autre chose.",
+        ingenieur: 'Commits atomiques (feat:, fix:)\n+ git blame -L\n+ git bisect'
+      },
+      {
+        aveugle: 'Ajouter .env dans .gitignore APRÈS coup',
+        danger: ".gitignore n'ignore QUE les fichiers non suivis (Untracked). Si .env a déjà été commité une seule fois, Git continue d'envoyer vos nouvelles clés secrètes au serveur !",
+        ingenieur: 'git rm --cached .env\ngit ls-files .env'
+      }
+    ],
+    mermaidDiagram: `flowchart TD
+  ERR["Oups ! Je veux annuler ou corriger quelque chose"] --> Q1{"Où se trouve l'erreur ?"}
+  Q1 -->|"Fichier modifié dans l'éditeur\n(pas encore git add)"| R1["git restore <fichier>\n(Remet le fichier propre)"]
+  Q1 -->|"Mis dans le carton trop vite\n(git add fait, pas commité)"| R2["git restore --staged <fichier>\n(Sort du carton, garde votre code)"]
+  Q1 -->|"Commité en local uniquement\n(PAS encore git push)"| R3["git commit --amend\nou git reset --soft HEAD~1"]
+  Q1 -->|"Déjà poussé sur main\ndevant toute l'équipe"| R4["git revert <sha> --no-edit\n(Crée un commit inverse 100% sûr)"]
+  Q1 -->|"Commit « disparu » après un\nreset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA\n-> git reset --hard <sha>"]`,
+    mermaidCaption: 'Arbre de décision d’un ingénieur qui comprend Git : à chaque zone correspond une commande précise et sans danger.',
+    callout: {
+      title: 'Pourquoi de bons commits changent votre vie : git blame & git bisect',
+      body: "Quand chaque commit fait UNE seule chose logique avec un message clair, Git devient une machine d'enquête redoutable : git blame -L 10,25 src/pricing.py vous révèle instantanément qui a écrit ces lignes, quand et POURQUOI. Et si un bug mystérieux est apparu quelque part dans les 256 derniers commits, git bisect teste automatiquement le commit du milieu (128 -> 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1) et démasque le commit coupable en seulement 8 étapes !"
+    },
+    codeLabel: 'Le rituel des 15 secondes avant chaque commit + Enquête pro (blame / force-with-lease)',
+    codeExample: `# 1. Rituel conscient AVANT chaque commit (ne plus jamais commiter à l'aveugle) :
+git status -s                  # Quels fichiers ont bougé ? (M = modifié, ?? = nouveau)
+git diff                       # Relire ligne par ligne ce que j'ai changé
+git add -p src/config.py       # Choisir bloc par bloc (y = oui, n = non) ce qui va dans le carton
+git diff --staged              # Vérifier le contenu EXACT du carton ouvert avant de le sceller
+git commit -m "fix(config): passage du timeout API de 2500ms à 5000ms"
+
+# 2. Après un rebase sur VOTRE branche perso : pousser avec filet de sécurité
+# Refuse le push si un collègue a poussé entre-temps (contrairement à --force qui écrase tout !)
+git push --force-with-lease origin feature/ma-branche
+
+# 3. Enquêter intelligemment sur un code existant :
+git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de chaque ligne`
+  },
+  {
     id: 'ch3',
-    title: '4. Branches, Pull Requests (PR) et travail en équipe DevOps',
+    title: '5. Branches, Pull Requests (PR) et travail en équipe DevOps',
     paragraphs: [
       "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
       "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
@@ -198,7 +269,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch4',
-    title: '5. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)',
+    title: '6. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)',
     paragraphs: [
       "Pendant que vous travailliez sur votre branche pendant deux jours, vos collègues ont peut-être fait avancer main. Comment réunir les deux pistes ? Il existe deux écoles :"
     ],
@@ -222,7 +293,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch5',
-    title: '6. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
+    title: '7. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
     paragraphs: [
       "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
     ],
@@ -247,7 +318,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch6',
-    title: '7. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
+    title: '8. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
     paragraphs: [
       "Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de compte lorsque vous faites un git push dans le terminal (message d'erreur : « Support for password authentication was removed »). Pour relier votre VM Ubuntu en toute sécurité, Git propose deux méthodes officielles :"
     ],
@@ -270,7 +341,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch7',
-    title: '8. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
+    title: '9. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
     paragraphs: [
       "Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).",
       "Chaque développeur commence donc par un « git clone » de ce dépôt unique sur sa VM Ubuntu, crée SA propre branche (ex : feature/prenom-vip), pousse sa branche, puis ouvre une Pull Request (PR) vers main. Personne ne peut fusionner sans qu'un collègue ou le Tech Lead relise le code et clique sur « Approve »."
@@ -326,7 +397,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch8',
-    title: '9. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
+    title: '10. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
     paragraphs: [
       "Pour passer d'utilisateur occasionnel à vrai ingénieur DevOps, il faut comprendre ce qui se passe réellement dans le dossier caché .git/. Git n'est pas un outil qui enregistre des « diffs lettre par lettre » : c'est un système de stockage adressable par contenu (Content-Addressable Storage).",
       "À chaque fichier ajouté dans Git, le moteur calcule le hash cryptographique de « blob <taille>\\0<contenu> », compresse le fichier entier avec zlib, et le range dans .git/objects/<2 premiers caractères>/<38 suivants>. Deux conséquences majeures : (1) si deux dossiers contiennent un fichier identique, Git ne le stocke qu'UNE SEULE fois (déduplication automatique) ; (2) les lignes rouges/vertes de git diff et les conflits sont calculés à la volée ligne par ligne (algorithme Myers diff) entre deux Blobs."
@@ -409,7 +480,7 @@ git lfs ls-files`
   },
   {
     id: 'ch9',
-    title: '10. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
+    title: '11. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
     paragraphs: [
       "Git a été conçu à l'origine par Linus Torvalds pour le noyau Linux et son modèle POSIX (ext4). Lorsque votre équipe mêle des postes Windows (NTFS) et des serveurs/VMs Ubuntu (ext4), le système de fichiers sous-jacent influence directement le comportement, les permissions et la vitesse de Git.",
       "Comprendre ces 6 différences techniques évite 90 % des bugs « mystérieux » entre collègues Windows et serveurs CI/CD Linux :"
@@ -471,7 +542,7 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
   },
   {
     id: 'ch10',
-    title: '11. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
+    title: '12. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
     paragraphs: [
       "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
       "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
@@ -549,6 +620,7 @@ export const GIT_COMMAND_GROUPS_FR = [
       { cmd: 'git fetch origin --prune', description: 'Télécharge les nouveautés du serveur SANS modifier vos fichiers locaux et nettoie les branches supprimées sur GitHub.' },
       { cmd: 'git pull --rebase origin main', description: 'Récupère le dernier main de l’équipe et réaligne proprement vos éventuels commits locaux par-dessus.' },
       { cmd: 'git push -u origin <branche>', description: 'Envoie votre branche vers le dépôt partagé et mémorise le lien amont (upstream) pour les prochains git push.' },
+      { cmd: 'git push --force-with-lease origin <branche>', description: 'Alternative sûre à --force après un rebase local : refuse d’écraser la branche si un collègue a poussé entre-temps.' },
       { cmd: 'git push origin --delete <branche>', description: 'Supprime une ancienne branche feature sur le serveur GitHub/GitLab après fusion.' }
     ]
   },
@@ -750,6 +822,28 @@ export const CI_THEORY_CHAPTERS_FR = [
         terme: 'Quality Gate (Portail Qualité)',
         analogie: 'Le feu tricolore avant la fusion',
         role: 'Ensemble des règles obligatoires (Lint + Sécurité + Tests + Couverture >= 80 %) qui doivent toutes être VERTES pour autoriser le merge d’une Pull Request.'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'pip install tornado\n(globalement hors .venv)',
+        danger: "Pollue ou casse le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes différentes de celles du serveur CI.",
+        ingenieur: 'python3 -m venv .venv\nsource .venv/bin/activate\npip install -r requirements.txt'
+      },
+      {
+        aveugle: '« pytest est VERT,\ndonc tout est testé ! »',
+        danger: "2 tests triviaux peuvent passer à 100 % tout en laissant 85 % de votre logique de facturation jamais exécutée ! Sans mesure de couverture, le VERT est trompeur.",
+        ingenieur: 'pytest --cov=src --cov-report=term-missing --cov-fail-under=80'
+      },
+      {
+        aveugle: 'Script Bash CI sans\nset -euo pipefail',
+        danger: "En Bash par défaut, si ruff échoue à la ligne 2 mais qu'un simple echo réussit à la dernière ligne, le script renvoie exit 0 : votre CI passe au VERT sur du code cassé !",
+        ingenieur: 'set -euo pipefail\n(et vérifier avec echo $?)'
+      },
+      {
+        aveugle: 'Ajouter # noqa partout\npour faire taire Ruff',
+        danger: "Éteindre l'alarme incendie n'éteint pas le feu : vous masquez une variable non initialisée ou un secret codé en dur qui plantera en production.",
+        ingenieur: 'Lire le code exact (F821, B105)\net corriger la cause racine'
       }
     ]
   },
@@ -1096,6 +1190,28 @@ export const DAY3_THEORY_CHAPTERS_FR = [
         analogie: 'La liste des ingrédients sur un emballage',
         role: 'Inventaire complet (Software Bill of Materials) de tous les paquets embarqués dans l’image pour réagir vite face à une faille CVE.'
       }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'FROM python:latest\n+ COPY . . tout en haut',
+        danger: ":latest peut passer à Python 3.13 du jour au lendemain, invalide le cache pip à chaque virgule modifiée, et copie .git/ et .env à l'intérieur de l'image !",
+        ingenieur: 'FROM python:3.12.8-slim\n+ .dockerignore\n+ COPY requirements.txt avant src/'
+      },
+      {
+        aveugle: 'Dockerfile sans USER\n(tourne en root uid=0)',
+        danger: "Par défaut, le processus dans Docker est root (uid=0). Si un pirate exploite une faille dans votre API, il dispose des droits administrateur dans le conteneur.",
+        ingenieur: 'useradd --uid 10001 appuser\nUSER appuser'
+      },
+      {
+        aveugle: 'Écouter sur 127.0.0.1\ndans le conteneur',
+        danger: "Un conteneur possède sa propre interface loopback isolée : écouter sur 127.0.0.1 à l'intérieur bloque 100 % du trafic venant de la VM hôte (Empty reply from server).",
+        ingenieur: "0.0.0.0 dans l'app Python\n+ -p 127.0.0.1:8881:8888 sur l'hôte"
+      },
+      {
+        aveugle: 'CMD "python -m src.app"\n(forme shell)',
+        danger: "Lance /bin/sh -c en PID 1 : lors d'un docker stop, le signal SIGTERM n'est jamais transmis à Python, qui finit tué brutalement (SIGKILL) après 10 secondes.",
+        ingenieur: 'CMD ["python", "-m", "src.app"]\n(forme exec directe en PID 1)'
+      }
     ]
   },
   {
@@ -1368,6 +1484,28 @@ export const DAY4_THEORY_CHAPTERS_FR = [
         terme: 'OIDC (Auth sans secret statique)',
         analogie: 'Un badge visiteur valable 5 minutes',
         role: 'Permet au Runner CI de s’authentifier vers Google Cloud / AWS via un jeton cryptographique éphémère au lieu de stocker une clé permanente.'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'Cliquer 4 fois sur\n« Relancer le build »',
+        danger: "Espérer qu'un pipeline ROUGE devienne VERT par magie gaspille les agents CI et cache un test instable (flaky) ou une vraie panne réseau/dépendance.",
+        ingenieur: 'Ouvrir le 1er stage en échec,\nlire le log exact et reproduire en local'
+      },
+      {
+        aveugle: 'pytest || true\n(pour « forcer » le passage)',
+        danger: "Ajouter || true force le code de sortie à 0 même si 50 tests échouent : Jenkins croit que tout va bien et déploie une version cassée en production !",
+        ingenieur: 'Ne JAMAIS masquer exit != 0 ;\ncorriger le bug avant de livrer'
+      },
+      {
+        aveugle: 'Écrire un mot de passe\ndans Jenkinsfile / YAML',
+        danger: "Le secret reste gravé à jamais dans l'historique Git (.git/objects/) et s'affiche parfois en clair dans la console des builds.",
+        ingenieur: 'withCredentials(...) Jenkins\nou HashiCorp Vault (vault kv get)'
+      },
+      {
+        aveugle: 'Créer ses pipelines à la\nsouris dans l’UI web',
+        danger: "Un job « Freestyle » cliqué à la main n'a ni historique Git, ni revue par un pair, et disparaît si la VM Jenkins crashe sans sauvegarde.",
+        ingenieur: 'Pipeline-as-Code versionné :\nJenkinsfile à la racine du dépôt'
       }
     ]
   },
@@ -1741,6 +1879,28 @@ export const DAY5_THEORY_CHAPTERS_FR = [
         terme: 'SLI / SLO',
         analogie: 'La mesure réelle vs la promesse client',
         role: 'SLI = taux réel mesuré (ex: 99,94 % de requêtes réussies) ; SLO = objectif contractuel minimal (ex: >= 99,9 %).'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'sudo systemctl restart nginx\nen pleine production',
+        danger: "Coupe immédiatement tous les processus workers et interrompt brutalement les paiements et téléchargements des clients connectés à cet instant.",
+        ingenieur: 'sudo nginx -t &&\nsudo systemctl reload nginx'
+      },
+      {
+        aveugle: 'docker stop app &&\ndocker run app:v2',
+        danger: "Pendant les 5 à 30 secondes où l'ancien conteneur est éteint et le nouveau démarre, tous vos utilisateurs reçoivent une page d'erreur 502 Bad Gateway !",
+        ingenieur: 'Blue/Green (:8881 / :8882)\n+ bascule après /healthz 200 OK'
+      },
+      {
+        aveugle: '« docker ps dit Up,\ndonc la prod marche ! »',
+        danger: "Un processus Python peut rester « Up » dans Docker tout en étant bloqué (deadlock) ou en renvoyant HTTP 500 sur 100 % des commandes clients.",
+        ingenieur: 'Sonde réelle curl -fsS /healthz\n+ alertes Prometheus (taux 5xx)'
+      },
+      {
+        aveugle: 'Modifier un fichier .py\nen SSH direct sur la prod',
+        danger: "Crée une dérive (« Configuration Drift ») non testée, non tracée dans Git, qui sera silencieusement écrasée dès le prochain déploiement automatique.",
+        ingenieur: 'Rollback < 1s vers le slot sain,\npuis correctif propre via Git -> CI'
       }
     ]
   },

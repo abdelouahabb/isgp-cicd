@@ -264,6 +264,35 @@ function ChapterBlock({ ch }) {
         </div>
       )}
 
+      {ch.blindTrapsTable && (
+        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+              <tr>
+                <th className="px-4 py-3 font-semibold w-64">Réflexe à l’aveugle (À bannir)</th>
+                <th className="px-4 py-3 font-semibold">Ce qui se passe vraiment sous le capot (Le Danger)</th>
+                <th className="px-4 py-3 font-semibold w-72">Réflexe d’Ingénieur Conscient</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-muted)]">
+              {ch.blindTrapsTable.map((row) => (
+                <tr key={row.aveugle}>
+                  <td className="px-4 py-3.5 font-mono text-[15px] font-semibold text-[var(--danger-fg)] align-top">
+                    {row.aveugle}
+                  </td>
+                  <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                    <InlineCodeText text={row.danger} />
+                  </td>
+                  <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--success-fg)] align-top">
+                    {row.ingenieur}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {ch.comparisonTable && (
         <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
           <table className="w-full text-left border-collapse">

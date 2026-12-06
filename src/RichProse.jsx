@@ -21,7 +21,7 @@ const INLINE_CODE_REGEX = new RegExp(
     `\\bkubectl\\s+(?:apply|get|describe|logs|exec|scale|rollout|set|patch|delete|edit|port-forward)(?:\\s+${CLI_ARG}){0,4}`,
     `\\bminikube\\s+(?:start|stop|status|service|image|docker-env|dashboard)(?:\\s+${CLI_ARG}){0,3}`,
     `\\bsudo\\s+(?:apt|systemctl|nginx|certbot|openssl|sysctl|tee|ss|ufw|chown|chmod|journalctl|usermod)(?:\\s+(?:install|update|upgrade|reload|restart|status|enable|edit|req|x509|${CLI_ARG})){0,4}`,
-    `\\b(?:pip\\s+(?:install|download|freeze|list)|ruff\\s+(?:check|format)|trivy\\s+(?:image|config|fs)|ansible-playbook|ansible-vault\\s+(?:encrypt|decrypt|view)|vault\\s+(?:kv\\s+(?:put|get|rollback)|policy\\s+write|token\\s+create|audit\\s+enable|auth\\s+enable)|systemctl\\s+(?:reload|restart|status|enable|edit)|gitea\\s+dump)(?:\\s+${CLI_ARG}){0,4}`,
+    `\\b(?:pip\\s+(?:install|download|freeze|list)\\b|ruff\\s+(?:check|format)\\b|trivy\\s+(?:image|config|fs)\\b|ansible-playbook\\b|ansible-vault\\s+(?:encrypt|decrypt|view)\\b|vault\\s+(?:kv\\s+(?:put|get|rollback)|policy\\s+write|token\\s+create|audit\\s+enable|auth\\s+enable)\\b|systemctl\\s+(?:reload|restart|status|enable|edit)\\b|gitea\\s+dump\\b)(?:\\s+${CLI_ARG}){0,4}`,
     `\\b(?:pytest|pip-audit|bandit|python3?|chmod|curl|nginx|certbot|openssl|sha256sum|ssh-keygen|yamllint)\\s+${CLI_ARG}(?:\\s+${CLI_ARG}){0,3}`,
     '\\b(?:set\\s+-[euo]+(?:\\s+-o\\s+pipefail)?|echo\\s+\\$\\?|rm\\s+-rf?\\s+[-a-zA-Z0-9_./]+|ps\\s+aux)\\b',
     // 3. Decorators (only after whitespace/start) & Python function calls with balanced parens

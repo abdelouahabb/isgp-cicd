@@ -50,6 +50,9 @@ function flattenChapter(ch) {
   if (ch.rulesTable) {
     ch.rulesTable.forEach((r) => parts.push(r.regle, r.risque, r.bonnePratique));
   }
+  if (ch.blindTrapsTable) {
+    ch.blindTrapsTable.forEach((r) => parts.push(r.aveugle, r.danger, r.ingenieur));
+  }
   if (ch.comparisonTable) {
     ch.comparisonTable.forEach((r) => parts.push(r.methode, r.principe, r.quand));
   }

@@ -57,11 +57,15 @@ git config --global credential.helper 'cache --timeout=3600'`,
       },
       {
         id: 'd1-s2',
-        title: 'Étape 2 — Initialiser le dépôt Python PulseOrder et observer les 4 Zones',
-        goal: 'Créer le projet PulseOrder (src/config.py), observer les fichiers non suivis (Working Directory), les préparer (git add -> Index), puis créer votre premier commit local.',
+        title: 'Étape 2 — Initialiser le dépôt Python PulseOrder, ouvrir .git/ et observer les 4 Zones',
+        goal: 'Créer le projet PulseOrder (src/config.py), vérifier de vos propres yeux ce que git init crée dans .git/ (zéro magie !), inspecter le carton avant de sceller (git diff --staged), puis créer votre premier commit.',
         commands: `mkdir -p ~/bootcamp-cicd/pulse-order/src
 cd ~/bootcamp-cicd/pulse-order
 git init
+
+# Regardez à l'intérieur de .git/ : aucune magie noire, juste des dossiers et fichiers texte !
+ls -la .git/
+cat .git/HEAD
 
 # Ouvrir README.md avec nano :
 nano README.md
@@ -199,24 +203,39 @@ git ls-files .env`,
       },
       {
         id: 'd1-s7',
-        title: 'Étape 7 — Pratiquer git stash, le mode HEAD détaché et git reflog',
-        goal: 'Savoir ranger un brouillon en cours, inspecter un ancien commit sans paniquer, puis consulter la boîte noire reflog.',
-        commands: `# 1. Mettre un brouillon de côté avec stash
+        title: 'Étape 7 — Sauvetage Réel Anti-Panique : git stash, HEAD détaché & ressusciter un commit « effacé » avec git reflog',
+        goal: 'Vivre le moment où l’on comprend vraiment Git : créer un commit, l’effacer brutalement avec git reset --hard HEAD~1 (constater qu’il a disparu de git log !), puis le ressusciter en 5 secondes grâce à la boîte noire git reflog.',
+        commands: `# 1. Mettre un brouillon en cours de côté avec git stash
 echo "# travail en cours" >> README.md
 git stash push -m "brouillon readme"
 git status
 git stash pop
 git restore README.md
 
-# 2. Explorer le mode HEAD détaché puis revenir sur main
+# 2. Explorer le mode HEAD détaché sans paniquer, puis revenir sur main
 FIRST_SHA=$(git rev-list --max-parents=0 HEAD)
 git checkout "$FIRST_SHA"
 git status
 git switch main
 
-# 3. Consulter la boîte noire locale de Git
-git reflog -n 10`,
-        expected: 'git status affiche "HEAD detached at ..." puis revient proprement sur "On branch main".'
+# 3. TEST GRANDEUR NATURE : créer un commit, puis faire la fameuse erreur "git reset --hard" !
+echo "VIP_DISCOUNT = 0.25" >> src/config.py
+git add src/config.py
+git commit -m "feat(vip): 4 heures de travail sur la remise VIP"
+LOST_SHA=$(git rev-parse --short HEAD)
+
+# OUPS ! Un mauvais copier-coller écrase le commit : il disparaît de git log !
+git reset --hard HEAD~1
+git log --oneline -n 3
+
+# 4. SAUVETAGE MIRACLE : ouvrir la boîte noire reflog et ressusciter le commit "perdu" !
+git reflog -n 5
+git reset --hard "$LOST_SHA"
+tail -n 2 src/config.py
+
+# 5. Remettre proprement le dépôt dans son état initial pour l'Étape 8 :
+git reset --hard HEAD~1`,
+        expected: 'Vous voyez votre commit disparaître complètement de git log après reset --hard HEAD~1, puis réapparaître intact grâce à git reflog !'
       },
       {
         id: 'd1-s8',
