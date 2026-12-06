@@ -29,34 +29,34 @@ import { CodePre } from './CodeBlock.jsx';
 
 const DAY_HEADERS_FR = {
   'day-01': {
-    tabLabel: 'Jour 1 : Git & Versions',
-    title: 'Jour 1 : Comprendre et Maîtriser Git de A à Z',
-    subtitle: 'Du modèle des 4 zones et des branches jusqu’aux Pull Requests, conflits de fusion et .gitignore.',
+    tabLabel: 'Jour 1 : Git & Gitea',
+    title: 'Jour 1 : Git de A à Z & Forge Souveraine On-Premise (Gitea)',
+    subtitle: 'Des 4 zones Git et conflits jusqu’à votre propre forge Git privée (Gitea :3000) avec Pull Requests et protection main hors-ligne.',
   },
   'day-02': {
-    tabLabel: 'Jour 2 : Intégration Continue (CI)',
-    title: 'Jour 2 : Intégration Continue, Linting & Pyramide des Tests',
-    subtitle: 'Automatiser la qualité du code, les tests unitaires, les tests d’intégration et la couverture.',
+    tabLabel: 'Jour 2 : CI, Sonar & Nexus',
+    title: 'Jour 2 : Intégration Continue, Qualité (Ruff/Pytest/SonarQube) & Proxy Nexus',
+    subtitle: 'Automatiser linting, tests, couverture, Quality Gates SonarQube et miroirs PyPI hors-ligne (Nexus / wheels).',
   },
   'day-03': {
-    tabLabel: 'Jour 3 : Build & Conteneurs',
-    title: 'Jour 3 : Artefacts Immuables, Docker, Sécurité & SBOM',
-    subtitle: 'Construire une fois, déployer partout : images conteneurs sécurisées, SHA-256 et provenance.',
+    tabLabel: 'Jour 3 : Docker, Registry & Trivy',
+    title: 'Jour 3 : Docker, Registry Privé (Harbor / :5000), Scan CVE Trivy & SBOM',
+    subtitle: 'Construire une fois, sécuriser avec Trivy offline, signer en SHA-256 et publier sur votre Registry Docker interne.',
   },
   'day-04': {
-    tabLabel: 'Jour 4 : Pipelines YAML',
-    title: 'Jour 4 : Orchestration de Pipelines en Code (GitHub Actions / GitLab CI)',
-    subtitle: 'Écrire des workflows déclaratifs YAML : déclencheurs, dépendances needs:, runners et secrets.',
+    tabLabel: 'Jour 4 : Jenkins, Vault & YAML',
+    title: 'Jour 4 : Orchestration CI/CD On-Premise (Jenkins LTS), HashiCorp Vault & Option YAML',
+    subtitle: 'Pipelines déclaratifs Jenkinsfile, Webhooks Gitea, secrets chiffrés Vault (AppRole) et équivalent YAML.',
   },
   'day-05': {
-    tabLabel: 'Jour 5 : Déploiement & Rollback',
-    title: 'Jour 5 : Déploiement Continu (CD), Stratégies Zero-Downtime & Observabilité',
-    subtitle: 'Blue/Green, Canary, sondes /healthz, rollback automatique et surveillance en production.',
+    tabLabel: 'Jour 5 : Blue/Green, Ansible & Grafana',
+    title: 'Jour 5 : Production Zero-Downtime (Nginx / Ansible / ArgoCD) & Observabilité (Prometheus / Grafana)',
+    subtitle: 'Bascule Blue/Green, rollback < 1s, déploiement multi-serveurs Ansible, PKI TLS interne et alertes Prometheus/Grafana.',
   },
   addendum: {
-    tabLabel: 'Addendum : Shell, K8s & On-Prem',
-    title: 'Addendum : Cours Compagnon DevOps (Bash, Kubernetes, Jenkins, Linux, Stack On-Premise & Glossaire)',
-    subtitle: 'Tutoriels complets dédiés au scripting Shell, Kubernetes (Minikube), Jenkins CI/CD et administration Ubuntu.',
+    tabLabel: 'Addendum : Ateliers & K8s',
+    title: 'Addendum : Ateliers Dédiés & Cours Compagnon (Bash, Kubernetes, Jenkins, Stack On-Premise & Glossaire)',
+    subtitle: 'Ateliers demi-journée autonomes pour approfondir chaque outil souverain (Gitea, Nexus, SonarQube, Vault, Ansible, Grafana) + Bash & Minikube.',
   },
 };
 

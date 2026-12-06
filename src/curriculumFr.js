@@ -350,6 +350,19 @@ Dockerfile text eol=lf
 
 # Marquer un script exécutable dans l'Index Git (fonctionne même depuis Windows !)
 git update-index --chmod=+x scripts/deploy-blue-green.sh`
+  },
+  {
+    id: 'ch10',
+    title: '10. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
+    paragraphs: [
+      "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
+      "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul conteneur Docker vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
+      "• GitLab CE Self-Managed (grandes entreprises — 4 à 8 Go RAM) : Alternative tout-en-un auto-hébergée combinant Forge Git, Merge Requests, GitLab CI et Registry Docker."
+    ],
+    callout: {
+      title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
+      body: "À l'Étape 11 du TP Jour 1, vous démarrez Gitea en local sur votre VM Ubuntu. Pour aller plus loin (Organisations, Webhooks Jenkins avancés, sauvegardes gitea dump), consultez le module complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
+    }
   }
 ];
 
@@ -819,6 +832,19 @@ bandit -r src/ -ll`
   G3 -.->|"exit != 0"| RED
   G4 -.->|"exit != 0"| RED`,
     mermaidCaption: 'Portail CI complet (Quality Gate) : les vérifications les plus rapides tournent en premier pour un retour immédiat.'
+  },
+  {
+    id: 'ci-ch8',
+    title: '8. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate) & Nexus (Proxy PyPI Offline)',
+    paragraphs: [
+      "Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions arrivent immédiatement dès le Jour 2 : comment suivre la qualité du code sur la durée pour 50 développeurs, et comment exécuter pip install sans accès à pypi.org ?",
+      "• SonarQube Community (On-Premise :9000) : Centralise l'historique de vos bugs, failles OWASP, duplications et couverture Pytest (coverage.xml) avec la méthode « Clean as You Code » et un Quality Gate bloquant pour Jenkins.",
+      "• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : Met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !"
+    ],
+    callout: {
+      title: 'Pratique immédiate & Ateliers Dédiés (3h30)',
+      body: "L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer le rapport coverage.xml pour SonarQube. Retrouvez les sessions complètes dans Addendum -> 5. Stack On-Premise -> 2. Nexus & Harbor et 3. SonarQube & Trivy."
+    }
   }
 ];
 
@@ -1094,6 +1120,19 @@ docker pull localhost:5000/pulse-order-tornado:1.0.0
         quand: 'Uniquement en développement local (hot-reload) ou pour injecter un fichier de config en lecture seule (:ro).'
       }
     ]
+  },
+  {
+    id: 'd3-ch6',
+    title: '6. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline',
+    paragraphs: [
+      "Construire une image Docker sécurisée ne suffit pas : avant de la déployer en production dans un réseau privé, deux verrous souverains sont indispensables :",
+      "• Registry Docker Privé (Harbor en entreprise, registry:2 sur localhost:5000 en labo) : Héberge vos images versionnées en interne sans jamais rien pousser sur Docker Hub ni GHCR. Harbor ajoute le contrôle d'accès RBAC et la signature des images.",
+      "• Trivy (Scan CVE OS & Python — mode Air-Gap inclus) : Inspecte chaque couche Debian/Alpine et chaque paquet Python de pulse-order-tornado:1.0.0 pour bloquer les failles CRITICAL/HIGH (exit 1). Sa base CVE peut être pré-téléchargée une fois puis utilisée 100 % hors-ligne (--skip-db-update --offline-scan)."
+    ],
+    callout: {
+      title: 'Pratique immédiate & Ateliers Dédiés',
+      body: "L'Étape 7 du TP Jour 3 déploie votre Registry Docker privé (localhost:5000) et scanne votre image Tornado avec Trivy. Pour les sessions approfondies (Harbor, Nexus, SonarQube + Trivy dans Jenkins), ouvrez Addendum -> 5. Stack On-Premise."
+    }
   }
 ];
 
@@ -1465,6 +1504,19 @@ pipeline {
         }
     }
 }`
+  },
+  {
+    id: 'd4-ch7',
+    title: '7. Sécurité & Déclenchement On-Premise : Coffre-Fort HashiCorp Vault & Webhooks Gitea -> Jenkins',
+    paragraphs: [
+      "Pour passer d'un Jenkins de laboratoire à une vraie chaîne CI/CD bancaire, deux briques complètent votre orchestrateur :",
+      "• Webhooks Gitea -> Jenkins : Au lieu de cliquer manuellement sur « Build Now », votre forge interne Gitea (Jour 1) envoie un HTTP POST à Jenkins dès qu'un commit ou une Pull Request arrive.",
+      "• HashiCorp Vault / OpenBao (Port 8200) : Remplace les fichiers .env en clair et les secrets cloud (AWS Secrets Manager / GitHub Secrets). Vault chiffre vos mots de passe DB et clés API en KV v2, authentifie Jenkins via AppRole (token éphémère 15 min + Policy moindre privilège), et sert même d'Autorité de Certification (PKI) pour vos certificats HTTPS Nginx du Jour 5 !"
+    ],
+    callout: {
+      title: 'Pratique immédiate & Atelier Dédié (3h30)',
+      body: "L'Étape 6 du TP Jour 4 vous fait démarrer Vault sur votre VM Ubuntu et stocker votre premier secret chiffré PulseOrder. Pour la session complète (AppRole, API REST, PKI HTTPS), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault."
+    }
   }
 ];
 
@@ -1703,6 +1755,20 @@ export const DAY5_THEORY_CHAPTERS_FR = [
         text: "Quand une panne survient en production, une équipe DevOps mature ne cherche jamais « qui est le coupable ? ». Elle rédige un Post-Mortem factuel (chronologie, cause racine, impact) pour répondre à une seule question : « Quel test automatique, quelle sonde ou quelle protection manquait dans notre pipeline pour rendre cette erreur humaine impossible à l'avenir ? »."
       }
     ]
+  },
+  {
+    id: 'd5-ch6',
+    title: '6. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana',
+    paragraphs: [
+      "Votre script Bash deploy-blue-green.sh fonctionne parfaitement sur 1 serveur Ubuntu. En entreprise, trois outils souverains prennent le relais pour industrialiser la production :",
+      "• Ansible (Déploiement SSH sans agent) : Exécute vos déploiements Nginx/Docker en parallèle sur 50 serveurs Ubuntu via SSH de façon idempotente (Templates Jinja2 + Handlers Nginx + chiffrement ansible-vault).",
+      "• ArgoCD (GitOps sur Kubernetes / k3s / Minikube) : Surveille votre dépôt Git interne et synchronise automatiquement vos manifests k8s/ avec auto-réparation (Self-Heal).",
+      "• Prometheus + Grafana + Loki (Observabilité 100 % locale) : Remplace Datadog/CloudWatch en collectant les métriques (/metrics), déclenchant de vraies alertes (alerts.yml) et centralisant tous les logs conteneurs."
+    ],
+    callout: {
+      title: 'Bouquet Final du TP Jour 5 & Ateliers Dédiés',
+      body: "Les Étapes 6 et 7 du TP Jour 5 couronnent le bootcamp en lançant votre supervision Prometheus + Grafana (:9090 / :3001) et votre premier déploiement Ansible. Retrouvez les sessions complètes 4h00 dans Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD et 6. Prometheus & Grafana."
+    }
   }
 ];
 

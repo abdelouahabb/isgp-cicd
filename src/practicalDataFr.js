@@ -437,18 +437,35 @@ git switch main
 git pull --rebase origin main
 cat team-config.py`,
         expected: 'PR #2 passe de "This branch has conflicts" (rouge) à "No conflicts" (vert) dès le git push, est approuvée puis fusionnée, et team-config.py vaut 5000ms chez tout le monde.'
+      },
+      {
+        id: 'd1-s11',
+        title: 'Étape 11 — (Cap On-Premise Souverain) Remplacer GitHub par Gitea en local (:3000)',
+        goal: 'Découvrir comment déployer votre propre forge Git privée (Pull Requests + Protection main 100 % hors-ligne, ~150 Mo RAM) — réutilisée avec Jenkins au Jour 4.',
+        commands: `# (Nécessite Docker Engine — installé dès le Jour 3, ou dès maintenant si déjà présent)
+docker rm -f gitea 2>/dev/null || true
+docker run -d --name gitea --restart unless-stopped \\
+  -p 3000:3000 -p 2222:2222 \\
+  -v gitea_data:/data \\
+  gitea/gitea:1.22
+
+# Vérifier que votre forge Git souveraine répond en local :
+curl -fsS -I http://127.0.0.1:3000 | head -n 5`,
+        note: 'Ouvrez http://127.0.0.1:3000 pour initialiser Gitea (SQLite par défaut), créez le dépôt pulse-order et poussez avec git push http://127.0.0.1:3000/admin/pulse-order.git main. (Pour l’atelier complet 3h00 avec Webhooks Jenkins et sauvegardes : Addendum -> 5. Stack On-Premise -> 1. Gitea.)',
+        expected: 'HTTP/1.1 200 OK : vous disposez de votre propre GitHub 100 % privé sur votre VM Ubuntu.'
       }
     ],
     checklist: [
       'Git, Python 3 et open-vm-tools-desktop installés sur ma VM Ubuntu 24.04.',
       'Clé SSH Ed25519 ou Token HTTPS (PAT) configuré et identité Git définie.',
-      'Dépôt Python pulse-order initialisé, commité et relié à origin.',
+      'Dépôt Python pulse-order initialisé, commité et relié à origin (bare local ou forge).',
       'Branche feature créée, fusionnée (--no-ff) et taggée v0.1.0.',
       'Conflit réel provoqué sur src/config.py, nettoyé dans nano et résolu proprement.',
       'Fichier .env retiré de Git via git rm --cached tout en restant sur disque.',
       'Hook .git/hooks/pre-commit actif et testé contre une fuite de secret.',
       'Atelier collectif sur dépôt partagé réussi : git clone -> branche -> PR approuvée -> git pull.',
-      'Conflit réel sur Pull Request entre 2 développeurs résolu via git fetch + git merge origin/main + git push.'
+      'Conflit réel sur Pull Request entre 2 développeurs résolu via git fetch + git merge origin/main + git push.',
+      '(On-Premise) Compréhension et lancement de Gitea comme alternative 100 % souveraine à GitHub.'
     ]
   },
 
@@ -784,6 +801,28 @@ git add requirements.txt pyproject.toml src/ tests/ scripts/ci-gate.sh
 git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture >= 80%"
 git push origin main`,
         expected: 'Chaque panne est bloquée avec un code de sortie différent de 0, puis la validation finale passe au vert et est poussée sur origin.'
+      },
+      {
+        id: 'd2-s8',
+        title: 'Étape 8 — (Cap On-Premise Air-Gap) Bundle PyPI Hors-Ligne (wheels) & Rapport coverage.xml (SonarQube)',
+        goal: 'Prouver que vous pouvez installer les dépendances Python sans Internet (mode Air-Gap / Nexus) et générer le rapport XML de couverture attendu par SonarQube.',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+source .venv/bin/activate
+
+# 1. Pré-télécharger toutes les roues Python (.whl) pour un serveur sans Internet (Air-Gap)
+mkdir -p ~/offline-wheels
+pip download -r requirements.txt -d ~/offline-wheels
+ls -lh ~/offline-wheels | head -n 10
+
+# 2. Tester l'installation 100 % hors-ligne dans un venv temporaire (--no-index)
+python3 -m venv /tmp/venv-offline
+/tmp/venv-offline/bin/pip install --no-index --find-links=~/offline-wheels -r requirements.txt
+rm -rf /tmp/venv-offline
+
+# 3. Générer le rapport Cobertura coverage.xml prêt pour SonarQube (Addendum -> 5. Stack On-Premise -> 3. SonarQube)
+pytest --cov=src --cov-report=xml:coverage.xml
+ls -lh coverage.xml`,
+        expected: 'Installation réussie en mode --no-index (zéro requête Internet) et fichier coverage.xml généré.'
       }
     ],
     checklist: [
@@ -792,7 +831,8 @@ git push origin main`,
       'Ruff configuré dans pyproject.toml et exécuté sans erreur.',
       'Tests unitaires (test_pricing.py) et tests d’intégration Tornado (test_api_integration.py) verts.',
       'Portail ./scripts/ci-gate.sh validé avec une couverture réelle >= 80 %.',
-      'Panne Linter et panne métier provoquées, bloquées par la CI, puis réparées et poussées sur Git.'
+      'Panne Linter et panne métier provoquées, bloquées par la CI, puis réparées et poussées sur Git.',
+      '(On-Premise) Bundle wheels hors-ligne (--no-index) et coverage.xml pour SonarQube générés.'
     ]
   },
 
@@ -985,6 +1025,24 @@ git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dock
 git tag -a v1.0.0 -m "Première image Docker de production PulseOrder"
 git push origin main --tags`,
         expected: 'Commit propre poussé sur origin avec le tag v1.0.0.'
+      },
+      {
+        id: 'd3-s7',
+        title: 'Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (localhost:5000) & Scan CVE Trivy',
+        goal: 'Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR) et l’auditer contre les failles CVE avec Trivy.',
+        commands: `# 1. Démarrer votre Registry Docker privé interne sur le port 5000
+docker rm -f registry-local 2>/dev/null || true
+docker run -d --name registry-local --restart unless-stopped \\
+  -p 5000:5000 -v registry_data:/var/lib/registry registry:2
+
+# 2. Étiqueter et pousser pulse-order-tornado:1.0.0 dans votre Registry interne
+docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
+docker push localhost:5000/pulse-order-tornado:1.0.0
+curl -fsS http://127.0.0.1:5000/v2/_catalog
+
+# 3. Scanner l'image locale avec Trivy (si Trivy est installé — voir Addendum -> 3. SonarQube & Trivy) :
+command -v trivy >/dev/null && trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0 || echo "Astuce : installez Trivy via Addendum -> 5. Stack On-Premise -> 3. SonarQube & Trivy"`,
+        expected: '{"repositories":["pulse-order-tornado"]} sur votre Registry privé local (localhost:5000).'
       }
     ],
     checklist: [
@@ -993,7 +1051,8 @@ git push origin main --tags`,
       'Image pulse-order-tornado:1.0.0 construite et cache par couches observé.',
       'Conteneur vérifié en non-root (whoami = appuser) avec sonde healthy et API /api/quote OK.',
       'Artefact .tar.gz exporté avec sha256sums.txt, SBOM généré et test d’altération détecté.',
-      'Dockerfile et .dockerignore commités et taggés v1.0.0 dans Git.'
+      'Dockerfile et .dockerignore commités et taggés v1.0.0 dans Git.',
+      '(On-Premise) Image poussée sur le Registry privé local (localhost:5000).'
     ]
   },
 
@@ -1235,6 +1294,26 @@ sudo ./svc.sh install
 sudo ./svc.sh start
 sudo ./svc.sh status`,
         expected: 'Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.'
+      },
+      {
+        id: 'd4-s6',
+        title: 'Étape 6 — (Cap On-Premise Souverain) Coffre-Fort de Secrets HashiCorp Vault (:8200)',
+        goal: 'Remplacer les fichiers .env en clair et les secrets cloud par votre propre serveur Vault local, prêt à être interrogé par Jenkins.',
+        commands: `# 1. Démarrer HashiCorp Vault localement sur le port 8200 (mode labo)
+docker rm -f vault 2>/dev/null || true
+docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
+  -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \\
+  -e VAULT_DEV_LISTEN_ADDRESS="0.0.0.0:8200" \\
+  hashicorp/vault:1.18
+sleep 2
+
+# 2. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
+  vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
+  vault kv get -field=DB_PASSWORD secret/pulse-order/prod`,
+        note: 'Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour la session complète (Policy moindre privilège, AppRole Jenkins et PKI HTTPS Nginx), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.',
+        expected: 'Vault stocke le secret en version 1 et retourne BankProdSecret!2026 à la demande.'
       }
     ],
     checklist: [
@@ -1242,7 +1321,7 @@ sudo ./svc.sh status`,
       'Jenkinsfile déclaratif versionné dans Git et exécuté depuis votre dépôt local ~/serveur-git/pulse-order.git.',
       'Blocage Fail-Fast vérifié en direct dans Jenkins (erreur Ruff -> ROUGE, correction -> VERT).',
       'Équivalent YAML (.github/workflows/ci-pipeline.yml) créé et validé localement avec yamllint.',
-      '(Option Cloud) Pipeline et blocage PR observés sur GitHub Actions / Runner auto-hébergé.'
+      '(On-Premise) Serveur HashiCorp Vault (:8200) testé avec stockage/lecture KV v2.'
     ]
   },
 
@@ -1497,6 +1576,79 @@ docker stats --no-stream
 chmod 600 .env
 ls -la .env`,
         expected: 'Logs HTTP visibles dans Nginx, métriques CPU/RAM affichées et .env protégé en -rw------- (600).'
+      },
+      {
+        id: 'd5-s6',
+        title: 'Étape 6 — (Cap On-Premise Multi-Serveurs) Automatiser le déploiement avec Ansible',
+        goal: 'Passer d’un script Bash local à un Playbook Ansible déclaratif capable de déployer PulseOrder sur 1 ou 50 serveurs Ubuntu via SSH.',
+        commands: `sudo apt update && sudo apt install -y ansible
+mkdir -p ~/ansible-pulse && cd ~/ansible-pulse
+
+# Ouvrir inventory.ini avec nano :
+nano inventory.ini
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+[prod_servers]
+localhost ansible_connection=local
+
+# Ouvrir check-prod.yml avec nano :
+nano check-prod.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+---
+- name: Audit et vérification santé production PulseOrder
+  hosts: prod_servers
+  tasks:
+    - name: Vérifier que Nginx est actif
+      ansible.builtin.command: systemctl is-active nginx
+      changed_when: false
+
+    - name: Vérifier la sonde /healthz derrière Nginx (HTTP 200)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/healthz"
+        status_code: 200
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+ansible-playbook -i inventory.ini check-prod.yml`,
+        note: 'Pour l’atelier complet 4h00 (Templates Jinja2, Handlers Nginx, Ansible Vault et ArgoCD GitOps sur Minikube), ouvrez Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD.',
+        expected: 'PLAY RECAP : ok=3 changed=0 failed=0 — votre production répond HTTP 200 sous contrôle Ansible.'
+      },
+      {
+        id: 'd5-s7',
+        title: 'Étape 7 — (Bouquet Final Observabilité) Prometheus (:9090) & Grafana (:3001) 100 % locaux',
+        goal: 'Démarrer votre propre stack d’observabilité souveraine (Node Exporter + Prometheus + Grafana) pour surveiller CPU, RAM et disponibilité en direct.',
+        commands: `mkdir -p ~/onprem-obs && cd ~/onprem-obs
+
+# Ouvrir prometheus.yml avec nano :
+nano prometheus.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+global:
+  scrape_interval: 10s
+scrape_configs:
+  - job_name: 'ubuntu-vm'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+# Ouvrir docker-compose.yml avec nano :
+nano docker-compose.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    ports: ["9100:9100"]
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["9090:9090"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana-oss:11.3.0
+    ports: ["3001:3000"]
+    environment: ["GF_SECURITY_ADMIN_USER=admin", "GF_SECURITY_ADMIN_PASSWORD=admin"]
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+docker compose up -d
+sleep 5
+curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'`,
+        note: 'Ouvrez Prometheus (http://127.0.0.1:9090) et Grafana (http://127.0.0.1:3001, login admin/admin). Pour les règles d’alerte FIRING et l’instrumentation /metrics Tornado, ouvrez Addendum -> 5. Stack On-Premise -> 6. Prometheus & Grafana.',
+        expected: 'Target ubuntu-vm en état "up" dans Prometheus et Grafana accessible sur http://127.0.0.1:3001 !'
       }
     ],
     checklist: [
@@ -1504,7 +1656,8 @@ ls -la .env`,
       'Conteneur Tornado Bleu démarré avec --restart unless-stopped et servi par Nginx.',
       'Script Blue/Green avec Warm Standby + rollback-blue-green.sh écrits et testés.',
       'Auto-Rollback avant bascule (HTTP 503) et Rollback Manuel instantané (< 1s) vérifiés.',
-      'Logs Tornado/Nginx, métriques docker stats et permissions chmod 600 .env maîtrisés.'
+      'Logs Tornado/Nginx, métriques docker stats et permissions chmod 600 .env maîtrisés.',
+      '(On-Premise) Playbook Ansible + stack Prometheus (:9090) / Grafana (:3001) validés en local.'
     ]
   }
 };
