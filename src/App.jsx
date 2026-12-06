@@ -716,7 +716,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const cmd = `curl -fsSL ${window.location.origin}/api/days/${currentDay.id}/bundle.tar.gz | tar -xz`;
+                      const cmd = `mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order && curl -fsSL ${window.location.origin}/api/days/${currentDay.id}/bundle.tar.gz?flat=1 | tar -xz`;
                       try {
                         await navigator.clipboard.writeText(cmd);
                         setCopiedCurl(true);

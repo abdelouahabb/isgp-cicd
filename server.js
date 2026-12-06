@@ -151,21 +151,28 @@ app.get('/api/days/:dayId/bundle.tar.gz', (req, res) => {
     return res.status(404).json({ error: 'Dossier introuvable' });
   }
 
+  const isFlat = String(req.query.flat || '') === '1';
   res.setHeader('Content-Type', 'application/gzip');
-  res.setHeader('Content-Disposition', `attachment; filename="${day.folder}.tar.gz"`);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${isFlat ? `${day.id}-code` : day.folder}.tar.gz"`
+  );
 
-  const tar = spawn('tar', [
+  const tarArgs = [
     '--exclude=__pycache__',
     '--exclude=*.pyc',
     '--exclude=.venv',
     '--exclude=.pytest_cache',
     '--exclude=.ruff_cache',
+    '--exclude=*.md',
     '-czf',
     '-',
     '-C',
-    __dirname,
-    day.folder,
-  ]);
+    isFlat ? dayRoot : __dirname,
+    isFlat ? '.' : day.folder,
+  ];
+
+  const tar = spawn('tar', tarArgs);
 
   tar.stdout.pipe(res);
   tar.on('error', () => {

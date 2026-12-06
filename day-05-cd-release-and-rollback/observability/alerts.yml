@@ -1,0 +1,12 @@
+# Règles d'alerte Prometheus — Détection automatique d'indisponibilité (InstanceDown)
+groups:
+  - name: pulse_order_alerts
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service hors-ligne ({{ $labels.instance }})"
+          description: "La cible {{ $labels.job }} ne répond plus au scrape Prometheus depuis 15 secondes."

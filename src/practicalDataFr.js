@@ -475,17 +475,18 @@ curl -fsS -I http://127.0.0.1:3000 | head -n 5`,
     title: 'TP Jour 2 : Intégration Continue (CI) Réelle sur VM Ubuntu — Python 3, Tornado, Ruff & Pytest',
     environmentBadge: 'Ubuntu 24.04 LTS · Python 3.12 · Tornado · Ruff · Pytest',
     intro:
-      'Nous continuons dans le dépôt ~/bootcamp-cicd/pulse-order créé au Jour 1. Vous allez construire une vraie API web Tornado, installer le linter Ruff, écrire des tests unitaires et d’intégration HTTP réels, et automatiser un portail CI Fail-Fast avec seuil de couverture >= 80 %.',
+      '100 % autonome (zéro dépendance bloquante au Jour 1) : vous construisez l’API web Tornado complète (config.py + pricing.py + app.py), installez Ruff et Pytest, et automatisez un portail CI Fail-Fast avec couverture >= 80 %.',
     prerequisites: [
-      'Avoir terminé le TP Jour 1 (dépôt ~/bootcamp-cicd/pulse-order contenant src/config.py et .gitignore).',
-      'VM Ubuntu 24.04 LTS connectée à Internet (mode NAT) pour installer Tornado, Ruff et Pytest via pip.'
+      'Ce TP est 100 % indépendant : tous les fichiers nécessaires (y compris src/config.py) sont inclus dans ce Jour 2 !',
+      'VM Ubuntu 24.04 LTS (pour installer Tornado, Ruff et Pytest via pip ou votre miroir Nexus).'
     ],
     steps: [
       {
         id: 'd2-s0',
-        title: 'Étape 0 — Créer un environnement virtuel Python (.venv) et installer Tornado, Ruff & Pytest',
-        goal: 'Isoler les dépendances du projet dans .venv (bonne pratique obligatoire sur Ubuntu 24.04) et figer les versions dans requirements.txt.',
-        commands: `cd ~/bootcamp-cicd/pulse-order
+        title: 'Étape 0 — Préparer le dossier et créer l’environnement virtuel Python (.venv)',
+        goal: 'Initialiser le dossier de travail (ou continuer depuis le Jour 1), isoler les dépendances dans .venv et figer requirements.txt.',
+        commands: `mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
+[ -d .git ] || git init -b main
 python3 -m venv .venv
 source .venv/bin/activate
 
@@ -502,6 +503,17 @@ cat requirements.txt`,
         commands: `mkdir -p src tests scripts
 # __init__.py indique à Python que src/ et tests/ sont des packages importables (from src.pricing import ...)
 touch src/__init__.py tests/__init__.py
+
+# ==============================================================================
+# FICHIER 0 : src/config.py — Constantes partagées (inclus ici pour rendre le Jour 2 100 % autonome !)
+# ==============================================================================
+# Ouvrir src/config.py avec nano :
+nano src/config.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+SERVICE_NAME = "pulse-order"
+REQUEST_TIMEOUT_MS = 5000
+DEFAULT_TAX_RATE = 0.08
+PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}
 
 # ==============================================================================
 # FICHIER 1 : src/pricing.py — Logique métier PURE (zéro dépendance HTTP/Tornado)
@@ -844,10 +856,10 @@ ls -lh coverage.xml`,
     title: 'TP Jour 3 : Docker Engine, Dockerfile Durci (Python/Tornado), SHA-256 & SBOM sur VM Ubuntu',
     environmentBadge: 'Ubuntu 24.04 LTS · Docker Engine · Python 3.12 · Tornado · SHA-256',
     intro:
-      'Dans ce TP, vous installez Docker Engine sur votre VM Ubuntu 24.04, conteneurisez votre API Tornado en appliquant les 6 règles de sécurité de production, exportez un artefact immuable avec empreinte SHA-256 et générez son inventaire SBOM.',
+      '100 % autonome : installez Docker Engine sur Ubuntu 24.04, conteneurisez l’API Tornado en appliquant les 6 règles de sécurité de production, exportez un artefact signé en SHA-256 + SBOM, et poussez sur votre Registry privé local.',
     prerequisites: [
-      'Avoir terminé le TP Jour 2 (API Tornado + requirements.txt + tests verts dans ~/bootcamp-cicd/pulse-order).',
-      'VM Ubuntu 24.04 LTS connectée à Internet (mode NAT) pour télécharger Docker Engine et l’image python:3.12.8-slim.'
+      '100 % indépendant des Jours 1–2 : si vous attaquez directement au Jour 3, copiez en 1 clic la commande « Démarrage autonome » ci-dessus pour récupérer requirements.txt et src/ automatiquement !',
+      'VM Ubuntu 24.04 LTS pour installer Docker Engine et tirer l’image de base python:3.12.8-slim.'
     ],
     steps: [
       {
@@ -1066,9 +1078,9 @@ command -v trivy >/dev/null && trivy image --severity HIGH,CRITICAL pulse-order-
     intro:
       'Fidèle à notre approche Offline-First (réplicable en banque ou réseau privé sans cloud tiers), vous orchestrez votre chaîne 100 % en local sur votre VM Ubuntu avec Jenkins LTS + Jenkinsfile (relié à votre dépôt Git local ~/serveur-git/pulse-order.git), ET vous maîtrisez l’équivalent YAML déclaratif (.github/workflows/ci-pipeline.yml) validé localement avec yamllint.',
     prerequisites: [
-      'Avoir terminé les TPs Jours 1 à 3 (dépôt ~/bootcamp-cicd/pulse-order avec Dockerfile et tests verts).',
-      'Voie On-Premise (recommandée, zéro cloud) : votre dépôt local ~/serveur-git/pulse-order.git + Jenkins LTS sur la VM Ubuntu.',
-      'Option Cloud (facultative) : un compte GitHub pour observer l’exécution de .github/workflows/ci-pipeline.yml en ligne.'
+      '100 % indépendant des Jours 1–3 : si vous démarrez directement au Jour 4, exécutez le bloc « Démarrage autonome » ci-dessus pour récupérer en 1 seconde Dockerfile, requirements.txt, src/, tests/ et le dépôt Git local !',
+      'Voie On-Premise (recommandée, zéro cloud) : Jenkins LTS + HashiCorp Vault sur votre VM Ubuntu.',
+      'Option Cloud (facultative) : un compte GitHub uniquement si vous souhaitez tester l’Étape 4 en ligne.'
     ],
     steps: [
       {
@@ -1335,8 +1347,8 @@ docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vau
     intro:
       'Vous transformez votre VM Ubuntu en serveur de production : Nginx (port 80) route le trafic vers deux conteneurs Tornado (Bleu :8881 et Vert :8882), avec bascule sans coupure, sondes /healthz, rollback automatique et inspection des logs/métriques.',
     prerequisites: [
-      'Avoir terminé le TP Jour 3 (Docker Engine actif + Dockerfile Tornado dans ~/bootcamp-cicd/pulse-order).',
-      'Droits sudo sur la VM Ubuntu 24.04 pour installer et recharger Nginx.'
+      '100 % indépendant des Jours 1–4 : si vous démarrez directement au Jour 5, exécutez le bloc « Démarrage autonome » ci-dessus pour récupérer instantanément Dockerfile, requirements.txt, src/ et scripts/ sans naviguer dans les autres jours !',
+      'Docker Engine installé et droits sudo sur la VM Ubuntu 24.04 pour gérer Nginx.'
     ],
     steps: [
       {

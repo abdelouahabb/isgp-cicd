@@ -723,6 +723,27 @@ export function PracticalLabView({ dayId }) {
               ))}
             </ul>
           </div>
+
+          {dayId !== 'day-01' && (
+            <div className="pt-3 border-t border-[var(--border-muted)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-semibold text-[var(--text-primary)]">
+                  Démarrage 100 % Autonome (si vous commencez directement à ce Jour sans les précédents) :
+                </div>
+                <CopyButton
+                  label="Copier l'initialisation autonome"
+                  text={`mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order\ncurl -fsSL ${window.location.origin}/api/days/${dayId}/bundle.tar.gz?flat=1 | tar -xz\n[ -d .git ] || (git init -b main && mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git 2>/dev/null || true && git add . && git commit -m "chore: bootstrap autonome ${dayId}" && git push -u origin main)`}
+                />
+              </div>
+              <CodePre
+                code={`# Récupère en 1 seconde tous les fichiers requis par ce Jour (Dockerfile, src/, tests/, scripts/) sans chercher dans les autres jours :
+mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
+curl -fsSL ${window.location.origin}/api/days/${dayId}/bundle.tar.gz?flat=1 | tar -xz
+[ -d .git ] || (git init -b main && mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git 2>/dev/null || true && git add . && git commit -m "chore: bootstrap autonome ${dayId}" && git push -u origin main)`}
+                className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[13.5px] overflow-x-auto leading-6 m-0"
+              />
+            </div>
+          )}
         </section>
 
         <div className="space-y-6">

@@ -32,6 +32,7 @@ export function extractNanoFiles(commandsText) {
     for (let j = startIdx; j < lines.length; j++) {
       const trimmed = lines[j].trim();
       if (
+        /^#\s*={10,}/.test(trimmed) ||
         /^#\s*Ouvrir\s+.+\s+avec\s+(?:sudo\s+)?nano/i.test(trimmed) ||
         /^#\s*---\s*Après\s+Ctrl\+O/i.test(trimmed) ||
         /^#\s*(?:Exécuter le script|Charger la policy|2\.\s+Tester|2\.\s+Relancer|3\.\s+Valider)/i.test(
