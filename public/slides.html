@@ -192,7 +192,7 @@
         transition: width 0.18s ease;
       }
 
-      /* Main Lecture Stage — Full Widescreen Width & Full Viewport Height */
+      /* Main Lecture Stage — Clean Open Classic Slide Page */
       .stage {
         flex: 1;
         width: 100%;
@@ -200,7 +200,7 @@
         display: flex;
         align-items: stretch;
         justify-content: flex-start;
-        padding: clamp(12px, 1.6vh, 22px) clamp(20px, 2.5vw, 44px);
+        padding: clamp(24px, 3.4vh, 46px) clamp(36px, 4.8vw, 84px);
       }
 
       .slide-frame {
@@ -210,13 +210,15 @@
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: clamp(12px, 1.6vh, 20px);
+        gap: clamp(18px, 2.4vh, 32px);
       }
 
       .slide-header {
         display: flex;
         flex-direction: column;
-        gap: clamp(6px, 0.9vh, 12px);
+        gap: clamp(8px, 1.1vh, 14px);
+        padding-bottom: clamp(14px, 1.8vh, 22px);
+        border-bottom: 1px solid var(--border-default);
         flex-shrink: 0;
       }
 
@@ -224,11 +226,9 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: clamp(14.5px, 1.75vh, 19px);
+        font-size: clamp(14px, 1.7vh, 18px);
         font-weight: 600;
         color: var(--accent-fg);
-        border-bottom: 1px solid var(--border-default);
-        padding-bottom: 8px;
       }
 
       .slide-kicker-right {
@@ -237,116 +237,77 @@
       }
 
       .slide-title {
-        font-size: clamp(30px, 4.3vh, 56px);
+        font-size: clamp(30px, 4.4vh, 56px);
         font-weight: 700;
         letter-spacing: -0.025em;
-        line-height: 1.13;
+        line-height: 1.15;
         color: var(--text-primary);
       }
 
       .slide-subtitle {
-        font-size: clamp(19px, 2.55vh, 31px);
-        line-height: 1.4;
-        color: var(--text-secondary);
-        width: 100%;
-        max-width: none;
-      }
-
-      /* Full-Height Distributed Definition Rows */
-      .def-list {
-        flex: 1;
-        list-style: none;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: clamp(8px, 1.15vh, 14px);
-        width: 100%;
-      }
-
-      .def-list li {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-default);
-        border-left: 4px solid var(--accent-fg);
-        border-radius: 4px;
-        padding: clamp(12px, 1.5vh, 22px) clamp(18px, 2vw, 30px);
-      }
-
-      .def-item-body {
-        font-size: clamp(20px, 2.7vh, 33px);
+        font-size: clamp(19px, 2.5vh, 30px);
         line-height: 1.42;
         color: var(--text-secondary);
         width: 100%;
       }
 
-      .def-item-body strong {
-        color: var(--text-primary);
-        font-weight: 700;
-      }
-
-      /* Two-Column Conceptual Split */
-      .split-2 {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 24px;
-      }
-
-      .col-box {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-default);
-        border-radius: 6px;
-        padding: 22px 26px;
+      /* Classic Unboxed Bullet Points */
+      .def-list {
+        flex: 1;
+        list-style-type: disc;
+        padding-left: 1.35em;
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        justify-content: space-evenly;
+        gap: clamp(14px, 2vh, 26px);
+        width: 100%;
       }
 
-      .col-box h2 {
-        font-size: clamp(20px, 2.4vh, 28px);
-        font-weight: 700;
+      .def-list li {
+        font-size: clamp(20px, 2.75vh, 33px);
+        line-height: 1.48;
+        color: var(--text-secondary);
+        padding-left: 0.25em;
+      }
+
+      .def-list li::marker {
+        color: var(--accent-fg);
+      }
+
+      .def-list li strong {
         color: var(--text-primary);
-        padding-bottom: 10px;
-        border-bottom: 1px solid var(--border-default);
+        font-weight: 700;
       }
 
-      /* Minimal 1-2 Line Code Cue (Only When Strictly Needed) */
+      /* Minimal 1-Line Footer Note (Clean Hairline, No Box Container) */
       .mini-code {
         flex-shrink: 0;
-        padding: clamp(12px, 1.5vh, 18px) clamp(18px, 2vw, 28px);
-        background: var(--bg-surface);
-        border: 1px solid var(--border-default);
-        border-left: 4px solid var(--accent-fg);
-        border-radius: 0 5px 5px 0;
+        padding-top: clamp(12px, 1.6vh, 18px);
+        border-top: 1px solid var(--border-default);
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
+        align-items: baseline;
+        gap: 12px;
       }
 
       .mini-code-label {
-        font-size: clamp(15px, 1.95vh, 22px);
+        font-size: clamp(16px, 2vh, 23px);
         font-weight: 600;
         color: var(--text-secondary);
       }
 
       .mini-code code {
-        font-size: clamp(17px, 2.25vh, 26px);
+        font-size: clamp(17px, 2.2vh, 26px);
         font-weight: 600;
-        color: var(--text-primary);
+        color: var(--accent-fg);
       }
 
       .takeaway {
         flex-shrink: 0;
-        padding: clamp(12px, 1.5vh, 18px) clamp(18px, 2vw, 28px);
-        background: var(--bg-surface);
-        border: 1px solid var(--border-default);
-        border-left: 4px solid var(--success-fg);
-        border-radius: 0 5px 5px 0;
+        padding-top: clamp(12px, 1.6vh, 18px);
+        border-top: 1px solid var(--border-default);
         font-size: clamp(18px, 2.3vh, 27px);
-        line-height: 1.42;
+        line-height: 1.45;
         color: var(--text-secondary);
       }
 
@@ -553,13 +514,7 @@
           color: #59636e !important;
         }
         .print-page .def-list li {
-          background: #f6f8fa !important;
-          border: 1px solid #d0d7de !important;
-          border-left: 4px solid #0969da !important;
-          padding: 10px 14px !important;
-        }
-        .print-page .def-item-body {
-          font-size: 13pt !important;
+          font-size: 14pt !important;
           color: #1f2328 !important;
         }
       }
@@ -1312,25 +1267,8 @@
         const deckSlides = SLIDES.filter((x) => x.deck === s.deck);
         const posInDeck = deckSlides.indexOf(s) + 1;
 
-        const schemaHtml = s.schema
-          ? `<div class="schema-strip">${s.schema
-              .map(
-                (node, idx) => `
-                  ${idx > 0 && s.sortArrow !== false ? '<div class="schema-arrow">&rarr;</div>' : ''}
-                  <div class="schema-node">
-                    <div class="schema-node-tag mono">${node.tag}</div>
-                    <div class="schema-node-title">${node.title}</div>
-                    <div class="schema-node-sub">${node.sub}</div>
-                  </div>
-                `
-              )
-              .join('')}</div>`
-          : '';
-
         const bulletsHtml = s.bullets
-          ? `<ul class="def-list">${s.bullets
-              .map((b) => `<li><div class="def-item-body">${b}</div></li>`)
-              .join('')}</ul>`
+          ? `<ul class="def-list">${s.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`
           : '';
 
         const miniCodeHtml = s.miniCode
@@ -1353,7 +1291,6 @@
               <h1 class="slide-title">${s.title}</h1>
               <p class="slide-subtitle">${s.subtitle}</p>
             </div>
-            ${schemaHtml}
             ${bulletsHtml}
             ${miniCodeHtml}
             ${takeawayHtml}
