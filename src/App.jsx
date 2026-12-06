@@ -10,6 +10,8 @@ import {
   Sun,
   Moon,
   AlertCircle,
+  PanelLeft,
+  PanelRight,
 } from 'lucide-react';
 import {
   GitReferenceView,
@@ -42,6 +44,8 @@ export default function App() {
   // 'guide' | 'conflicts' | 'live-git' | 'editor'
   const [activeTab, setActiveTab] = useState('guide');
   const [pendingGitAction, setPendingGitAction] = useState(null);
+  const [showLeftSidebar, setShowLeftSidebar] = useState(false);
+  const [showRightSidebar, setShowRightSidebar] = useState(false);
 
   // Éditeur des fichiers du dossier du jour
   const [selectedFilePath, setSelectedFilePath] = useState('');
@@ -208,6 +212,7 @@ export default function App() {
 
   const handleRunAction = async (action) => {
     if (!currentDay || runningActionId) return;
+    setShowRightSidebar(true);
 
     if (hasUnsavedChanges && selectedFilePath) {
       await handleSaveFile();
@@ -413,18 +418,42 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0 text-xs">
-            <div className="hidden md:flex items-center gap-1.5 text-[var(--text-secondary)]">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-xs">
+            <div className="hidden lg:flex items-center gap-1.5 text-[var(--text-secondary)]">
               <span>Version en Prod :</span>
               <code className="font-mono font-semibold text-[var(--text-primary)]">
                 {activeProdVersion}
               </code>
             </div>
 
-            <div className="hidden sm:flex items-center gap-1.5 text-[var(--text-secondary)]">
-              <span>Jours validés :</span>
+            <div className="hidden md:flex items-center gap-1.5 text-[var(--text-secondary)]">
+              <span>Validés :</span>
               <span className="font-medium text-[var(--text-primary)]">{completedCount}/5</span>
             </div>
+
+            {!isFullWidthLiveGit && (
+              <>
+                <button
+                  onClick={() => setShowLeftSidebar((v) => !v)}
+                  aria-pressed={showLeftSidebar}
+                  title="Afficher ou masquer l'explorateur de fichiers"
+                  className={`btn ${showLeftSidebar ? 'bg-[var(--bg-active)] font-semibold' : ''}`}
+                >
+                  <PanelLeft className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Fichiers</span>
+                </button>
+
+                <button
+                  onClick={() => setShowRightSidebar((v) => !v)}
+                  aria-pressed={showRightSidebar}
+                  title="Afficher ou masquer les commandes TP et le terminal"
+                  className={`btn ${showRightSidebar ? 'bg-[var(--bg-active)] font-semibold' : ''}`}
+                >
+                  <PanelRight className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Terminal TP</span>
+                </button>
+              </>
+            )}
 
             <button
               onClick={toggleTheme}
@@ -507,66 +536,77 @@ export default function App() {
           />
         </div>
       ) : (
-        /* Disposition standard à 3 panneaux */
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
-          {/* Panneau 1 : Explorateur de fichiers du jour */}
-          <aside className="lg:col-span-3 xl:col-span-2 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
-            <div className="px-3 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--text-primary)]">
-                Dossier Jour {currentDay.dayNumber}
-              </span>
-              <button
-                onClick={handleResetDay}
-                disabled={resetting || Boolean(runningActionId)}
-                title="Restaurer les fichiers de départ de ce jour"
-                className="btn"
-              >
-                <RotateCcw className={`w-3 h-3 ${resetting ? 'animate-spin' : ''}`} />
-                <span>Réinitialiser</span>
-              </button>
-            </div>
+        /* Disposition flexible : Panneau central pleine largeur par défaut, panneaux latéraux masquables */
+        <div className="flex-1 flex flex-col lg:flex-row min-w-0">
+          {/* Panneau 1 (Optionnel) : Explorateur de fichiers du jour */}
+          {showLeftSidebar && (
+            <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
+              <div className="px-3 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  Dossier Jour {currentDay.dayNumber}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={handleResetDay}
+                    disabled={resetting || Boolean(runningActionId)}
+                    title="Restaurer les fichiers de départ de ce jour"
+                    className="btn"
+                  >
+                    <RotateCcw className={`w-3 h-3 ${resetting ? 'animate-spin' : ''}`} />
+                    <span>Réinitialiser</span>
+                  </button>
+                  <button
+                    onClick={() => setShowLeftSidebar(false)}
+                    title="Masquer le panneau Fichiers"
+                    className="btn px-1.5"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
 
-            <div className="px-3 py-1.5 border-b border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
-              {currentDay.folder}/
-            </div>
+              <div className="px-3 py-1.5 border-b border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
+                {currentDay.folder}/
+              </div>
 
-            <ul className="py-1 flex-1 overflow-y-auto">
-              {currentDay.files.map((file) => {
-                const active = selectedFilePath === file.path && activeTab === 'editor';
-                return (
-                  <li key={file.path}>
-                    <button
-                      onClick={() => handleSelectFile(file.path)}
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-xs cursor-pointer ${
-                        active
-                          ? 'bg-[var(--bg-active)] font-medium text-[var(--text-primary)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 min-w-0">
-                        <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
-                        <span className="font-mono truncate">{file.path}</span>
-                      </span>
-                      <span className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
-                        {file.modified && (
-                          <span
-                            className="font-semibold text-[var(--warn-fg)]"
-                            title="Fichier modifié par rapport au modèle initial"
-                          >
-                            M
-                          </span>
-                        )}
-                        <span className="text-[var(--text-muted)]">{file.sizeBytes}o</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
+              <ul className="py-1 flex-1 overflow-y-auto">
+                {currentDay.files.map((file) => {
+                  const active = selectedFilePath === file.path && activeTab === 'editor';
+                  return (
+                    <li key={file.path}>
+                      <button
+                        onClick={() => handleSelectFile(file.path)}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left text-xs cursor-pointer ${
+                          active
+                            ? 'bg-[var(--bg-active)] font-medium text-[var(--text-primary)]'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
+                          <span className="font-mono truncate">{file.path}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
+                          {file.modified && (
+                            <span
+                              className="font-semibold text-[var(--warn-fg)]"
+                              title="Fichier modifié par rapport au modèle initial"
+                            >
+                              M
+                            </span>
+                          )}
+                          <span className="text-[var(--text-muted)]">{file.sizeBytes}o</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
+          )}
 
-          {/* Panneau 2 : Cours Théorique en Français ou Éditeur de Code */}
-          <main className="lg:col-span-5 xl:col-span-6 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] flex flex-col min-w-0 bg-[var(--bg-canvas)]">
+          {/* Panneau 2 (Principal) : Cours Théorique en Français ou Éditeur de Code */}
+          <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
             <div className="px-5 pt-4 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
               <div className="text-xs text-[var(--text-secondary)] mb-0.5">
                 Jour {currentDay.dayNumber} sur 5 · <code className="font-mono">{currentDay.folder}</code>
@@ -618,7 +658,7 @@ export default function App() {
               />
             ) : activeTab === 'guide' ? (
               <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-                <div className="max-w-3xl space-y-7">
+                <div className="max-w-5xl mx-auto space-y-7">
                   {dayFrMeta?.mermaidDiagram && (
                     <MermaidDiagram
                       chart={dayFrMeta.mermaidDiagram}
@@ -871,110 +911,121 @@ export default function App() {
             )}
           </main>
 
-          {/* Panneau 3 : Actions TP & Console de Sortie */}
-          <section className="lg:col-span-4 xl:col-span-4 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
-            <div className="px-4 py-2.5 border-b border-[var(--border-default)] bg-[var(--bg-surface)] flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold text-[var(--text-primary)]">
-                Commandes TP du Jour {currentDay.dayNumber}
-              </h2>
-              {isDay1 && (
-                <button onClick={() => setActiveTab('live-git')} className="btn btn-primary">
-                  <span>Ouvrir le Dépôt Git en Direct</span>
-                </button>
-              )}
-            </div>
-
-            <div className="divide-y divide-[var(--border-muted)] border-b border-[var(--border-default)]">
-              {currentDay.actions.map((action) => {
-                const isRunning = runningActionId === action.id;
-                return (
-                  <div key={action.id} className="px-4 py-3 bg-[var(--bg-canvas)]">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[var(--text-primary)]">
-                          {action.label}
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                          {action.description}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => handleRunAction(action)}
-                        disabled={Boolean(runningActionId)}
-                        className="btn btn-primary shrink-0"
-                      >
-                        {isRunning ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>En cours</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3 h-3" />
-                            <span>Exécuter</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    <div className="mt-2 px-2.5 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
-                      $ {action.commandDisplay}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[var(--text-primary)]">Sortie Terminal</span>
-              {runningActionId ? (
-                <span className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-fg)]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>{(elapsedMs / 1000).toFixed(1)}s</span>
-                </span>
-              ) : runState?.finished ? (
-                <span
-                  className={`inline-flex items-center gap-1 font-mono font-semibold ${
-                    runState.passed ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'
-                  }`}
-                >
-                  {runState.passed ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    <X className="w-3.5 h-3.5" />
+          {/* Panneau 3 (Optionnel) : Actions TP & Console de Sortie */}
+          {showRightSidebar && (
+            <section className="w-full lg:w-[390px] xl:w-[430px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border-default)] flex flex-col min-w-0 bg-[var(--bg-canvas)]">
+              <div className="px-4 py-2.5 border-b border-[var(--border-default)] bg-[var(--bg-surface)] flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                  Commandes TP du Jour {currentDay.dayNumber}
+                </h2>
+                <div className="flex items-center gap-1.5">
+                  {isDay1 && (
+                    <button onClick={() => setActiveTab('live-git')} className="btn btn-primary">
+                      <span>Dépôt Git</span>
+                    </button>
                   )}
-                  <span>
-                    code {runState.exitCode} · {runState.durationMs}ms
-                  </span>
-                </span>
-              ) : (
-                <span className="text-[var(--text-muted)]">Prêt</span>
-              )}
-            </div>
-
-            <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-4 font-mono text-xs leading-relaxed overflow-y-auto min-h-[300px]">
-              {!runState ? (
-                <p className="font-sans text-xs text-[var(--text-muted)]">
-                  Cliquez sur « Exécuter » ci-dessus pour lancer la vérification réelle dans{' '}
-                  <code>{currentDay.folder}/</code>.
-                </p>
-              ) : (
-                <div className="whitespace-pre-wrap break-words">
-                  <div className="pb-2 mb-2 border-b border-[var(--border-default)] text-[var(--text-secondary)]">
-                    $ {runState.command}
-                  </div>
-                  {runState.logs.map((entry, idx) => (
-                    <span
-                      key={idx}
-                      className={entry.stream === 'stderr' ? 'text-[var(--log-err)]' : ''}
-                    >
-                      {entry.text}
-                    </span>
-                  ))}
-                  <div ref={terminalEndRef} />
+                  <button
+                    onClick={() => setShowRightSidebar(false)}
+                    title="Masquer le panneau Terminal TP"
+                    className="btn px-1.5"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-              )}
-            </div>
-          </section>
+              </div>
+
+              <div className="divide-y divide-[var(--border-muted)] border-b border-[var(--border-default)]">
+                {currentDay.actions.map((action) => {
+                  const isRunning = runningActionId === action.id;
+                  return (
+                    <div key={action.id} className="px-4 py-3 bg-[var(--bg-canvas)]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[var(--text-primary)]">
+                            {action.label}
+                          </div>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                            {action.description}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => handleRunAction(action)}
+                          disabled={Boolean(runningActionId)}
+                          className="btn btn-primary shrink-0"
+                        >
+                          {isRunning ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>En cours</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3 h-3" />
+                              <span>Exécuter</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <div className="mt-2 px-2.5 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-muted)] font-mono text-[11px] text-[var(--text-secondary)] truncate">
+                        $ {action.commandDisplay}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="px-4 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[var(--text-primary)]">Sortie Terminal</span>
+                {runningActionId ? (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-fg)]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>{(elapsedMs / 1000).toFixed(1)}s</span>
+                  </span>
+                ) : runState?.finished ? (
+                  <span
+                    className={`inline-flex items-center gap-1 font-mono font-semibold ${
+                      runState.passed ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'
+                    }`}
+                  >
+                    {runState.passed ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <X className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      code {runState.exitCode} · {runState.durationMs}ms
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[var(--text-muted)]">Prêt</span>
+                )}
+              </div>
+
+              <div className="flex-1 bg-[var(--log-bg)] text-[var(--log-fg)] p-4 font-mono text-xs leading-relaxed overflow-y-auto min-h-[300px]">
+                {!runState ? (
+                  <p className="font-sans text-xs text-[var(--text-muted)]">
+                    Cliquez sur « Exécuter » ci-dessus pour lancer la vérification réelle dans{' '}
+                    <code>{currentDay.folder}/</code>.
+                  </p>
+                ) : (
+                  <div className="whitespace-pre-wrap break-words">
+                    <div className="pb-2 mb-2 border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                      $ {runState.command}
+                    </div>
+                    {runState.logs.map((entry, idx) => (
+                      <span
+                        key={idx}
+                        className={entry.stream === 'stderr' ? 'text-[var(--log-err)]' : ''}
+                      >
+                        {entry.text}
+                      </span>
+                    ))}
+                    <div ref={terminalEndRef} />
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

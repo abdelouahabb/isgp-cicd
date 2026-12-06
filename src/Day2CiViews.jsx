@@ -15,7 +15,7 @@ import { MermaidDiagram } from './MermaidDiagram.jsx';
 export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
   return (
     <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="max-w-4xl space-y-8">
+      <div className="max-w-5xl mx-auto space-y-8">
         {CI_THEORY_CHAPTERS_FR.map((ch) => (
           <section key={ch.id} className="space-y-3">
             <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
@@ -198,7 +198,7 @@ export function Day2ScenariosView({
 
   return (
     <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="max-w-4xl space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border-default)]">
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
