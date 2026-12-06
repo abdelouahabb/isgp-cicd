@@ -349,18 +349,17 @@ export const CI_THEORY_CHAPTERS_FR = [
     paragraphs: [
       "Un bon test automatisé se lit comme une petite histoire en 3 temps, appelée le modèle AAA :"
     ],
-    codeExample: `test('applique DEVOPS20 et offre la livraison au-dessus de 100 €', () => {
-  // 1. ARRANGE (Préparer les données d'entrée)
-  const items = [{ name: 'Livre Cloud', price: 50, quantity: 3 }];
+    codeExample: `def test_promo_devops20_and_free_shipping():
+    # 1. ARRANGE (Préparer les données d'entrée)
+    items = [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
 
-  // 2. ACT (Exécuter exactement la fonction à tester)
-  const result = calculateOrderSummary(items, 'devops20', 0.08);
+    # 2. ACT (Exécuter exactement la fonction à tester)
+    result = calculate_order_summary(items, promo_code="devops20", tax_rate=0.08)
 
-  // 3. ASSERT (Vérifier que le résultat réel correspond au résultat attendu)
-  assert.equal(result.discountedSubtotal, 120);
-  assert.equal(result.shipping, 0);
-  assert.equal(result.total, 129.6);
-});`
+    # 3. ASSERT (Vérifier que le résultat réel correspond au résultat attendu)
+    assert result["discounted_subtotal"] == 120.0
+    assert result["shipping"] == 0.0
+    assert result["total"] == 129.6`
   }
 ];
 
@@ -439,10 +438,10 @@ export const DAY3_THEORY_CHAPTERS_FR = [
       }
     ],
     mermaidDiagram: `flowchart TB
-  L1["Couche 1 (En cache) : FROM node:22.14.0-alpine\nSystème léger + Node.js figé"]
-  L2["Couche 2 (En cache) : Utilisateur non-root (appuser)\nIsolation sécurité"]
-  L3["Couche 3 (Reconstruite en 1s) : COPY src/ ./src/\nVotre code applicatif"]
-  L4["Couche 4 : HEALTHCHECK + CMD [node, src/service.js]\nSonde santé et démarrage propre"]
+  L1["Couche 1 (En cache) : FROM python:3.12.8-slim\nSystème léger + Python 3.12 figé"]
+  L2["Couche 2 (En cache) : COPY requirements.txt + pip install\nDépendances Tornado en cache"]
+  L3["Couche 3 (Reconstruite en 1s) : COPY src/ ./src/ + USER appuser\nVotre code applicatif isolé"]
+  L4["Couche 4 : HEALTHCHECK + CMD [python, -m, src.app]\nSonde santé et démarrage propre"]
 
   L1 --> L2 --> L3 --> L4`,
     mermaidCaption: 'Empilement en couches Docker : on place ce qui change rarement en haut (en cache) et le code en bas.'
@@ -456,8 +455,8 @@ export const DAY3_THEORY_CHAPTERS_FR = [
     rulesTable: [
       {
         regle: '1. Image épinglée (jamais :latest)',
-        risque: 'FROM node:latest change silencieusement de version majeure et casse vos builds du jour au lendemain.',
-        bonnePratique: 'FROM node:22.14.0-alpine'
+        risque: 'FROM python:latest change silencieusement de version majeure et casse vos builds du jour au lendemain.',
+        bonnePratique: 'FROM python:3.12.8-slim'
       },
       {
         regle: '2. Utilisateur non-root (USER)',
@@ -471,13 +470,13 @@ export const DAY3_THEORY_CHAPTERS_FR = [
       },
       {
         regle: '4. CMD au format tableau JSON',
-        risque: 'Écrire CMD node src/service.js passe par un shell intermédiaire qui avale le signal d’arrêt propre SIGTERM.',
-        bonnePratique: 'CMD ["node", "src/service.js"]'
+        risque: 'Écrire CMD python -m src.app passe par un shell intermédiaire qui avale le signal d’arrêt propre SIGTERM.',
+        bonnePratique: 'CMD ["python", "-m", "src.app"]'
       },
       {
         regle: '5. Fichier .dockerignore complet',
-        risque: 'Sans .dockerignore, COPY . embarque votre fichier .env (secrets) et tout votre dossier .git/ dans l’image !',
-        bonnePratique: 'Lister .git, .env et node_modules dans .dockerignore'
+        risque: 'Sans .dockerignore, COPY . embarque votre fichier .env (secrets), .venv/ et tout votre dossier .git/ dans l’image !',
+        bonnePratique: 'Lister .git, .env, .venv et __pycache__ dans .dockerignore'
       },
       {
         regle: '6. Zéro secret dans ENV ou ARG',
@@ -563,7 +562,7 @@ export const DAY4_THEORY_CHAPTERS_FR = [
     ],
     codeLabel: 'Mini-exemple YAML commenté',
     codeExample: `# Ceci est un commentaire ignoré par le robot CI
-name: Mon Premier Pipeline
+name: Mon Premier Pipeline Python/Tornado
 
 on: [push, pull_request]   # Liste courte sur une ligne
 
@@ -571,11 +570,11 @@ jobs:
   verification:            # Indenté de 2 espaces sous jobs
     runs-on: ubuntu-latest # Indenté de 4 espaces
     steps:
-      - name: Vérifier Node et lancer les tests
+      - name: Vérifier Python, Ruff et Pytest
         run: |             # Bloc multi-lignes
-          node --version
-          npm ci
-          npm test`
+          python3 --version
+          ruff check .
+          pytest -v`
   },
   {
     id: 'd4-ch3',
@@ -624,7 +623,7 @@ jobs:
       "• Conditions (if: / rules:) : On veut que les tests tournent sur TOUTES les Pull Requests, mais on veut interdire le déploiement depuis une PR ! Grâce à if: github.ref == 'refs/heads/main', seule la branche principale déclenche le packaging final."
     ],
     codeLabel: 'Exemple A — GitHub Actions (.github/workflows/ci-pipeline.yml)',
-    codeExample: `name: PulseOrder CI/CD Pipeline
+    codeExample: `name: PulseOrder Tornado CI/CD Pipeline
 
 on:
   push:
@@ -640,14 +639,15 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: ['20', '22']
+        python-version: ['3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: \${{ matrix.node-version }}
-      - run: npm ci
-      - run: npm test
+          python-version: \${{ matrix.python-version }}
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: pytest -v --cov=src --cov-fail-under=80
 
   package-release:
     needs: [tests-matrix]
@@ -657,26 +657,27 @@ jobs:
       REGISTRY_TOKEN: \${{ secrets.REGISTRY_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t pulse-order-api:1.0.0 .`,
+      - run: docker build -t pulse-order-tornado:1.0.0 .`,
     secondaryCodeLabel: 'Exemple B — Exact équivalent sur GitLab CI (.gitlab-ci.yml)',
     secondaryCodeExample: `stages:
   - test
   - package
 
-tests-unitaires:
+tests-tornado:
   stage: test
-  image: node:22.14.0-alpine
+  image: python:3.12.8-slim
   script:
-    - npm ci
-    - npm test
+    - pip install -r requirements.txt
+    - ruff check .
+    - pytest -v --cov=src --cov-fail-under=80
 
 package-release:
   stage: package
-  needs: [tests-unitaires]
+  needs: [tests-tornado]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
-    - docker build -t pulse-order-api:1.0.0 .`
+    - docker build -t pulse-order-tornado:1.0.0 .`
   },
   {
     id: 'd4-ch5',
