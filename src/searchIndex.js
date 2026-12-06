@@ -1,0 +1,343 @@
+import {
+  GIT_THEORY_CHAPTERS_FR,
+  GIT_COMMAND_GROUPS_FR,
+  GIT_CONFLICT_COURSE_FR,
+  CI_THEORY_CHAPTERS_FR,
+  CI_DIAGNOSTIC_MATRIX_FR,
+  DAY3_THEORY_CHAPTERS_FR,
+  DAY3_DIAGNOSTIC_MATRIX_FR,
+  DAY4_THEORY_CHAPTERS_FR,
+  DAY4_DIAGNOSTIC_MATRIX_FR,
+  DAY5_THEORY_CHAPTERS_FR,
+  DAY5_DIAGNOSTIC_MATRIX_FR,
+} from './curriculumFr.js';
+import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
+import {
+  SHELL_COURSE_FR,
+  K8S_COURSE_FR,
+  LINUX_COMPANION_FR,
+  DEVOPS_GLOSSARY_FR,
+} from './addendumDataFr.js';
+
+export function normalizeText(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function flattenChapter(ch) {
+  const parts = [ch.title];
+  if (ch.paragraphs) parts.push(...ch.paragraphs);
+  if (ch.callout) parts.push(ch.callout.title, ch.callout.body);
+  if (ch.areasTable) {
+    ch.areasTable.forEach((r) => parts.push(r.zone, r.analogie, r.explication, r.commandes));
+  }
+  if (ch.vocabTable) {
+    ch.vocabTable.forEach((r) => parts.push(r.terme, r.analogie, r.role));
+  }
+  if (ch.pyramidTable) {
+    ch.pyramidTable.forEach((r) => parts.push(r.niveau, r.role, r.fichier));
+  }
+  if (ch.rulesTable) {
+    ch.rulesTable.forEach((r) => parts.push(r.regle, r.risque, r.bonnePratique));
+  }
+  if (ch.comparisonTable) {
+    ch.comparisonTable.forEach((r) => parts.push(r.methode, r.principe, r.quand));
+  }
+  if (ch.subTopics) {
+    ch.subTopics.forEach((s) => parts.push(s.subtitle, s.text));
+  }
+  if (ch.codeExample) parts.push(ch.codeExample);
+  if (ch.secondaryCodeExample) parts.push(ch.secondaryCodeExample);
+  return parts.filter(Boolean).join(' ');
+}
+
+function buildSearchIndex() {
+  const docs = [];
+
+  const addDoc = ({ id, dayId, tab, location, title, body }) => {
+    const cleanBody = String(body || '').replace(/\s+/g, ' ').trim();
+    docs.push({
+      id,
+      dayId,
+      tab,
+      location,
+      title,
+      body: cleanBody,
+      normTitle: normalizeText(title),
+      normBody: normalizeText(`${title} ${location} ${cleanBody}`),
+    });
+  };
+
+  // Day 1 Theory
+  GIT_THEORY_CHAPTERS_FR.forEach((ch) => {
+    addDoc({
+      id: `d1-ch-${ch.id}`,
+      dayId: 'day-01',
+      tab: 'theory',
+      location: 'Jour 1 · Cours Git',
+      title: ch.title,
+      body: flattenChapter(ch),
+    });
+  });
+
+  // Day 1 Git Commands
+  GIT_COMMAND_GROUPS_FR.forEach((group, gi) => {
+    group.commands.forEach((c, ci) => {
+      addDoc({
+        id: `d1-cmd-${gi}-${ci}`,
+        dayId: 'day-01',
+        tab: 'theory',
+        location: 'Jour 1 · Commande Git',
+        title: c.cmd,
+        body: `${group.category} — ${c.description}`,
+      });
+    });
+  });
+
+  // Day 1 Conflicts & Rescue Matrix
+  addDoc({
+    id: 'd1-conflicts-main',
+    dayId: 'day-01',
+    tab: 'conflicts',
+    location: 'Jour 1 · Conflits Git',
+    title: GIT_CONFLICT_COURSE_FR.introTitle,
+    body: [
+      ...GIT_CONFLICT_COURSE_FR.introParagraphs,
+      ...GIT_CONFLICT_COURSE_FR.steps,
+      GIT_CONFLICT_COURSE_FR.markerExample,
+    ].join(' '),
+  });
+  GIT_CONFLICT_COURSE_FR.rescueMatrix.forEach((r, idx) => {
+    addDoc({
+      id: `d1-rescue-${idx}`,
+      dayId: 'day-01',
+      tab: 'conflicts',
+      location: 'Jour 1 · Guide de Survie Git',
+      title: r.fix,
+      body: `${r.panic} — ${r.note}`,
+    });
+  });
+
+  // Days 2-5 Theory & Diagnostics
+  const standardDays = [
+    { dayId: 'day-02', label: 'Jour 2 · CI & Tests', chapters: CI_THEORY_CHAPTERS_FR, diags: CI_DIAGNOSTIC_MATRIX_FR },
+    { dayId: 'day-03', label: 'Jour 3 · Build & Docker', chapters: DAY3_THEORY_CHAPTERS_FR, diags: DAY3_DIAGNOSTIC_MATRIX_FR },
+    { dayId: 'day-04', label: 'Jour 4 · Pipelines YAML', chapters: DAY4_THEORY_CHAPTERS_FR, diags: DAY4_DIAGNOSTIC_MATRIX_FR },
+    { dayId: 'day-05', label: 'Jour 5 · CD & Observabilité', chapters: DAY5_THEORY_CHAPTERS_FR, diags: DAY5_DIAGNOSTIC_MATRIX_FR },
+  ];
+
+  standardDays.forEach(({ dayId, label, chapters, diags }) => {
+    chapters.forEach((ch) => {
+      addDoc({
+        id: `${dayId}-${ch.id}`,
+        dayId,
+        tab: 'theory',
+        location: label,
+        title: ch.title,
+        body: flattenChapter(ch),
+      });
+    });
+    diags.forEach((d, idx) => {
+      addDoc({
+        id: `${dayId}-diag-${idx}`,
+        dayId,
+        tab: 'theory',
+        location: `${label} · Diagnostic`,
+        title: d.symptome,
+        body: `${d.cause} ${d.action}`,
+      });
+    });
+  });
+
+  // Real Ubuntu Practical Labs (Days 1-5)
+  Object.entries(PRACTICAL_LABS_FR).forEach(([dayId, lab]) => {
+    const dayNum = dayId.replace('day-0', '');
+    lab.steps.forEach((st) => {
+      addDoc({
+        id: `tp-${dayId}-${st.id}`,
+        dayId,
+        tab: 'practical',
+        location: `Jour ${dayNum} · TP Réel Ubuntu`,
+        title: st.title,
+        body: `${st.goal} ${st.commands} ${st.note || ''} ${st.followUpCommands || ''} ${st.expected || ''}`,
+      });
+    });
+  });
+
+  // Addendum — Shell/Bash
+  addDoc({
+    id: 'add-shell-intro',
+    dayId: 'addendum',
+    tab: 'add-shell',
+    location: 'Addendum · Shell & Bash',
+    title: 'Scripting Shell & Mode Strict (set -euo pipefail)',
+    body: [
+      SHELL_COURSE_FR.intro,
+      ...SHELL_COURSE_FR.strictModeTable.map((r) => `${r.option} ${r.role} ${r.why}`),
+      ...SHELL_COURSE_FR.syntaxReference.map((r) => `${r.concept} ${r.syntax} ${r.note}`),
+    ].join(' '),
+  });
+  SHELL_COURSE_FR.devopsToolsTable.forEach((t, idx) => {
+    addDoc({
+      id: `add-shell-tool-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-shell',
+      location: 'Addendum · Outil CLI Bash',
+      title: t.tool,
+      body: t.use,
+    });
+  });
+  SHELL_COURSE_FR.practicalScripts.forEach((sc, idx) => {
+    addDoc({
+      id: `add-shell-script-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-shell',
+      location: 'Addendum · Script Bash',
+      title: sc.title,
+      body: `${sc.description} ${sc.code}`,
+    });
+  });
+
+  // Addendum — Kubernetes & Minikube
+  addDoc({
+    id: 'add-k8s-intro',
+    dayId: 'addendum',
+    tab: 'add-k8s',
+    location: 'Addendum · Kubernetes (Minikube)',
+    title: 'Kubernetes : Cluster, Pod, Deployment, Service, ConfigMap & Probes',
+    body: [
+      K8S_COURSE_FR.intro,
+      ...K8S_COURSE_FR.objectsTable.map((o) => `${o.obj} ${o.analogie} ${o.role}`),
+    ].join(' '),
+  });
+  if (K8S_COURSE_FR.imageIsolation) {
+    addDoc({
+      id: 'add-k8s-images',
+      dayId: 'addendum',
+      tab: 'add-k8s',
+      location: 'Addendum · Kubernetes (Minikube)',
+      title: K8S_COURSE_FR.imageIsolation.title,
+      body: [
+        ...K8S_COURSE_FR.imageIsolation.paragraphs,
+        ...K8S_COURSE_FR.imageIsolation.methodsTable.map(
+          (m) => `${m.methode} ${m.commande} ${m.explication}`
+        ),
+        K8S_COURSE_FR.imageIsolation.pullPolicyNote,
+      ].join(' '),
+    });
+  }
+  K8S_COURSE_FR.minikubeSteps.forEach((st) => {
+    addDoc({
+      id: `add-k8s-${st.id}`,
+      dayId: 'addendum',
+      tab: 'add-k8s',
+      location: 'Addendum · TP Minikube Ubuntu',
+      title: st.title,
+      body: `${st.goal} ${st.commands} ${st.expected || ''}`,
+    });
+  });
+  K8S_COURSE_FR.kubectlCheatsheet.forEach((c, idx) => {
+    addDoc({
+      id: `add-kubectl-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-k8s',
+      location: 'Addendum · Commande kubectl',
+      title: c.cmd,
+      body: c.desc,
+    });
+  });
+
+  // Addendum — Linux, Réseau & Docker Compose
+  LINUX_COMPANION_FR.sections.forEach((sec, si) => {
+    sec.rows.forEach((r, ri) => {
+      addDoc({
+        id: `add-linux-${si}-${ri}`,
+        dayId: 'addendum',
+        tab: 'add-linux',
+        location: `Addendum · ${sec.title}`,
+        title: r.cmd,
+        body: r.desc,
+      });
+    });
+  });
+  addDoc({
+    id: 'add-docker-compose',
+    dayId: 'addendum',
+    tab: 'add-linux',
+    location: 'Addendum · Docker Compose',
+    title: 'docker-compose.yml (Tornado + Nginx)',
+    body: LINUX_COMPANION_FR.dockerComposeExample,
+  });
+
+  // Addendum — Glossaire
+  DEVOPS_GLOSSARY_FR.forEach((g, idx) => {
+    addDoc({
+      id: `add-gloss-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-glossary',
+      location: 'Addendum · Glossaire DevOps',
+      title: g.term,
+      body: g.def,
+    });
+  });
+
+  return docs;
+}
+
+export const SEARCH_INDEX = buildSearchIndex();
+
+function extractSnippet(body, queryTokens) {
+  if (!body) return '';
+  const norm = normalizeText(body);
+  let firstPos = -1;
+  for (const tok of queryTokens) {
+    const idx = norm.indexOf(tok);
+    if (idx !== -1 && (firstPos === -1 || idx < firstPos)) {
+      firstPos = idx;
+    }
+  }
+  if (firstPos === -1) return body.slice(0, 150) + (body.length > 150 ? '…' : '');
+  const start = Math.max(0, firstPos - 45);
+  const end = Math.min(body.length, start + 165);
+  const prefix = start > 0 ? '…' : '';
+  const suffix = end < body.length ? '…' : '';
+  return prefix + body.slice(start, end).trim() + suffix;
+}
+
+export function searchCurriculum(rawQuery, limit = 14) {
+  const cleaned = normalizeText(rawQuery).trim();
+  if (cleaned.length < 2) return [];
+
+  const tokens = cleaned.split(/\s+/).filter(Boolean);
+  const scored = [];
+
+  for (const doc of SEARCH_INDEX) {
+    let matchesAll = true;
+    let score = 0;
+
+    for (const tok of tokens) {
+      const inTitle = doc.normTitle.includes(tok);
+      const inBody = doc.normBody.includes(tok);
+      if (!inTitle && !inBody) {
+        matchesAll = false;
+        break;
+      }
+      if (inTitle) score += 10;
+      if (doc.normTitle.startsWith(tok)) score += 6;
+      if (inBody) score += 2;
+    }
+
+    if (matchesAll) {
+      scored.push({
+        ...doc,
+        score,
+        snippet: extractSnippet(doc.body, tokens),
+      });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit);
+}

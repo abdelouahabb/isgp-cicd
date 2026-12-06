@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import {
   FileText,
   X,
@@ -7,7 +7,9 @@ import {
   Moon,
   AlertCircle,
   PanelLeft,
+  Search,
 } from 'lucide-react';
+import { searchCurriculum, SEARCH_INDEX } from './searchIndex.js';
 import {
   Day1TheoryView,
   Day1ConflictsView,
@@ -69,6 +71,43 @@ export default function App() {
   // 'theory' | 'conflicts' | 'files'
   const [activeTab, setActiveTab] = useState('theory');
   const [showLeftSidebar, setShowLeftSidebar] = useState(false);
+
+  // Barre de recherche instantanée (Ctrl+K)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [activeResultIdx, setActiveResultIdx] = useState(0);
+  const searchInputRef = useRef(null);
+  const searchContainerRef = useRef(null);
+
+  const searchResults = useMemo(() => searchCurriculum(searchQuery, 14), [searchQuery]);
+
+  useEffect(() => {
+    setActiveResultIdx(0);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+        searchInputRef.current?.blur();
+      }
+    };
+    const onClickOutside = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, []);
 
   // Lecture des fichiers du dossier du jour
   const [selectedFilePath, setSelectedFilePath] = useState('');
@@ -148,6 +187,18 @@ export default function App() {
     loadDayFile(currentDay.id, relPath);
   };
 
+  const handleSelectSearchResult = (result) => {
+    const targetDay = curriculum?.days?.find((d) => d.id === result.dayId);
+    setSelectedDayId(result.dayId);
+    setActiveTab(result.tab);
+    if (targetDay) {
+      loadDayFile(targetDay.id, targetDay.defaultFile);
+    }
+    setSearchOpen(false);
+    setSearchQuery('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center gap-2 text-base text-[var(--text-secondary)]">
@@ -179,16 +230,101 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* En-tête sobre */}
-      <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+      <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)] sticky top-0 z-30">
         <div className="h-14 px-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-base font-semibold tracking-tight truncate">
               Bootcamp DevOps & CI/CD
             </span>
-            <span className="text-[var(--border-default)] hidden sm:inline">/</span>
-            <span className="text-sm text-[var(--text-secondary)] hidden sm:inline truncate">
-              Support Théorique en 5 Jours (Préparation TP Ubuntu VMware)
+            <span className="text-[var(--border-default)] hidden xl:inline">/</span>
+            <span className="text-sm text-[var(--text-secondary)] hidden xl:inline truncate">
+              5 Jours + Addendum (Ubuntu VMware)
             </span>
+          </div>
+
+          {/* Barre de recherche plein texte instantanée */}
+          <div ref={searchContainerRef} className="relative flex-1 max-w-md">
+            <div className="relative flex items-center">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && searchResults.length > 0) {
+                    e.preventDefault();
+                    setActiveResultIdx((i) => Math.min(i + 1, searchResults.length - 1));
+                  } else if (e.key === 'ArrowUp' && searchResults.length > 0) {
+                    e.preventDefault();
+                    setActiveResultIdx((i) => Math.max(i - 1, 0));
+                  } else if (e.key === 'Enter' && searchResults[activeResultIdx]) {
+                    e.preventDefault();
+                    handleSelectSearchResult(searchResults[activeResultIdx]);
+                  }
+                }}
+                placeholder={`Rechercher (${SEARCH_INDEX.length} entrées) · Ctrl+K`}
+                aria-label="Rechercher dans tout le bootcamp"
+                className="w-full pl-9 pr-8 py-1.5 text-sm bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-default)] rounded-md focus:outline-none focus:border-[var(--accent-fg)]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Effacer la recherche"
+                  className="absolute right-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {searchOpen && searchQuery.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 mt-1.5 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-md shadow-lg max-h-[420px] overflow-y-auto z-50">
+                {searchResults.length === 0 ? (
+                  <div className="px-4 py-4 text-sm text-[var(--text-muted)]">
+                    Aucun résultat pour « {searchQuery} ». Essayez un autre mot-clé (ex : ssh,
+                    conflit, tornado, minikube, nginx, rollback).
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-[var(--border-muted)]">
+                    {searchResults.map((res, idx) => (
+                      <li key={res.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSearchResult(res)}
+                          onMouseEnter={() => setActiveResultIdx(idx)}
+                          className={`w-full text-left px-4 py-2.5 cursor-pointer block ${
+                            idx === activeResultIdx
+                              ? 'bg-[var(--bg-hover)]'
+                              : 'bg-[var(--bg-canvas)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                              {res.title}
+                            </span>
+                            <span className="text-xs font-mono text-[var(--accent-fg)] shrink-0">
+                              {res.location}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5 line-clamp-2 leading-relaxed">
+                            {res.snippet}
+                          </p>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 text-sm">
