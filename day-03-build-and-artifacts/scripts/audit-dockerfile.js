@@ -4,11 +4,15 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dayDir = path.resolve(__dirname, '..');
+const rootDir = path.resolve(dayDir, '..');
+const outDir = path.join(rootDir, '.artifacts', 'day-03');
 const dockerfilePath = path.join(dayDir, 'Dockerfile');
 const dockerignorePath = path.join(dayDir, '.dockerignore');
 
+fs.mkdirSync(outDir, { recursive: true });
+
 console.log('==================================================');
-console.log('[Container Security Audit] Scanning Dockerfile');
+console.log('[Audit Sécurité Conteneur] Analyse du Dockerfile');
 console.log('==================================================');
 
 const content = fs.readFileSync(dockerfilePath, 'utf8');
@@ -17,52 +21,76 @@ const activeLines = content
   .map((l) => l.trim())
   .filter((l) => l && !l.startsWith('#'));
 
+const hasHardcodedEnvSecret = activeLines.some((l) =>
+  /^(ENV|ARG)\s+\S*(PASSWORD|SECRET|TOKEN|PRIVATE_KEY|API_KEY)\S*\s*(=|\s+)\s*\S+/i.test(l)
+);
+
 const checks = [
   {
-    name: 'Base image uses explicit pinned version (no :latest)',
+    id: 'pinned-base-image',
+    name: 'Image de base avec version figée (interdit :latest)',
     pass: activeLines.some((l) => /^FROM\s+\S+:\S+/.test(l) && !/:latest\b/i.test(l)),
-    remediation: 'Pin a specific image tag, e.g. FROM node:22.14.0-alpine.',
+    remediation: 'Épinglez une version exacte, par exemple : FROM node:22.14.0-alpine.',
   },
   {
-    name: 'Drops root privileges via non-root USER instruction',
+    id: 'non-root-user',
+    name: 'Abandon des droits root via USER dédié',
     pass: activeLines.some((l) => /^USER\s+(?!root\b)\S+/i.test(l)),
-    remediation: 'Add USER appuser before CMD so containers do not run as root.',
+    remediation: 'Ajoutez USER appuser avant CMD pour ne jamais exécuter le conteneur en root.',
   },
   {
-    name: 'Defines container HEALTHCHECK probe',
-    pass: content.includes('HEALTHCHECK'),
-    remediation: 'Add a HEALTHCHECK instruction so orchestrators detect unhealthy containers.',
+    id: 'healthcheck-probe',
+    name: 'Définition d’une sonde HEALTHCHECK',
+    pass: activeLines.some((l) => /^HEALTHCHECK\b/i.test(l)),
+    remediation: 'Ajoutez une instruction HEALTHCHECK pour détecter automatiquement les pannes.',
   },
   {
-    name: 'Uses exec-form CMD array (signals & graceful shutdown)',
+    id: 'exec-form-cmd',
+    name: 'Instruction CMD au format tableau JSON (signaux SIGTERM)',
     pass: activeLines.some((l) => /^CMD\s+\[.*\]/.test(l)),
-    remediation: 'Use JSON array syntax CMD ["node", "src/service.js"] so SIGTERM reaches Node.',
+    remediation: 'Utilisez CMD ["node", "src/service.js"] afin que SIGTERM atteigne Node.js.',
   },
   {
-    name: 'Includes .dockerignore excluding .git and .env secrets',
+    id: 'dockerignore-hygiene',
+    name: 'Fichier .dockerignore excluant .git et .env',
     pass:
       fs.existsSync(dockerignorePath) &&
       fs.readFileSync(dockerignorePath, 'utf8').includes('.env') &&
       fs.readFileSync(dockerignorePath, 'utf8').includes('.git'),
-    remediation: 'Ensure .dockerignore lists .git and .env to avoid leaking secrets into layers.',
+    remediation: 'Ajoutez .git et .env dans .dockerignore pour éviter toute fuite dans les couches.',
+  },
+  {
+    id: 'no-hardcoded-secrets',
+    name: 'Aucun secret en clair dans ENV ou ARG',
+    pass: !hasHardcodedEnvSecret,
+    remediation: 'Supprimez tout mot de passe/clé de ENV/ARG et injectez-les uniquement au démarrage.',
   },
 ];
 
 let failed = 0;
 for (const check of checks) {
   if (check.pass) {
-    console.log(`  [PASS] ${check.name}`);
+    console.log(`  [OK]    ${check.name}`);
   } else {
-    console.error(`  [FAIL] ${check.name}`);
-    console.error(`         Fix: ${check.remediation}`);
+    console.error(`  [ÉCHEC] ${check.name}`);
+    console.error(`          Correction : ${check.remediation}`);
     failed++;
   }
 }
 
+const report = {
+  auditedAt: new Date().toISOString(),
+  status: failed === 0 ? 'passed' : 'failed',
+  passedCount: checks.length - failed,
+  totalCount: checks.length,
+  checks,
+};
+fs.writeFileSync(path.join(outDir, 'audit-report.json'), JSON.stringify(report, null, 2));
+
 console.log('--------------------------------------------------');
 if (failed > 0) {
-  console.error(`[AUDIT FAILED] ${failed} container security check(s) failed.`);
+  console.error(`[AUDIT ÉCHOUÉ] ${failed} contrôle(s) de sécurité conteneur non conforme(s).`);
   process.exit(1);
 }
 
-console.log('[AUDIT PASSED] Dockerfile meets all 5 production security checks!');
+console.log(`[AUDIT RÉUSSI] Le Dockerfile respecte les ${checks.length} règles de sécurité de production !`);

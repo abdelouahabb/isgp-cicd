@@ -19,6 +19,7 @@ import {
   LiveGitWorkbench,
 } from './GitLabWorkbench.jsx';
 import { Day2TheoryView, Day2ScenariosView } from './Day2CiViews.jsx';
+import { Day3TheoryView, Day3LabView } from './Day3BuildViews.jsx';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { OTHER_DAYS_THEORY_FR } from './curriculumFr.js';
 
@@ -135,6 +136,7 @@ export default function App() {
   const hasUnsavedChanges = fileContent !== savedContent;
   const isDay1 = currentDay?.id === 'day-01';
   const isDay2 = currentDay?.id === 'day-02';
+  const isDay3 = currentDay?.id === 'day-03';
   const isFullWidthLiveGit = isDay1 && activeTab === 'live-git';
   const dayFrMeta = currentDay ? OTHER_DAYS_THEORY_FR[currentDay.id] : null;
 
@@ -151,7 +153,8 @@ export default function App() {
     setStatusNotice(null);
     if (
       (day.id !== 'day-01' && (activeTab === 'conflicts' || activeTab === 'live-git')) ||
-      (day.id !== 'day-02' && activeTab === 'ci-lab')
+      (day.id !== 'day-02' && activeTab === 'ci-lab') ||
+      (day.id !== 'day-03' && activeTab === 'build-lab')
     ) {
       setActiveTab('guide');
     }
@@ -332,6 +335,8 @@ export default function App() {
           ? '1. Cours Théorique & Commandes Git'
           : isDay2
           ? '1. Cours Complet CI & Pyramide des Tests'
+          : isDay3
+          ? '1. Cours Complet Build, Conteneurs & Sécurité'
           : '1. Cours Théorique & Travaux Pratiques'}
       </button>
 
@@ -345,6 +350,19 @@ export default function App() {
           }`}
         >
           2. Atelier Casser & Réparer (Scénarios CI)
+        </button>
+      )}
+
+      {isDay3 && (
+        <button
+          onClick={() => setActiveTab('build-lab')}
+          className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+            activeTab === 'build-lab'
+              ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          2. Atelier Sécurité Docker & Intégrité SHA-256
         </button>
       )}
 
@@ -385,7 +403,7 @@ export default function App() {
         <span>
           {isDay1
             ? '4. Fichiers du Dossier Jour 1'
-            : isDay2
+            : isDay2 || isDay3
             ? '3. Éditeur de Code'
             : '2. Éditeur de Code'}
         </span>
@@ -653,6 +671,27 @@ export default function App() {
                 onRunCiGate={() => {
                   const gateAction = currentDay.actions.find((a) => a.id === 'run-ci-gate');
                   if (gateAction) handleRunAction(gateAction);
+                }}
+                onOpenFileInEditor={(relPath) => handleSelectFile(relPath)}
+                onRefreshCurriculum={fetchCurriculum}
+              />
+            ) : isDay3 && activeTab === 'guide' ? (
+              <Day3TheoryView
+                onOpenLabTab={() => setActiveTab('build-lab')}
+                onRunActionById={(actionId) => {
+                  const act = currentDay.actions.find((a) => a.id === actionId);
+                  if (act) handleRunAction(act);
+                }}
+              />
+            ) : isDay3 && activeTab === 'build-lab' ? (
+              <Day3LabView
+                auditReport={curriculum.telemetry?.day3Audit}
+                manifest={curriculum.telemetry?.day3Manifest}
+                sbom={curriculum.telemetry?.day3Sbom}
+                running={Boolean(runningActionId)}
+                onRunActionById={(actionId) => {
+                  const act = currentDay.actions.find((a) => a.id === actionId);
+                  if (act) handleRunAction(act);
                 }}
                 onOpenFileInEditor={(relPath) => handleSelectFile(relPath)}
                 onRefreshCurriculum={fetchCurriculum}

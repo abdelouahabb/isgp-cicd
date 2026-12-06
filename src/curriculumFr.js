@@ -392,6 +392,134 @@ export const CI_DIAGNOSTIC_MATRIX_FR = [
   }
 ];
 
+export const DAY3_THEORY_CHAPTERS_FR = [
+  {
+    id: 'd3-ch1',
+    title: '1. Le principe « Build Once, Deploy Anywhere » (Construire une fois, déployer partout)',
+    paragraphs: [
+      "Maintenant que votre code est proprement versionné (Jour 1) et validé par des tests automatisés (Jour 2), une question cruciale se pose : comment transporter cette application jusqu'aux serveurs de pré-production puis de production sans mauvaise surprise ?",
+      "L'erreur classique consiste à copier les fichiers source bruts sur chaque serveur puis à relancer npm install sur place. Si un serveur a une version différente de Node.js, si une librairie a changé entre-temps ou si un transfert réseau échoue à moitié, la production tombe en panne.",
+      "En DevOps, on fabrique un seul paquet scellé, numéroté et immuable appelé un Artefact (une archive .tar.gz signée ou une Image de Conteneur Docker). Ce paquet exact traverse tous les environnements sans jamais être reconstruit : seules les variables d'environnement (URL de base de données, port, clés API) changent selon qu'il tourne en test ou en production."
+    ],
+    mermaidDiagram: `flowchart LR
+  SRC["Code validé (CI Verte)"] --> AUDIT["1. Audit Sécurité\nDockerfile (6 règles)"]
+  AUDIT --> PKG["2. Build Artefact Immuable\npulse-order-api-1.0.0.tar.gz"]
+  PKG --> SHA["3. Scellé SHA-256\n+ SBOM (sbom.json)"]
+  SHA --> STG["Pré-production\n(ENV=staging)"]
+  SHA --> PRD["Production\n(ENV=production)"]`,
+    mermaidCaption: 'Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.'
+  },
+  {
+    id: 'd3-ch2',
+    title: '2. Conteneurs Docker, Images, Dockerfile et Cache par Couches',
+    paragraphs: [
+      "Avant les années 1950, charger un cargo prenait une semaine car les sacs de blé, les caisses en bois et les tonneaux avaient tous des tailles différentes. L'invention du conteneur maritime standardisé a révolutionné le commerce mondial : peu importe ce qu'il y a à l'intérieur, n'importe quel bateau, train ou camion sait le transporter.",
+      "Un Conteneur Docker applique exactement cette idée au logiciel : il enferme dans une boîte standardisée votre application + la version exacte de Node.js + ses dépendances système. Que vous lanciez ce conteneur sur votre ordinateur portable, sur un serveur Linux d'entreprise ou sur Google Cloud Run, il se comporte au millimètre près de la même façon."
+    ],
+    vocabTable: [
+      {
+        terme: 'Dockerfile',
+        analogie: 'La recette de cuisine écrite',
+        role: "Fichier texte versionné dans Git listant étape par étape comment assembler l'image (FROM, COPY, USER, HEALTHCHECK, CMD)."
+      },
+      {
+        terme: 'Image Docker',
+        analogie: 'Le moule figé / l’instantané en lecture seule',
+        role: "Paquet immuable généré à partir du Dockerfile (ex: pulse-order-api:1.0.0). Ne change jamais une fois créé."
+      },
+      {
+        terme: 'Conteneur',
+        analogie: 'Le plat en train de tourner en mémoire',
+        role: "Une instance vivante d'une Image. On peut lancer 1, 10 ou 100 conteneurs identiques à partir d'une seule Image."
+      },
+      {
+        terme: 'Registry',
+        analogie: 'La bibliothèque centrale (Docker Hub, Artifact Registry)',
+        role: 'Serveur sécurisé où la CI pousse les Images construites et où la production vient les télécharger.'
+      }
+    ],
+    mermaidDiagram: `flowchart TB
+  L1["Couche 1 (En cache) : FROM node:22.14.0-alpine\nSystème léger + Node.js figé"]
+  L2["Couche 2 (En cache) : Utilisateur non-root (appuser)\nIsolation sécurité"]
+  L3["Couche 3 (Reconstruite en 1s) : COPY src/ ./src/\nVotre code applicatif"]
+  L4["Couche 4 : HEALTHCHECK + CMD [node, src/service.js]\nSonde santé et démarrage propre"]
+
+  L1 --> L2 --> L3 --> L4`,
+    mermaidCaption: 'Empilement en couches Docker : on place ce qui change rarement en haut (en cache) et le code en bas.'
+  },
+  {
+    id: 'd3-ch3',
+    title: '3. Les 6 Règles d’Or d’un Dockerfile de Production',
+    paragraphs: [
+      "Un Dockerfile mal écrit peut transformer une petite faille applicative en prise de contrôle totale du serveur ou faire fuiter vos mots de passe dans le Registry. Notre auditeur automatisé (scripts/audit-dockerfile.js) vérifie ces 6 règles réelles :"
+    ],
+    rulesTable: [
+      {
+        regle: '1. Image épinglée (jamais :latest)',
+        risque: 'FROM node:latest change silencieusement de version majeure et casse vos builds du jour au lendemain.',
+        bonnePratique: 'FROM node:22.14.0-alpine'
+      },
+      {
+        regle: '2. Utilisateur non-root (USER)',
+        risque: "Par défaut, un conteneur tourne en super-administrateur root ! Si un attaquant compromet l'API, il a tous les droits.",
+        bonnePratique: 'adduser -S appuser puis USER appuser'
+      },
+      {
+        regle: '3. Sonde de santé (HEALTHCHECK)',
+        risque: "Si l'application gèle sans planter, Docker ou l'orchestrateur continue de lui envoyer des utilisateurs.",
+        bonnePratique: 'HEALTHCHECK CMD wget -qO- .../healthz || exit 1'
+      },
+      {
+        regle: '4. CMD au format tableau JSON',
+        risque: 'Écrire CMD node src/service.js passe par un shell intermédiaire qui avale le signal d’arrêt propre SIGTERM.',
+        bonnePratique: 'CMD ["node", "src/service.js"]'
+      },
+      {
+        regle: '5. Fichier .dockerignore complet',
+        risque: 'Sans .dockerignore, COPY . embarque votre fichier .env (secrets) et tout votre dossier .git/ dans l’image !',
+        bonnePratique: 'Lister .git, .env et node_modules dans .dockerignore'
+      },
+      {
+        regle: '6. Zéro secret dans ENV ou ARG',
+        risque: 'Toute personne qui inspecte l’image (docker history) peut lire en clair les variables ENV gravées dans le Dockerfile.',
+        bonnePratique: 'Injecter les secrets uniquement au démarrage (runtime)'
+      }
+    ]
+  },
+  {
+    id: 'd3-ch4',
+    title: '4. Empreinte Cryptographique SHA-256 & SBOM (Sécurité de la Chaîne Logistique)',
+    paragraphs: [
+      "Comment prouver qu'une archive téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, sans aucune altération ni virus injecté en route ?",
+      "• L'Empreinte SHA-256 (sha256sums.txt) : C'est une signature mathématique de 64 caractères calculée sur tous les octets du fichier. Si un seul bit (même un espace ou un retour à la ligne !) change dans l'archive .tar.gz, l'empreinte change totalement et la commande sha256sum -c bloque le déploiement.",
+      "• Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Node.js et chaque librairie embarquée (express, yaml, etc.). Si une faille de sécurité publique (CVE) est annoncée demain sur une dépendance, votre équipe sait en 2 secondes quels services mettre à jour."
+    ]
+  }
+];
+
+export const DAY3_DIAGNOSTIC_MATRIX_FR = [
+  {
+    symptome: 'ÉCHEC : Image de base avec version figée (FROM node:latest)',
+    cause: 'Le tag :latest est un tag flottant non reproductible interdit en production.',
+    action: 'Remplacez :latest par une version précise et légère, ex : FROM node:22.14.0-alpine.'
+  },
+  {
+    symptome: 'ÉCHEC : Abandon des droits root via USER dédié',
+    cause: 'Aucune instruction USER non-root détectée avant CMD.',
+    action: 'Décommentez ou ajoutez USER appuser avant CMD dans Dockerfile.'
+  },
+  {
+    symptome: 'ÉCHEC : Aucun secret en clair dans ENV ou ARG',
+    cause: 'Une variable contenant PASSWORD, SECRET, TOKEN ou API_KEY est écrite en dur dans le Dockerfile.',
+    action: 'Supprimez la ligne ENV secrète du Dockerfile et passez-la via le gestionnaire de secrets au démarrage.'
+  },
+  {
+    symptome: 'pulse-order-api-1.0.0.tar.gz: FAILED (sha256sum -c)',
+    cause: "L'archive a été modifiée ou corrompue après la génération de sha256sums.txt.",
+    action: 'Ne déployez jamais un artefact corrompu ! Reconstruisez proprement via "2. Construire l\'Artefact + SBOM".'
+  }
+];
+
 export const OTHER_DAYS_THEORY_FR = {
   'day-02': {
     phaseFr: 'Intégration Continue (CI)',

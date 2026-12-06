@@ -291,20 +291,28 @@ const DAYS = [
     actions: [
       {
         id: 'audit-dockerfile',
-        label: 'Auditer la sécurité du Dockerfile',
-        description: 'Vérifie la version épinglée, USER non-root, HEALTHCHECK, CMD et .dockerignore.',
+        label: '1. Auditer la sécurité du Dockerfile (6 règles)',
+        description: 'Vérifie tag figé, USER non-root, HEALTHCHECK, CMD JSON, .dockerignore et zéro secret ENV.',
         commandDisplay: 'node day-03-build-and-artifacts/scripts/audit-dockerfile.js',
         cmd: process.execPath,
         args: ['day-03-build-and-artifacts/scripts/audit-dockerfile.js'],
       },
       {
         id: 'build-artifact',
-        label: "Construire & Vérifier l'Artefact",
-        description: 'Génère pulse-order-api-1.0.0.tar.gz, son empreinte SHA-256 et son manifeste.',
+        label: "2. Construire l'Artefact + SBOM + SHA-256",
+        description: 'Génère pulse-order-api-1.0.0.tar.gz, sha256sums.txt, build-manifest.json et sbom.json.',
         commandDisplay: 'node day-03-build-and-artifacts/scripts/build-release.js',
         cmd: process.execPath,
         args: ['day-03-build-and-artifacts/scripts/build-release.js'],
         marksDayComplete: true,
+      },
+      {
+        id: 'verify-checksum',
+        label: "3. Vérifier l'intégrité SHA-256",
+        description: 'Contrôle octet pour octet que l’archive .tar.gz n’a pas été altérée après le build.',
+        commandDisplay: 'node day-03-build-and-artifacts/scripts/verify-checksum.js',
+        cmd: process.execPath,
+        args: ['day-03-build-and-artifacts/scripts/verify-checksum.js'],
       },
     ],
   },
@@ -515,7 +523,9 @@ function resolveSafePath(rootDir, relFilePath) {
 function getRuntimeTelemetry() {
   return {
     day2Report: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-02', 'ci-report.json'), null),
+    day3Audit: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-03', 'audit-report.json'), null),
     day3Manifest: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-03', 'build-manifest.json'), null),
+    day3Sbom: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-03', 'sbom.json'), null),
     day4Report: readJsonSafe(path.join(ARTIFACTS_DIR, 'day-04', 'pipeline-run-report.json'), null),
     day5Deployments: readJsonSafe(DAY5_STATE_FILE, { activeVersion: 'v1.0.0', history: [] }),
   };
@@ -919,6 +929,109 @@ app.post('/api/day2/scenario/:scenarioId', (req, res) => {
     }
 
     return res.status(404).json({ error: `Scénario Jour 2 inconnu : ${scenarioId}` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Day 3 Classroom Container Security & Checksum Tampering Scenarios
+app.post('/api/day3/scenario/:scenarioId', (req, res) => {
+  try {
+    const { scenarioId } = req.params;
+    const day3Folder = 'day-03-build-and-artifacts';
+    const baselineFolder = path.join(BASELINE_DIR, day3Folder);
+    const targetFolder = path.join(__dirname, day3Folder);
+    const dockerfilePath = path.join(targetFolder, 'Dockerfile');
+    const artifactOutDir = path.join(ARTIFACTS_DIR, 'day-03');
+    const archivePath = path.join(artifactOutDir, 'pulse-order-api-1.0.0.tar.gz');
+
+    if (!fs.existsSync(baselineFolder)) {
+      return res.status(500).json({ error: 'Baseline Jour 3 introuvable' });
+    }
+
+    if (scenarioId === 'restore-clean') {
+      copyDirRecursive(baselineFolder, targetFolder);
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'Dockerfile',
+        recommendedAction: 'audit-dockerfile',
+        message: 'Dockerfile et fichiers du Jour 3 restaurés au propre. Relancez l’audit ou le build pour vérifier.',
+      });
+    }
+
+    if (scenarioId === 'inject-latest-tag') {
+      copyDirRecursive(baselineFolder, targetFolder);
+      const src = fs.readFileSync(dockerfilePath, 'utf8');
+      fs.writeFileSync(
+        dockerfilePath,
+        src.replace('FROM node:22.14.0-alpine AS runtime', 'FROM node:latest AS runtime # Faille injectée : tag non figé'),
+        'utf8'
+      );
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'Dockerfile',
+        recommendedAction: 'audit-dockerfile',
+        message: 'Tag flottant FROM node:latest injecté dans Dockerfile — lancez l’Audit Sécurité pour voir la règle #1 bloquer le build !',
+      });
+    }
+
+    if (scenarioId === 'inject-root-user') {
+      copyDirRecursive(baselineFolder, targetFolder);
+      const src = fs.readFileSync(dockerfilePath, 'utf8');
+      fs.writeFileSync(
+        dockerfilePath,
+        src.replace('USER appuser', '# USER appuser (Désactivé volontairement : le conteneur tourne en root !)'),
+        'utf8'
+      );
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'Dockerfile',
+        recommendedAction: 'audit-dockerfile',
+        message: 'Instruction USER appuser commentée dans Dockerfile — le conteneur tournerait en administrateur root ! Lancez l’Audit Sécurité.',
+      });
+    }
+
+    if (scenarioId === 'inject-env-secret') {
+      copyDirRecursive(baselineFolder, targetFolder);
+      const src = fs.readFileSync(dockerfilePath, 'utf8');
+      fs.writeFileSync(
+        dockerfilePath,
+        src.replace(
+          'ENV PORT=8080',
+          'ENV PORT=8080\nENV DATABASE_PASSWORD="prod_secret_leak_12345" # Secret gravé en dur dans l’image !'
+        ),
+        'utf8'
+      );
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: 'Dockerfile',
+        recommendedAction: 'audit-dockerfile',
+        message: 'Mot de passe DATABASE_PASSWORD gravé en dur dans ENV du Dockerfile — lancez l’Audit Sécurité pour voir la règle #6 le bloquer !',
+      });
+    }
+
+    if (scenarioId === 'tamper-artifact') {
+      if (!fs.existsSync(archivePath)) {
+        spawnSync(process.execPath, [path.join(targetFolder, 'scripts', 'build-release.js')], {
+          cwd: __dirname,
+          encoding: 'utf8',
+        });
+      }
+      fs.appendFileSync(archivePath, Buffer.from('\n'));
+      return res.json({
+        ok: true,
+        scenarioId,
+        targetFile: null,
+        recommendedAction: 'verify-checksum',
+        message: '1 octet parasite a été ajouté à pulse-order-api-1.0.0.tar.gz après sa fabrication ! Lancez "3. Vérifier l\'intégrité SHA-256" pour voir sha256sum détecter l\'altération.',
+      });
+    }
+
+    return res.status(404).json({ error: `Scénario Jour 3 inconnu : ${scenarioId}` });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
