@@ -858,3 +858,187 @@ export const DEVOPS_GLOSSARY_FR = [
   { term: 'Trunk-Based Development', def: 'Pratique consistant à fusionner de petites Pull Requests fréquentes sur main chaque jour plutôt que de laisser diverger des branches pendant des semaines.' },
   { term: 'Zero-Downtime', def: 'Mise à jour en production réalisée sans aucune interruption perceptible pour les utilisateurs connectés.' }
 ];
+
+export const ONPREM_STACK_COURSE_FR = {
+  intro:
+    "Dans une vraie entreprise (banque, assurance, hôpital, défense ou industrie) où le code et les données ne peuvent pas quitter le réseau privé, Git et Jenkins ne suffisent pas ! Dès que votre pare-feu bloque Internet, pip install, docker pull, les Pull Requests, le stockage des secrets et le monitoring s'arrêtent net. Voici l'Usine Logicielle DevOps complète 100 % auto-hébergée (On-Premise & Offline-First), avec chaque brique open-source qui remplace les services Cloud.",
+  architectureMermaid: `flowchart LR
+  DEV["Développeurs\n(Postes / VMs)"] -->|"Git + PR / Code Review"| FORGE["Forge Git Interne\nGitea / GitLab CE"]
+  FORGE -->|"Webhook"| CI["Orchestrateur CI\nJenkins LTS"]
+  CI -->|"Qualité & CVE"| SEC["SonarQube\n+ Trivy (Offline)"]
+  CI -->|"Proxy PyPI / apt\n& Artefacts"| NEXUS["Nexus / Artifactory\n+ Harbor Registry"]
+  VAULT["HashiCorp Vault\n(Secrets & PKI)"] -.->|"Tokens éphémères"| CI
+  CI -->|"Déploiement SSH / GitOps"| CD["Ansible / ArgoCD\n+ OpenTofu"]
+  CD --> PROD["Production On-Prem\nNginx / Docker / K8s"]
+  PROD -->|"Métriques & Logs"| OBS["Prometheus + Grafana\n+ Loki / ELK"]`,
+  architectureCaption:
+    'Usine logicielle 100 % souveraine et auto-hébergée : zéro dépendance à GitHub, Docker Hub ou au cloud public.',
+  equivalenceTable: [
+    {
+      maillon: '1. Forge Git & Pull Requests',
+      cloud: 'GitHub.com / Bitbucket Cloud',
+      onprem: 'Gitea / Forgejo (léger) ou GitLab CE Self-Managed',
+      why: 'Héberge vos dépôts, Pull Requests, revues de code et règles de protection de branche 100 % dans votre réseau interne (Gitea tient dans ~150 Mo de RAM !).'
+    },
+    {
+      maillon: '2. Orchestrateur CI/CD',
+      cloud: 'GitHub Actions / CircleCI',
+      onprem: 'Jenkins LTS (ou GitLab Runner)',
+      why: 'Exécute vos Jenkinsfile sur vos propres agents Linux/Docker sans limite de minutes cloud ni fuite de code source.'
+    },
+    {
+      maillon: '3. Qualité & Sécurité (SAST / CVE)',
+      cloud: 'SonarCloud / Dependabot / Snyk',
+      onprem: 'SonarQube Community + Trivy (base CVE locale)',
+      why: 'Bloque les failles de sécurité, dettes techniques et CVE critiques dans vos images Docker même sans accès Internet (base Trivy synchronisée périodiquement).'
+    },
+    {
+      maillon: '4. Proxy Dépendances & Artefacts',
+      cloud: 'PyPI.org / npmjs / Maven Central',
+      onprem: 'Sonatype Nexus Repository OSS / JFrog Artifactory',
+      why: 'Indispensable en réseau fermé ! Met en cache interne tous vos paquets Python (.whl), paquets apt/rpm et binaires afin que pip install fonctionne hors-ligne.'
+    },
+    {
+      maillon: '5. Registry Docker Privé',
+      cloud: 'Docker Hub / GHCR / ECR',
+      onprem: 'Harbor (entreprise) ou registry:2 (léger)',
+      why: 'Stocke vos images Docker versionnées en interne. Harbor ajoute le contrôle d’accès RBAC, le scan Trivy automatique et la signature cryptographique.'
+    },
+    {
+      maillon: '6. Coffre-Fort de Secrets & PKI',
+      cloud: 'AWS Secrets Manager / Azure Key Vault',
+      onprem: 'HashiCorp Vault (ou OpenBao)',
+      why: 'Stocke mots de passe DB, tokens et certificats TLS internes chiffrés ; génère des accès temporaires injectés en mémoire dans Jenkins et Kubernetes.'
+    },
+    {
+      maillon: '7. Provisionnement & Déploiement',
+      cloud: 'Cloud Run / AWS CodeDeploy',
+      onprem: 'Ansible (SSH) · Terraform/OpenTofu · ArgoCD (GitOps)',
+      why: 'Ansible configure des centaines de serveurs Ubuntu/Nginx sans agent ; OpenTofu provisionne vos VMs VMware/Proxmox ; ArgoCD synchronise vos clusters Kubernetes/k3s.'
+    },
+    {
+      maillon: '8. Observabilité (Métriques & Logs)',
+      cloud: 'Datadog / CloudWatch / New Relic',
+      onprem: 'Prometheus + Grafana + Loki (ou Elastic ELK)',
+      why: 'Collecte vos métriques CPU/latence/HTTP 5xx (Prometheus), les affiche en tableaux de bord avec alertes (Grafana) et centralise tous les logs conteneurs (Loki).'
+    }
+  ],
+  pillars: [
+    {
+      subtitle: '1. Gitea / GitLab CE — Remplacer GitHub.com en 1 minute sur votre réseau privé',
+      text: "Un simple dépôt git init --bare suffit pour pousser du code, mais ne propose pas d'interface web pour les Pull Requests, revues de code et protections de branche. Gitea (écrit en Go, ~150 Mo RAM) offre exactement l'expérience GitHub (PR, issues, webhooks vers Jenkins, protection main) dans un seul conteneur Docker. Pour les grandes organisations, GitLab CE Self-Managed intègre en plus un Registry Docker et un moteur CI complet."
+    },
+    {
+      subtitle: '2. Nexus Repository & Harbor — Pourquoi pip install et docker pull échouent en banque sans eux',
+      text: "Dans un réseau bancaire air-gapped, un serveur de build Jenkins n'a pas accès à pypi.org ni à hub.docker.com. On déploie donc un serveur Nexus (ou Artifactory) comme proxy/miroir interne : on configure /etc/pip.conf pour pointer vers Nexus (http://nexus.interne:8081/repository/pypi-group/simple), et Harbor comme Registry Docker privé interne."
+    },
+    {
+      subtitle: '3. SonarQube & Trivy — Quality Gate & Scan de vulnérabilités 100 % hors-ligne',
+      text: "SonarQube analyse en profondeur votre code Python/Java/JS (bugs, duplications, failles OWASP, couverture Pytest) et renvoie un statut PASS/FAIL à Jenkins (Quality Gate). Trivy scanne vos images Docker (trivy image pulse-order-tornado:1.0.0) contre sa base de failles CVE qui peut être téléchargée une fois puis transférée hors-ligne (--skip-db-update --offline-scan)."
+    },
+    {
+      subtitle: '4. HashiCorp Vault / OpenBao — Zéro mot de passe dans Git ou sur le disque',
+      text: "Au lieu de copier un fichier .env à la main sur chaque serveur Ubuntu, Vault chiffre tous vos secrets et ne les délivre qu'aux pipelines Jenkins ou pods Kubernetes authentifiés. Vault fait aussi autorité de certification (PKI interne) pour émettre vos certificats HTTPS Nginx sans avoir besoin de Let's Encrypt !"
+    },
+    {
+      subtitle: '5. Ansible, OpenTofu & ArgoCD — Industrialiser le déploiement sur 10 ou 500 serveurs',
+      text: "Au Jour 5 vous déployez avec un script Bash sur 1 serveur. En entreprise, Ansible exécute vos tâches Nginx/Docker en parallèle sur 50 serveurs Ubuntu via SSH (idempotent : relancer le playbook 10 fois donne le même résultat). OpenTofu (fork open-source de Terraform) crée vos VMs VMware/Proxmox par code, et ArgoCD déploie automatiquement vos manifests Kubernetes dès qu'un commit arrive dans Git (GitOps)."
+    },
+    {
+      subtitle: '6. Prometheus, Grafana & Loki — Voir les pannes avant vos utilisateurs',
+      text: "Prometheus interroge périodiquement l'endpoint /metrics de vos services Tornado et Nginx (taux d'erreurs HTTP 5xx, latence p95, RAM) et déclenche des alertes via Alertmanager. Grafana trace les courbes en temps réel, et Loki agrège tous les journaux Docker/Nginx sans avoir à faire docker logs en SSH sur chaque machine."
+    }
+  ],
+  composeLabTitle: 'Mini-Usine Logicielle Souveraine sur votre VM Ubuntu (Gitea + Registry Privé + Prometheus + Grafana)',
+  composeLabIntro:
+    "Testez une vraie stack on-premise complète sur votre VM Ubuntu (~600 Mo RAM au total) à côté de votre Jenkins (http://127.0.0.1:8090) : votre propre GitHub privé (Gitea sur http://127.0.0.1:3000), votre Registry Docker interne (localhost:5000) et votre supervision (Prometheus sur http://127.0.0.1:9090 + Grafana sur http://127.0.0.1:3001).",
+  composeYaml: `# Fichier : ~/onprem-stack/docker-compose.yml
+# Mini-usine DevOps 100 % locale (zéro cloud, zéro GitHub externe)
+services:
+  # 1. Forge Git privée (équivalent GitHub / GitLab ultra-léger avec PR & Branch Protection)
+  gitea:
+    image: gitea/gitea:1.22-rootless
+    container_name: onprem-gitea
+    restart: unless-stopped
+    ports:
+      - "3000:3000"    # Interface Web Gitea -> http://127.0.0.1:3000
+      - "2222:2222"    # Git SSH interne
+    volumes:
+      - gitea_data:/var/lib/gitea
+
+  # 2. Registry Docker Privé (équivalent interne de Harbor / GHCR)
+  registry:
+    image: registry:2
+    container_name: onprem-registry
+    restart: unless-stopped
+    ports:
+      - "5000:5000"    # Push/Pull local -> localhost:5000/pulse-order-tornado:1.0.0
+    volumes:
+      - registry_data:/var/lib/registry
+
+  # 3. Collecte de métriques (Prometheus)
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: onprem-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"    # Interface Prometheus -> http://127.0.0.1:9090
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  # 4. Tableaux de bord & Alertes (Grafana — login par défaut : admin / admin)
+  grafana:
+    image: grafana/grafana-oss:11.3.0
+    container_name: onprem-grafana
+    restart: unless-stopped
+    ports:
+      - "3001:3000"    # Interface Grafana -> http://127.0.0.1:3001
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  gitea_data:
+  registry_data:
+  grafana_data:`,
+  composeCommands: `# 1. Créer le dossier et la configuration minimale de Prometheus
+mkdir -p ~/onprem-stack && cd ~/onprem-stack
+cat << 'EOF' > prometheus.yml
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+EOF
+
+# 2. Enregistrer le docker-compose.yml ci-dessus dans ~/onprem-stack/docker-compose.yml puis démarrer :
+docker compose up -d
+docker compose ps
+
+# 3. Tester votre Registry privé interne (zéro cloud) :
+docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
+docker push localhost:5000/pulse-order-tornado:1.0.0
+curl -fsS http://127.0.0.1:5000/v2/_catalog`,
+  offlineCheatsheet: [
+    {
+      cmd: 'cat << EOF | sudo tee /etc/pip.conf\n[global]\nindex-url = http://nexus.interne:8081/repository/pypi-group/simple\ntrusted-host = nexus.interne\nEOF',
+      desc: 'Configure pip sur Ubuntu pour télécharger tous les paquets Python depuis votre Nexus interne (offline).'
+    },
+    {
+      cmd: 'trivy image --severity HIGH,CRITICAL --exit-code 1 pulse-order-tornado:1.0.0',
+      desc: 'Scanne une image Docker locale avec Trivy et échoue le build Jenkins en cas de CVE critique.'
+    },
+    {
+      cmd: 'ansible-playbook -i inventory.ini deploy-nginx.yml --check',
+      desc: 'Simule (--check) le déploiement Ansible sur toute une flotte de serveurs Ubuntu via SSH sans agent.'
+    },
+    {
+      cmd: 'vault kv get -field=db_password secret/pulse-order/prod',
+      desc: 'Récupère un secret chiffré depuis HashiCorp Vault / OpenBao au moment du déploiement.'
+    },
+    {
+      cmd: 'docker save pulse-order-tornado:1.0.0 -o pulse-order.tar && docker load -i pulse-order.tar',
+      desc: 'Transfère une image Docker d’une machine à une autre en mode 100 % air-gapped (sans réseau).'
+    }
+  ]
+};

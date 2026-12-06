@@ -21,6 +21,7 @@ import {
   K8S_COURSE_FR,
   JENKINS_COURSE_FR,
   LINUX_COMPANION_FR,
+  ONPREM_STACK_COURSE_FR,
   DEVOPS_GLOSSARY_FR,
 } from './addendumDataFr.js';
 
@@ -339,6 +340,36 @@ function buildSearchIndex() {
     location: 'Addendum · Docker Compose',
     title: 'docker-compose.yml (Tornado + Nginx)',
     body: LINUX_COMPANION_FR.dockerComposeExample,
+  });
+
+  // Addendum — Stack On-Premise (Offline)
+  addDoc({
+    id: 'add-onprem-intro',
+    dayId: 'addendum',
+    tab: 'add-onprem',
+    location: 'Addendum · Stack On-Premise',
+    title: 'Usine Logicielle DevOps 100 % Souveraine & Offline (Gitea, Nexus, Harbor, SonarQube, Vault, Ansible, Grafana)',
+    body: `${ONPREM_STACK_COURSE_FR.intro} ${ONPREM_STACK_COURSE_FR.equivalenceTable.map((r) => `${r.maillon} ${r.onprem} ${r.why}`).join(' ')}`,
+  });
+  ONPREM_STACK_COURSE_FR.pillars.forEach((p, idx) => {
+    addDoc({
+      id: `add-onprem-pillar-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-onprem',
+      location: 'Addendum · Stack On-Premise',
+      title: p.subtitle,
+      body: p.text,
+    });
+  });
+  ONPREM_STACK_COURSE_FR.offlineCheatsheet.forEach((c, idx) => {
+    addDoc({
+      id: `add-onprem-cmd-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-onprem',
+      location: 'Addendum · Commande On-Premise',
+      title: c.cmd.split('\n')[0],
+      body: `${c.cmd} ${c.desc}`,
+    });
   });
 
   // Addendum — Glossaire

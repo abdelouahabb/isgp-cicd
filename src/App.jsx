@@ -21,6 +21,7 @@ import {
   AddendumKubernetesView,
   AddendumJenkinsView,
   AddendumLinuxView,
+  AddendumOnPremStackView,
   AddendumGlossaryView,
 } from './AddendumView.jsx';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
@@ -53,8 +54,8 @@ const DAY_HEADERS_FR = {
     subtitle: 'Blue/Green, Canary, sondes /healthz, rollback automatique et surveillance en production.',
   },
   addendum: {
-    tabLabel: 'Addendum : Shell, K8s & Jenkins',
-    title: 'Addendum : Cours Compagnon DevOps (Bash, Kubernetes Minikube, Jenkins, Linux & Glossaire)',
+    tabLabel: 'Addendum : Shell, K8s & On-Prem',
+    title: 'Addendum : Cours Compagnon DevOps (Bash, Kubernetes, Jenkins, Linux, Stack On-Premise & Glossaire)',
     subtitle: 'Tutoriels complets dédiés au scripting Shell, Kubernetes (Minikube), Jenkins CI/CD et administration Ubuntu.',
   },
 };
@@ -505,6 +506,16 @@ export default function App() {
                   4. Linux, Réseau & Docker Compose
                 </button>
                 <button
+                  onClick={() => setActiveTab('add-onprem')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'add-onprem'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  5. Stack On-Premise (Offline)
+                </button>
+                <button
                   onClick={() => setActiveTab('add-glossary')}
                   className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'add-glossary'
@@ -512,7 +523,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  5. Glossaire DevOps A–Z
+                  6. Glossaire DevOps A–Z
                 </button>
               </div>
             ) : (
@@ -589,6 +600,8 @@ export default function App() {
             <AddendumJenkinsView />
           ) : isAddendum && activeTab === 'add-linux' ? (
             <AddendumLinuxView />
+          ) : isAddendum && activeTab === 'add-onprem' ? (
+            <AddendumOnPremStackView />
           ) : isAddendum && activeTab === 'add-glossary' ? (
             <AddendumGlossaryView />
           ) : activeTab === 'theory' ? (
