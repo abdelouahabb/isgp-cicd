@@ -24,7 +24,7 @@ function getThemeVariables(isDark) {
       edgeLabelBackground: '#0d1117',
       fontFamily:
         '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif',
-      fontSize: '14px',
+      fontSize: '16px',
       git0: '#2f81f7',
       git1: '#3fb950',
       git2: '#d29922',
@@ -56,8 +56,8 @@ function getThemeVariables(isDark) {
     clusterBorder: '#d0d7de',
     edgeLabelBackground: '#ffffff',
     fontFamily:
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
-    fontSize: '12px',
+      '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif',
+    fontSize: '16px',
     git0: '#0969da',
     git1: '#1a7f37',
     git2: '#9a6700',
@@ -127,7 +127,7 @@ export function MermaidDiagram({ chart, caption }) {
 
   if (error) {
     return (
-      <div className="p-3 border border-[var(--border-default)] rounded-md bg-[var(--danger-subtle)] text-[var(--danger-fg)] text-xs font-mono">
+      <div className="p-4 border border-[var(--border-default)] rounded-md bg-[var(--danger-subtle)] text-[var(--danger-fg)] text-sm font-mono">
         Erreur diagramme Mermaid : {error}
       </div>
     );
@@ -140,7 +140,7 @@ export function MermaidDiagram({ chart, caption }) {
         dangerouslySetInnerHTML={{ __html: svg }}
       />
       {caption && (
-        <figcaption className="px-3 py-1.5 bg-[var(--bg-surface)] border-t border-[var(--border-muted)] text-[11px] text-[var(--text-secondary)]">
+        <figcaption className="px-4 py-2.5 bg-[var(--bg-surface)] border-t border-[var(--border-muted)] text-sm text-[var(--text-secondary)]">
           {caption}
         </figcaption>
       )}

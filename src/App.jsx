@@ -231,21 +231,21 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* En-tête sobre */}
       <header className="border-b border-[var(--border-default)] bg-[var(--bg-surface)] sticky top-0 z-30">
-        <div className="h-14 px-5 flex items-center justify-between gap-4">
+        <div className="h-16 px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-base font-semibold tracking-tight truncate">
+            <span className="text-lg font-bold tracking-tight truncate">
               Bootcamp DevOps & CI/CD
             </span>
             <span className="text-[var(--border-default)] hidden xl:inline">/</span>
-            <span className="text-sm text-[var(--text-secondary)] hidden xl:inline truncate">
+            <span className="text-[15px] text-[var(--text-secondary)] hidden xl:inline truncate">
               5 Jours + Addendum (Ubuntu VMware)
             </span>
           </div>
 
           {/* Barre de recherche plein texte instantanée */}
-          <div ref={searchContainerRef} className="relative flex-1 max-w-md">
+          <div ref={searchContainerRef} className="relative flex-1 max-w-lg">
             <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 pointer-events-none" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -269,7 +269,7 @@ export default function App() {
                 }}
                 placeholder={`Rechercher (${SEARCH_INDEX.length} entrées) · Ctrl+K`}
                 aria-label="Rechercher dans tout le bootcamp"
-                className="w-full pl-9 pr-8 py-1.5 text-sm bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-default)] rounded-md focus:outline-none focus:border-[var(--accent-fg)]"
+                className="w-full pl-10 pr-9 py-2 text-[15px] bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-default)] rounded-md focus:outline-none focus:border-[var(--accent-fg)]"
               />
               {searchQuery && (
                 <button
@@ -279,7 +279,7 @@ export default function App() {
                     searchInputRef.current?.focus();
                   }}
                   aria-label="Effacer la recherche"
-                  className="absolute right-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="absolute right-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -287,9 +287,9 @@ export default function App() {
             </div>
 
             {searchOpen && searchQuery.trim().length >= 2 && (
-              <div className="absolute left-0 right-0 mt-1.5 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-md shadow-lg max-h-[420px] overflow-y-auto z-50">
+              <div className="absolute left-0 right-0 mt-1.5 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-md shadow-lg max-h-[460px] overflow-y-auto z-50">
                 {searchResults.length === 0 ? (
-                  <div className="px-4 py-4 text-sm text-[var(--text-muted)]">
+                  <div className="px-4 py-4 text-[15px] text-[var(--text-muted)]">
                     Aucun résultat pour « {searchQuery} ». Essayez un autre mot-clé (ex : ssh,
                     conflit, tornado, minikube, nginx, rollback).
                   </div>
@@ -301,21 +301,21 @@ export default function App() {
                           type="button"
                           onClick={() => handleSelectSearchResult(res)}
                           onMouseEnter={() => setActiveResultIdx(idx)}
-                          className={`w-full text-left px-4 py-2.5 cursor-pointer block ${
+                          className={`w-full text-left px-4 py-3 cursor-pointer block ${
                             idx === activeResultIdx
                               ? 'bg-[var(--bg-hover)]'
                               : 'bg-[var(--bg-canvas)]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                            <span className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
                               {res.title}
                             </span>
-                            <span className="text-xs font-mono text-[var(--accent-fg)] shrink-0">
+                            <span className="text-[13px] font-mono text-[var(--accent-fg)] shrink-0">
                               {res.location}
                             </span>
                           </div>
-                          <p className="text-xs text-[var(--text-secondary)] mt-0.5 line-clamp-2 leading-relaxed">
+                          <p className="text-sm text-[var(--text-secondary)] mt-1 line-clamp-2 leading-relaxed">
                             {res.snippet}
                           </p>
                         </button>
@@ -327,7 +327,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 text-sm">
+          <div className="flex items-center gap-2.5 shrink-0 text-[15px]">
             <button
               onClick={() => setShowLeftSidebar((v) => !v)}
               aria-pressed={showLeftSidebar}
@@ -361,16 +361,16 @@ export default function App() {
         {/* Navigation Jour 1 à Jour 5 */}
         <nav
           aria-label="Jours du Bootcamp"
-          className="px-5 border-t border-[var(--border-muted)] bg-[var(--bg-canvas)] overflow-x-auto"
+          className="px-6 border-t border-[var(--border-muted)] bg-[var(--bg-canvas)] overflow-x-auto"
         >
-          <div className="flex items-center gap-1 min-w-max">
+          <div className="flex items-center gap-1.5 min-w-max">
             {curriculum.days.map((day) => {
               const isSelected = day.id === currentDay.id;
               return (
                 <button
                   key={day.id}
                   onClick={() => handleSelectDay(day)}
-                  className={`flex items-center gap-2 px-3.5 py-3 text-sm border-b-2 transition cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-3.5 text-[15px] border-b-2 transition cursor-pointer ${
                     isSelected
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
@@ -387,9 +387,9 @@ export default function App() {
       {/* Corps pleine largeur + tiroir Fichiers optionnel à gauche */}
       <div className="flex-1 flex flex-col lg:flex-row min-w-0">
         {showLeftSidebar && (
-          <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
-            <div className="px-4 py-3 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[var(--text-primary)]">
+          <aside className="w-full lg:w-80 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-default)] bg-[var(--bg-surface)] flex flex-col">
+            <div className="px-4 py-3.5 border-b border-[var(--border-default)] flex items-center justify-between gap-2">
+              <span className="text-[15px] font-semibold text-[var(--text-primary)]">
                 Dossier Jour {currentDay.dayNumber}
               </span>
               <button
@@ -401,7 +401,7 @@ export default function App() {
               </button>
             </div>
 
-            <div className="px-4 py-2 border-b border-[var(--border-muted)] font-mono text-xs text-[var(--text-secondary)] truncate">
+            <div className="px-4 py-2.5 border-b border-[var(--border-muted)] font-mono text-sm text-[var(--text-secondary)] truncate">
               {currentDay.folder}/
             </div>
 
@@ -412,7 +412,7 @@ export default function App() {
                   <li key={file.path}>
                     <button
                       onClick={() => handleSelectFile(file.path)}
-                      className={`w-full flex items-center justify-between gap-2 px-4 py-2 text-left text-sm cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left text-[15px] cursor-pointer ${
                         active
                           ? 'bg-[var(--bg-active)] font-medium text-[var(--text-primary)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -420,9 +420,9 @@ export default function App() {
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <FileText className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
-                        <span className="font-mono text-xs truncate">{file.path}</span>
+                        <span className="font-mono text-sm truncate">{file.path}</span>
                       </span>
-                      <span className="font-mono text-xs text-[var(--text-muted)] shrink-0">
+                      <span className="font-mono text-[13px] text-[var(--text-muted)] shrink-0">
                         {file.sizeBytes}o
                       </span>
                     </button>
@@ -435,23 +435,23 @@ export default function App() {
 
         <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
           {/* En-tête du Jour + Onglets */}
-          <div className="px-6 sm:px-8 pt-5 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-            <div className="text-sm text-[var(--text-secondary)] mb-1">
+          <div className="px-6 sm:px-10 pt-6 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+            <div className="text-[15px] text-[var(--text-secondary)] mb-1.5">
               {isAddendum ? 'Cours Compagnon' : `Jour ${currentDay.dayNumber} sur 5`} ·{' '}
-              <code className="font-mono text-[13px]">{currentDay.folder}/</code>
+              <code className="font-mono text-sm">{currentDay.folder}/</code>
             </div>
-            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
               {dayHeader?.title || currentDay.title}
             </h1>
-            <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1">
+            <p className="text-base sm:text-lg text-[var(--text-secondary)] mt-2 leading-relaxed">
               {dayHeader?.subtitle || currentDay.subtitle}
             </p>
 
             {isAddendum ? (
-              <div className="flex flex-wrap items-center gap-6 mt-4">
+              <div className="flex flex-wrap items-center gap-7 mt-5">
                 <button
                   onClick={() => setActiveTab('add-shell')}
-                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'add-shell'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -461,7 +461,7 @@ export default function App() {
                 </button>
                 <button
                   onClick={() => setActiveTab('add-k8s')}
-                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'add-k8s'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -471,7 +471,7 @@ export default function App() {
                 </button>
                 <button
                   onClick={() => setActiveTab('add-linux')}
-                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'add-linux'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -481,7 +481,7 @@ export default function App() {
                 </button>
                 <button
                   onClick={() => setActiveTab('add-glossary')}
-                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'add-glossary'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -491,7 +491,7 @@ export default function App() {
                 </button>
                 <button
                   onClick={() => setActiveTab('files')}
-                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'files'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -501,10 +501,10 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-6 mt-4">
+              <div className="flex flex-wrap items-center gap-7 mt-5">
                 <button
                   onClick={() => setActiveTab('theory')}
-                  className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'theory'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -516,7 +516,7 @@ export default function App() {
                 {isDay1 && (
                   <button
                     onClick={() => setActiveTab('conflicts')}
-                    className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                    className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                       activeTab === 'conflicts'
                         ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                         : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -529,7 +529,7 @@ export default function App() {
                 {hasPracticalLab && (
                   <button
                     onClick={() => setActiveTab('practical')}
-                    className={`pb-2.5 text-sm border-b-2 cursor-pointer ${
+                    className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                       activeTab === 'practical'
                         ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                         : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -541,7 +541,7 @@ export default function App() {
 
                 <button
                   onClick={() => setActiveTab('files')}
-                  className={`pb-2.5 text-sm border-b-2 flex items-center gap-1.5 cursor-pointer ${
+                  className={`pb-3 text-[15px] border-b-2 flex items-center gap-1.5 cursor-pointer ${
                     activeTab === 'files'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -555,7 +555,7 @@ export default function App() {
                       : '2. Fichiers du Dossier'}
                   </span>
                   {selectedFilePath && (
-                    <code className="font-mono text-xs text-[var(--text-muted)]">
+                    <code className="font-mono text-sm text-[var(--text-muted)]">
                       ({selectedFilePath})
                     </code>
                   )}
@@ -590,18 +590,18 @@ export default function App() {
             <PracticalLabView dayId={currentDay.id} />
           ) : (
             <div className="flex-1 flex flex-col min-h-[480px]">
-              <div className="px-6 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
-                <code className="font-mono text-sm text-[var(--text-secondary)] truncate">
+              <div className="px-6 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
+                <code className="font-mono text-[15px] text-[var(--text-secondary)] truncate">
                   {currentDay.folder}/{selectedFilePath}
                 </code>
                 <button onClick={() => setShowLeftSidebar(true)} className="btn">
-                  <PanelLeft className="w-3.5 h-3.5" />
+                  <PanelLeft className="w-4 h-4" />
                   <span>Changer de fichier</span>
                 </button>
               </div>
 
               {fileLoading ? (
-                <div className="flex-1 flex items-center justify-center text-sm text-[var(--text-secondary)] gap-2">
+                <div className="flex-1 flex items-center justify-center text-base text-[var(--text-secondary)] gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Lecture du fichier...</span>
                 </div>
@@ -609,13 +609,13 @@ export default function App() {
                 <div className="flex-1 flex overflow-auto bg-[var(--bg-canvas)]">
                   <div
                     aria-hidden="true"
-                    className="select-none py-4 px-3 text-right font-mono text-sm leading-6 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
+                    className="select-none py-5 px-4 text-right font-mono text-[15px] leading-7 text-[var(--text-muted)] bg-[var(--bg-surface)] border-r border-[var(--border-muted)]"
                   >
                     {Array.from({ length: lineCount }, (_, idx) => (
                       <div key={idx + 1}>{idx + 1}</div>
                     ))}
                   </div>
-                  <pre className="flex-1 p-4 font-mono text-sm leading-6 text-[var(--text-primary)] m-0 overflow-x-auto">
+                  <pre className="flex-1 p-5 font-mono text-[15px] leading-7 text-[var(--text-primary)] m-0 overflow-x-auto">
                     {fileContent}
                   </pre>
                 </div>
