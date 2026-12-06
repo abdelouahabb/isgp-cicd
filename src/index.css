@@ -116,3 +116,25 @@
 .btn-primary:hover:not(:disabled) {
   background-color: var(--accent-bg-hover);
 }
+
+@media print {
+  header,
+  aside,
+  .btn,
+  nav[aria-label="Sommaire du cours"] {
+    display: none !important;
+  }
+
+  body,
+  main {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt !important;
+  }
+
+  pre {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    border: 1px solid #d0d7de !important;
+  }
+}

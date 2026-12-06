@@ -12,6 +12,7 @@ import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
 import { SubTopicList, InlineCodeText } from './RichProse.jsx';
+import { extractNanoFiles } from './nanoExtractor.js';
 
 function CopyBtn({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -802,13 +803,14 @@ function OnPremToolTutorial({ tutorial }) {
         <div className="space-y-6">
           {tutorial.steps.map((step) => {
             const isDone = Boolean(completed[step.id]);
+            const nanoFiles = extractNanoFiles(step.commands);
             return (
               <div
                 id={step.id}
                 key={step.id}
                 className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)] scroll-mt-6"
               >
-                <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-center justify-between gap-4">
+                <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-4">
                   <button
                     onClick={() => toggleStep(step.id)}
                     className="flex items-center gap-3 text-left cursor-pointer"
@@ -828,7 +830,16 @@ function OnPremToolTutorial({ tutorial }) {
                       {step.title}
                     </span>
                   </button>
-                  <CopyBtn text={step.commands} label="Copier" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {nanoFiles.map((nf) => (
+                      <CopyBtn
+                        key={nf.fullPath}
+                        text={nf.content}
+                        label={`Copier ${nf.shortName} (nano)`}
+                      />
+                    ))}
+                    <CopyBtn text={step.commands} label="Copier tout" />
+                  </div>
                 </div>
 
                 <div className="p-5 space-y-4">

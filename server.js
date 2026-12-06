@@ -1,5 +1,8 @@
 import express from 'express';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,7 +31,7 @@ const DAYS = [
     id: 'day-04',
     dayNumber: 4,
     folder: 'day-04-pipeline-orchestration',
-    defaultFile: '.github/workflows/ci-pipeline.yml',
+    defaultFile: 'Jenkinsfile',
   },
   {
     id: 'day-05',
@@ -138,6 +141,112 @@ app.get('/api/days/:dayId/file', (req, res) => {
   }
 });
 
+app.get('/api/days/:dayId/bundle.tar.gz', (req, res) => {
+  const day = DAYS.find((d) => d.id === req.params.dayId);
+  if (!day || day.id === 'addendum') {
+    return res.status(404).json({ error: 'Archive indisponible pour cette section' });
+  }
+  const dayRoot = path.join(__dirname, day.folder);
+  if (!fs.existsSync(dayRoot)) {
+    return res.status(404).json({ error: 'Dossier introuvable' });
+  }
+
+  res.setHeader('Content-Type', 'application/gzip');
+  res.setHeader('Content-Disposition', `attachment; filename="${day.folder}.tar.gz"`);
+
+  const tar = spawn('tar', [
+    '--exclude=__pycache__',
+    '--exclude=*.pyc',
+    '--exclude=.venv',
+    '--exclude=.pytest_cache',
+    '--exclude=.ruff_cache',
+    '-czf',
+    '-',
+    '-C',
+    __dirname,
+    day.folder,
+  ]);
+
+  tar.stdout.pipe(res);
+  tar.on('error', () => {
+    if (!res.headersSent) res.status(500).json({ error: 'Échec de génération tar.gz' });
+  });
+});
+
+function checkCliTool(label, bin, args) {
+  return new Promise((resolve) => {
+    execFile(bin, args, { timeout: 1500 }, (err, stdout, stderr) => {
+      if (err) {
+        resolve({ label, bin, installed: false, version: '' });
+        return;
+      }
+      const raw = (stdout || stderr || '').trim().split('\n')[0] || 'installé';
+      resolve({ label, bin, installed: true, version: raw.slice(0, 90) });
+    });
+  });
+}
+
+function checkLocalTcpPort(name, port, dayHint) {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    let settled = false;
+    const finish = (up) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve({ name, port, up, url: `http://127.0.0.1:${port}`, dayHint });
+    };
+    socket.setTimeout(450);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+    socket.connect(port, '127.0.0.1');
+  });
+}
+
+app.get('/api/system-check', async (_req, res) => {
+  const nets = os.networkInterfaces();
+  const lanIps = [];
+  for (const list of Object.values(nets)) {
+    for (const iface of list || []) {
+      if (iface.family === 'IPv4' && !iface.internal) {
+        lanIps.push(iface.address);
+      }
+    }
+  }
+
+  const [tools, services] = await Promise.all([
+    Promise.all([
+      checkCliTool('Git', 'git', ['--version']),
+      checkCliTool('Python 3', 'python3', ['--version']),
+      checkCliTool('Docker Engine', 'docker', ['--version']),
+      checkCliTool('Nginx', 'nginx', ['-v']),
+      checkCliTool('Ansible', 'ansible', ['--version']),
+      checkCliTool('Trivy', 'trivy', ['--version']),
+      checkCliTool('kubectl', 'kubectl', ['version', '--client=true', '--output=yaml']),
+    ]),
+    Promise.all([
+      checkLocalTcpPort('Gitea (Forge Git)', 3000, 'Jour 1 / Addendum'),
+      checkLocalTcpPort('Registry Docker Privé', 5000, 'Jour 3'),
+      checkLocalTcpPort('Sonatype Nexus (PyPI)', 8081, 'Jour 2 / Addendum'),
+      checkLocalTcpPort('Jenkins LTS', 8090, 'Jour 4'),
+      checkLocalTcpPort('HashiCorp Vault', 8200, 'Jour 4'),
+      checkLocalTcpPort('SonarQube Community', 9000, 'Jour 2 / Addendum'),
+      checkLocalTcpPort('Prometheus', 9090, 'Jour 5'),
+      checkLocalTcpPort('Grafana OSS', 3001, 'Jour 5'),
+    ]),
+  ]);
+
+  res.json({
+    hostname: os.hostname(),
+    platform: `${os.type()} ${os.release()} (${os.arch()})`,
+    lanIps,
+    tools,
+    services,
+    checkedAt: new Date().toISOString(),
+  });
+});
+
 const distPath = path.join(__dirname, 'dist');
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath));
@@ -148,7 +257,7 @@ if (fs.existsSync(distPath)) {
 }
 
 const PORT = Number(process.env.PORT || 8080);
-const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
 
 app.listen(PORT, HOST, () => {
   console.log(`5-Day CI/CD Bootcamp server running at http://localhost:${PORT}`);

@@ -25,6 +25,7 @@ import {
   DEVOPS_GLOSSARY_FR,
 } from './addendumDataFr.js';
 import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
+import { DAY_QUIZZES_FR } from './quizDataFr.js';
 
 export function normalizeText(str) {
   return String(str || '')
@@ -411,6 +412,22 @@ function buildSearchIndex() {
         location: `Addendum · Dépannage ${tut.tabLabel}`,
         title: tr.symptome,
         body: `${tr.cause} ${tr.action}`,
+      });
+    });
+  });
+
+  // Certification Quizzes (50 scenario questions across Days 1-5)
+  Object.entries(DAY_QUIZZES_FR).forEach(([dayId, qz]) => {
+    const dayNum = dayId.replace('day-0', '');
+    qz.questions.forEach((q, qi) => {
+      addDoc({
+        id: `quiz-${dayId}-${q.id}`,
+        dayId,
+        tab: 'quiz',
+        anchorId: q.id,
+        location: `Jour ${dayNum} · Quiz (Q${qi + 1})`,
+        title: q.question,
+        body: `${q.options.join(' ')} ${q.explanation}`,
       });
     });
   });

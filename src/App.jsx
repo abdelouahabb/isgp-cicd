@@ -8,6 +8,10 @@ import {
   AlertCircle,
   PanelLeft,
   Search,
+  Activity,
+  Download,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { searchCurriculum, SEARCH_INDEX } from './searchIndex.js';
 import {
@@ -16,6 +20,9 @@ import {
   StandardDayTheoryView,
   PracticalLabView,
 } from './TheoryViews.jsx';
+import { DayQuizView } from './QuizView.jsx';
+import { SystemStatusModal } from './SystemStatusModal.jsx';
+import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import {
   AddendumShellView,
   AddendumKubernetesView,
@@ -70,11 +77,35 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
 
-  const [selectedDayId, setSelectedDayId] = useState('day-01');
-  // 'theory' | 'conflicts' | 'files'
-  const [activeTab, setActiveTab] = useState('theory');
-  const [onPremSubTab, setOnPremSubTab] = useState('overview');
+  const parseInitialHash = () => {
+    const raw = window.location.hash.replace(/^#/, '');
+    if (!raw) return { dayId: 'day-01', tab: 'theory', subTab: 'overview' };
+    const [d, t, sub] = raw.split('/');
+    const validDays = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05', 'addendum'];
+    return {
+      dayId: validDays.includes(d) ? d : 'day-01',
+      tab: t || (d === 'addendum' ? 'add-shell' : 'theory'),
+      subTab: sub || 'overview',
+    };
+  };
+
+  const initialRoute = useMemo(parseInitialHash, []);
+
+  const [selectedDayId, setSelectedDayId] = useState(initialRoute.dayId);
+  const [activeTab, setActiveTab] = useState(initialRoute.tab);
+  const [onPremSubTab, setOnPremSubTab] = useState(initialRoute.subTab);
   const [showLeftSidebar, setShowLeftSidebar] = useState(false);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [copiedCurl, setCopiedCurl] = useState(false);
+
+  useEffect(() => {
+    const suffix =
+      selectedDayId === 'addendum' && activeTab === 'add-onprem' ? `/${onPremSubTab}` : '';
+    const nextHash = `#${selectedDayId}/${activeTab}${suffix}`;
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, [selectedDayId, activeTab, onPremSubTab]);
 
   // Barre de recherche instantanée (Ctrl+K)
   const [searchQuery, setSearchQuery] = useState('');
@@ -173,6 +204,7 @@ export default function App() {
   const isAddendum = currentDay?.id === 'addendum';
   const hasCodeFiles = Boolean(currentDay?.files?.length);
   const hasPracticalLab = currentDay ? Boolean(PRACTICAL_LABS_FR[currentDay.id]) : false;
+  const hasQuiz = currentDay ? Boolean(DAY_QUIZZES_FR[currentDay.id]) : false;
   const dayHeader = currentDay ? DAY_HEADERS_FR[currentDay.id] : null;
   const lineCount = fileContent ? fileContent.split('\n').length : 1;
 
@@ -359,6 +391,16 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 text-[15px]">
+            <button
+              type="button"
+              onClick={() => setStatusModalOpen(true)}
+              title="Vérifier en direct les outils installés et les services On-Premise locaux"
+              className="btn"
+            >
+              <Activity className="w-4 h-4 text-[var(--accent-fg)]" />
+              <span className="hidden md:inline">Stack Locale</span>
+            </button>
+
             {hasCodeFiles && (
               <button
                 onClick={() => setShowLeftSidebar((v) => !v)}
@@ -605,6 +647,19 @@ export default function App() {
                     )}
                   </button>
                 )}
+
+                {hasQuiz && (
+                  <button
+                    onClick={() => setActiveTab('quiz')}
+                    className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                      activeTab === 'quiz'
+                        ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {isDay1 ? '5. Quiz & Certification (10 Q)' : '4. Quiz & Certification (10 Q)'}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -640,16 +695,56 @@ export default function App() {
             <Day1ConflictsView onOpenPracticalTab={() => setActiveTab('practical')} />
           ) : activeTab === 'practical' && hasPracticalLab ? (
             <PracticalLabView dayId={currentDay.id} />
+          ) : activeTab === 'quiz' && hasQuiz ? (
+            <DayQuizView key={currentDay.id} dayId={currentDay.id} />
           ) : (
             <div className="flex-1 flex flex-col min-h-[480px]">
               <div className="px-6 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
                 <code className="font-mono text-[15px] text-[var(--text-secondary)] truncate">
                   {currentDay.folder}/{selectedFilePath}
                 </code>
-                <button onClick={() => setShowLeftSidebar(true)} className="btn">
-                  <PanelLeft className="w-4 h-4" />
-                  <span>Changer de fichier</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`/api/days/${currentDay.id}/bundle.tar.gz`}
+                    download={`${currentDay.folder}.tar.gz`}
+                    className="btn text-xs"
+                    title="Télécharger l'archive .tar.gz complète du code de ce jour (100 % hors-ligne)"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Télécharger .tar.gz</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const cmd = `curl -fsSL ${window.location.origin}/api/days/${currentDay.id}/bundle.tar.gz | tar -xz`;
+                      try {
+                        await navigator.clipboard.writeText(cmd);
+                        setCopiedCurl(true);
+                        setTimeout(() => setCopiedCurl(false), 1800);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="btn text-xs"
+                    title="Copier la commande curl | tar -xz pour récupérer ce dossier en 1 seconde sur votre VM Ubuntu via le réseau local"
+                  >
+                    {copiedCurl ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[var(--success-fg)]" />
+                        <span>Commande curl copiée</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copier curl | tar -xz</span>
+                      </>
+                    )}
+                  </button>
+                  <button onClick={() => setShowLeftSidebar(true)} className="btn text-xs">
+                    <PanelLeft className="w-3.5 h-3.5" />
+                    <span>Changer de fichier</span>
+                  </button>
+                </div>
               </div>
 
               {fileLoading ? (
@@ -677,6 +772,8 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <SystemStatusModal open={statusModalOpen} onClose={() => setStatusModalOpen(false)} />
     </div>
   );
 }

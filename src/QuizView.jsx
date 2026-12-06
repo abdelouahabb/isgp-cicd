@@ -1,0 +1,209 @@
+import React, { useState } from 'react';
+import { CheckCircle2, XCircle, RotateCcw, Award } from 'lucide-react';
+import { DAY_QUIZZES_FR } from './quizDataFr.js';
+import { InlineCodeText } from './RichProse.jsx';
+
+export function DayQuizView({ dayId }) {
+  const quiz = DAY_QUIZZES_FR[dayId];
+  const storageKey = `bootcamp_quiz_${dayId}`;
+
+  const [answers, setAnswers] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  if (!quiz) return null;
+
+  const selectOption = (qId, optIdx) => {
+    setAnswers((prev) => {
+      if (prev[qId] !== undefined) return prev; // Lock first genuine attempt until reset
+      const next = { ...prev, [qId]: optIdx };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const resetQuiz = () => {
+    setAnswers({});
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+  };
+
+  const total = quiz.questions.length;
+  const answeredCount = quiz.questions.filter((q) => answers[q.id] !== undefined).length;
+  const correctCount = quiz.questions.filter((q) => answers[q.id] === q.correctIndex).length;
+  const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+  const passed = answeredCount === total && correctCount >= quiz.passingScore;
+
+  return (
+    <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
+      <div className="w-full space-y-8">
+        <section className="p-6 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="font-mono text-xs text-[var(--accent-fg)] font-semibold">
+                Auto-Évaluation & Certification · Seuil de réussite : {quiz.passingScore}/{total}
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] mt-1">
+                {quiz.title}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="text-[15px] text-[var(--text-secondary)]">
+                Score :{' '}
+                <span className="font-mono font-bold text-[var(--text-primary)]">
+                  {correctCount}/{total}
+                </span>{' '}
+                <span className="text-sm">({answeredCount} répondues)</span>
+              </div>
+              {answeredCount > 0 && (
+                <button type="button" onClick={resetQuiz} className="btn text-xs">
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Recommencer</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="w-full h-2 bg-[var(--bg-subtle)] rounded overflow-hidden border border-[var(--border-muted)]">
+            <div
+              className="h-full bg-[var(--success-fg)] transition-all duration-200"
+              style={{ width: `${(answeredCount / total) * 100}%` }}
+            />
+          </div>
+
+          {answeredCount === total && (
+            <div
+              className={`p-4 rounded border flex items-center justify-between gap-3 text-base ${
+                passed
+                  ? 'bg-[var(--success-subtle)] border-[var(--success-fg)] text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-canvas)] border-[var(--border-default)] text-[var(--text-primary)]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Award
+                  className={`w-5 h-5 shrink-0 ${
+                    passed ? 'text-[var(--success-fg)]' : 'text-[var(--warn-fg)]'
+                  }`}
+                />
+                <span>
+                  {passed ? (
+                    <>
+                      <strong>Module validé ({pct} %) !</strong> Vous maîtrisez les concepts et
+                      pièges de production de cette journée.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Score final : {correctCount}/{total} ({pct} %).</strong> Relisez les
+                      explications ci-dessous puis cliquez sur « Recommencer » pour viser{' '}
+                      {quiz.passingScore}/{total}.
+                    </>
+                  )}
+                </span>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <div className="space-y-6">
+          {quiz.questions.map((q, qIdx) => {
+            const picked = answers[q.id];
+            const isAnswered = picked !== undefined;
+            const isCorrect = picked === q.correctIndex;
+
+            return (
+              <section
+                id={q.id}
+                key={q.id}
+                className="border border-[var(--border-default)] rounded-md bg-[var(--bg-canvas)] overflow-hidden scroll-mt-6"
+              >
+                <div className="px-5 py-4 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex items-start justify-between gap-3">
+                  <div className="font-semibold text-[17px] text-[var(--text-primary)] leading-relaxed">
+                    <span className="font-mono text-sm text-[var(--text-muted)] mr-2">
+                      Q{qIdx + 1}.
+                    </span>
+                    <InlineCodeText text={q.question} />
+                  </div>
+                  {isAnswered && (
+                    <span
+                      className={`font-mono text-xs px-2 py-0.5 rounded border shrink-0 ${
+                        isCorrect
+                          ? 'border-[var(--success-fg)] text-[var(--success-fg)]'
+                          : 'border-[var(--danger-fg)] text-[var(--danger-fg)]'
+                      }`}
+                    >
+                      {isCorrect ? 'Correct' : 'À revoir'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-5 space-y-2.5">
+                  {q.options.map((opt, optIdx) => {
+                    const isThisPicked = picked === optIdx;
+                    const isThisRight = optIdx === q.correctIndex;
+
+                    let rowStyle =
+                      'border-[var(--border-default)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-surface)] cursor-pointer';
+                    if (isAnswered) {
+                      if (isThisRight) {
+                        rowStyle =
+                          'border-[var(--success-fg)] bg-[var(--success-subtle)] cursor-default';
+                      } else if (isThisPicked && !isThisRight) {
+                        rowStyle =
+                          'border-[var(--danger-fg)] bg-[var(--danger-subtle)] cursor-default';
+                      } else {
+                        rowStyle =
+                          'border-[var(--border-muted)] bg-[var(--bg-canvas)] opacity-70 cursor-default';
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={optIdx}
+                        type="button"
+                        disabled={isAnswered}
+                        onClick={() => selectOption(q.id, optIdx)}
+                        className={`w-full text-left px-4 py-3 rounded border flex items-start gap-3 transition-colors text-base ${rowStyle}`}
+                      >
+                        <span className="font-mono text-sm font-semibold text-[var(--text-muted)] mt-0.5 shrink-0">
+                          {String.fromCharCode(65 + optIdx)}.
+                        </span>
+                        <span className="flex-1 text-[var(--text-primary)] leading-relaxed">
+                          <InlineCodeText text={opt} />
+                        </span>
+                        {isAnswered && isThisRight && (
+                          <CheckCircle2 className="w-5 h-5 text-[var(--success-fg)] shrink-0 mt-0.5" />
+                        )}
+                        {isAnswered && isThisPicked && !isThisRight && (
+                          <XCircle className="w-5 h-5 text-[var(--danger-fg)] shrink-0 mt-0.5" />
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  {isAnswered && (
+                    <div className="mt-4 p-4 bg-[var(--bg-surface)] border-l-3 border-l-[var(--accent-fg)] border border-[var(--border-default)] rounded-r-md text-[15px] text-[var(--text-secondary)] leading-7">
+                      <strong className="text-[var(--text-primary)]">Explication :</strong>{' '}
+                      <InlineCodeText text={q.explanation} />
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -32,6 +32,7 @@ import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
 import { ParagraphList, SubTopicList, InlineCodeText } from './RichProse.jsx';
+import { extractNanoFiles } from './nanoExtractor.js';
 
 function CopyButton({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -727,6 +728,7 @@ export function PracticalLabView({ dayId }) {
         <div className="space-y-6">
           {lab.steps.map((step) => {
             const isDone = Boolean(doneSteps[step.id]);
+            const nanoFiles = extractNanoFiles(step.commands);
             return (
               <section
                 id={step.id}
@@ -753,7 +755,16 @@ export function PracticalLabView({ dayId }) {
                       {step.title}
                     </span>
                   </button>
-                  <CopyButton text={step.commands} label="Copier les commandes" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {nanoFiles.map((nf) => (
+                      <CopyButton
+                        key={nf.fullPath}
+                        text={nf.content}
+                        label={`Copier ${nf.shortName} (nano)`}
+                      />
+                    ))}
+                    <CopyButton text={step.commands} label="Copier tout" />
+                  </div>
                 </div>
 
                 <div className="p-5 sm:p-6 space-y-4">
