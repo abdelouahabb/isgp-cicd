@@ -15,11 +15,197 @@ export const GIT_THEORY_CHAPTERS_FR = [
     }
   },
   {
-    id: 'ch-config',
-    title: '2. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
+    id: 'ch2',
+    title: "2. Les 4 Zones de Git (L'analogie du colis postal)",
     paragraphs: [
-      "En entreprise, 90 % des blocages du premier jour viennent du fait que les développeurs utilisent Git avec ses valeurs d'usine par défaut (héritées de 2005) ! Par défaut, Git ne connaît pas votre identité (il refuse votre 1er commit), crée une branche nommée master au lieu de main, ouvre l'éditeur austère vim où les débutants restent coincés, et refuse git pull dès que deux branches divergent.",
-      "Avant même de créer un projet, il est donc essentiel de comprendre OÙ Git range sa configuration (les 3 niveaux d'héritage) et TOUS les arguments de la commande git config :"
+      "Presque toutes les confusions des débutants viennent du fait qu'ils pensent que Git n'a que deux endroits (« mon PC » et « Internet »). En réalité, vos fichiers traversent 4 zones bien distinctes. Imaginez que vous prépariez des cartons d'expédition dans votre atelier :"
+    ],
+    mermaidDiagram: `flowchart LR
+  WD["1. Dossier de travail\n(Votre établi)"]
+  ST["2. Zone de préparation\n(Index / Carton ouvert)"]
+  LR["3. Dépôt local\n(.git/ scellé)"]
+  RM["4. Dépôt distant\n(origin : Serveur local / GitLab / GitHub)"]
+
+  WD -->|"git add"| ST
+  ST -->|"git commit"| LR
+  LR -->|"git push"| RM
+  RM -->|"git fetch / pull"| WD
+  ST -.->|"git restore --staged"| WD`,
+    mermaidCaption: 'Flux des 4 zones Git : du bureau local jusqu’au serveur partagé origin.',
+    areasTable: [
+      {
+        zone: '1. Dossier de travail (Working Directory)',
+        analogie: 'Votre établi',
+        explication: "Ce sont vos fichiers ordinaires que vous modifiez dans votre éditeur. Tant qu'ils restent ici, Git voit que vous les avez touchés, mais rien n'est préparé ni sauvegardé.",
+        commandes: 'git status, git diff, git restore <fichier>'
+      },
+      {
+        zone: '2. Zone de préparation (Staging / Index)',
+        analogie: 'Le carton ouvert sur la table',
+        explication: "Pourquoi cette étape intermédiaire ? Parce que si vous avez touché à 6 fichiers mais que seuls 2 concernent la correction d'un bug, git add vous permet de ne glisser que ces 2 fichiers dans le carton pour faire une sauvegarde propre et ciblée.",
+        commandes: 'git add <fichier>, git add ., git restore --staged <fichier>'
+      },
+      {
+        zone: '3. Dépôt local (.git/)',
+        analogie: 'Vos archives scellées au scotch',
+        explication: "Avec git commit, vous fermez le carton, collez une étiquette descriptive dessus (le message de commit) et le rangez dans le coffre-fort caché .git/ de votre ordinateur. Tout ceci se passe 100 % hors-ligne.",
+        commandes: 'git commit -m "...", git log, git show'
+      },
+      {
+        zone: '4. Dépôt distant (Remote origin)',
+        analogie: "L'entrepôt central de l'équipe",
+        explication: "C'est la copie hébergée sur le serveur commun (dépôt bare local, GitLab/Gitea interne en entreprise, ou GitHub en option). git push expédie vos nouveaux cartons scellés vers l'équipe ; git fetch et git pull récupèrent ceux de vos collègues.",
+        commandes: 'git remote -v, git fetch origin, git pull, git push'
+      }
+    ]
+  },
+  {
+    id: 'ch3',
+    title: '3. Branches, Pull Requests (PR) et travail en équipe DevOps',
+    paragraphs: [
+      "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
+      "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
+      "Dans une vraie équipe DevOps, personne n'envoie son code directement sur main (la branche est verrouillée). On pousse d'abord sa branche sur le serveur (git push -u origin feature/paiement-carte), puis on ouvre une Pull Request (sur GitHub) ou Merge Request (sur GitLab) : c'est une salle d'attente officielle où les robots de tests automatiques vérifient votre code et où un collègue le relit avant d'autoriser la fusion dans main."
+    ],
+    mermaidDiagram: `gitGraph
+  commit id: "init"
+  commit id: "v0.1"
+  branch feature/promo
+  checkout feature/promo
+  commit id: "code-promo"
+  commit id: "tests-ok"
+  checkout main
+  merge feature/promo id: "PR-merge" tag: "v0.2.0"`,
+    mermaidCaption: 'Cycle quotidien : création d’une branche isolée, commits, Pull Request, puis fusion dans main.',
+  },
+  {
+    id: 'ch4',
+    title: '4. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)',
+    paragraphs: [
+      "Pendant que vous travailliez sur votre branche pendant deux jours, vos collègues ont peut-être fait avancer main. Comment réunir les deux pistes ? Il existe deux écoles :"
+    ],
+    comparisonTable: [
+      {
+        methode: 'git merge (La fusion classique)',
+        principe: "Git relie les deux branches en créant un nouveau « commit de fusion » à deux parents. Toute l'histoire réelle est conservée intacte.",
+        quand: 'Le choix le plus sûr et le plus simple pour les débutants, et pour fusionner une branche terminée dans main.'
+      },
+      {
+        methode: 'git rebase (Réaligner en ligne droite)',
+        principe: "Git soulève vos commits personnels et les repose proprement tout au bout de la dernière version de main, donnant un historique parfaitement linéaire sans embranchements.",
+        quand: "Uniquement sur votre branche personnelle avant partage. RÈGLE D'OR : ne faites jamais git rebase sur une branche partagée comme main (car cela change les numéros SHA et sème la pagaille chez les collègues)."
+      },
+      {
+        methode: 'Squash & Merge (Sur GitHub / GitLab)',
+        principe: 'Écrase vos 12 petits commits de brouillon (« essai 1 », « oups faute », « ça marche ») en un seul commit propre au moment d’accepter la Pull Request.',
+        quand: 'Très populaire en entreprise pour garder un historique de main ultra-propre.'
+      }
+    ]
+  },
+  {
+    id: 'ch5',
+    title: '5. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
+    paragraphs: [
+      "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
+    ],
+    subTopics: [
+      {
+        subtitle: 'Le fichier .gitignore (et le piège du fichier .env déjà commité !)',
+        text: "On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 6 du TP Ubuntu !)."
+      },
+      {
+        subtitle: "L'état « HEAD détaché » (Detached HEAD)",
+        text: "Dans Git, HEAD est simplement la flèche « Vous êtes ici ». Normalement, HEAD pointe sur une branche (ex. main). Si vous inspectez une vieille sauvegarde précise avec git checkout <numero-sha>, la flèche se pose directement sur cette ancienne photo hors de toute branche : c'est le mode HEAD détaché. Rien de grave ! Pour revenir au présent : git switch main. Pour garder des essais faits à cet endroit : git switch -c nouvelle-branche."
+      },
+      {
+        subtitle: 'Les Commits conventionnels (feat:, fix:, docs:, chore:)',
+        text: "Écrire « modifs » ou « truc » comme message de commit rend l'historique inutilisable. En DevOps, on commence ses messages par un mot-clé clair : feat: (nouvelle fonctionnalité), fix: (correction de bug), docs: (documentation), chore: (maintenance). Les outils CI/CD lisent ces préfixes pour générer automatiquement les notes de version !"
+      },
+      {
+        subtitle: 'Les Tags de version (v1.0.0, v1.1.0)',
+        text: "Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m \"Première version\" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !"
+      }
+    ]
+  },
+  {
+    id: 'ch-blind',
+    title: '6. Arrêter d’utiliser Git à l’aveugle : Les 7 Réflexes Copier-Coller qui Causent des Catastrophes',
+    paragraphs: [
+      "Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, regardons pourquoi tant de personnes en entreprise restent bloquées : elles ont mémorisé par cœur une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) sans savoir ce que chaque commande modifie réellement sur le disque. À la première erreur, c'est la panique : on copie-colle une commande trouvée sur un forum (git push -f ou git reset --hard) et on écrase quatre heures de travail d'un collègue.",
+      "La vraie valeur d'apprendre Git en profondeur, c'est de passer de la peur à la maîtrise totale : savoir inspecter avant d'agir, choisir l'outil chirurgical adapté à la zone visée, et savoir qu'un commit validé dans Git n'est quasiment jamais perdu."
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'git add .\n(ou git commit -a)',
+        danger: "Glisse AVEUGLÉMENT tous les fichiers du dossier dans le carton : mots de passe temporaires (.env), print(\"DEBUG\"), fichiers de test cassés ou deux sujets différents mélangés dans le même commit.",
+        ingenieur: 'git status -s\ngit diff\ngit add -p\ngit diff --staged'
+      },
+      {
+        aveugle: 'git pull\n(tapé machinalement)',
+        danger: "git pull cache en réalité DEUX commandes d'un coup (git fetch + git merge ou git rebase) : il modifie immédiatement votre dossier de travail sans que vous ayez vu ce que vos collègues ont poussé.",
+        ingenieur: 'git fetch origin\ngit log HEAD..origin/main --oneline\ngit merge origin/main'
+      },
+      {
+        aveugle: 'git push --force\n(ou git push -f)',
+        danger: "Écrase brutalement l'historique du serveur distant : si un collègue a poussé 3 commits sur la même branche il y a 2 minutes, vous les effacez du serveur sans aucun avertissement !",
+        ingenieur: 'git push --force-with-lease\n(et JAMAIS sur main !)'
+      },
+      {
+        aveugle: 'git checkout <tout>\n(couteau suisse ambigu)',
+        danger: "Historiquement, git checkout servait à la fois à changer de branche ET à écraser un fichier local. Une faute de frappe suffit à perdre ses modifications non commitées ou à atterrir en HEAD détaché.",
+        ingenieur: 'git switch <branche>\ngit restore <fichier>'
+      },
+      {
+        aveugle: 'git reset --hard\n(puis paniquer et tout réécrire)',
+        danger: "Croire que git reset --hard a détruit vos commits ! En réalité, il n'a déplacé qu'un fichier pointeur de 41 octets : vos objets Commit restent intacts 90 jours dans .git/objects/.",
+        ingenieur: 'git reflog -n 10\ngit reset --hard <sha-retrouvé>'
+      },
+      {
+        aveugle: 'git commit -m "fix"\n/ "wip" / "modifs"',
+        danger: "Six mois plus tard, lors d'une panne critique en production à 3h du matin, personne ne sait pourquoi une ligne existe ni quel commit annuler sans casser autre chose.",
+        ingenieur: 'Commits atomiques (feat:, fix:)\n+ git blame -L\n+ git bisect'
+      },
+      {
+        aveugle: 'Ajouter .env dans .gitignore APRÈS coup',
+        danger: ".gitignore n'ignore QUE les fichiers non suivis (Untracked). Si .env a déjà été commité une seule fois, Git continue d'envoyer vos nouvelles clés secrètes au serveur !",
+        ingenieur: 'git rm --cached .env\ngit ls-files .env'
+      }
+    ],
+    mermaidDiagram: `flowchart TD
+  ERR["Oups ! Je veux annuler ou corriger quelque chose"] --> Q1{"Où se trouve l'erreur ?"}
+  Q1 -->|"Fichier modifié dans l'éditeur\n(pas encore git add)"| R1["git restore <fichier>\n(Remet le fichier propre)"]
+  Q1 -->|"Mis dans le carton trop vite\n(git add fait, pas commité)"| R2["git restore --staged <fichier>\n(Sort du carton, garde votre code)"]
+  Q1 -->|"Commité en local uniquement\n(PAS encore git push)"| R3["git commit --amend\nou git reset --soft HEAD~1"]
+  Q1 -->|"Déjà poussé sur main\ndevant toute l'équipe"| R4["git revert <sha> --no-edit\n(Crée un commit inverse 100% sûr)"]
+  Q1 -->|"Commit « disparu » après un\nreset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA\n-> git reset --hard <sha>"]`,
+    mermaidCaption: 'Arbre de décision d’un ingénieur qui comprend Git : à chaque zone correspond une commande précise et sans danger.',
+    callout: {
+      title: 'Pourquoi de bons commits changent votre vie : git blame & git bisect',
+      body: "Quand chaque commit fait UNE seule chose logique avec un message clair, Git devient une machine d'enquête redoutable : git blame -L 10,25 src/pricing.py vous révèle instantanément qui a écrit ces lignes, quand et POURQUOI. Et si un bug mystérieux est apparu quelque part dans les 256 derniers commits, git bisect teste automatiquement le commit du milieu (128 -> 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1) et démasque le commit coupable en seulement 8 étapes !"
+    },
+    codeLabel: 'Le rituel des 15 secondes avant chaque commit + Enquête pro (blame / force-with-lease)',
+    codeExample: `# 1. Rituel conscient AVANT chaque commit (ne plus jamais commiter à l'aveugle) :
+git status -s                  # Quels fichiers ont bougé ? (M = modifié, ?? = nouveau)
+git diff                       # Relire ligne par ligne ce que j'ai changé
+git add -p src/config.py       # Choisir bloc par bloc (y = oui, n = non) ce qui va dans le carton
+git diff --staged              # Vérifier le contenu EXACT du carton ouvert avant de le sceller
+git commit -m "fix(config): passage du timeout API de 2500ms à 5000ms"
+
+# 2. Après un rebase sur VOTRE branche perso : pousser avec filet de sécurité
+# Refuse le push si un collègue a poussé entre-temps (contrairement à --force qui écrase tout !)
+git push --force-with-lease origin feature/ma-branche
+
+# 3. Enquêter intelligemment sur un code existant :
+git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de chaque ligne`
+  },
+  {
+    id: 'ch-config',
+    collapsible: true,
+    collapsibleSummary: '3 niveaux, tous les arguments & 9 valeurs par défaut',
+    title: '7. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
+    paragraphs: [
+      "Maintenant que toute la logique de Git est claire (branches, main, pull, rebase, remote), voyons pourquoi 90 % des blocages viennent du fait que les gens laissent Git avec ses valeurs d'usine par défaut (héritées de 2005) ! Par défaut, Git ne connaît pas votre identité (il refuse votre 1er commit), crée une branche nommée master au lieu de main, ouvre l'éditeur austère vim où les débutants restent coincés, et bloque git pull dès que deux branches divergent.",
+      "Voici comment fonctionnent les 3 niveaux d'héritage de git config, tous ses drapeaux d'inspection/édition, et les 9 réglages par défaut à remplacer sur votre VM Ubuntu :"
     ],
     mermaidDiagram: `flowchart LR
   SYS["1. Niveau --system\n/etc/gitconfig\n(Tous les comptes de la VM)"] -->|"Écrasé par"| GLOB["2. Niveau --global\n~/.gitconfig\n(Votre compte Ubuntu : défaut perso)"]
@@ -131,190 +317,6 @@ cat ~/.gitconfig
 git config --local user.email "sarah.benali@banque-interne.local"
 git config --get user.email                  # -> affiche sarah.benali@banque-interne.local dans ce dossier !
 git config --local --unset user.email        # -> supprime la surcharge locale et revient au --global`
-  },
-  {
-    id: 'ch2',
-    title: "3. Les 4 Zones de Git (L'analogie du colis postal)",
-    paragraphs: [
-      "Presque toutes les confusions des débutants viennent du fait qu'ils pensent que Git n'a que deux endroits (« mon PC » et « Internet »). En réalité, vos fichiers traversent 4 zones bien distinctes. Imaginez que vous prépariez des cartons d'expédition dans votre atelier :"
-    ],
-    mermaidDiagram: `flowchart LR
-  WD["1. Dossier de travail\n(Votre établi)"]
-  ST["2. Zone de préparation\n(Index / Carton ouvert)"]
-  LR["3. Dépôt local\n(.git/ scellé)"]
-  RM["4. Dépôt distant\n(origin : Serveur local / GitLab / GitHub)"]
-
-  WD -->|"git add"| ST
-  ST -->|"git commit"| LR
-  LR -->|"git push"| RM
-  RM -->|"git fetch / pull"| WD
-  ST -.->|"git restore --staged"| WD`,
-    mermaidCaption: 'Flux des 4 zones Git : du bureau local jusqu’au serveur partagé origin.',
-    areasTable: [
-      {
-        zone: '1. Dossier de travail (Working Directory)',
-        analogie: 'Votre établi',
-        explication: "Ce sont vos fichiers ordinaires que vous modifiez dans votre éditeur. Tant qu'ils restent ici, Git voit que vous les avez touchés, mais rien n'est préparé ni sauvegardé.",
-        commandes: 'git status, git diff, git restore <fichier>'
-      },
-      {
-        zone: '2. Zone de préparation (Staging / Index)',
-        analogie: 'Le carton ouvert sur la table',
-        explication: "Pourquoi cette étape intermédiaire ? Parce que si vous avez touché à 6 fichiers mais que seuls 2 concernent la correction d'un bug, git add vous permet de ne glisser que ces 2 fichiers dans le carton pour faire une sauvegarde propre et ciblée.",
-        commandes: 'git add <fichier>, git add ., git restore --staged <fichier>'
-      },
-      {
-        zone: '3. Dépôt local (.git/)',
-        analogie: 'Vos archives scellées au scotch',
-        explication: "Avec git commit, vous fermez le carton, collez une étiquette descriptive dessus (le message de commit) et le rangez dans le coffre-fort caché .git/ de votre ordinateur. Tout ceci se passe 100 % hors-ligne.",
-        commandes: 'git commit -m "...", git log, git show'
-      },
-      {
-        zone: '4. Dépôt distant (Remote origin)',
-        analogie: "L'entrepôt central de l'équipe",
-        explication: "C'est la copie hébergée sur le serveur commun (dépôt bare local, GitLab/Gitea interne en entreprise, ou GitHub en option). git push expédie vos nouveaux cartons scellés vers l'équipe ; git fetch et git pull récupèrent ceux de vos collègues.",
-        commandes: 'git remote -v, git fetch origin, git pull, git push'
-      }
-    ]
-  },
-  {
-    id: 'ch-blind',
-    title: '4. Arrêter d’utiliser Git à l’aveugle : Les 7 Réflexes Copier-Coller qui Causent des Catastrophes',
-    paragraphs: [
-      "En entreprise, beaucoup de personnes utilisent Git tous les jours « à l'aveugle » : elles ont mémorisé par cœur une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) sans savoir ce que chaque commande modifie réellement sur le disque. Tant que tout va bien, l'illusion tient. Mais à la première erreur ou au premier conflit, c'est la panique : on copie-colle une commande trouvée sur un forum (comme git push -f ou git reset --hard) et on écrase quatre heures de travail d'un collègue.",
-      "La vraie valeur d'apprendre Git en profondeur, c'est de passer de la peur à la maîtrise totale : savoir inspecter avant d'agir, choisir l'outil chirurgical adapté à la zone visée, et savoir qu'un commit validé dans Git n'est quasiment jamais perdu."
-    ],
-    blindTrapsTable: [
-      {
-        aveugle: 'git add .\n(ou git commit -a)',
-        danger: "Glisse AVEUGLÉMENT tous les fichiers du dossier dans le carton : mots de passe temporaires (.env), print(\"DEBUG\"), fichiers de test cassés ou deux sujets différents mélangés dans le même commit.",
-        ingenieur: 'git status -s\ngit diff\ngit add -p\ngit diff --staged'
-      },
-      {
-        aveugle: 'git pull\n(tapé machinalement)',
-        danger: "git pull cache en réalité DEUX commandes d'un coup (git fetch + git merge ou git rebase) : il modifie immédiatement votre dossier de travail sans que vous ayez vu ce que vos collègues ont poussé.",
-        ingenieur: 'git fetch origin\ngit log HEAD..origin/main --oneline\ngit merge origin/main'
-      },
-      {
-        aveugle: 'git push --force\n(ou git push -f)',
-        danger: "Écrase brutalement l'historique du serveur distant : si un collègue a poussé 3 commits sur la même branche il y a 2 minutes, vous les effacez du serveur sans aucun avertissement !",
-        ingenieur: 'git push --force-with-lease\n(et JAMAIS sur main !)'
-      },
-      {
-        aveugle: 'git checkout <tout>\n(couteau suisse ambigu)',
-        danger: "Historiquement, git checkout servait à la fois à changer de branche ET à écraser un fichier local. Une faute de frappe suffit à perdre ses modifications non commitées ou à atterrir en HEAD détaché.",
-        ingenieur: 'git switch <branche>\ngit restore <fichier>'
-      },
-      {
-        aveugle: 'git reset --hard\n(puis paniquer et tout réécrire)',
-        danger: "Croire que git reset --hard a détruit vos commits ! En réalité, il n'a déplacé qu'un fichier pointeur de 41 octets : vos objets Commit restent intacts 90 jours dans .git/objects/.",
-        ingenieur: 'git reflog -n 10\ngit reset --hard <sha-retrouvé>'
-      },
-      {
-        aveugle: 'git commit -m "fix"\n/ "wip" / "modifs"',
-        danger: "Six mois plus tard, lors d'une panne critique en production à 3h du matin, personne ne sait pourquoi une ligne existe ni quel commit annuler sans casser autre chose.",
-        ingenieur: 'Commits atomiques (feat:, fix:)\n+ git blame -L\n+ git bisect'
-      },
-      {
-        aveugle: 'Ajouter .env dans .gitignore APRÈS coup',
-        danger: ".gitignore n'ignore QUE les fichiers non suivis (Untracked). Si .env a déjà été commité une seule fois, Git continue d'envoyer vos nouvelles clés secrètes au serveur !",
-        ingenieur: 'git rm --cached .env\ngit ls-files .env'
-      }
-    ],
-    mermaidDiagram: `flowchart TD
-  ERR["Oups ! Je veux annuler ou corriger quelque chose"] --> Q1{"Où se trouve l'erreur ?"}
-  Q1 -->|"Fichier modifié dans l'éditeur\n(pas encore git add)"| R1["git restore <fichier>\n(Remet le fichier propre)"]
-  Q1 -->|"Mis dans le carton trop vite\n(git add fait, pas commité)"| R2["git restore --staged <fichier>\n(Sort du carton, garde votre code)"]
-  Q1 -->|"Commité en local uniquement\n(PAS encore git push)"| R3["git commit --amend\nou git reset --soft HEAD~1"]
-  Q1 -->|"Déjà poussé sur main\ndevant toute l'équipe"| R4["git revert <sha> --no-edit\n(Crée un commit inverse 100% sûr)"]
-  Q1 -->|"Commit « disparu » après un\nreset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA\n-> git reset --hard <sha>"]`,
-    mermaidCaption: 'Arbre de décision d’un ingénieur qui comprend Git : à chaque zone correspond une commande précise et sans danger.',
-    callout: {
-      title: 'Pourquoi de bons commits changent votre vie : git blame & git bisect',
-      body: "Quand chaque commit fait UNE seule chose logique avec un message clair, Git devient une machine d'enquête redoutable : git blame -L 10,25 src/pricing.py vous révèle instantanément qui a écrit ces lignes, quand et POURQUOI. Et si un bug mystérieux est apparu quelque part dans les 256 derniers commits, git bisect teste automatiquement le commit du milieu (128 -> 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1) et démasque le commit coupable en seulement 8 étapes !"
-    },
-    codeLabel: 'Le rituel des 15 secondes avant chaque commit + Enquête pro (blame / force-with-lease)',
-    codeExample: `# 1. Rituel conscient AVANT chaque commit (ne plus jamais commiter à l'aveugle) :
-git status -s                  # Quels fichiers ont bougé ? (M = modifié, ?? = nouveau)
-git diff                       # Relire ligne par ligne ce que j'ai changé
-git add -p src/config.py       # Choisir bloc par bloc (y = oui, n = non) ce qui va dans le carton
-git diff --staged              # Vérifier le contenu EXACT du carton ouvert avant de le sceller
-git commit -m "fix(config): passage du timeout API de 2500ms à 5000ms"
-
-# 2. Après un rebase sur VOTRE branche perso : pousser avec filet de sécurité
-# Refuse le push si un collègue a poussé entre-temps (contrairement à --force qui écrase tout !)
-git push --force-with-lease origin feature/ma-branche
-
-# 3. Enquêter intelligemment sur un code existant :
-git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de chaque ligne`
-  },
-  {
-    id: 'ch3',
-    title: '5. Branches, Pull Requests (PR) et travail en équipe DevOps',
-    paragraphs: [
-      "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
-      "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
-      "Dans une vraie équipe DevOps, personne n'envoie son code directement sur main (la branche est verrouillée). On pousse d'abord sa branche sur le serveur (git push -u origin feature/paiement-carte), puis on ouvre une Pull Request (sur GitHub) ou Merge Request (sur GitLab) : c'est une salle d'attente officielle où les robots de tests automatiques vérifient votre code et où un collègue le relit avant d'autoriser la fusion dans main."
-    ],
-    mermaidDiagram: `gitGraph
-  commit id: "init"
-  commit id: "v0.1"
-  branch feature/promo
-  checkout feature/promo
-  commit id: "code-promo"
-  commit id: "tests-ok"
-  checkout main
-  merge feature/promo id: "PR-merge" tag: "v0.2.0"`,
-    mermaidCaption: 'Cycle quotidien : création d’une branche isolée, commits, Pull Request, puis fusion dans main.',
-  },
-  {
-    id: 'ch4',
-    title: '6. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)',
-    paragraphs: [
-      "Pendant que vous travailliez sur votre branche pendant deux jours, vos collègues ont peut-être fait avancer main. Comment réunir les deux pistes ? Il existe deux écoles :"
-    ],
-    comparisonTable: [
-      {
-        methode: 'git merge (La fusion classique)',
-        principe: "Git relie les deux branches en créant un nouveau « commit de fusion » à deux parents. Toute l'histoire réelle est conservée intacte.",
-        quand: 'Le choix le plus sûr et le plus simple pour les débutants, et pour fusionner une branche terminée dans main.'
-      },
-      {
-        methode: 'git rebase (Réaligner en ligne droite)',
-        principe: "Git soulève vos commits personnels et les repose proprement tout au bout de la dernière version de main, donnant un historique parfaitement linéaire sans embranchements.",
-        quand: "Uniquement sur votre branche personnelle avant partage. RÈGLE D'OR : ne faites jamais git rebase sur une branche partagée comme main (car cela change les numéros SHA et sème la pagaille chez les collègues)."
-      },
-      {
-        methode: 'Squash & Merge (Sur GitHub / GitLab)',
-        principe: 'Écrase vos 12 petits commits de brouillon (« essai 1 », « oups faute », « ça marche ») en un seul commit propre au moment d’accepter la Pull Request.',
-        quand: 'Très populaire en entreprise pour garder un historique de main ultra-propre.'
-      }
-    ]
-  },
-  {
-    id: 'ch5',
-    title: '7. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
-    paragraphs: [
-      "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
-    ],
-    subTopics: [
-      {
-        subtitle: 'Le fichier .gitignore (et le piège du fichier .env déjà commité !)',
-        text: "On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 6 du TP Ubuntu !)."
-      },
-      {
-        subtitle: "L'état « HEAD détaché » (Detached HEAD)",
-        text: "Dans Git, HEAD est simplement la flèche « Vous êtes ici ». Normalement, HEAD pointe sur une branche (ex. main). Si vous inspectez une vieille sauvegarde précise avec git checkout <numero-sha>, la flèche se pose directement sur cette ancienne photo hors de toute branche : c'est le mode HEAD détaché. Rien de grave ! Pour revenir au présent : git switch main. Pour garder des essais faits à cet endroit : git switch -c nouvelle-branche."
-      },
-      {
-        subtitle: 'Les Commits conventionnels (feat:, fix:, docs:, chore:)',
-        text: "Écrire « modifs » ou « truc » comme message de commit rend l'historique inutilisable. En DevOps, on commence ses messages par un mot-clé clair : feat: (nouvelle fonctionnalité), fix: (correction de bug), docs: (documentation), chore: (maintenance). Les outils CI/CD lisent ces préfixes pour générer automatiquement les notes de version !"
-      },
-      {
-        subtitle: 'Les Tags de version (v1.0.0, v1.1.0)',
-        text: "Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m \"Première version\" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !"
-      }
-    ]
   },
   {
     id: 'ch6',

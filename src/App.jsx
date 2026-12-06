@@ -249,12 +249,17 @@ export default function App() {
     if (result.anchorId) {
       requestAnimationFrame(() => {
         setTimeout(() => {
-          const el = document.getElementById(result.anchorId);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
+          window.dispatchEvent(
+            new CustomEvent('bootcamp:open-chapter', { detail: { id: result.anchorId } })
+          );
+          requestAnimationFrame(() => {
+            const el = document.getElementById(result.anchorId);
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          });
         }, 60);
       });
     } else {

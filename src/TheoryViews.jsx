@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Copy,
   Check,
@@ -94,8 +94,11 @@ function UbuntuVmNotice({ dayNumber, onOpenPracticalTab }) {
 function ChapterToc({ chapters }) {
   if (!chapters || chapters.length < 3) return null;
   const jumpTo = (id) => {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.dispatchEvent(new CustomEvent('bootcamp:open-chapter', { detail: { id } }));
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
   return (
@@ -125,12 +128,21 @@ function ChapterToc({ chapters }) {
 }
 
 function ChapterBlock({ ch }) {
-  return (
-    <section id={ch.id} className="space-y-5 scroll-mt-6">
-      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-        {ch.title}
-      </h2>
+  const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!ch.collapsible) return undefined;
+    const onOpenChapter = (e) => {
+      if (e.detail?.id === ch.id) {
+        setOpen(true);
+      }
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenChapter);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenChapter);
+  }, [ch.collapsible, ch.id]);
+
+  const bodyContent = (
+    <>
       {ch.paragraphs && <ParagraphList paragraphs={ch.paragraphs} />}
 
       {ch.callout && (
@@ -349,6 +361,50 @@ function ChapterBlock({ ch }) {
           />
         </div>
       )}
+    </>
+  );
+
+  if (ch.collapsible) {
+    return (
+      <section
+        id={ch.id}
+        className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)] scroll-mt-6"
+      >
+        <div className="px-5 py-4 bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer"
+          >
+            {open ? (
+              <ChevronDown className="w-5 h-5 text-[var(--accent-fg)] shrink-0" />
+            ) : (
+              <ChevronRight className="w-5 h-5 text-[var(--accent-fg)] shrink-0" />
+            )}
+            <span className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+              {ch.title}
+            </span>
+            <span className="font-mono text-sm text-[var(--text-secondary)] shrink-0">
+              ({ch.collapsibleSummary || 'Guide détaillé'} · {open ? 'Masquer' : 'Afficher'})
+            </span>
+          </button>
+        </div>
+        {open && (
+          <div className="p-5 border-t border-[var(--border-default)] space-y-5">
+            {bodyContent}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section id={ch.id} className="space-y-5 scroll-mt-6">
+      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+        {ch.title}
+      </h2>
+      {bodyContent}
     </section>
   );
 }
