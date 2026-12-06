@@ -458,24 +458,31 @@ cat requirements.txt`,
       },
       {
         id: 'd2-s1',
-        title: 'Étape 1 — Créer le moteur métier (src/pricing.py) et le serveur web Tornado (src/app.py)',
-        goal: 'Séparer proprement la logique métier pure (facile à tester unitairement) des handlers HTTP Tornado (/healthz et /api/quote).',
+        title: 'Étape 1 — Construire et comprendre l’architecture 2 couches (src/pricing.py + src/app.py)',
+        goal: 'Ne JAMAIS tout mélanger dans un seul fichier ! Nous séparons le cerveau métier pur (src/pricing.py, testable en 1 ms sans réseau) de la couche web Tornado (src/app.py, qui gère uniquement HTTP/JSON).',
         commands: `mkdir -p src tests scripts
+# __init__.py indique à Python que src/ et tests/ sont des packages importables (from src.pricing import ...)
 touch src/__init__.py tests/__init__.py
 
+# ==============================================================================
+# FICHIER 1 : src/pricing.py — Logique métier PURE (zéro dépendance HTTP/Tornado)
+# ==============================================================================
 cat << 'EOF' > src/pricing.py
 from src.config import DEFAULT_TAX_RATE, PROMO_CODES
 
+# Règles métier centralisées en constantes (faciles à modifier et à tester)
 FREE_SHIPPING_THRESHOLD = 100.0
 STANDARD_SHIPPING_FEE = 12.0
 
 
 def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
+    # 1. Validation défensive des entrées : rejeter immédiatement toute donnée incohérente
     if not isinstance(items, list) or len(items) == 0:
         raise ValueError("La commande doit contenir au moins un article.")
     if tax_rate < 0 or tax_rate > 0.5:
         raise ValueError("Le taux de TVA doit être compris entre 0 et 0.5.")
 
+    # 2. Calcul du sous-total brut en vérifiant chaque article (prix >= 0, quantité > 0)
     subtotal = 0.0
     for item in items:
         price = item.get("price", -1)
@@ -484,11 +491,13 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
             raise ValueError(f"Article invalide : {item.get('name', 'inconnu')}")
         subtotal += price * qty
 
+    # 3. Normalisation du code promo (" devops20 " -> "DEVOPS20") pour tolérer la saisie humaine
     normalized = promo_code.strip().upper() if promo_code else None
     discount_rate = PROMO_CODES.get(normalized, 0.0) if normalized else 0.0
     discount_amount = round(subtotal * discount_rate, 2)
     discounted_subtotal = round(subtotal - discount_amount, 2)
 
+    # 4. Frais de port offerts dès 100 € APRÈS remise, puis TVA et total arrondis au centime
     shipping = 0.0 if discounted_subtotal >= FREE_SHIPPING_THRESHOLD else STANDARD_SHIPPING_FEE
     tax = round(discounted_subtotal * tax_rate, 2)
     total = round(discounted_subtotal + tax + shipping, 2)
@@ -504,6 +513,9 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
     }
 EOF
 
+# ==============================================================================
+# FICHIER 2 : src/app.py — Couche HTTP Tornado (traduit HTTP <-> src/pricing.py)
+# ==============================================================================
 cat << 'EOF' > src/app.py
 import json
 import os
@@ -513,16 +525,19 @@ from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
 
+# Handler 1 : Sonde de santé GET /healthz (utilisée par Docker, Nginx et Kubernetes !)
 class HealthHandler(tornado.web.RequestHandler):
     def get(self):
         self.set_header("Content-Type", "application/json")
         self.write({"status": "ok", "service": SERVICE_NAME})
 
 
+# Handler 2 : API métier POST /api/quote (lit le JSON, appelle pricing.py, renvoie HTTP 200 ou 400)
 class QuoteHandler(tornado.web.RequestHandler):
     def post(self):
         self.set_header("Content-Type", "application/json")
         try:
+            # Décode le corps JSON envoyé par le client (ex: curl -d '{"items":[...]}')
             payload = json.loads(self.request.body.decode("utf-8") or "{}")
             summary = calculate_order_summary(
                 payload.get("items"),
@@ -532,10 +547,13 @@ class QuoteHandler(tornado.web.RequestHandler):
             self.set_status(200)
             self.write({"ok": True, "quote": summary})
         except (ValueError, json.JSONDecodeError) as exc:
+            # Transforme une erreur de saisie client en HTTP 400 propre (et NON en crash HTTP 500 !)
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
 
 
+# Fonction factory make_app() : indispensable pour que les tests d'intégration puissent
+# instancier l'API Tornado en mémoire SANS bloquer sur IOLoop.start() !
 def make_app():
     return tornado.web.Application(
         [
@@ -546,65 +564,80 @@ def make_app():
 
 
 if __name__ == "__main__":
+    # Port configurable par variable d'environnement (principe 12-Factor, Jour 5)
     port = int(os.environ.get("PORT", "8888"))
     app = make_app()
+    # address="0.0.0.0" : obligatoire pour accepter le trafic dans un conteneur Docker (Jour 3)
     app.listen(port, address="0.0.0.0")
     print(f"Serveur Tornado {SERVICE_NAME} démarré sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
 EOF`,
-        expected: 'Les deux modules src/pricing.py et src/app.py sont créés proprement.'
+        note: 'Pourquoi cette séparation est-elle une règle d’or DevOps ? Parce que 70 % de vos bugs viennent de la logique métier (src/pricing.py) : en l’isolant de Tornado, on peut exécuter 100 tests unitaires en 50 millisecondes. Et grâce à make_app(), src/app.py reste testable en intégration HTTP sans lancer de vrai serveur à la main.',
+        expected: 'Les deux modules commentés src/pricing.py et src/app.py sont créés proprement.'
       },
       {
         id: 'd2-s2',
         title: 'Étape 2 — Démarrer votre serveur Tornado et vérifier avec curl',
         goal: 'Constater que votre serveur Tornado répond en direct sur Ubuntu avant d’écrire les tests automatisés.',
-        commands: `# Démarrer Tornado en arrière-plan pour le test rapide, puis l'arrêter proprement
+        commands: `# Démarrer Tornado en arrière-plan (&) et capturer son PID ($!) pour l'arrêter proprement ensuite
 python -m src.app &
 TORNADO_PID=$!
 sleep 1
 
+# 1. Tester la sonde de santé (doit renvoyer HTTP 200 + {"status": "ok"})
 curl -s http://127.0.0.1:8888/healthz && echo ""
+
+# 2. Tester le calcul d'une vraie commande (3 x 50€ = 150€ - 20% = 120€ + 0€ port + 8% TVA = 129.6€)
 curl -s -X POST http://127.0.0.1:8888/api/quote \\
   -H "Content-Type: application/json" \\
   -d '{"items":[{"name":"Livre DevOps","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
 
+# Arrêter le serveur de test manuel (libère le port 8888)
 kill $TORNADO_PID`,
         expected: '{"status": "ok", "service": "pulse-order"} puis {"ok": true, "quote": {..., "total": 129.6, "applied_promo": "DEVOPS20"}}.'
       },
       {
         id: 'd2-s3',
         title: 'Étape 3 — Configurer le Linter Statique Ruff et Pytest (pyproject.toml)',
-        goal: 'Mettre en place l’analyse statique automatique (erreurs de syntaxe, imports inutilisés, variables non définies, bugs courants).',
+        goal: 'Comprendre chaque famille de règles activées dans pyproject.toml (le fichier de configuration standard moderne en Python).',
         commands: `cat << 'EOF' > pyproject.toml
 [tool.ruff]
-line-length = 100
-target-version = "py312"
+line-length = 100          # Longueur max lisible d'une ligne en Code Review
+target-version = "py312"   # Cible explicitement Python 3.12 (Ubuntu 24.04)
 
 [tool.ruff.lint]
+# Familles de règles activées :
+#   E = Erreurs de style PEP 8 (pycodestyle)
+#   F = Imports inutilisés, variables non définies (Pyflakes)
+#   W = Avertissements d'espaces/formatage
+#   B = Bugs subtils Python (flake8-bugbear, ex: argument mutable par défaut)
 select = ["E", "F", "W", "B"]
 
 [tool.pytest.ini_options]
+# Ajoute la racine du projet au PYTHONPATH pour que "from src.pricing import ..." fonctionne partout
 pythonpath = ["."]
 EOF
 
+# Lancer l'analyse statique sur tout le dépôt (sans exécuter le code !)
 ruff check .`,
         expected: 'All checks passed! (code de sortie 0).'
       },
       {
         id: 'd2-s4',
         title: 'Étape 4 — Écrire les Tests Unitaires (Modèle AAA : tests/test_pricing.py)',
-        goal: 'Tester en quelques millisecondes les règles métier (frais de port, code promo DEVOPS20, arrondis et cas d’erreur) sans lancer de serveur réseau.',
+        goal: 'Protéger chaque règle métier critique (port payant < 100€, promo insensible à la casse + port gratuit >= 100€, et rejet des entrées invalides) sans aucun serveur réseau.',
         commands: `cat << 'EOF' > tests/test_pricing.py
 import pytest
 from src.pricing import calculate_order_summary
 
 
 def test_standard_order_below_free_shipping():
-    # Arrange
+    # Contrat vérifié : sous 100 €, les frais de port de 12 € DOIVENT être facturés
+    # 1. ARRANGE (données d'entrée fixes et déterministes)
     items = [{"name": "Clavier", "price": 60, "quantity": 1}]
-    # Act
+    # 2. ACT (appel direct à la fonction pure)
     result = calculate_order_summary(items, promo_code=None, tax_rate=0.10)
-    # Assert
+    # 3. ASSERT (vérification de chaque champ calculé)
     assert result["subtotal"] == 60.0
     assert result["shipping"] == 12.0
     assert result["tax"] == 6.0
@@ -612,6 +645,7 @@ def test_standard_order_below_free_shipping():
 
 
 def test_promo_devops20_and_free_shipping():
+    # Contrat vérifié : "devops20" en minuscules applique -20% ET port offert (>= 100€)
     items = [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
     result = calculate_order_summary(items, promo_code="devops20", tax_rate=0.08)
     assert result["discounted_subtotal"] == 120.0
@@ -621,6 +655,7 @@ def test_promo_devops20_and_free_shipping():
 
 
 def test_rejects_empty_cart_and_negative_price():
+    # Contrat vérifié : les données invalides doivent lever ValueError (jamais un total négatif !)
     with pytest.raises(ValueError, match="au moins un article"):
         calculate_order_summary([])
 
@@ -634,7 +669,7 @@ pytest -v tests/test_pricing.py`,
       {
         id: 'd2-s5',
         title: 'Étape 5 — Écrire les Tests d’Intégration HTTP Tornado (tests/test_api_integration.py)',
-        goal: 'Utiliser tornado.testing.AsyncHTTPTestCase pour envoyer de vraies requêtes HTTP sur /healthz et POST /api/quote.',
+        goal: 'Vérifier le câblage complet (routage URL + JSON + codes HTTP 200/400) grâce à tornado.testing.AsyncHTTPTestCase qui démarre un vrai serveur éphémère en local.',
         commands: `cat << 'EOF' > tests/test_api_integration.py
 import json
 from tornado.testing import AsyncHTTPTestCase
@@ -642,16 +677,19 @@ from src.app import make_app
 
 
 class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
+    # Tornado démarre automatiquement make_app() sur un port local aléatoire libre avant chaque test
     def get_app(self):
         return make_app()
 
     def test_healthz_returns_200(self):
+        # self.fetch() envoie une VRAIE requête HTTP GET vers le serveur Tornado de test
         response = self.fetch("/healthz")
         assert response.code == 200
         body = json.loads(response.body)
         assert body["status"] == "ok"
 
     def test_quote_endpoint_calculates_valid_order(self):
+        # Vérifie la chaîne complète : JSON POST -> QuoteHandler -> pricing.py -> JSON HTTP 200
         payload = json.dumps({
             "items": [{"name": "Dock USB-C", "price": 60, "quantity": 2}],
             "promo_code": "BOOTCAMP10",
@@ -666,6 +704,7 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
         assert body["quote"]["total"] == 118.8
 
     def test_quote_endpoint_rejects_empty_items_with_400(self):
+        # Vérifie qu'une ValueError métier est bien convertie en HTTP 400 (et pas en crash HTTP 500 !)
         response = self.fetch("/api/quote", method="POST", body=json.dumps({"items": []}))
         assert response.code == 400
         body = json.loads(response.body)
@@ -678,14 +717,17 @@ pytest -v tests/test_api_integration.py`,
       {
         id: 'd2-s6',
         title: 'Étape 6 — Assembler le Portail CI Fail-Fast avec Couverture >= 80 %',
-        goal: 'Réunir Ruff + Pytest + Couverture dans un seul script exécutable scripts/ci-gate.sh qui échoue immédiatement (set -e) au premier problème.',
+        goal: 'Réunir Ruff + Pytest + Couverture dans un seul script exécutable scripts/ci-gate.sh qui échoue immédiatement (set -euo pipefail) au premier problème.',
         commands: `cat << 'EOF' > scripts/ci-gate.sh
 #!/usr/bin/env bash
+# Mode strict Bash : -e arrête le script au 1er exit != 0 (Fail-Fast !), -u interdit variables vides
 set -euo pipefail
 
+# Étape 1 (la plus rapide : ~0.2s) -> bloque les erreurs de syntaxe/lint avant de lancer Pytest
 echo "==> [1/2] Analyse Statique Python (Ruff)"
 ruff check .
 
+# Étape 2 -> lance tous les tests + mesure la couverture sur src/ + échoue si < 80%
 echo "==> [2/2] Tests Unitaires + Intégration Tornado + Couverture >= 80%"
 pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
 
