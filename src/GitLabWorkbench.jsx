@@ -39,7 +39,7 @@ const QUICK_GIT_COMMANDS = [
 export function GitReferenceView({ onRunCommandInLab, onOpenConflictTab, onLaunchScenario }) {
   return (
     <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="max-w-5xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
         {/* Chapitres théoriques en français accessible */}
         {GIT_THEORY_CHAPTERS_FR.map((ch) => (
           <section key={ch.id} className="space-y-3">
@@ -211,7 +211,7 @@ export function GitConflictsGuideView({ onLaunchScenario }) {
 
   return (
     <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="max-w-5xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-default)]">
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">{c.introTitle}</h2>

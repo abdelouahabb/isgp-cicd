@@ -658,7 +658,7 @@ export default function App() {
               />
             ) : activeTab === 'guide' ? (
               <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-                <div className="max-w-5xl mx-auto space-y-7">
+                <div className="w-full space-y-7">
                   {dayFrMeta?.mermaidDiagram && (
                     <MermaidDiagram
                       chart={dayFrMeta.mermaidDiagram}

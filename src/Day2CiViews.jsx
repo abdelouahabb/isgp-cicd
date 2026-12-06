@@ -15,7 +15,7 @@ import { MermaidDiagram } from './MermaidDiagram.jsx';
 export function Day2TheoryView({ onOpenScenariosTab, onRunCiGate }) {
   return (
     <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="max-w-5xl mx-auto space-y-8">
+      <div className="w-full space-y-8">
         {CI_THEORY_CHAPTERS_FR.map((ch) => (
           <section key={ch.id} className="space-y-3">
             <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-1.5 border-b border-[var(--border-default)]">
@@ -198,7 +198,7 @@ export function Day2ScenariosView({
 
   return (
     <div className="p-6 overflow-y-auto text-sm leading-relaxed">
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="w-full space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border-default)]">
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -273,7 +273,7 @@ export function Day2ScenariosView({
                 key={sc.id}
                 className="p-3.5 flex flex-wrap items-start justify-between gap-3 bg-[var(--bg-canvas)]"
               >
-                <div className="space-y-1 max-w-2xl">
+                <div className="space-y-1 flex-1 min-w-0">
                   <div className="text-xs font-semibold text-[var(--text-primary)]">{sc.title}</div>
                   <div className="text-xs text-[var(--text-secondary)]">
                     <strong>Modification :</strong> {sc.whatBreaks} (
