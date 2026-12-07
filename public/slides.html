@@ -418,55 +418,7 @@
         background: var(--bg-canvas);
       }
 
-      /* Visual Conceptual Flow Strip (Pure Theory, Zero Code) */
-      .schema-strip {
-        display: flex;
-        align-items: stretch;
-        gap: 10px;
-        flex-shrink: 0;
-        width: 100%;
-      }
-
-      .schema-node {
-        flex: 1;
-        background: var(--bg-canvas);
-        border: 1px solid var(--border-default);
-        border-top: 3px solid var(--accent-fg);
-        border-radius: 4px;
-        padding: clamp(8px, 1.1vh, 14px) 14px;
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-      }
-
-      .schema-node-tag {
-        font-size: clamp(11px, 1.35vh, 14px);
-        font-weight: 700;
-        color: var(--accent-fg);
-      }
-
-      .schema-node-title {
-        font-size: clamp(14.5px, 1.85vh, 20px);
-        font-weight: 700;
-        color: var(--text-primary);
-      }
-
-      .schema-node-sub {
-        font-size: clamp(12.5px, 1.5vh, 16px);
-        color: var(--text-secondary);
-      }
-
-      .schema-arrow {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        font-size: 20px;
-        color: var(--text-muted);
-        flex-shrink: 0;
-      }
-
-      /* Print Deck (Hidden on screen, prints all 34 slides 1-per-landscape-page) */
+      /* Print Deck (Hidden on screen, prints all 45 slides 1-per-landscape-page) */
       .print-deck {
         display: none;
       }
@@ -527,12 +479,6 @@
         .split-2 {
           grid-template-columns: 1fr;
         }
-        .schema-strip {
-          flex-direction: column;
-        }
-        .schema-arrow {
-          display: none;
-        }
       }
     </style>
   </head>
@@ -554,7 +500,7 @@
             </svg>
             <span>Plan (G)</span>
           </button>
-          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 34 slides en PDF paysage (Touche P)">
+          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 45 slides en PDF paysage (Touche P)">
             <span>PDF (P)</span>
           </button>
           <button type="button" class="btn" id="btnTheme" title="Basculer Jour / Nuit (Touche T)">
@@ -590,7 +536,7 @@
       <aside class="speaker-notes" id="speakerNotes" style="display: none"></aside>
 
       <footer class="bottombar">
-        <div class="mono" id="slideCounter">Slide 01 / 34</div>
+        <div class="mono" id="slideCounter">Slide 01 / 45</div>
         <div>
           Navigation : <span class="chip">&larr;</span> <span class="chip">&rarr;</span>
           <span class="chip">Espace</span> &middot; <span class="chip">F</span> Plein écran &middot;
@@ -611,7 +557,7 @@
       <div class="grid-overlay-body" id="gridBody"></div>
     </div>
 
-    <!-- Full 34-Slide Print Container (populated automatically before print) -->
+    <!-- Full 45-Slide Print Container (populated automatically before print) -->
     <div class="print-deck" id="printDeck"></div>
 
     <script>
@@ -754,12 +700,6 @@
           kicker: 'Jour 1 · Architecture à 4 Niveaux',
           title: 'Définitions : Les 4 Zones Conceptuelles de Git',
           subtitle: 'Toute commande Git ne fait qu’une seule chose : déplacer de l’information entre quatre zones bien distinctes.',
-          schema: [
-            { tag: 'ZONE 1', title: 'Établi Local', sub: 'Working Directory' },
-            { tag: 'ZONE 2', title: 'Carton Ouvert', sub: 'Staging / Index' },
-            { tag: 'ZONE 3', title: 'Coffre Scellé', sub: 'Dépôt .git/ local' },
-            { tag: 'ZONE 4', title: 'Entrepôt Équipe', sub: 'Serveur Remote' },
-          ],
           bullets: [
             '<strong>1. Répertoire de Travail (Working Directory) :</strong> vos fichiers ordinaires visibles dans votre éditeur, où vous expérimentez librement sans que rien ne soit encore validé.',
             '<strong>2. Zone de Préparation (Staging Area / Index) :</strong> sas intermédiaire permettant de choisir chirurgicalement quelles modifications formeront le prochain lot logique.',
@@ -928,12 +868,6 @@
           kicker: 'Jour 2 · Architecture & Économie du Test',
           title: 'La Pyramide des Tests & La Loi du Coût Exponentiel d’un Bug',
           subtitle: 'Pourquoi on ne teste pas tout de la même manière, et pourquoi détecter tôt coûte cent fois moins cher.',
-          schema: [
-            { tag: 'BASE (~70 %)', title: 'Tests Unitaires', sub: 'Fonctions pures · < 5 ms' },
-            { tag: 'MILIEU (~20 %)', title: 'Tests d’Intégration', sub: 'API HTTP + Base · ~100 ms' },
-            { tag: 'SOMMET (~10 %)', title: 'Bout en Bout (E2E)', sub: 'Parcours complet · Secondes' },
-            { tag: 'ÉCONOMIE', title: 'Coût 1x -> 10x -> 100x', sub: 'Poste -> Revue -> Production' },
-          ],
           bullets: [
             '<strong>Tests Unitaires (Base ~70 %) :</strong> vérifient une seule fonction pure en isolation totale en quelques millisecondes.',
             '<strong>Tests d’Intégration (Milieu ~20 %) :</strong> vérifient que plusieurs briques assemblées (serveur HTTP, routes JSON, base de données) communiquent correctement.',
@@ -977,13 +911,6 @@
           kicker: 'Jour 3 · Isolation Système',
           title: 'Théorie : Machine Virtuelle (Hyperviseur) vs Conteneur Linux',
           subtitle: 'Deux niveaux d’isolation complémentaires qu’il est essentiel de distinguer clairement.',
-          schema: [
-            { tag: 'MACHINE VIRTUELLE', title: 'OS Invité + Noyau Dédié', sub: 'Go de RAM · Démarrage ~30s' },
-            { tag: 'CONTENEUR LINUX', title: 'Noyau Hôte Partagé', sub: 'Mo de RAM · Démarrage ~0,2s' },
-            { tag: 'NAMESPACES', title: 'Isolation de la Vue', sub: 'PID, Réseau, Fichiers privés' },
-            { tag: 'CGROUPS', title: 'Quotas Matériels', sub: 'Plafond strict CPU & RAM' },
-          ],
-          sortArrow: false,
           bullets: [
             '<strong>Machine Virtuelle (VM) :</strong> émule un ordinateur matériel complet avec son propre système d’exploitation et son propre noyau (lourd en mémoire, démarrage en dizaines de secondes).',
             '<strong>Conteneur :</strong> processus isolé s’exécutant directement sur le noyau Linux de la machine hôte, embarquant uniquement l’application et ses bibliothèques (léger, démarrage instantané).',
@@ -1056,12 +983,6 @@
           kicker: 'Jour 4 · Architecture Distribuée',
           title: 'Définitions : Architecture Contrôleur / Agents & Déclenchement par Webhook',
           subtitle: 'Pourquoi un orchestrateur professionnel ne fait jamais tourner les compilations lourdes sur son propre serveur principal.',
-          schema: [
-            { tag: 'ÉVÉNEMENT', title: 'Forge Git Interne', sub: 'Commit / Merge Request' },
-            { tag: 'WEBHOOK HTTP', title: 'Notification Temps Réel', sub: 'Zéro scrutation inutile' },
-            { tag: 'CERVEAU', title: 'Contrôleur CI/CD', sub: 'Droits, Secrets & Planning' },
-            { tag: 'MUSCLES', title: 'Agents Éphémères', sub: 'Tests & Builds isolés' },
-          ],
           bullets: [
             '<strong>Contrôleur (Controller / Master) :</strong> cerveau central qui gère l’interface web, les droits d’accès, la planification et l’archivage des résultats, sans exécuter lui-même le code non fiable.',
             '<strong>Agents (Workers / Runners) :</strong> machines ouvrières dédiées et remplaçables qui exécutent concrètement les tests et les constructions d’images en isolation.',
@@ -1124,13 +1045,6 @@
           kicker: 'Jour 5 · Stratégies de Mise en Ligne',
           title: 'Comparatif Théorique des 4 Stratégies de Déploiement',
           subtitle: 'Choisir la méthode de transition adaptée au niveau de criticité métier.',
-          schema: [
-            { tag: '1. RECRÉATION', title: 'Éteindre puis Allumer', sub: 'Coupure visible clients' },
-            { tag: '2. ROLLING', title: 'Instance par Instance', sub: '0 coupure · Cohabitation' },
-            { tag: '3. BLUE / GREEN', title: '2 Pistes Parallèles', sub: '0 coupure · Rollback < 1s' },
-            { tag: '4. CANARY', title: '1 % -> 10 % -> 100 %', sub: 'Exposition progressive' },
-          ],
-          sortArrow: false,
           bullets: [
             '<strong>1. Recréation (Stop &amp; Start) :</strong> éteindre l’ancienne version puis démarrer la nouvelle — simple mais provoque une interruption totale de service.',
             '<strong>2. Remplacement Progressif (Rolling Update) :</strong> remplacer les instances une par une (standard Kubernetes) — sans coupure, mais deux versions cohabitent momentanément.',
@@ -1170,13 +1084,6 @@
           kicker: 'Jour 5 · Ingénierie de la Fiabilité (SRE)',
           title: 'Théorie de l’Observabilité : Sondes, SLI / SLO & Les 4 Signaux d’Or',
           subtitle: 'Un processus démarré n’est pas nécessairement un service fonctionnel : mesurer l’expérience réelle des utilisateurs.',
-          schema: [
-            { tag: 'SIGNAL 1', title: 'Latence (P95 / P99)', sub: 'Vitesse perçue client' },
-            { tag: 'SIGNAL 2', title: 'Trafic (Req / sec)', sub: 'Charge métier entrante' },
-            { tag: 'SIGNAL 3', title: 'Erreurs (5xx)', sub: 'Taux d’échec réel' },
-            { tag: 'SIGNAL 4', title: 'Saturation', sub: 'Mémoire, CPU, Disque' },
-          ],
-          sortArrow: false,
           bullets: [
             '<strong>Monitoring vs Observabilité :</strong> le monitoring vérifie des seuils connus (« le serveur répond-il ? ») ; l’observabilité permet de comprendre une panne inédite grâce aux <strong>Métriques, Journaux (Logs) et Traces</strong>.',
             '<strong>Sonde de Vie (Liveness) vs Sonde de Disponibilité (Readiness) :</strong> <em>Liveness</em> indique si le processus est bloqué et doit être redémarré ; <em>Readiness</em> indique s’il est prêt à recevoir des clients.',

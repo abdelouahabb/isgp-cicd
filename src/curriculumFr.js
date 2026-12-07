@@ -1383,68 +1383,6 @@ export const CI_THEORY_CHAPTERS_FR = [
   S2 -.->|"exit 1 (Fail-Fast)"| FAIL
   S3 -.->|"exit 1 (Fail-Fast)"| FAIL`,
     mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.',
-    vocabTable: [
-      {
-        terme: 'Linter (ex : Ruff)',
-        analogie: 'Le correcteur orthographique & grammatical du code',
-        role: 'Relit automatiquement votre code SANS même le lancer pour repérer les fautes de syntaxe, variables oubliées, imports morts ou mauvaises pratiques avant les tests.'
-      },
-      {
-        terme: 'Formateur (ex : ruff format)',
-        analogie: 'La mise en page automatique',
-        role: 'Aligne les espaces, guillemets et retours à la ligne selon un style unique pour toute l’équipe afin d’éviter les débats inutiles en Code Review.'
-      },
-      {
-        terme: 'Runner CI',
-        analogie: 'Un ordinateur neuf prêté pour 2 minutes',
-        role: 'La machine Linux vierge (dans le cloud GitHub/GitLab ou sur votre VM) qui clone votre code, installe requirements.txt et lance vos tests sans aucun réglage caché.'
-      },
-      {
-        terme: 'Assertion (assert)',
-        analogie: 'La vérification du résultat attendu',
-        role: 'Instruction dans un test qui compare la valeur réelle calculée par votre code à la valeur attendue (ex : assert total == 129.6). Si c’est faux, le test passe au ROUGE.'
-      },
-      {
-        terme: 'Test Unitaire vs Intégration',
-        analogie: 'Tester 1 pièce vs tester le moteur assemblé',
-        role: 'Un test unitaire vérifie une seule fonction isolée en < 5 ms ; un test d’intégration démarre l’API Tornado réelle et envoie de vraies requêtes HTTP (/healthz, /api/quote).'
-      },
-      {
-        terme: 'Couverture de code (Coverage)',
-        analogie: 'Le surligneur des lignes vérifiées',
-        role: 'Pourcentage des lignes et conditions (if/else) de votre code réellement parcourues pendant les tests (notre seuil CI exige >= 80 %).'
-      },
-      {
-        terme: 'Fail-Fast (Échouer vite)',
-        analogie: 'L’arrêt d’urgence sur une chaîne d’usine',
-        role: 'Stoppe immédiatement le pipeline dès la 1re erreur (exit code != 0) au lieu de gaspiller 10 minutes à lancer les étapes suivantes sur du code cassé.'
-      },
-      {
-        terme: 'Fixture (@pytest.fixture)',
-        analogie: 'Le plateau d’ingrédients prêt avant chaque recette',
-        role: 'Fonction réutilisable qui prépare un jeu de données propre (ex : un panier de test) avant chaque test afin qu’un test ne pollue jamais le suivant.'
-      },
-      {
-        terme: 'Mock / Doublure',
-        analogie: 'Un cascadeur qui remplace l’acteur principal',
-        role: 'Fausse dépendance contrôlée remplaçant une vraie API bancaire (Stripe), un serveur mail ou une base de données pour tester vite et sans Internet.'
-      },
-      {
-        terme: 'Test « Flaky » (Instable)',
-        analogie: 'Une ampoule qui clignote au hasard',
-        role: 'Test qui passe parfois au VERT et échoue parfois au ROUGE sans rien changer au code (souvent lié à l’heure actuelle, au hasard ou au réseau). À corriger en priorité !'
-      },
-      {
-        terme: 'SAST / SCA / CVE',
-        analogie: 'Le contrôle technique sécurité',
-        role: 'SAST (Bandit) analyse votre code pour trouver des failles ; SCA (pip-audit) vérifie si vos librairies tierces ont une faille publique connue (CVE).'
-      },
-      {
-        terme: 'Quality Gate (Portail Qualité)',
-        analogie: 'Le feu tricolore avant la fusion',
-        role: 'Ensemble des règles obligatoires (Lint + Sécurité + Tests + Couverture >= 80 %) qui doivent toutes être VERTES pour autoriser le merge d’une Pull Request.'
-      }
-    ],
     blindTrapsTable: [
       {
         aveugle: 'pip install tornado\n(globalement hors .venv)',
@@ -1874,48 +1812,6 @@ export const DAY3_THEORY_CHAPTERS_FR = [
   SHA --> STG["Pré-production\n(ENV=staging)"]
   SHA --> PRD["Production\n(ENV=production)"]`,
     mermaidCaption: 'Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.',
-    vocabTable: [
-      {
-        terme: 'Artefact Immuable',
-        analogie: 'Une boîte de conserve scellée et datée',
-        role: 'Paquet compilé/assemblé une seule fois (image Docker ou .tar.gz) qu’on ne modifie plus jamais entre Staging et Production.'
-      },
-      {
-        terme: 'Conteneur vs Machine Virtuelle (VM)',
-        analogie: 'Un appartement dans un immeuble vs une maison entière',
-        role: 'Une VM (VMware) embarque un OS complet + noyau (Go de RAM, 30s au démarrage). Un conteneur partage le noyau Linux de l’hôte (Mo de RAM, démarre en 0,2s).'
-      },
-      {
-        terme: 'Dockerfile',
-        analogie: 'La recette de cuisine écrite',
-        role: 'Fichier texte versionné dans Git listant les instructions exactes pour fabriquer l’image (FROM, COPY, RUN, USER, HEALTHCHECK, CMD).'
-      },
-      {
-        terme: 'Image Docker & Couches (Layers)',
-        analogie: 'Des calques transparents empilés en lecture seule',
-        role: 'Chaque instruction RUN/COPY crée une couche en cache. Si requirements.txt ne change pas, Docker réutilise la couche en 0,1s.'
-      },
-      {
-        terme: 'Volume Docker (-v)',
-        analogie: 'Un disque dur externe branché au conteneur',
-        role: 'Un conteneur est éphémère : ses fichiers internes disparaissent à docker rm. Un Volume persiste les données (ex : base PostgreSQL) sur l’hôte.'
-      },
-      {
-        terme: 'Registry Privé (Harbor / registry:2 / GHCR)',
-        analogie: 'L’App Store interne de vos images',
-        role: 'Serveur privé interne (ex : localhost:5000, Harbor, Nexus en banque) ou cloud (GHCR) où la CI pousse vos images (docker push) et où la production les télécharge (docker pull).'
-      },
-      {
-        terme: 'Empreinte SHA-256 (Digest)',
-        analogie: 'L’ADN infalsifiable d’un fichier',
-        role: 'Signature mathématique de 64 caractères : si un seul octet change dans l’image ou l’archive, le SHA-256 change totalement.'
-      },
-      {
-        terme: 'SBOM',
-        analogie: 'La liste des ingrédients sur un emballage',
-        role: 'Inventaire complet (Software Bill of Materials) de tous les paquets embarqués dans l’image pour réagir vite face à une faille CVE.'
-      }
-    ],
     blindTrapsTable: [
       {
         aveugle: 'FROM python:latest\n+ COPY . . tout en haut',
@@ -1945,28 +1841,6 @@ export const DAY3_THEORY_CHAPTERS_FR = [
     paragraphs: [
       "Avant les années 1950, charger un cargo prenait une semaine car les sacs de blé, les caisses en bois et les tonneaux avaient tous des tailles différentes. L'invention du conteneur maritime standardisé a révolutionné le commerce mondial : peu importe ce qu'il y a à l'intérieur, n'importe quel bateau, train ou camion sait le transporter.",
       "Un Conteneur Docker applique exactement cette idée au logiciel : il enferme dans une boîte standardisée votre application + Python 3.12.8 exact + Tornado + ses dépendances système. Que vous lanciez ce conteneur sur votre VM Ubuntu, sur un serveur d'entreprise ou sur Kubernetes/Cloud Run, il se comporte au millimètre près de la même façon."
-    ],
-    vocabTable: [
-      {
-        terme: 'Dockerfile',
-        analogie: 'La recette de cuisine écrite',
-        role: "Fichier texte versionné dans Git listant étape par étape comment assembler l'image (FROM, COPY, RUN, USER, HEALTHCHECK, CMD)."
-      },
-      {
-        terme: 'Image Docker',
-        analogie: 'Le moule figé / l’instantané en lecture seule',
-        role: "Paquet immuable généré à partir du Dockerfile (ex: pulse-order-tornado:1.0.0). Ne change jamais une fois créé."
-      },
-      {
-        terme: 'Conteneur',
-        analogie: 'Le plat en train de tourner en mémoire',
-        role: "Une instance vivante d'une Image. On peut lancer 1, 10 ou 100 conteneurs identiques à partir d'une seule Image."
-      },
-      {
-        terme: 'Registry (Harbor / localhost:5000 / GHCR)',
-        analogie: 'La bibliothèque interne d’images',
-        role: 'Serveur privé (auto-hébergé on-premise ou cloud en option) où la CI pousse les Images (docker push) et où la production les télécharge (docker pull).'
-      }
     ],
     mermaidDiagram: `flowchart TB
   L1["Couche 1 (En cache) : FROM python:3.12.8-slim\nSystème léger + Python 3.12 figé"]
@@ -2263,43 +2137,6 @@ export const DAY4_THEORY_CHAPTERS_FR = [
   J1B -->|"needs (exit 0)"| J2
   J2 -->|"needs (exit 0)"| J3["Job 3 : Build Artefact\n& Push Registry"]`,
     mermaidCaption: 'Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.',
-    vocabTable: [
-      {
-        terme: 'Workflow / Pipeline',
-        analogie: 'La chaîne de montage complète',
-        role: 'Fichier YAML (.github/workflows/ci-pipeline.yml) décrivant toute l’automatisation déclenchée par un événement Git.'
-      },
-      {
-        terme: 'Webhook (Événement on:)',
-        analogie: 'La sonnette qui réveille le robot',
-        role: 'Notification HTTP envoyée instantanément par GitHub/GitLab dès qu’un push, une PR ou un tag survient.'
-      },
-      {
-        terme: 'Job & Step',
-        analogie: 'Un poste de travail (Job) et ses gestes (Steps)',
-        role: 'Chaque Job tourne sur sa propre VM isolée ; les Steps s’exécutent séquentiellement dans ce Job.'
-      },
-      {
-        terme: 'DAG & needs:',
-        analogie: 'L’ordre obligatoire des recettes',
-        role: 'Graphe Acyclique Dirigé : les Jobs sans needs: tournent en parallèle ; build-and-smoke attend needs: [lint, tests].'
-      },
-      {
-        terme: 'Matrice (strategy.matrix)',
-        analogie: 'Tester sur plusieurs tailles d’écran d’un coup',
-        role: 'Duplique automatiquement un Job sur plusieurs versions (ex : Python 3.11 et 3.12) sans copier-coller le YAML.'
-      },
-      {
-        terme: 'Runner (Cloud vs Self-Hosted)',
-        analogie: 'L’ouvrier Linux qui exécute les commandes',
-        role: 'VM Ubuntu éphémère louée dans le cloud GitHub (ubuntu-latest) ou agent installé sur votre propre VM Ubuntu VMware.'
-      },
-      {
-        terme: 'OIDC (Auth sans secret statique)',
-        analogie: 'Un badge visiteur valable 5 minutes',
-        role: 'Permet au Runner CI de s’authentifier vers Google Cloud / AWS via un jeton cryptographique éphémère au lieu de stocker une clé permanente.'
-      }
-    ],
     blindTrapsTable: [
       {
         aveugle: 'Cliquer 4 fois sur\n« Relancer le build »',
@@ -2726,43 +2563,6 @@ export const DAY5_THEORY_CHAPTERS_FR = [
       "Arrivé au Jour 5, le code est testé et empaqueté automatiquement. Il reste l'étape la plus sensible : mettre l'application entre les mains des vrais utilisateurs sans jamais provoquer de panne visible.",
       "Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Delivery (Livraison Continue), chaque version verte est prête à être livrée à tout moment mais un humain clique sur le bouton final de mise en production ; en Continuous Deployment (Déploiement Continu), même ce clic disparaît et chaque changement validé part automatiquement en production.",
       "Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients)."
-    ],
-    vocabTable: [
-      {
-        terme: 'Delivery vs Deployment',
-        analogie: 'Colis prêt au clic vs livraison automatique',
-        role: 'Continuous Delivery : prêt à déployer à tout moment avec validation humaine ; Continuous Deployment : chaque commit vert part automatiquement en prod.'
-      },
-      {
-        terme: 'Reverse Proxy (Nginx)',
-        analogie: 'L’hôtesse d’accueil & aiguilleur réseau',
-        role: 'Reçoit les requêtes HTTPS (:443) des clients, gère le certificat TLS et relaie vers le bon port interne local (:8881 Bleu ou :8882 Vert).'
-      },
-      {
-        terme: 'Blue / Green + Warm Standby',
-        analogie: '2 pistes d’atterrissage parallèles',
-        role: 'v2 démarre sur le slot inactif, passe les sondes /healthz, Nginx bascule en 0 ms et l’ancien slot reste chaud en veille pour un rollback en 1 seconde.'
-      },
-      {
-        terme: 'Canary Release',
-        analogie: 'Tester l’eau avec 5 % des visiteurs',
-        role: 'Envoie 5 % du trafic réel sur v2 pour surveiller les erreurs 5xx avant d’ouvrir à 25 %, 50 % puis 100 %.'
-      },
-      {
-        terme: 'Sonde /healthz (Readiness)',
-        analogie: 'Le feu vert « prêt à servir »',
-        role: 'Route HTTP renvoyant 200 OK si la base/cache sont prêts, ou 503 Service Unavailable pour empêcher Nginx/K8s d’envoyer des clients.'
-      },
-      {
-        terme: 'Rollback (< 1 seconde)',
-        analogie: 'La marche arrière d’urgence',
-        role: 'Rebascule instantanément Nginx (ou le Service Kubernetes) vers la version précédente stable sans reconstruire ni redémarrer.'
-      },
-      {
-        terme: 'SLI / SLO',
-        analogie: 'La mesure réelle vs la promesse client',
-        role: 'SLI = taux réel mesuré (ex: 99,94 % de requêtes réussies) ; SLO = objectif contractuel minimal (ex: >= 99,9 %).'
-      }
     ],
     blindTrapsTable: [
       {

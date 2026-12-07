@@ -697,6 +697,7 @@ select = ["E", "F", "W", "B"]
 # Ajoute la racine du projet au PYTHONPATH pour que "from src.pricing import ..." fonctionne partout
 pythonpath = ["."]
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # Lancer l'analyse statique sur tout le dépôt (sans exécuter le code !)
 ruff check .`,
         expected: 'All checks passed! (code de sortie 0).'
