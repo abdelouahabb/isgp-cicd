@@ -1,28 +1,180 @@
-# TP Jour 4 : Pipelines CI/CD en Code (GitHub Actions, yamllint & Runner Auto-Hébergé sur VM Ubuntu)
+# TP Jour 4 : Orchestration CI/CD — On-Premise Offline-First (Jenkins LTS) & Option Cloud (GitHub Actions YAML)
 
-Ce guide prolonge le dépôt `~/bootcamp-cicd/pulse-order` sur votre VM **Ubuntu 24.04 LTS (VMware Workstation)** pour automatiser l'ensemble des contrôles des Jours 2 et 3 dans un vrai workflow YAML.
+> **Environnement :** Ubuntu 24.04 LTS · On-Premise Jenkins LTS · yamllint · Option GitHub Actions
 
----
+Fidèle à notre approche Offline-First (réplicable en banque ou réseau privé sans cloud tiers), vous orchestrez votre chaîne 100 % en local sur votre VM Ubuntu avec Jenkins LTS + Jenkinsfile (relié à votre dépôt Git local ~/serveur-git/pulse-order.git), ET vous maîtrisez l’équivalent YAML déclaratif (.github/workflows/ci-pipeline.yml) validé localement avec yamllint.
 
-## Étape 0 : Installer `yamllint` et `jq` sur Ubuntu 24.04 LTS
+## Prérequis
+
+- 100 % indépendant des Jours 1–3 : si vous démarrez directement au Jour 4, exécutez le bloc « Démarrage autonome » ci-dessus pour récupérer en 1 seconde Dockerfile, requirements.txt, src/, tests/ et le dépôt Git local !
+- Voie On-Premise (recommandée, zéro cloud) : Jenkins LTS + HashiCorp Vault sur votre VM Ubuntu.
+- Option Cloud (facultative) : un compte GitHub uniquement si vous souhaitez tester l’Étape 4 en ligne.
+
+## Étape 0 — (Voie Souveraine On-Premise) Installer & Démarrer Jenkins LTS sur votre VM Ubuntu (:8090)
+
+**Objectif :** Installer Jenkins LTS en service systemd natif sur le port 8090 avec accès direct à Python 3.12, Docker Engine et votre dépôt Git local ~/serveur-git/pulse-order.git (zéro cloud externe requis).
 
 ```bash
-sudo apt update
-sudo apt install -y yamllint jq
-yamllint --version
+# 1. Installer OpenJDK 21 et le dépôt officiel Jenkins LTS sur Ubuntu 24.04
+sudo apt update && sudo apt install -y fontconfig openjdk-21-jre python3-venv curl wget
+sudo wget -qO /usr/share/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
+sudo apt update && sudo apt install -y jenkins
+
+# 2. Configurer Jenkins sur le port 8090 + autoriser les dépôts Git locaux (file://) + accès Docker :
+sudo mkdir -p /etc/systemd/system/jenkins.service.d
+sudo nano /etc/systemd/system/jenkins.service.d/override.conf
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+[Service]
+Environment="JENKINS_PORT=8090"
+Environment="JAVA_OPTS=-Djava.awt.headless=true -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true"
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+sudo usermod -aG docker jenkins
+chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
+sudo systemctl daemon-reload && sudo systemctl restart jenkins
+
+# 3. Récupérer le mot de passe administrateur initial :
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 ```
 
----
+> **Note :** Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : collez le mot de passe initial -> cliquez sur "Install suggested plugins" -> créez votre compte administrateur local.
 
-## Étape 1 : Créer le Pipeline GitHub Actions Complet (`.github/workflows/ci-pipeline.yml`)
+**Résultat attendu :** L’interface web Jenkins LTS répond sur http://127.0.0.1:8090 avec accès direct à Python, Docker et votre dépôt Git local.
 
-Ce pipeline exécute le Linter Ruff et l'audit Dockerfile en parallèle, lance les tests Pytest + Tornado sur une matrice Python `3.11` & `3.12`, puis construit et teste l'image Docker uniquement lors d'un push sur `main` :
+## Étape 1 — (On-Premise) Créer votre Jenkinsfile déclaratif et exécuter le pipeline depuis votre dépôt Git local
+
+**Objectif :** Versionner la chaîne CI/CD (création .venv + Lint Ruff + Tests Pytest >= 80 % + Build Docker + Smoke Test) dans un Jenkinsfile et le lancer depuis ~/serveur-git/pulse-order.git.
 
 ```bash
 cd ~/bootcamp-cicd/pulse-order
+
+# Créer un Jenkinsfile déclaratif autonome (Pipeline-as-Code 100 % souverain)
+# Ouvrir Jenkinsfile avec nano :
+nano Jenkinsfile
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        timeout(time: 10, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('1. Environnement .venv, Lint Ruff & Sécurité Dockerfile') {
+            steps {
+                sh '''
+                    set -euo pipefail
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    pip install --quiet -r requirements.txt
+                    ruff check .
+                    grep -qE "^USER appuser" Dockerfile
+                    grep -qE "^HEALTHCHECK" Dockerfile
+                '''
+            }
+        }
+        stage('2. Tests Pytest & Couverture >= 80%') {
+            steps {
+                sh '.venv/bin/pytest -v --cov=src --cov-fail-under=80'
+            }
+        }
+        stage('3. Build Docker & Smoke Test') {
+            steps {
+                sh 'docker build -t pulse-order-tornado:${BUILD_NUMBER} .'
+                sh '''
+                    docker run -d --name ci-smoke-${BUILD_NUMBER} -p 18888:8888 pulse-order-tornado:${BUILD_NUMBER}
+                    sleep 2
+                    curl -fsS http://127.0.0.1:18888/healthz
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker rm -f ci-smoke-${BUILD_NUMBER} 2>/dev/null || true'
+        }
+    }
+}
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+git add Jenkinsfile
+git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
+git push origin main
+echo "URL locale exacte à coller dans Jenkins -> file://$HOME/serveur-git/pulse-order.git"
+```
+
+> **Note :** Dans Jenkins (http://127.0.0.1:8090) : "New Item" -> "pulse-order-pipeline" -> "Pipeline" -> OK -> section Pipeline -> "Pipeline script from SCM" -> Git -> Repository URL : collez l’URL file:///home/... affichée ci-dessus (aucun besoin de GitHub !) -> Branches to build : */main -> Script Path : Jenkinsfile -> Save -> "Build Now".
+
+**Résultat attendu :** Les 3 stages du Jenkinsfile passent au VERT dans la Stage View de Jenkins dès le premier "Build Now" !
+
+## Étape 2 — (On-Premise) Tester le blocage Fail-Fast dans Jenkins (100 % local)
+
+**Objectif :** Prouver que Jenkins bloque automatiquement un commit contenant une erreur Ruff et empêche la construction de l’image Docker, puis repasse au vert après correction.
+
+```bash
+cd ~/bootcamp-cicd/pulse-order
+
+# 1. Injecter volontairement un import inutilisé dans src/pricing.py et pousser sur le dépôt local
+sed -i '1i import os' src/pricing.py
+git add src/pricing.py
+git commit -m "test: vérification blocage Fail-Fast dans Jenkins"
+git push origin main
+```
+
+> **Note :** Cliquez sur "Build Now" dans Jenkins : l’étape 1 (Lint Ruff) échoue immédiatement en ROUGE et le Build Docker n’est jamais lancé ! Corrigez ensuite le fichier avec les commandes ci-dessous et relancez "Build Now" :
+
+```bash
+sed -i '1d' src/pricing.py
+git add src/pricing.py
+git commit -m "fix: suppression import inutilisé"
+git push origin main
+```
+
+**Résultat attendu :** Jenkins échoue en Fail-Fast sur l’import inutilisé, puis repasse immédiatement au VERT après le commit de correction.
+
+## Étape 3 — (On-Premise Souverain) Coffre-Fort de Secrets HashiCorp Vault (:8200)
+
+**Objectif :** Remplacer les fichiers .env en clair et les secrets cloud par votre propre serveur Vault local, prêt à être interrogé par Jenkins.
+
+```bash
+# 1. Démarrer HashiCorp Vault localement sur le port 8200 (mode labo)
+docker rm -f vault 2>/dev/null || true
+docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \
+  -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \
+  -e VAULT_DEV_LISTEN_ADDRESS="0.0.0.0:8200" \
+  hashicorp/vault:1.18
+sleep 2
+
+# 2. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \
+  vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
+docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \
+  vault kv get -field=DB_PASSWORD secret/pulse-order/prod
+```
+
+> **Note :** Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour la session complète (Policy moindre privilège, AppRole Jenkins et PKI HTTPS Nginx), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.
+
+**Résultat attendu :** Vault stocke le secret en version 1 et retourne BankProdSecret!2026 à la demande.
+
+## Étape 4 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml
+
+**Objectif :** Savoir aussi traduire exactement le même pipeline en YAML déclaratif (GitLab CI / GitHub Actions) et le valider 100 % en local avec yamllint sans même avoir besoin d’Internet.
+
+```bash
+# 1. Installer le validateur YAML local sur Ubuntu
+sudo apt update && sudo apt install -y yamllint jq
+
+# 2. Créer le workflow YAML déclaratif équivalent
+cd ~/bootcamp-cicd/pulse-order
 mkdir -p .github/workflows
 
-cat << 'EOF' > .github/workflows/ci-pipeline.yml
+# Ouvrir .github/workflows/ci-pipeline.yml avec nano :
+nano .github/workflows/ci-pipeline.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 name: PulseOrder Tornado CI/CD
 
 on:
@@ -54,7 +206,7 @@ jobs:
 
       - name: Vérification des règles de sécurité Dockerfile
         run: |
-          grep -qE '^FROM python:[0-9]+\.[0-9]+' Dockerfile
+          grep -qE '^FROM python:[0-9]+.[0-9]+' Dockerfile
           grep -qE '^USER appuser' Dockerfile
           grep -qE '^HEALTHCHECK' Dockerfile
 
@@ -98,40 +250,32 @@ jobs:
           sleep 2
           curl -fsS http://127.0.0.1:8888/healthz
           docker rm -f ci-smoke
-EOF
-```
 
----
-
-## Étape 2 : Valider le YAML Localement avec `yamllint`
-
-```bash
+# 3. Valider la syntaxe YAML 100 % en local (offline) :
 yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml
 ```
 
----
+**Résultat attendu :** yamllint ne renvoie aucune erreur (code 0) : votre workflow YAML déclaratif est valide.
 
-## Étape 3 : Pousser le Pipeline sur GitHub et Observer l'Exécution en Direct
+## Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow et tester le blocage sur une Pull Request
+
+**Objectif :** Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) et le blocage d’une Pull Request en ligne.
 
 ```bash
+cd ~/bootcamp-cicd/pulse-order
 git add .github/workflows/ci-pipeline.yml
 git commit -m "ci: ajout workflow GitHub Actions Python/Tornado + matrice + Docker"
 git push origin main
-```
-Ouvrez votre dépôt sur **GitHub -> onglet Actions** et observez les jobs parallèles (`lint-and-docker-audit` + `tests-matrix`) suivis du job conditionnel `build-and-smoke` !
 
----
-
-## Étape 4 : Tester le Fail-Fast sur une Pull Request
-
-```bash
+# Tester le blocage Fail-Fast sur une Pull Request :
 git switch -c feature/test-pr-gate
 sed -i '1i import os' src/pricing.py
 git add src/pricing.py
 git commit -m "test: vérification blocage CI sur PR"
 git push -u origin feature/test-pr-gate
 ```
-Ouvrez la Pull Request sur GitHub : le job `lint-and-docker-audit` passe au **ROUGE**, et `build-and-smoke` ne tourne pas ! Corrigez ensuite :
+
+> **Note :** Ouvrez la Pull Request sur GitHub -> onglet Actions pour voir le statut ROUGE. Corrigez ensuite la branche avec les commandes ci-dessous :
 
 ```bash
 sed -i '1d' src/pricing.py
@@ -141,11 +285,11 @@ git push origin feature/test-pr-gate
 git switch main
 ```
 
----
+**Résultat attendu :** La PR repasse immédiatement au VERT sur GitHub Actions dès que le correctif est poussé.
 
-## Étape 5 : (Bonus Avancé) Connecter un Runner Auto-Hébergé depuis votre VM Ubuntu
+## Étape 6 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu
 
-Sur GitHub : **Settings -> Actions -> Runners -> New self-hosted runner -> Linux (x64)** pour récupérer votre token éphémère, puis sur votre VM Ubuntu :
+**Objectif :** Pour les entreprises qui utilisent GitHub en ligne tout en gardant l’exécution des builds sur leurs serveurs internes (HTTPS sortant uniquement, zéro port pare-feu ouvert).
 
 ```bash
 mkdir -p ~/actions-runner && cd ~/actions-runner
@@ -153,12 +297,21 @@ curl -fsSL -o actions-runner-linux-x64.tar.gz \
   https://github.com/actions/runner/releases/download/v2.322.0/actions-runner-linux-x64-2.322.0.tar.gz
 tar xzf actions-runner-linux-x64.tar.gz
 
-# Remplacez URL et TOKEN par ceux affichés dans GitHub :
+# Récupérez votre token dans GitHub -> Settings -> Actions -> Runners -> New self-hosted runner
 ./config.sh --url https://github.com/VOTRE_PSEUDO/pulse-order --token VOTRE_TOKEN_EPHEMERE
 
-# Installer en service systemd Ubuntu (démarre automatiquement) :
+# Installer et démarrer le runner en service systemd
 sudo ./svc.sh install
 sudo ./svc.sh start
 sudo ./svc.sh status
 ```
-*(Dans votre YAML, il suffit alors de changer `runs-on: ubuntu-latest` en `runs-on: self-hosted` pour que votre VM Ubuntu exécute les jobs !)*
+
+**Résultat attendu :** Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.
+
+## Checklist de Validation de Fin de Journée
+
+- [ ] Serveur Jenkins LTS démarré en local sur la VM Ubuntu (http://127.0.0.1:8090, 100 % Offline-First).
+- [ ] Jenkinsfile déclaratif versionné dans Git et exécuté depuis votre dépôt local ~/serveur-git/pulse-order.git.
+- [ ] Blocage Fail-Fast vérifié en direct dans Jenkins (erreur Ruff -> ROUGE, correction -> VERT).
+- [ ] Coffre-fort HashiCorp Vault (:8200) démarré en local avec stockage/lecture KV v2.
+- [ ] Équivalent YAML (.github/workflows/ci-pipeline.yml) créé et validé localement avec yamllint.

@@ -103,6 +103,7 @@ function buildSearchIndex() {
         id: `d1-cmd-${gi}-${ci}`,
         dayId: 'day-01',
         tab: 'theory',
+        anchorId: `cmd-day-01-${gi}-${ci}`,
         location: 'Jour 1 · Commande Git',
         title: c.example || c.cmd,
         body: [group.category, c.cmd, c.description, c.example, c.output, group.sessionTitle]
@@ -125,6 +126,7 @@ function buildSearchIndex() {
           id: `${dayId}-cmd-${gi}-${ci}`,
           dayId,
           tab: 'theory',
+          anchorId: `cmd-${dayId}-${gi}-${ci}`,
           location: label,
           title: c.example || c.cmd,
           body: [group.category, c.cmd, c.description, c.example, c.output, group.sessionTitle]
@@ -140,6 +142,7 @@ function buildSearchIndex() {
     id: 'd1-conflicts-main',
     dayId: 'day-01',
     tab: 'conflicts',
+    anchorId: 'sec-conflicts',
     location: 'Jour 1 · Conflits Git',
     title: GIT_CONFLICT_COURSE_FR.introTitle,
     body: [
@@ -196,6 +199,7 @@ function buildSearchIndex() {
         id: `${dayId}-diag-${idx}`,
         dayId,
         tab: 'theory',
+        anchorId: `diag-${dayId}-${idx}`,
         location: `${label} · Diagnostic`,
         title: d.symptome,
         body: `${d.cause} ${d.action}`,
@@ -224,6 +228,7 @@ function buildSearchIndex() {
     id: 'add-shell-intro',
     dayId: 'addendum',
     tab: 'add-shell',
+    anchorId: 'add-shell-intro',
     location: 'Addendum · Shell & Bash',
     title: 'Scripting Shell & Mode Strict (set -euo pipefail)',
     body: [
@@ -237,6 +242,7 @@ function buildSearchIndex() {
       id: `add-shell-tool-${idx}`,
       dayId: 'addendum',
       tab: 'add-shell',
+      anchorId: `add-shell-tool-${idx}`,
       location: 'Addendum · Outil CLI Bash',
       title: t.tool,
       body: t.use,
@@ -247,6 +253,7 @@ function buildSearchIndex() {
       id: `add-shell-script-${idx}`,
       dayId: 'addendum',
       tab: 'add-shell',
+      anchorId: `add-shell-script-${idx}`,
       location: 'Addendum · Script Bash',
       title: sc.title,
       body: `${sc.description} ${sc.code}`,
@@ -258,6 +265,7 @@ function buildSearchIndex() {
     id: 'add-k8s-intro',
     dayId: 'addendum',
     tab: 'add-k8s',
+    anchorId: 'add-k8s-intro',
     location: 'Addendum · Kubernetes (Minikube)',
     title: 'Kubernetes : Cluster, Pod, Deployment, Service, ConfigMap & Probes',
     body: [
@@ -270,6 +278,7 @@ function buildSearchIndex() {
       id: 'add-k8s-images',
       dayId: 'addendum',
       tab: 'add-k8s',
+      anchorId: 'add-k8s-images',
       location: 'Addendum · Kubernetes (Minikube)',
       title: K8S_COURSE_FR.imageIsolation.title,
       body: [
@@ -286,6 +295,7 @@ function buildSearchIndex() {
       id: `add-k8s-${st.id}`,
       dayId: 'addendum',
       tab: 'add-k8s',
+      anchorId: st.id,
       location: 'Addendum · TP Minikube Ubuntu',
       title: st.title,
       body: `${st.goal} ${st.commands} ${st.expected || ''}`,
@@ -296,9 +306,21 @@ function buildSearchIndex() {
       id: `add-kubectl-${idx}`,
       dayId: 'addendum',
       tab: 'add-k8s',
+      anchorId: `add-kubectl-${idx}`,
       location: 'Addendum · Commande kubectl',
       title: c.cmd,
       body: c.desc,
+    });
+  });
+  (K8S_COURSE_FR.troubleshootingTable || []).forEach((row, idx) => {
+    addDoc({
+      id: `add-k8s-diag-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-k8s',
+      anchorId: `add-k8s-diag-${idx}`,
+      location: 'Addendum · Diagnostic Kubernetes',
+      title: row.symptome,
+      body: `${row.cause} ${row.action}`,
     });
   });
 
@@ -307,6 +329,7 @@ function buildSearchIndex() {
     id: 'add-jenkins-intro',
     dayId: 'addendum',
     tab: 'add-jenkins',
+    anchorId: 'add-jenkins-intro',
     location: 'Addendum · Jenkins',
     title: 'Tutoriel Complet Jenkins : Architecture Controller / Agent, Jenkinsfile & Ubuntu 24.04',
     body: [
@@ -320,6 +343,7 @@ function buildSearchIndex() {
       id: `add-jenkins-${step.id}`,
       dayId: 'addendum',
       tab: 'add-jenkins',
+      anchorId: step.id,
       location: 'Addendum · TP Jenkins Ubuntu',
       title: step.title,
       body: `${step.goal} ${step.commands} ${step.note || ''} ${step.expected}`,
@@ -330,6 +354,7 @@ function buildSearchIndex() {
       id: `add-jenkins-cmd-${i}`,
       dayId: 'addendum',
       tab: 'add-jenkins',
+      anchorId: `add-jenkins-cmd-${i}`,
       location: 'Addendum · Commande Jenkins',
       title: row.cmd,
       body: row.desc,
@@ -340,6 +365,7 @@ function buildSearchIndex() {
       id: `add-jenkins-diag-${i}`,
       dayId: 'addendum',
       tab: 'add-jenkins',
+      anchorId: `add-jenkins-diag-${i}`,
       location: 'Addendum · Diagnostic Jenkins',
       title: row.symptome,
       body: `${row.cause} ${row.action}`,
@@ -353,6 +379,7 @@ function buildSearchIndex() {
         id: `add-linux-${si}-${ri}`,
         dayId: 'addendum',
         tab: 'add-linux',
+        anchorId: `add-linux-${si}-${ri}`,
         location: `Addendum · ${sec.title}`,
         title: r.cmd,
         body: r.desc,
@@ -363,6 +390,7 @@ function buildSearchIndex() {
     id: 'add-docker-compose',
     dayId: 'addendum',
     tab: 'add-linux',
+    anchorId: 'add-docker-compose',
     location: 'Addendum · Docker Compose',
     title: 'docker-compose.yml (Tornado + Nginx)',
     body: LINUX_COMPANION_FR.dockerComposeExample,
@@ -373,6 +401,8 @@ function buildSearchIndex() {
     id: 'add-onprem-intro',
     dayId: 'addendum',
     tab: 'add-onprem',
+    subTab: 'overview',
+    anchorId: 'add-onprem-intro',
     location: 'Addendum · Stack On-Premise',
     title: 'Usine Logicielle DevOps 100 % Souveraine & Offline (Gitea, Nexus, Harbor, SonarQube, Vault, Ansible, Grafana)',
     body: `${ONPREM_STACK_COURSE_FR.intro} ${ONPREM_STACK_COURSE_FR.equivalenceTable.map((r) => `${r.maillon} ${r.onprem} ${r.why}`).join(' ')}`,
@@ -382,6 +412,8 @@ function buildSearchIndex() {
       id: `add-onprem-pillar-${idx}`,
       dayId: 'addendum',
       tab: 'add-onprem',
+      subTab: 'overview',
+      anchorId: 'add-onprem-pillars',
       location: 'Addendum · Stack On-Premise',
       title: p.subtitle,
       body: p.text,
@@ -393,6 +425,7 @@ function buildSearchIndex() {
       dayId: 'addendum',
       tab: 'add-onprem',
       subTab: 'overview',
+      anchorId: `add-onprem-cmd-${idx}`,
       location: 'Addendum · Commande On-Premise',
       title: c.cmd.split('\n')[0],
       body: `${c.cmd} ${c.desc}`,
@@ -406,6 +439,7 @@ function buildSearchIndex() {
       dayId: 'addendum',
       tab: 'add-onprem',
       subTab: tut.id,
+      anchorId: `add-onprem-tut-${tut.id}`,
       location: `Addendum · Session ${tut.tabLabel}`,
       title: tut.title,
       body: `${tut.intro} ${(tut.deepConcepts || []).map((c) => `${c.subtitle} ${c.text}`).join(' ')} ${tut.vocabTable.map((v) => `${v.terme} ${v.role}`).join(' ')}`,
@@ -428,6 +462,7 @@ function buildSearchIndex() {
         dayId: 'addendum',
         tab: 'add-onprem',
         subTab: tut.id,
+        anchorId: `add-onprem-trouble-${tut.id}-${ti}`,
         location: `Addendum · Dépannage ${tut.tabLabel}`,
         title: tr.symptome,
         body: `${tr.cause} ${tr.action}`,
@@ -457,9 +492,10 @@ function buildSearchIndex() {
       id: `add-gloss-${idx}`,
       dayId: 'addendum',
       tab: 'add-glossary',
+      anchorId: `gloss-${idx}`,
       location: 'Addendum · Glossaire DevOps',
       title: g.term,
-      body: g.def,
+      body: [g.analogie, g.category, g.def].filter(Boolean).join(' — '),
     });
   });
 

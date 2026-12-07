@@ -6,7 +6,7 @@ export const PRACTICAL_LABS_FR = {
     title: 'TP Jour 1 : De Zéro à Héros Git sur VM Ubuntu 24.04 LTS (VMware Workstation)',
     environmentBadge: 'Ubuntu 24.04 LTS · VMware Workstation · Git + Python',
     intro:
-      'Exécutez les Étapes 0 à 10 dans l’ordre sur une machine virtuelle Ubuntu vierge. Stratégie Offline-First : les Étapes 0 à 8 fonctionnent 100 % en local sur votre VM Ubuntu (avec votre propre serveur Git bare ~/serveur-git/pulse-order.git, sans dépendre de GitHub) ; les Étapes 9–10 utilisent GitHub uniquement pour pratiquer les Pull Requests et conflits réels à plusieurs développeurs.',
+      'Exécutez les Étapes 0 à 11 dans l’ordre sur une machine virtuelle Ubuntu vierge. Stratégie Offline-First : les Étapes 0 à 8 et l’Étape 11 (forge souveraine Gitea :3000) fonctionnent 100 % en local sur votre VM Ubuntu sans dépendre de GitHub ; les Étapes 9–10 utilisent GitHub en option uniquement pour pratiquer les Pull Requests et conflits réels à plusieurs développeurs.',
     prerequisites: [
       'VMware Workstation avec une VM Ubuntu 24.04 LTS fraîchement installée (2 vCPU, 4 Go RAM, 30 Go disque).',
       'Carte réseau VMware réglée en mode NAT (pour apt lors de l’installation initiale et les Étapes 9–10 collaboratives).',

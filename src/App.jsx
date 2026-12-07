@@ -254,14 +254,16 @@ export default function App() {
           window.dispatchEvent(
             new CustomEvent('bootcamp:open-chapter', { detail: { id: result.anchorId } })
           );
-          requestAnimationFrame(() => {
-            const el = document.getElementById(result.anchorId);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-          });
+          setTimeout(() => {
+            requestAnimationFrame(() => {
+              const el = document.getElementById(result.anchorId);
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            });
+          }, 35);
         }, 60);
       });
     } else {

@@ -1,208 +1,835 @@
-# Cours Complet Jour 1 : Comprendre et Maîtriser Git (Explications Simples)
+# Cours Complet Jour 1 — Git de A à Z, Catastrophes, Internals & Forge Gitea
 
-Bienvenue dans la première journée du Bootcamp DevOps & CI/CD. Aucun prérequis n'est nécessaire : ce guide explique chaque concept avec des mots simples avant de passer à la pratique sur un vrai dépôt Git.
+## Définitions, Fondations & Acronymes du Jour 1
 
----
-
-## Chapitre 1 : C'est quoi Git, concrètement ?
-
-Imaginez que vous écriviez un mémoire ou du code à plusieurs sans outil spécialisé. Très vite, votre dossier ressemble à ceci :
-- `projet_v1.zip`
-- `projet_v2_modifs_paul.zip`
-- `projet_FINAL.zip`
-- `projet_VRAIMENT_FINAL_corrige_mardi.zip`
-
-Et un matin, catastrophe : deux personnes ont modifié le même fichier en même temps, l'une écrase le travail de l'autre, l'application ne démarre plus, et personne ne sait quelle ligne a changé.
-
-**Git résout définitivement ce problème.**
-Git est un **système de gestion de versions distribué** (créé par Linus Torvalds en 2005). Voyez-le comme une **machine à remonter le temps intelligente** couplée à un système de sauvegarde de jeu vidéo :
-1. À chaque étape importante, vous prenez une **photo complète et datée** de votre projet (appelée un **commit**).
-2. Chaque photo reçoit une empreinte numérique unique (un code court comme `a4f92c1`, appelé **hash SHA**) impossible à falsifier.
-3. Chaque membre de l'équipe possède **l'intégralité de l'historique** sur son propre ordinateur : vous pouvez travailler dans le train sans connexion Internet, créer des pistes d'expérimentation isolées, et revenir en arrière en une seconde.
-
-### Ne confondez pas Git et GitHub / GitLab !
-- **Git** est le logiciel gratuit installé sur votre ordinateur (utilisé via la commande `git`). Il fonctionne localement, même sans Internet.
-- **GitHub**, **GitLab** ou **Bitbucket** sont des **sites web (serveurs distants)** qui hébergent vos dépôts Git sur Internet pour permettre à une équipe de synchroniser son travail et lancer des robots de tests automatiques (la fameuse chaîne **CI/CD**).
-> En résumé : *Git est à GitHub ce que la photo numérique est à Instagram.*
-
----
-
-## Chapitre 2 : Les 4 Zones de Git (Le schéma qui éclaire tout)
-
-90 % des confusions des débutants disparaissent dès qu'on visualise les **4 endroits** où vivent vos fichiers. Imaginez que vous prépariez des **colis postaux** depuis votre atelier :
-
-```text
-+-----------------------+   git add    +-----------------------+  git commit  +-----------------------+  git push   +-----------------------+
-| 1. Dossier de travail | -----------> | 2. Zone de préparation| -----------> | 3. Dépôt local (.git) | ----------> | 4. Dépôt distant      |
-| (Votre bureau)        | <----------- | (Le carton ouvert)    |              | (Vos archives scellées)| <---------- | (origin : GitHub/Lab) |
-+-----------------------+ git restore  +-----------------------+              +-----------------------+  git pull   +-----------------------+
-```
-
-1. **Le Dossier de travail (*Working Directory*)** : Ce sont simplement vos fichiers visibles à l'écran quand vous codez. Tant que vous modifiez un fichier ici, Git remarque le changement, mais rien n'est encore enregistré.
-2. **La Zone de préparation (*Staging Area* ou *Index*)** : C'est un **carton ouvert posé sur votre table**. Imaginons que vous ayez modifié 5 fichiers, mais que seuls 2 d'entre eux concernent la correction d'un bug urgent. Avec `git add fichier1 fichier2`, vous mettez uniquement ces 2 fichiers dans le carton pour faire une sauvegarde propre et logique.
-3. **Le Dépôt local (*Local Repository*, caché dans le dossier `.git/`)** : Avec `git commit -m "Correction du calcul de TVA"`, vous **fermez le carton au scotch, collez une étiquette explicative dessus**, et le rangez dans vos archives personnelles sur votre disque dur.
-4. **Le Dépôt distant (*Remote*, appelé par convention `origin`)** : C'est l'entrepôt central de l'équipe (sur GitHub ou GitLab). Avec `git push`, vous expédiez vos nouveaux cartons scellés vers l'entrepôt commun. Avec `git pull`, vous récupérez ceux déposés par vos collègues.
-
----
-
-## Chapitre 3 : Les Branches et les Pull Requests (Travailler sans tout casser)
-
-### Pourquoi créer des branches ?
-Imaginez que la branche principale, appelée **`main`**, soit la **vitrine officielle d'un restaurant** : tout ce qui s'y trouve est servi immédiatement aux clients. Vous n'allez pas tester une nouvelle recette expérimentale directement dans l'assiette d'un client !
-
-Avec Git, on crée une **branche** (`git switch -c feature/nouveau-menu`) :
-- En une fraction de seconde, Git vous ouvre une **cuisine parallèle** identique à `main`.
-- Vous pouvez y faire 1, 5 ou 20 commits, vous tromper, corriger… pendant ce temps, `main` reste intacte et stable.
-- Si un bug urgent survient en production, vous revenez sur `main` en un éclair (`git switch main`), corrigez le bug, puis retournez dans votre cuisine parallèle !
-
-### Comment fonctionne le travail en équipe : 1 Dépôt Partagé + `git clone` + Pull Request (PR)
-Dans une vraie entreprise DevOps (et en atelier collectif), **tout le monde travaille sur un seul dépôt partagé** (créé par l'entreprise ou le Tech Lead, qui invite les développeurs dans *Settings -> Collaborators*) et **personne n'a le droit de pousser directement sur `main`** (branche *protégée*). Voici le cycle quotidien :
-1. Le premier jour, je récupère le dépôt partagé avec **`git clone <url-du-repo-partage>`** (on ne fait jamais `git init` sur un projet d'équipe existant). Chaque matin ensuite : `git switch main && git pull origin main`.
-2. Je crée ma branche dédiée : `git switch -c feature/code-promo`.
-3. Je code, je vérifie (`git status`, `git diff`), je prépare (`git add`) et je valide (`git commit -m "feat: ajout du code promo"`).
-4. J'envoie ma branche sur le serveur : `git push -u origin feature/code-promo`.
-5. Sur GitHub/GitLab, j'ouvre une **Pull Request (PR)** (appelée **Merge Request** sur GitLab) : c'est une demande officielle disant *« Voici mes changements, pouvez-vous les vérifier avant de les fusionner dans `main` ? »*.
-6. **Les robots CI/CD (Jours 2 à 4)** lancent automatiquement les tests unitaires et les contrôles de sécurité, puis un collègue (**Reviewer**) relit le diff ligne par ligne :
-   - **Comment** : question ou suggestion non bloquante.
-   - **Request Changes** : bloque le bouton *Merge* tant que le développeur n'a pas poussé un commit correctif sur la *même* branche.
-   - **Approve** : approbation verte qui débloque enfin le bouton **Squash & Merge** dans `main` !
-7. **Protection de branche (`Branch Protection Rules`)** : Si un développeur tente `git push origin main` directement, GitHub rejette l'envoi (`protected branch hook declined`). Il suffit de sauver son commit sur une branche (`git switch -c feature/fix && git push -u origin feature/fix`) et de réaligner `main` (`git switch main && git reset --hard origin/main`).
-
----
-
-## Chapitre 4 : `git merge` vs `git rebase` (Quelle différence ?)
-
-Quand votre branche `feature` est prête mais que `main` a avancé entre-temps, il existe deux façons de réunir les histoires :
-
-### Option A : `git merge` (La fusion honnête)
-```text
-      C---D  (feature)
-     /     \
-A---B---E---M  (main : M est le "commit de fusion")
-```
-- **Principe** : Git conserve l'histoire exacte telle qu'elle s'est produite et crée un nouveau commit spécial `M` qui relie les deux branches.
-- **Avantage** : Sûr à 100 %, ne réécrit jamais le passé. Idéal pour les débutants et pour intégrer une fonctionnalité dans `main`.
-
-### Option B : `git rebase` (Réaligner ses commits proprement)
-```text
-Avant rebase :        Après git rebase main :
-      C---D (feature)               C'---D' (feature)
-     /                             /
-A---B---E (main)          A---B---E (main)
-```
-- **Principe** : Git prend vos commits `C` et `D`, les détache temporairement, avance jusqu'au bout actuel de `main` (`E`), et **rejoue** vos modifications par-dessus sous forme de nouveaux commits `C'` et `D'`. L'historique devient une ligne droite très lisible.
-- **LA RÈGLE D'OR DU REBASE** : Comme `C'` et `D'` ont de nouveaux numéros SHA, **ne faites jamais `git rebase` sur une branche publique partagée comme `main`**. Utilisez `rebase` uniquement sur votre propre branche personnelle avant de la fusionner.
-
-*(Bonus en Pull Request : le **Squash and Merge** regroupe tous vos petits commits de brouillon `C`, `D`, "oups typo" en **un seul commit propre** sur `main` !)*
-
----
-
-## Chapitre 5 : Les Conflits Git (*Merge Conflicts*) — Pourquoi ça arrive et comment les régler
-
-Beaucoup de débutants paniquent en voyant le mot `CONFLICT`. Respirez : **un conflit n'est pas une erreur, rien n'est cassé ni perdu !**
-
-### Quand Git déclenche-t-il un conflit ?
-- Si Alice modifie le haut d'un fichier (ligne 5) et Bob modifie le bas du même fichier (ligne 80), **Git fusionne tout seul sans rien vous demander**.
-- En revanche, si Alice écrit `TVA = 20%` à la **ligne 10** pendant que Bob écrit `TVA = 12%` à cette **même ligne 10**, Git refuse de jouer aux devinettes avec votre logique métier. Il met la fusion en pause et écrit les deux versions dans le fichier avec des repères visuels :
-
-```javascript
-<<<<<<< HEAD
-export const DEFAULT_TAX_RATE = 0.09;
-=======
-export const DEFAULT_TAX_RATE = 0.12;
->>>>>>> feature/regional-tax
-```
-
-### Traduction des repères :
-- Entre `<<<<<<< HEAD` et `=======` : Ce qui se trouve actuellement sur **votre branche active** (par exemple `main`).
-- Entre `=======` et `>>>>>>> feature/regional-tax` : Ce qui arrive depuis **l'autre branche** que vous essayez de fusionner.
-
-### Les 5 étapes pour résoudre un conflit proprement :
-1. Tapez `git status` : les fichiers en conflit apparaissent sous *Unmerged paths* (`both modified` / `UU`).
-2. Ouvrez le fichier dans l'éditeur, choisissez le code final voulu (garder le vôtre, garder l'autre, ou combiner les deux).
-3. **Supprimez impérativement les 3 lignes de balises** (`<<<<<<<`, `=======` et `>>>>>>>`). Il ne doit rester que du code propre !
-4. Prévenez Git que vous avez terminé en faisant `git add nom_du_fichier`.
-5. Validez la fusion avec `git commit -m "fix: résolution du conflit de TVA"`.
-
-> **Bouton d'évacuation d'urgence** : Vous avez un doute en plein conflit et voulez tout annuler pour revenir exactement comme avant le `git merge` ? Tapez simplement `git merge --abort`.
-
----
-
-## Chapitre 6 : `.gitignore`, `HEAD` détaché, Commits Conventionnels & Tags
-
-### 1. Le fichier `.gitignore` (et le piège n°1 des débutants !)
-Certains fichiers ne doivent **jamais** aller dans Git :
-- Les **mots de passe et clés secrètes** (`.env`, clés privées).
-- Les **dossiers générés très lourds** (`node_modules/`, `dist/`, `__pycache__/`).
-- Les **fichiers journaux temporaires** (`*.log`).
-
-On écrit leurs noms dans un fichier texte appelé `.gitignore` à la racine du projet.
-**Attention au piège classique** : Si vous avez *déjà* fait `git commit` sur un fichier `.env` par erreur hier, l'ajouter dans `.gitignore` aujourd'hui **ne suffit pas** (Git continue de le suivre !). Pour dire à Git *« Arrête de suivre ce fichier dans le dépôt, mais garde-le sur mon disque dur »*, on utilise :
-```bash
-git rm --cached .env
-git commit -m "chore: retrait de .env du suivi Git"
-```
-
-### 2. Comprendre l'état « `HEAD` détaché » (*Detached HEAD*)
-Dans Git, `HEAD` est simplement un pointeur qui signifie **« Vous êtes ici »**.
-- 99 % du temps, `HEAD` pointe sur le nom d'une branche (ex. `HEAD -> main`). Quand vous commitez, la branche avance avec vous.
-- Si vous demandez à voir un ancien commit précis (`git checkout a4f92c1`), `HEAD` se pose directement sur cette vieille photo sans être rattaché à une branche : c'est le mode **Detached HEAD** (exactement comme regarder une vieille photo sans modifier l'album actuel, ou comme le font les serveurs CI/CD quand ils testent un commit précis).
-- Pour revenir à la normale : `git switch main`. Et si vous avez codé quelque chose d'utile en mode détaché que vous voulez garder : `git switch -c ma-nouvelle-branche` !
-
-### 3. Se connecter à GitHub / GitLab : Clé SSH vs Token HTTPS (PAT)
-Depuis 2021, GitHub et GitLab **interdisent d'utiliser votre mot de passe de compte** dans le terminal lors d'un `git push`. Il existe **deux méthodes officielles** pour vous authentifier depuis votre VM Ubuntu :
-
-| Critère | Méthode 1 : Clé SSH (Ed25519) | Méthode 2 : HTTPS + Token Généré (PAT) |
+| Terme / Acronyme | Analogie | Définition |
 | :--- | :--- | :--- |
-| **Format d'URL** | `git@github.com:pseudo/repo.git` | `https://github.com/pseudo/repo.git` |
-| **Port réseau** | Port `22` (SSH) | Port `443` (HTTPS standard, passe tous les pare-feux) |
-| **Principe** | Cadenas public déposé sur GitHub (`.pub`) + clé privée gardée secrète sur Ubuntu (`chmod 600`). | Secret temporaire (`github_pat_...`) généré dans GitHub avec droits précis et date d'expiration. |
-| **Quand l'utiliser ?** | Poste développeur / VM personnelle (aucun token à saisir après configuration). | Réseau d'entreprise bloquant le port 22, ou accès temporaire limité à un seul dépôt. |
+| **Adresse IP & Port Réseau** | Adresse d’immeuble + numéro d’appartement | L’adresse IP désigne une machine sur le réseau (ex : 192.168.1.40) ; le Port (0 à 65535) désigne le logiciel précis qui écoute dessus (80 = HTTP, 443 = HTTPS, 3000 = Gitea, 8090 = Jenkins). |
+| **Clé Publique vs Clé Privée (Asymétrique)** | Cadenas ouvert distribué + clé secrète unique | Vous partagez librement votre clé publique (id_ed25519.pub ou certificat TLS) avec les serveurs, tandis que votre clé privée reste secrète sur votre machine (chmod 600). Base absolue de SSH et HTTPS. |
+| **DVCS (Distributed Version Control System)** | Historique intégral chez chaque développeur | Système de contrôle de version distribué (comme Git) où chaque poste possède une copie intégrale de tout l’historique, fonctionnant hors-ligne. |
+| **Git LFS (Large File Storage)** | Ticket de vestiaire de 130 octets | Extension Git qui stocke un minuscule pointeur de 130 octets dans .git/ et déporte les gros fichiers binaires (.zip, .onnx, .mp4) sur un stockage externe. |
+| **HEAD & Detached HEAD** | Le marque-page « Vous êtes ici » | Pointeur indiquant la version ouverte sur votre établi. Normalement posé sur une branche (main) ; posé directement sur un ancien SHA ou tag, on parle de HEAD détaché. |
+| **HTTP (GET / POST) & Codes Statut** | Langage du Web & météo numérique | GET lit une ressource, POST envoie des données. Codes : 200 = OK ; 400 = requête invalide ; 401/403 = non authentifié / interdit ; 404 = introuvable ; 500 = bug serveur ; 502/503 = passerelle / service indisponible. |
+| **JSON vs YAML** | Format machines strict vs fiche structurée par espaces | JSON ({ "cle": "valeur" }) est le format universel des API web. YAML utilise strictement l’indentation par espaces (jamais de tabulation) pour les pipelines CI/CD, Ansible et Kubernetes. |
+| **LF vs CRLF** | Saut de ligne Linux vs Windows | Line Feed (\n sur Linux/macOS) vs Carriage Return + Line Feed (\r\n sur Windows). Normalisés dans toute l’équipe via .gitattributes pour éviter les plantages Bash. |
+| **localhost (127.0.0.1) vs 0.0.0.0** | Parler dans son miroir vs ouvrir toutes les fenêtres | 127.0.0.1 (localhost) n’accepte que les connexions de la machine elle-même (100 % privé). 0.0.0.0 écoute sur toutes les interfaces réseau (indispensable à l’intérieur d’un conteneur Docker). |
+| **Packfile (.git/objects/pack)** | Archive compressée en deltas binaires | Format compressé interne de Git créé par git gc qui stocke les versions proches en deltas binaires pour réduire drastiquement la taille de .git/. |
+| **PAT (Personal Access Token)** | Badge HTTPS temporaire et limité | Jeton d’accès personnel temporaire et restreint remplaçant le mot de passe lors des accès HTTPS à une forge Git. |
+| **Permissions Linux (chmod r/w/x)** | Lire, modifier ou exécuter un fichier | Chaque fichier définit Propriétaire / Groupe / Autres : r (4) = lecture, w (2) = écriture, x (1) = exécution. Exemple : chmod 600 .env (privé propriétaire) ; chmod +x script.sh (exécutable). |
+| **PR / MR (Pull / Merge Request)** | Sas de revue avant fusion dans main | Demande formelle de fusion d’une branche de travail vers main, déclenchant la CI et la revue de code par un pair. |
+| **Processus, PID & Démon (systemd)** | Programme vivant + numéro d’immatriculation | Un programme en cours d’exécution est un processus portant un numéro PID unique. Un démon (service géré par systemd comme Nginx ou Jenkins) tourne en arrière-plan et redémarre automatiquement. |
+| **SemVer (MAJEUR.MINEUR.PATCH)** | Code universel des versions (ex : 2.4.1) | Semantic Versioning : PATCH (+0.0.1) = correctif compatible ; MINEUR (+0.1.0) = ajout compatible ; MAJEUR (+1.0.0) = changement cassant. |
+| **SHA-256 / SHA-1** | Empreinte digitale à sens unique | Empreinte cryptographique unique prouvant qu’un fichier, un commit ou une image n’a subi aucune altération même d’un seul octet. |
+| **SSH (Secure Shell)** | Tunnel chiffré par paire de clés | Protocole réseau chiffré permettant l’administration distante de serveurs Linux et l’authentification Git sans mot de passe par paire de clés. |
+| **stdout, stderr & Exit Code ($?)** | Réponse normale, canal d’erreur & feu vert/rouge | Tout programme Linux émet une sortie normale (stdout), une sortie d’erreur (stderr) et un code numérique final : 0 = SUCCÈS, 1..255 = ÉCHEC (c’est ce qui pilote tous les pipelines CI/CD). |
+| **Terminal & Shell (Bash)** | La ligne directe avec Linux | Fenêtre texte permettant d’envoyer des commandes précises au système d’exploitation ; Bash est l’interpréteur de commandes par défaut d’Ubuntu. |
+| **Trunk-Based Development** | Petites fusions quotidiennes sur main | Pratique consistant à fusionner de petites Pull Requests fréquentes sur la branche principale main chaque jour plutôt que de laisser diverger des branches longues. |
+| **Utilisateur standard vs root & sudo** | Locataire vs passe-partout du gardien | Un compte utilisateur normal ne peut pas casser le système. root est le super-administrateur absolu ; sudo prête temporairement ses privilèges pour une commande précise. |
+| **Variable d’Environnement & PATH** | Post-it de configuration en mémoire | Paire CLE=VALEUR lue par les programmes au démarrage (ex : PORT=8888, VAULT_ADDR=...). PATH liste les dossiers (/usr/bin, .venv/bin) où Linux cherche vos commandes. |
 
-- Pour **générer un Token HTTPS (PAT)** sur GitHub : *Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token* (sélectionnez le dépôt `pulse-order` et le droit `Contents: Read and write`).
-- Pour **basculer d'HTTPS vers SSH** (ou l'inverse) sans tout recloner : `git remote set-url origin <nouvelle-url>`.
+## Aide-Mémoire des Commandes & Exemples Concrets (`PulseOrder`)
 
-### 4. Les Commits Conventionnels & les Tags de version
-Pour que l'historique soit lisible par les humains **et** par les pipelines CI/CD, on préfixe ses messages :
-- `feat: ajout du panier d'achat` (nouvelle fonctionnalité)
-- `fix: correction de l'arrondi des centimes` (correction de bug)
-- `docs: mise à jour du guide d'installation` (documentation)
-- `chore: nettoyage de la configuration` (maintenance)
+### 1. Démarrer, Cloner & Configurer Git (git config : global, local, inspection)
 
-Et lorsqu'une version est prête à partir chez les clients, on pose une étiquette indélébile appelée **Tag** :
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `git config --global user.name "Votre Nom"` | Définit votre nom d’auteur dans ~/.gitconfig (sans lui, Git refuse tout commit avec Author identity unknown). | `git config --global user.name "Sarah Benali"` → *Écrit name = Sarah Benali dans ~/.gitconfig* |
+| `git config --global user.email "vous@domaine.com"` | Définit votre email par défaut pour tous vos projets sur la VM Ubuntu. | `git config --global user.email "sarah.benali@exemple.com"` → *Écrit email = sarah.benali@exemple.com dans ~/.gitconfig* |
+| `git config --local user.email "vous@banque.interne"` | Surcharge l’email UNIQUEMENT dans le dépôt courant (.git/config, prioritaire sur --global). | `git config --local user.email "s.benali@banque-interne.fr"` → *Prioritaire dans ce dossier uniquement (.git/config)* |
+| `git config --global init.defaultBranch main` | Remplace le défaut historique "master" par "main" lors de chaque git init. | `git config --global init.defaultBranch main` → *Tout futur git init créera directement la branche main* |
+| `git config --global core.editor "nano"` | Remplace vi/vim par nano pour éditer les messages de commit et de fusion. | `git config --global core.editor "nano"` → *Ouvre nano (Ctrl+O / Ctrl+X) au lieu de vim lors des merges* |
+| `git config --global pull.rebase false` | Définit la stratégie par défaut de git pull (fusion explicite) et supprime le blocage divergent branches. | `git config --global pull.rebase false` → *Supprime l’erreur jaune "Need to specify how to reconcile"* |
+| `git config --global fetch.prune true && git config --global push.autoSetupRemote true` | Nettoie les vieilles branches distantes supprimées et relie automatiquement vos nouvelles branches au push. | `git config --global fetch.prune true && git config --global push.autoSetupRemote true` → *Plus jamais d’erreur "has no upstream branch" au 1er git push* |
+| `git config --list --show-origin --show-scope` | Affiche TOUTES les options actives avec leur portée (global/local) et le fichier exact d’où elles viennent. | `git config --list --show-origin --show-scope` → *global  file:/home/ubuntu/.gitconfig  user.name=Sarah Benali* |
+| `git config --get <clé> / --unset <clé>` | Lit la valeur effective d’une clé précise (--get) ou supprime proprement une clé erronée (--unset). | `git config --get user.email && git config --local --unset user.email` → *Affiche l’email actif puis retire la surcharge locale* |
+| `git init -b main` | Initialise un nouveau dépôt Git local (crée .git/) avec une branche principale nommée main. | `mkdir -p ~/pulse-order && cd ~/pulse-order && git init -b main` → *Initialized empty Git repository in /home/ubuntu/pulse-order/.git/* |
+| `git clone <url> [dossier]` | Télécharge une copie complète d’un dépôt partagé existant (historique + branches + remote origin). | `git clone ~/serveur-git/pulse-order.git pulse-order-copie` → *Cloning into 'pulse-order-copie'... done.* |
+| `git clone --depth 1 <url>` | Clone rapide (« shallow clone ») ne récupérant que le dernier commit (très utilisé dans les pipelines CI). | `git clone --depth 1 http://127.0.0.1:3000/devops/pulse-order.git ci-build` → *Télécharge uniquement le dernier snapshot (10x plus rapide en CI)* |
+| `ssh-keygen -t ed25519 -C "email"` | Génère une paire de clés SSH Ed25519 moderne (clé privée secrète + clé publique .pub à déposer sur la forge). | `ssh-keygen -t ed25519 -C "sarah@exemple.com" -f ~/.ssh/id_ed25519 -N ""` → *Crée ~/.ssh/id_ed25519 (privée) et ~/.ssh/id_ed25519.pub (publique)* |
+
+**Scénario concret — Séparer son email personnel (--global) et son email d’entreprise (--local) sur un projet client :**
+
 ```bash
-git tag -a v1.0.0 -m "Première version publique"
-git push origin --tags
+# 1. Votre identité globale par défaut sur la VM Ubuntu :
+git config --global user.email "sarah.perso@gmail.com"
+
+# 2. Vous clonez le projet interne de la banque : surchargez l'email UNIQUEMENT dans ce dossier !
+git clone ~/serveur-git/pulse-order.git ~/projets/banque-pulse && cd ~/projets/banque-pulse
+git config --local user.email "sarah.benali@banque-interne.local"
+
+# 3. Vérifier quel réglage gagne dans ce dossier et d'où il vient :
+git config --show-origin --show-scope user.email
+# -> local   file:.git/config   user.email=sarah.benali@banque-interne.local
 ```
 
----
+### 2. Observer, Comparer (Diff), Enquêter (Blame / Bisect) & Lire l’Historique
 
-## Chapitre 7 : Le Guide de Survie — « Comment annuler ma bêtise ? »
-
-| Situation de panique | Commande de sauvetage | Pourquoi c'est sûr |
+| Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
-| J'ai modifié un fichier mais tout est cassé (pas encore fait `git add`). | `git restore src/config.js` | Remet le fichier tel qu'il était au dernier commit. |
-| J'ai fait `git add` sur un fichier par erreur. | `git restore --staged src/config.js` | Sort le fichier du carton (*Index*) **sans** effacer votre code modifié. |
-| J'ai fait une faute de frappe dans mon dernier message de commit (non poussé). | `git commit --amend -m "Nouveau message propre"` | Corrige l'étiquette du dernier commit local. |
-| J'ai besoin de changer de branche d'urgence mais mon travail n'est pas fini. | `git stash` *(puis plus tard `git stash pop`)* | Range vos modifications en cours dans un tiroir temporaire. |
-| J'ai commité `.env` par erreur alors qu'il contient un secret ! | Ajoutez `.env` à `.gitignore`, puis `git rm --cached .env` et `git commit` *(+ révoquez la clé !)* | Retire le fichier de Git tout en le laissant sur votre machine. |
-| J'ai poussé un commit buggé sur `main` devant toute l'équipe. | `git revert <sha> --no-edit` | Crée un **nouveau** commit qui fait l'exact inverse du bug, sans casser l'historique des collègues. |
-| Je suis perdu en plein conflit de fusion. | `git merge --abort` | Annule la fusion et remet tout comme avant. |
-| J'ai supprimé un commit par erreur avec `reset --hard` ! | `git reflog` puis `git switch -c sauvetage <sha>` | `reflog` est la boîte noire locale de Git : rien n'est vraiment effacé avant plusieurs semaines ! |
+| `git status -s` | Version compacte de git status (M = modifié, A = ajouté au carton, ?? = non suivi, UU = en conflit). | `git status -s` → * M src/config.py   ?? .env.local* |
+| `git diff [fichier]` | Affiche ligne par ligne vos modifications dans l’éditeur pas encore passées par git add. | `git diff src/config.py` → *-REQUEST_TIMEOUT_MS = 5000  /  +REQUEST_TIMEOUT_MS = 8000* |
+| `git diff --staged` | Affiche exactement ce qui se trouve dans le carton ouvert (Staging Area) juste avant git commit. | `git diff --staged` → *Montre uniquement les lignes validées par git add* |
+| `git diff <brancheA>..<brancheB>` | Compare toutes les différences de code entre deux branches ou deux tags (ex: v0.1.0..v0.2.0). | `git diff main..feature/promo-codes` → *+PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}* |
+| `git log --oneline --graph --decorate --all` | Dessine l’arbre visuel complet des commits, branches et tags en une ligne par sauvegarde. | `git log --oneline --graph --decorate --all -n 5` → ** 8f2c1a4 (HEAD -> main, tag: v0.1.0) feat(config): ajout codes promo* |
+| `git show <sha_ou_tag>` | Ouvre la carte d’identité complète d’un commit ou d’un tag : auteur, date, message et lignes modifiées. | `git show v0.1.0` → *Affiche le message du tag v0.1.0 + le diff complet du commit* |
+| `git blame -L <début>,<fin> <fichier>` | Révèle ligne par ligne quel commit, quelle date et quel développeur a écrit un bloc précis. | `git blame -L 1,5 src/config.py` → *8f2c1a49 (Sarah Benali 2026-05-12 10:14) REQUEST_TIMEOUT_MS = 5000* |
+| `git bisect start / bad / good` | Recherche dichotomique (coupe l’historique en 2 à chaque étape) pour démasquer le commit exact qui a introduit un bug. | `git bisect start && git bisect bad HEAD && git bisect good v0.1.0` → *Bisecting: 4 revisions left to test after this (roughly 2 steps)* |
 
----
+**Scénario concret — Trouver en 30 secondes quel commit a cassé les tests parmi 64 commits avec git bisect :**
 
-## Chapitre 8 : Sous le Capot de Git (Snapshots, `.git/`, `git gc` & NTFS vs `ext4`)
+```bash
+# Un bug de calcul vient d'être découvert sur HEAD, alors que le tag v0.1.0 marchait parfaitement :
+git bisect start
+git bisect bad HEAD                # On déclare la version actuelle cassée
+git bisect good v0.1.0             # On déclare v0.1.0 saine
 
-1. **Snapshot vs Diff par ligne** : En interne, Git **ne stocke pas** les modifications lettre par lettre ni ligne par ligne. Chaque commit stocke un **instantané complet (Blob compressé en `zlib`)** de chaque fichier modifié et réutilise les pointeurs des fichiers inchangés. `git diff` et `git merge` comparent ensuite deux Blobs **ligne par ligne** à la volée (algorithme *Myers diff*).
-2. **Anatomie de `.git/`** :
-   - `.git/objects/` : base immuable (`Blob`, `Tree`, `Commit`, `Tag`).
-   - `.git/refs/heads/` : chaque branche est un simple fichier texte de **41 octets** contenant le SHA du dernier commit.
-   - `.git/HEAD` : pointeur « Vous êtes ici » (`ref: refs/heads/main`).
-   - `.git/index` (Staging Area) & `.git/logs/` (historique local lu par `git reflog`).
-3. **Croissance & Purge (`git gc`)** : `.git/` grossit à chaque commit (attention aux gros binaires — utilisez Git LFS). `git gc` compresse périodiquement les objets en **Packfiles** (`.git/objects/pack/*.pack` avec compression delta) et purge les objets orphelins (`git prune`) après un délai de grâce par défaut de **90 jours** (30 jours pour les objets inatteignables). Vérifiez avec `du -sh .git/` et `git count-objects -vH`.
-4. **NTFS (Windows) vs `ext4` (Ubuntu/Linux)** :
-   - **Casse** : `ext4` distingue `Config.py` et `config.py` ; `NTFS` est insensible à la casse (`core.ignorecase=true`).
-   - **Permissions** : `ext4` gère `chmod +x` (`100755`), pas `NTFS` (`git update-index --chmod=+x script.sh`).
-   - **Fins de ligne** : Windows (`CRLF \r\n`) vs Linux (`LF \n`) — ajoutez un `.gitattributes` (`* text=auto eol=lf`) pour éviter `bash\r: No such file or directory`.
-   - **Vitesse I/O** : `ext4` est 3× à 5× plus rapide que `NTFS` sur `git status` / `checkout`.
+# Mode 100 % automatique : Git teste lui-même pytest à chaque milieu jusqu'au coupable !
+git bisect run pytest -q
+# -> a91d3f2 is the first bad commit (affiche l'auteur et la ligne fautive !)
+git bisect reset                   # Revient proprement sur main une fois le coupable trouvé
+```
+
+### 3. Préparer (Staging), Commiter & Gérer les Tags de Version
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `git add <fichier>` | Glisse un fichier précis (ou un fichier dont le conflit vient d’être résolu) dans la Zone de préparation. | `git add src/config.py tests/test_pricing.py` → *Prépare uniquement ces 2 fichiers sans toucher aux brouillons voisins* |
+| `git add -p <fichier>` | Découpe vos modifications bloc par bloc de manière interactive (y = prendre, n = laisser pour un autre commit). | `git add -p src/pricing.py` → *Stage this hunk [y,n,q,a,d,s,e,?]? -> tapez y ou n par bloc !* |
+| `git commit -m "type(scope): résumé"` | Scelle le carton préparé dans .git/ avec un message clair au format Conventional Commits. | `git commit -m "feat(pricing): ajout remise automatique de 10% dès 200 EUR"` → *[feature/remise 4b91e02] feat(pricing): ajout remise automatique...* |
+| `git commit --amend -m "nouveau message"` | Corrige le message (ou intègre un fichier oublié via git add) du tout dernier commit NON encore poussé. | `git add README.md && git commit --amend -m "feat(pricing): remise 10% + doc"` → *Remplace proprement le dernier commit local sans créer de 2e commit "oups"* |
+| `git mv <ancien> <nouveau>` | Renomme ou déplace un fichier tout en conservant son historique intact (vital sous Windows/NTFS pour la casse). | `git mv src/Config.py src/config.py` → *renamed: src/Config.py -> src/config.py (prêt dans le Staging)* |
+| `git tag -a <version> -m "note"` | Pose une étiquette de version annotée immuable (auteur + date + message) sur le commit actuel. | `git tag -a v1.0.0 -m "Première version validée pour la production"` → *Crée l’objet tag annoté v1.0.0 dans .git/refs/tags/* |
+| `git push origin --tags` | Envoie tous vos tags locaux vers le serveur distant (déclenche souvent le pipeline de Release CD). | `git push origin main --tags` → * * [new tag]         v1.0.0 -> v1.0.0* |
+
+**Scénario concret — Oups, j’ai oublié un fichier dans mon commit local il y a 10 secondes (--amend) :**
+
+```bash
+# Vous venez de commiter src/pricing.py, mais vous avez oublié d'inclure tests/test_pricing.py !
+git add src/pricing.py
+git commit -m "feat(pricing): calcul TVA dynamique"
+
+# Au lieu de faire un vilain 2e commit "oups oubli test", fusionnez-le dans le commit précédent :
+git add tests/test_pricing.py
+git commit --amend --no-edit       # Garde le même message et ajoute le fichier oublié !
+git show --stat HEAD               # -> Affiche bien src/pricing.py ET tests/test_pricing.py ensemble
+```
+
+### 4. Branches, Fusion (Merge), Rebase & Cherry-Pick
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `git branch -a` | Liste toutes vos branches locales (* = active) ainsi que les branches connues sur le serveur distant. | `git branch -a` → ** main   feature/promo-codes   remotes/origin/main* |
+| `git switch -c <nouvelle-branche>` | Crée une nouvelle branche isolée à partir de votre position actuelle et bascule dessus en 1 milliseconde. | `git switch -c feature/promo-codes` → *Switched to a new branch 'feature/promo-codes'* |
+| `git switch <branche>` | Bascule proprement d’une branche existante à une autre (remplace de façon sûre l’ancien git checkout). | `git switch main` → *Switched to branch 'main'* |
+| `git merge --no-ff <branche>` | Fusionne une branche terminée dans la branche active en conservant toujours une trace explicite de la branche. | `git switch main && git merge --no-ff feature/promo-codes` → *Merge made by the 'ort' strategy.  src/config.py | 1 +* |
+| `git merge --abort` | Bouton d’urgence : annule immédiatement une fusion en conflit et restaure vos fichiers tels qu’avant. | `git merge --abort` → *Supprime MERGE_HEAD et nettoie tous les marqueurs <<<<<<<* |
+| `git rebase main` | Rejoue vos commits personnels tout au bout du dernier main (uniquement sur une branche solo non partagée !). | `git switch feature/ma-tache-solo && git rebase main` → *Successfully rebased and updated refs/heads/feature/ma-tache-solo.* |
+| `git rebase --abort` | Siège éjectable : annule immédiatement un rebase bloqué en plein conflit et restaure l’état exact d’avant. | `git rebase --abort` → *Revient instantanément sur ORIG_HEAD (avant le début du rebase)* |
+| `git cherry-pick <sha>` | Picore et copie UNIQUEMENT un commit précis d’une autre branche vers votre branche active (idéal pour un hotfix). | `git switch main && git cherry-pick 9d3e12a` → *[main 71c04f8] fix(api): correction urgente crash /healthz* |
+| `git branch -d <branche>` | Supprime proprement une branche locale déjà fusionnée (bloque par sécurité si elle contient du code non fusionné). | `git branch -d feature/promo-codes` → *Deleted branch feature/promo-codes (was 8f2c1a4).* |
+
+**Scénario concret — Urgence en prod : récupérer UN seul correctif (cherry-pick) sans embarquer toute une branche en chantier :**
+
+```bash
+# Sur feature/refonte-v2 (pas prête à livrer), le commit 9d3e12a corrige un bug critique de TVA :
+git log feature/refonte-v2 --oneline -n 3
+# f44a001 wip: nouveau design (inachevé)
+# 9d3e12a fix(pricing): arrondi TVA à 2 décimales   <-- On ne veut QUE celui-ci !
+
+git switch main
+git switch -c hotfix/tva-arrondi
+git cherry-pick 9d3e12a            # Copie chirurgicalement ce seul commit !
+git push -u origin hotfix/tva-arrondi
+```
+
+### 5. Travail en Équipe : Remote origin, Fetch, Pull & Push
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `git remote -v` | Affiche le nom et l’adresse exacte (locale, SSH ou HTTPS) du serveur distant associé à votre dépôt. | `git remote -v` → *origin  /home/ubuntu/serveur-git/pulse-order.git (fetch / push)* |
+| `git remote set-url origin <url>` | Change l’adresse du serveur distant (ex: passer d’un dépôt bare local à Gitea ou d’HTTPS à SSH) sans recloner. | `git remote set-url origin http://127.0.0.1:3000/devops/pulse-order.git` → *Met à jour [remote "origin"] dans .git/config* |
+| `git fetch origin --prune` | Télécharge les nouveaux commits de l’équipe dans origin/* SANS toucher à vos fichiers ouverts, et nettoie les branches mortes. | `git fetch origin --prune` → *From origin  - [deleted] (none) -> origin/feature/ancienne* |
+| `git pull --rebase origin main` | Récupère le dernier main de l’équipe et repose vos petits commits locaux proprement au-dessus sans commit de fusion. | `git pull --rebase origin main` → *Successfully rebased and updated refs/heads/feature/ma-branche.* |
+| `git push -u origin <branche>` | Envoie votre branche sur le serveur partagé et mémorise le lien (-u) pour les prochains git push. | `git push -u origin feature/promo-codes` → *branch 'feature/promo-codes' set up to track 'origin/feature/promo-codes'.* |
+| `git push --force-with-lease origin <branche>` | Seule façon sûre de pousser après un rebase perso : refuse le push si un collègue a poussé sur la branche entre-temps ! | `git push --force-with-lease origin feature/ma-tache-solo` → * + 4a1b2c3...9f8e7d6 feature/ma-tache-solo -> origin (forced update safe)* |
+| `git push origin --delete <branche>` | Supprime une vieille branche feature sur le serveur distant une fois sa Pull Request fusionnée. | `git push origin --delete feature/promo-codes` → * - [deleted]         feature/promo-codes* |
+
+**Scénario concret — Le rituel du matin sans jamais subir un git pull surprise :**
+
+```bash
+# 1. Télécharger silencieusement ce que l'équipe a fait hier soir (0 modification de vos fichiers) :
+git fetch origin --prune
+
+# 2. Regarder les commits entrants avant de les intégrer :
+git log HEAD..origin/main --oneline
+# -> c42f810 feat(api): ajout endpoint /metrics par Karim
+
+# 3. Intégrer en toute connaissance de cause :
+git merge origin/main
+```
+
+### 6. Stash, Annulations (Restore / Reset / Revert) & Sauvetage (Reflog / Fsck)
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `git stash push -u -m "note"` | Range tout votre chantier en cours (même les fichiers neufs grâce à -u) dans un tiroir temporaire et nettoie l’établi. | `git stash push -u -m "wip: formulaire paiement à moitié écrit"` → *Saved working directory and index state On feature/pay: wip...* |
+| `git stash list && git stash pop` | Affiche vos tiroirs sauvegardés (stash@{0}) puis remet vos fichiers exactement en place sur votre établi. | `git stash list && git stash pop` → *Restaure vos modifications et vide le tiroir stash@{0}* |
+| `git restore <fichier>` | Jette vos essais ratés dans l’éditeur (non passés par git add) et remet le fichier propre du dernier commit. | `git restore src/config.py` → *src/config.py redevient identique à HEAD* |
+| `git restore --staged <fichier>` | Sort un fichier du carton (annule git add) tout en CONSERVANT intact votre code modifié dans l’éditeur. | `git restore --staged .env` → *Unstaged changes after reset: .env (votre fichier reste intact)* |
+| `git rm --cached <fichier>` | Retire du dépôt Git un fichier commité par erreur (ex: .env) SANS le supprimer de votre disque dur Ubuntu. | `git rm --cached .env && git commit -m "chore: untrack .env"` → *rm '.env' (disparaît de Git, reste présent dans ls -la .env)* |
+| `git reset --soft HEAD~1` | Défait uniquement le dernier commit local : tout votre code reste sagement prêt dans le carton (Staging Area). | `git reset --soft HEAD~1` → *Commit annulé, modifications conservées dans git diff --staged* |
+| `git reset --hard origin/main` | Force votre branche locale à redevenir le clone exact du serveur (attention : écrase les commits locaux non poussés). | `git fetch origin && git reset --hard origin/main` → *HEAD is now at 8f2c1a4 feat(config): ajout codes promo* |
+| `git revert <sha> --no-edit` | Annule un commit buggé DÉJÀ poussé sur main en créant un nouveau commit inverse (ne casse jamais l’historique d’équipe). | `git revert 8f2c1a4 --no-edit && git push origin main` → *[main d30a119] Revert "feat(config): ajout codes promo"* |
+| `git reflog -n 15` | Boîte noire locale : trace tous vos mouvements depuis 90 jours pour ressusciter un commit ou une branche supprimée. | `git reflog -n 5 && git branch sauvetage 4b91e02` → *4b91e02 HEAD@{1}: commit: 4h de travail -> ressuscité !* |
+| `git fsck --lost-found` | Scanner médico-légal : retrouve dans .git/objects/ les commits orphelins et même les fichiers git add jamais commités ! | `git fsck --lost-found && ls .git/lost-found/other/` → *dangling blob 6e91a0... -> récupérable via git cat-file -p !* |
+| `git clean -nd` | Simulation obligatoire (--dry-run) avant git clean -fd : liste les fichiers non suivis qui seraient supprimés. | `git clean -nd` → *Would remove tmp_debug.log (ne supprime rien sans -fd !)* |
+| `git filter-repo --path <f> --invert-paths` | Expurge définitivement un fichier secret (.env) ou un gros binaire de 100 % des anciens commits du dépôt. | `git filter-repo --path .env --invert-paths` → *Parsed 42 commits... Completely removed .env from history* |
+
+**Scénario concret — Interrompre son code à moitié écrit pour corriger une panne urgente sur main (git stash) :**
+
+```bash
+# Vous êtes en plein milieu de src/pricing.py (ça ne compile même pas) quand une alerte tombe :
+git stash push -u -m "wip: refonte calcul panier"
+git status -s                      # -> Vide ! Votre établi est 100 % propre.
+
+# Vous basculez sur main, corrigez l'urgence, puis revenez reprendre votre brouillon à la virgule près :
+git switch main
+# ... (hotfix + commit + push) ...
+git switch feature/panier
+git stash pop                      # -> Tout votre chantier en cours réapparaît !
+```
+
+### 7. Internes .git/, Maintenance (gc), Permissions & Multi-OS (NTFS / ext4)
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `git count-objects -vH` | Mesure le nombre et le poids exact des objets libres (loose) et des archives compressées (Packfiles) dans .git/. | `git count-objects -vH` → *count: 18, size: 72.00 KiB, in-pack: 140, size-pack: 36.50 KiB* |
+| `git cat-file -p <objet>` | Décompresse et affiche en clair n’importe quel objet interne (Commit, Tree ou Blob) stocké dans .git/objects/. | `git cat-file -p HEAD` → *tree 3f2a19...  parent 1a8c04...  author Sarah Benali...* |
+| `git gc --aggressive` | Déclenche le ramasse-miettes : compacte les objets en deltas binaires (.pack) et nettoie les vieux orphelins. | `git gc --aggressive && du -sh .git/` → *Enumerating objects... pack-objects done (taille .git/ divisée par 4)* |
+| `git update-index --chmod=+x <script>` | Enregistre la permission Linux exécutable (100755) dans Git (vital si un collègue a créé un .sh sous Windows !). | `git update-index --chmod=+x scripts/ci-gate.sh && git commit -m "chore: +x"` → *Passe le mode du Blob de 100644 à 100755 sur les serveurs CI Linux* |
+| `git config --global core.longpaths true` | Débloque sous Windows (NTFS) les chemins de fichiers dépassant la vieille limite de 260 caractères. | `git config --global core.longpaths true` → *Évite l’erreur "Filename too long" lors d’un git clone sous Windows* |
+
+**Scénario concret — Ouvrir le capot de .git/ : suivre la chaîne HEAD -> Commit -> Tree -> Blob :**
+
+```bash
+cat .git/HEAD                      # -> ref: refs/heads/main
+cat .git/refs/heads/main           # -> 8f2c1a49e7b1... (le SHA de 40 caractères !)
+git cat-file -p HEAD               # -> Affiche l'objet Commit (et le SHA de son Tree)
+git cat-file -p HEAD^{tree}        # -> 100644 blob 5c1e82...   README.md
+git cat-file -p HEAD:src/config.py # -> Affiche le contenu exact de src/config.py dans ce commit !
+```
+
+### 8. Gros Fichiers Binaires avec Git LFS (Large File Storage)
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `sudo apt install -y git-lfs && git lfs install` | Installe l’extension Git LFS sur Ubuntu 24.04 et configure les filtres automatiques dans ~/.gitconfig. | `sudo apt install -y git-lfs && git lfs install` → *Git LFS initialized.* |
+| `git lfs track "<motif>"` | Indique à Git de remplacer les gros fichiers correspondants par un pointeur léger de 130 octets via .gitattributes. | `git lfs track "*.onnx" "*.zip" && git add .gitattributes` → *Tracking "*.onnx"   Tracking "*.zip"* |
+| `git lfs ls-files` | Vérifie quels fichiers binaires du projet sont bien stockés dans LFS plutôt que d’alourdir .git/objects/. | `git lfs ls-files` → *b4e91c2a80 * models/fraud_detector.onnx* |
+
+**Scénario concret — Versionner un modèle IA de 250 Mo sans faire exploser la taille de .git/ :**
+
+```bash
+git lfs install
+git lfs track "*.onnx"
+git add .gitattributes models/fraud_detector.onnx
+git commit -m "feat(ml): ajout modèle ONNX via Git LFS"
+# Preuve sous le capot : dans .git/objects/, le fichier ne pèse que 130 octets (pointeur SHA-256) !
+git cat-file -p HEAD:models/fraud_detector.onnx
+# -> version https://git-lfs.github.com/spec/v1  oid sha256:b4e91c...  size 262144000
+```
+
+## 1. C'est quoi Git ? (Et pourquoi on ne peut plus s'en passer)
+
+Imaginez que vous rédigiez un dossier important ou une application à plusieurs sans outil dédié. Au bout de trois jours, votre ordinateur déborde de fichiers nommés projet_v1.zip, projet_modifs_sarah.zip, projet_FINAL.zip et projet_VRAIMENT_FINAL_mardi_soir.zip. Puis survient l'inévitable : deux personnes modifient le même fichier en même temps, l'une écrase le travail de l'autre, plus rien ne marche, et impossible de savoir quelle ligne a causé la panne.
+
+Git résout ce problème à la racine. Créé en 2005 par Linus Torvalds (le créateur de Linux), Git est une machine à remonter le temps pour votre code, comparable aux points de sauvegarde d'un jeu vidéo. À chaque étape clé, vous prenez une photo instantanée complète du projet appelée un « commit ». Chaque photo reçoit une empreinte unique (un code court comme a4f92c1, appelé hash SHA) et enregistre qui a fait le changement, quand, et pourquoi.
+
+Mieux encore, Git est dit « distribué » : chaque développeur possède l'intégralité de l'historique sur son propre ordinateur. Vous pouvez coder dans le train sans Internet, tester une idée risquée à part, et revenir en arrière en une seconde si l'idée était mauvaise.
+
+> **Ne confondez pas Git et GitHub / GitLab ! (Approche Offline-First)**
+> Git est le logiciel libre installé sur votre VM Ubuntu (la commande git dans le terminal) : il fonctionne 100 % hors-ligne, y compris avec un serveur Git local (git init --bare) ou une forge interne d'entreprise (GitLab CE, Gitea, Bitbucket Server) dans une banque où le code ne doit jamais sortir du réseau privé. GitHub est un hébergeur en ligne optionnel : nous ne l'utilisons dans ce bootcamp que lorsque le travail collaboratif en ligne est indispensable (Pull Requests et conflits à 2 développeurs).
+
+## 2. Les 4 Zones de Git (L'analogie du colis postal)
+
+Presque toutes les confusions des débutants viennent du fait qu'ils pensent que Git n'a que deux endroits (« mon PC » et « Internet »). En réalité, vos fichiers traversent 4 zones bien distinctes. Imaginez que vous prépariez des cartons d'expédition dans votre atelier :
+
+```mermaid
+flowchart LR
+  WD["1. Dossier de travail
+(Votre établi)"]
+  ST["2. Zone de préparation
+(Index / Carton ouvert)"]
+  LR["3. Dépôt local
+(.git/ scellé)"]
+  RM["4. Dépôt distant
+(origin : Serveur local / GitLab / GitHub)"]
+
+  WD -->|"git add"| ST
+  ST -->|"git commit"| LR
+  LR -->|"git push"| RM
+  RM -->|"git fetch / pull"| WD
+  ST -.->|"git restore --staged"| WD
+```
+
+| Zone Git | Analogie | Rôle | Commandes |
+| :--- | :--- | :--- | :--- |
+| **1. Dossier de travail (Working Directory)** | Votre établi | Ce sont vos fichiers ordinaires que vous modifiez dans votre éditeur. Tant qu'ils restent ici, Git voit que vous les avez touchés, mais rien n'est préparé ni sauvegardé. | `git status, git diff, git restore <fichier>` |
+| **2. Zone de préparation (Staging / Index)** | Le carton ouvert sur la table | Pourquoi cette étape intermédiaire ? Parce que si vous avez touché à 6 fichiers mais que seuls 2 concernent la correction d'un bug, git add vous permet de ne glisser que ces 2 fichiers dans le carton pour faire une sauvegarde propre et ciblée. | `git add <fichier>, git add ., git restore --staged <fichier>` |
+| **3. Dépôt local (.git/)** | Vos archives scellées au scotch | Avec git commit, vous fermez le carton, collez une étiquette descriptive dessus (le message de commit) et le rangez dans le coffre-fort caché .git/ de votre ordinateur. Tout ceci se passe 100 % hors-ligne. | `git commit -m "...", git log, git show` |
+| **4. Dépôt distant (Remote origin)** | L'entrepôt central de l'équipe | C'est la copie hébergée sur le serveur commun (dépôt bare local, GitLab/Gitea interne en entreprise, ou GitHub en option). git push expédie vos nouveaux cartons scellés vers l'équipe ; git fetch et git pull récupèrent ceux de vos collègues. | `git remote -v, git fetch origin, git pull, git push` |
+
+## 3. Branches, Pull Requests (PR) et travail en équipe DevOps
+
+Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !
+
+Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.
+
+Dans une vraie équipe DevOps, personne n'envoie son code directement sur main (la branche est verrouillée). On pousse d'abord sa branche sur le serveur (git push -u origin feature/paiement-carte), puis on ouvre une Pull Request (sur GitHub) ou Merge Request (sur GitLab) : c'est une salle d'attente officielle où les robots de tests automatiques vérifient votre code et où un collègue le relit avant d'autoriser la fusion dans main.
+
+```mermaid
+gitGraph
+  commit id: "init"
+  commit id: "v0.1"
+  branch feature/promo
+  checkout feature/promo
+  commit id: "code-promo"
+  commit id: "tests-ok"
+  checkout main
+  merge feature/promo id: "PR-merge" tag: "v0.2.0"
+```
+
+## 4. Fusionner son travail : git merge vs git rebase (et la Règle d’Or)
+
+Pendant que vous travailliez sur votre branche pendant deux jours, vos collègues ont peut-être fait avancer main. Comment réunir les deux pistes ? Il existe deux écoles :
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **git merge (La fusion classique)** | Git relie les deux branches en créant un nouveau « commit de fusion » à deux parents. Toute l'histoire réelle est conservée intacte. | Le choix le plus sûr et le plus simple pour les débutants, et pour fusionner une branche terminée dans main. |
+| **git rebase (Réaligner en ligne droite)** | Git soulève vos commits personnels et les repose proprement tout au bout de la dernière version de main, donnant un historique parfaitement linéaire sans embranchements. | Uniquement sur votre branche personnelle avant partage. RÈGLE D'OR : ne faites jamais git rebase sur une branche partagée comme main (car cela change les numéros SHA et sème la pagaille chez les collègues). |
+| **Squash & Merge (Sur GitHub / GitLab)** | Écrase vos 12 petits commits de brouillon (« essai 1 », « oups faute », « ça marche ») en un seul commit propre au moment d’accepter la Pull Request. | Très populaire en entreprise pour garder un historique de main ultra-propre. |
+
+## 5. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags
+
+Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :
+
+### Le fichier .gitignore (et le piège du fichier .env déjà commité !)
+
+On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 6 du TP Ubuntu !).
+
+### L'état « HEAD détaché » (Detached HEAD)
+
+Dans Git, HEAD est simplement la flèche « Vous êtes ici ». Normalement, HEAD pointe sur une branche (ex. main). Si vous inspectez une vieille sauvegarde précise avec git checkout <numero-sha>, la flèche se pose directement sur cette ancienne photo hors de toute branche : c'est le mode HEAD détaché. Rien de grave ! Pour revenir au présent : git switch main. Pour garder des essais faits à cet endroit : git switch -c nouvelle-branche.
+
+### Les Commits conventionnels (feat:, fix:, docs:, chore:)
+
+Écrire « modifs » ou « truc » comme message de commit rend l'historique inutilisable. En DevOps, on commence ses messages par un mot-clé clair : feat: (nouvelle fonctionnalité), fix: (correction de bug), docs: (documentation), chore: (maintenance). Les outils CI/CD lisent ces préfixes pour générer automatiquement les notes de version !
+
+### Les Tags de version (v1.0.0, v1.1.0)
+
+Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m "Première version" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !
+
+## 6. Arrêter d’utiliser Git à l’aveugle : Les 7 Réflexes Copier-Coller qui Causent des Catastrophes
+
+Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, regardons pourquoi tant de personnes en entreprise restent bloquées : elles ont mémorisé par cœur une formule magique en trois lignes (git add . -> git commit -m "fix" -> git push) sans savoir ce que chaque commande modifie réellement sur le disque. À la première erreur, c'est la panique : on copie-colle une commande trouvée sur un forum (git push -f ou git reset --hard) et on écrase quatre heures de travail d'un collègue.
+
+La vraie valeur d'apprendre Git en profondeur, c'est de passer de la peur à la maîtrise totale : savoir inspecter avant d'agir, choisir l'outil chirurgical adapté à la zone visée, et savoir qu'un commit validé dans Git n'est quasiment jamais perdu.
+
+> **Pourquoi de bons commits changent votre vie : git blame & git bisect**
+> Quand chaque commit fait UNE seule chose logique avec un message clair, Git devient une machine d'enquête redoutable : git blame -L 10,25 src/pricing.py vous révèle instantanément qui a écrit ces lignes, quand et POURQUOI. Et si un bug mystérieux est apparu quelque part dans les 256 derniers commits, git bisect teste automatiquement le commit du milieu (128 -> 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1) et démasque le commit coupable en seulement 8 étapes !
+
+```mermaid
+flowchart TD
+  ERR["Oups ! Je veux annuler ou corriger quelque chose"] --> Q1{"Où se trouve l'erreur ?"}
+  Q1 -->|"Fichier modifié dans l'éditeur
+(pas encore git add)"| R1["git restore <fichier>
+(Remet le fichier propre)"]
+  Q1 -->|"Mis dans le carton trop vite
+(git add fait, pas commité)"| R2["git restore --staged <fichier>
+(Sort du carton, garde votre code)"]
+  Q1 -->|"Commité en local uniquement
+(PAS encore git push)"| R3["git commit --amend
+ou git reset --soft HEAD~1"]
+  Q1 -->|"Déjà poussé sur main
+devant toute l'équipe"| R4["git revert <sha> --no-edit
+(Crée un commit inverse 100% sûr)"]
+  Q1 -->|"Commit « disparu » après un
+reset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA
+-> git reset --hard <sha>"]
+```
+
+| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `git add . (ou git commit -a)` | Glisse AVEUGLÉMENT tous les fichiers du dossier dans le carton : mots de passe temporaires (.env), print("DEBUG"), fichiers de test cassés ou deux sujets différents mélangés dans le même commit. | `git status -s ; git diff ; git add -p ; git diff --staged` |
+| `git pull (tapé machinalement)` | git pull cache en réalité DEUX commandes d'un coup (git fetch + git merge ou git rebase) : il modifie immédiatement votre dossier de travail sans que vous ayez vu ce que vos collègues ont poussé. | `git fetch origin ; git log HEAD..origin/main --oneline ; git merge origin/main` |
+| `git push --force (ou git push -f)` | Écrase brutalement l'historique du serveur distant : si un collègue a poussé 3 commits sur la même branche il y a 2 minutes, vous les effacez du serveur sans aucun avertissement ! | `git push --force-with-lease ; (et JAMAIS sur main !)` |
+| `git checkout <tout> (couteau suisse ambigu)` | Historiquement, git checkout servait à la fois à changer de branche ET à écraser un fichier local. Une faute de frappe suffit à perdre ses modifications non commitées ou à atterrir en HEAD détaché. | `git switch <branche> ; git restore <fichier>` |
+| `git reset --hard (puis paniquer et tout réécrire)` | Croire que git reset --hard a détruit vos commits ! En réalité, il n'a déplacé qu'un fichier pointeur de 41 octets : vos objets Commit restent intacts 90 jours dans .git/objects/. | `git reflog -n 10 ; git reset --hard <sha-retrouvé>` |
+| `git commit -m "fix" / "wip" / "modifs"` | Six mois plus tard, lors d'une panne critique en production à 3h du matin, personne ne sait pourquoi une ligne existe ni quel commit annuler sans casser autre chose. | `Commits atomiques (feat:, fix:) ; + git blame -L ; + git bisect` |
+| `Ajouter .env dans .gitignore APRÈS coup` | .gitignore n'ignore QUE les fichiers non suivis (Untracked). Si .env a déjà été commité une seule fois, Git continue d'envoyer vos nouvelles clés secrètes au serveur ! | `git rm --cached .env ; git ls-files .env` |
+
+```bash
+# 1. Rituel conscient AVANT chaque commit (ne plus jamais commiter à l'aveugle) :
+git status -s                  # Quels fichiers ont bougé ? (M = modifié, ?? = nouveau)
+git diff                       # Relire ligne par ligne ce que j'ai changé
+git add -p src/config.py       # Choisir bloc par bloc (y = oui, n = non) ce qui va dans le carton
+git diff --staged              # Vérifier le contenu EXACT du carton ouvert avant de le sceller
+git commit -m "fix(config): passage du timeout API de 2500ms à 5000ms"
+
+# 2. Après un rebase sur VOTRE branche perso : pousser avec filet de sécurité
+# Refuse le push si un collègue a poussé entre-temps (contrairement à --force qui écrase tout !)
+git push --force-with-lease origin feature/ma-branche
+
+# 3. Enquêter intelligemment sur un code existant :
+git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de chaque ligne
+```
+
+## 7. Les 8 Grands Accidents & Catastrophes Git d’Entreprise (Historique effacé, Rebase partagé, Fuite de secret...)
+
+Tout ingénieur a déjà entendu ces histoires d'horreur du vendredi à 17h30 : « Un stagiaire a écrasé 3 ans d'historique sur main avec un force push ! », « Quelqu'un a fait un git rebase sur une branche d'équipe et tous nos commits apparaissent en double avec 40 conflits ! », ou encore « J'ai tapé git clean -fd et toute ma journée a disparu ! ».
+
+Comprendre COMMENT ces 8 accidents réels se produisent mécaniquement dans .git/ vous donne un double super-pouvoir : (1) savoir exactement comment sauver l'équipe en 2 minutes sans paniquer, et (2) verrouiller vos serveurs Git pour rendre ces accidents impossibles.
+
+> **Playbooks Complets d’Urgence dans l’Onglet 2 (« Conflits, Catastrophes Git & Guide de Survie »)**
+> Retrouvez dans le 2e onglet en haut de cette page les 8 fiches d'intervention complètes (avec les commandes exactes copiables en 1 clic) pour réparer chacune de ces catastrophes en situation réelle.
+
+```mermaid
+flowchart TD
+  subgraph AVANT["1. Avant le drame : Dev A et Dev B partagent la même branche"]
+    M0["main"] --> C1["Commit C1 (SHA: a1b2)"] --> C2["Commit C2 (SHA: c3d4)"]
+  end
+  subgraph DRAME["2. L'erreur : Dev A fait git rebase + git push --force"]
+    M1["main (avancé)"] --> C1P["Nouveau C1' (SHA: 99e1 !)"] --> C2P["Nouveau C2' (SHA: 88f2 !)"]
+  end
+  subgraph EXPLOSION["3. L'explosion : Dev B fait git pull (fusionne anciens + nouveaux SHA !)"]
+    C2 --> MERGE["Commit de fusion monstrueux :
+C1 + C1' + C2 + C2' en DOUBLE
++ conflits en boucle !"]
+    C2P --> MERGE
+  end
+```
+
+| Règle / Point clé | Risque / Pourquoi | Bonne pratique |
+| :--- | :--- | :--- |
+| **1. Historique de main écrasé (git push --force origin main)** | Un développeur fait un rebase malheureux ou un git init neuf et force le push : 3 ans et 4 000 commits disparaissent du serveur distant en 1 seconde ! | `Git est DISTRIBUÉ : le PC d’un collègue (avant fetch) ou git reflog possède toujours le vrai SHA ! Poussez git push --force-with-lease origin <BON_SHA>:main` |
+| **2. git rebase sur une branche partagée à plusieurs** | Le rebase change les numéros SHA de tous les commits. Quand les collègues font git pull, Git fusionne les anciens SHA et les nouveaux SHA : commits doublés et conflits infinis ! | `Règle absolue : rebase UNIQUEMENT sur sa branche solo. Si un collègue a rebasé : git fetch origin && git reset --hard origin/<branche> (ou rebase --onto)` |
+| **3. Branche de 2 semaines supprimée (git branch -D)** | On tape git branch -D feature/paiement (majuscule -D force sans vérifier la fusion !) avant de réaliser que la Pull Request n’avait jamais été fusionnée. | `Supprimer une branche n’efface qu’un pointeur de 41 octets ! Retrouvez le dernier SHA dans git reflog puis tapez : git branch feature/paiement <SHA>` |
+| **4. La SEULE perte définitive : git clean -fdx / restore .** | Contrairement aux commits (protégés par .git/objects/), un fichier JAMAIS passé par git add ni git commit est effacé DÉFINITIVEMENT du disque dur par git clean -fd ou git restore ! | `Toujours simuler avec git clean -nd (--dry-run) avant -fd ! (Secret pro : si git add avait été fait une fois, git fsck --lost-found sauve le Blob !)` |
+| **5. Supprimer .git/ (rm -rf .git) vs supprimer src/ (rm -rf src)** | rm -rf src/ n’est pas grave (.git/ restaure tout en 0,1s). En revanche, rm -rf .git détruit toute votre base locale (commits non poussés, stashs, reflog) ! | `Si src/ est effacé : git restore . — Si .git/ est effacé : recloner origin à côté, copier vos fichiers modifiés dedans et vérifier avec git diff` |
+| **6. Commits fantômes en mode « HEAD détaché »** | Vous inspectez un tag (git checkout v0.1.0), codez pendant 4 heures (5 commits), puis tapez git switch main : vos 5 commits disparaissent car aucune branche ne les retient ! | `Ouvrez immédiatement git reflog, repérez le SHA de votre 5e commit et attachez-lui une vraie branche : git branch sauvetage-head <SHA>` |
+| **7. Clé AWS / mot de passe DB ou fichier 500 Mo déjà poussé** | Faire un 2e commit avec git rm .env NE SERT À RIEN : le mot de passe reste lisible en clair par tout le monde dans le commit précédent (git log -p) ! | `1) Révoquer/changer le secret en < 60 secondes !  2) Purger tout l’historique avec git filter-repo --path .env --invert-paths` |
+| **8. Coincé à l’étape 7/24 d’un rebase ou merge cassé** | Des dizaines de fichiers en conflit, le projet ne compile plus, et continuer à taper git add / commit à l’aveugle aggrave le carnage. | `Utilisez le siège éjectable d’urgence : git rebase --abort (ou git merge --abort / git cherry-pick --abort) -> retour instantané à l’état propre !` |
+
+```bash
+# 1. Verrouiller un serveur Git bare / interne contre TOUT force-push destructeur :
+git --git-dir=~/serveur-git/pulse-order.git config receive.denyNonFastForwards true
+git --git-dir=~/serveur-git/pulse-order.git config receive.denyDeletes true
+
+# 2. Sauver un fichier qui avait reçu "git add" mais JAMAIS "git commit" avant un reset --hard :
+git fsck --lost-found
+ls -la .git/lost-found/other/          # Liste tous les Blobs orphelins retrouvés dans .git/objects/ !
+git cat-file -p <SHA_DU_BLOB> > fichier_ressuscite.py
+
+# 3. Restaurer main sur le serveur après le force-push malheureux d'un collègue :
+# (À lancer depuis un poste sain AVANT de faire git pull, ou via git reflog origin/main)
+git reflog show origin/main -n 5
+git push --force-with-lease origin <DERNIER_BON_SHA>:main
+```
+
+## 8. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments
+
+Maintenant que toute la logique de Git est claire (branches, main, pull, rebase, remote), voyons pourquoi 90 % des blocages viennent du fait que les gens laissent Git avec ses valeurs d'usine par défaut (héritées de 2005) ! Par défaut, Git ne connaît pas votre identité (il refuse votre 1er commit), crée une branche nommée master au lieu de main, ouvre l'éditeur austère vim où les débutants restent coincés, et bloque git pull dès que deux branches divergent.
+
+Voici comment fonctionnent les 3 niveaux d'héritage de git config, tous ses drapeaux d'inspection/édition, et les 9 réglages par défaut à remplacer sur votre VM Ubuntu :
+
+```mermaid
+flowchart LR
+  SYS["1. Niveau --system
+/etc/gitconfig
+(Tous les comptes de la VM)"] -->|"Écrasé par"| GLOB["2. Niveau --global
+~/.gitconfig
+(Votre compte Ubuntu : défaut perso)"]
+  GLOB -->|"Écrasé par"| LOC["3. Niveau --local (défaut)
+.git/config
+(Ce projet uniquement : prioritaire !)"]
+```
+
+| Règle / Point clé | Risque / Pourquoi | Bonne pratique |
+| :--- | :--- | :--- |
+| **1. user.name & user.email** | Défaut : vide ! Git bloque catégoriquement votre 1er commit avec « Author identity unknown — Please tell me who you are ». | `git config --global user.name "Prénom Nom" && git config --global user.email "vous@exemple.com"` |
+| **2. init.defaultBranch** | Défaut historique : crée une branche "master" avec un avertissement jaune, faisant échouer tous vos git push -u origin main ! | `git config --global init.defaultBranch main` |
+| **3. core.editor** | Défaut sur beaucoup de systèmes : ouvre vi / vim lors d’un merge ! Les débutants ne savent pas taper Échap puis :wq pour sortir. | `git config --global core.editor "nano"` |
+| **4. pull.rebase** | Défaut : non défini ! Dès que votre branche et origin divergent, git pull échoue avec le pavé jaune « Need to specify how to reconcile divergent branches ». | `git config --global pull.rebase false   # (fusion classique sûre ; ou true si votre équipe impose rebase)` |
+| **5. push.autoSetupRemote** | Défaut : false ! À chaque nouvelle branche, git push échoue avec « fatal: The current branch has no upstream branch ». | `git config --global push.autoSetupRemote true   # (relie automatiquement la branche distante dès Git 2.37+)` |
+| **6. fetch.prune** | Défaut : false ! Les branches supprimées sur le serveur restent affichées comme des branches fantômes dans git branch -a pendant des mois. | `git config --global fetch.prune true   # (nettoie automatiquement les références distantes supprimées)` |
+| **7. core.autocrlf** | Défaut : false ! En équipe mixte Windows/Linux, des retours chariot Windows (\r) peuvent polluer les scripts Bash et les faire planter. | `git config --global core.autocrlf input   # (sur Ubuntu/macOS ; mettre true sous Windows)` |
+| **8. rerere.enabled** | Défaut : false ! Si vous rencontrez deux fois le même conflit (longue branche ou rebase), vous devez tout re-résoudre à la main. | `git config --global rerere.enabled true   # (Reuse Recorded Resolution : mémorise vos résolutions !)` |
+| **9. credential.helper** | Défaut : vide (redemande votre Token HTTPS à chaque push). PIÈGE : "store" écrit votre Token EN CLAIR dans ~/.git-credentials ! | `git config --global credential.helper 'cache --timeout=3600'   # (garde en RAM 1h, zéro fichier en clair)` |
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **--system (/etc/gitconfig)** | S’applique à tous les utilisateurs Linux de la machine. Nécessite les droits administrateur sudo. | Sur un serveur CI/Jenkins partagé ou un poste préconfiguré par le service informatique. |
+| **--global (~/.gitconfig)** | Enregistre le réglage dans le fichier caché ~/.gitconfig de votre dossier personnel Ubuntu. | Le niveau que vous utilisez 95 % du temps : configure une bonne fois pour toutes vos préférences pour tous vos projets. |
+| **--local (par défaut) (.git/config)** | S’applique UNIQUEMENT au dépôt courant (priorité maximale, écrase --global). Si vous omettez --global, Git utilise --local ! | Exemple typique : garder votre email perso en --global, mais forcer user.email "prenom.nom@banque.fr" sur le dépôt de votre client. |
+| **--list (-l) --show-origin --show-scope** | Affiche toutes les clés actives, le niveau (global/local) ET le chemin exact du fichier qui définit chaque valeur. | Réflexe N°1 de diagnostic quand Git n’utilise pas l’email, l’éditeur ou le proxy attendu. |
+| **--get <clé> --unset <clé>** | --get lit la valeur effective d’une seule option (ex: user.email) ; --unset supprime proprement une clé entrée par erreur. | Pour vérifier une valeur précise ou effacer une surcharge --local qui masquait votre réglage --global. |
+| **--edit (-e)** | Ouvre directement le fichier de configuration (.git/config ou ~/.gitconfig avec --global) dans votre éditeur texte. | Pratique pour inspecter ou nettoyer d’un coup toute la configuration dans nano. |
+
+```bash
+# Inspecter toutes vos options actives + le fichier exact d'où vient chacune :
+git config --list --show-origin --show-scope
+
+# Lire à quoi ressemble votre fichier ~/.gitconfig généré :
+cat ~/.gitconfig
+# [user]
+#     name = Sarah Benali
+#     email = sarah.benali@exemple.com
+# [init]
+#     defaultBranch = main
+# [core]
+#     editor = nano
+#     autocrlf = input
+# [pull]
+#     rebase = false
+# [push]
+#     autoSetupRemote = true
+# [fetch]
+#     prune = true
+# [rerere]
+#     enabled = true
+
+# Surcharger l'email UNIQUEMENT sur un dépôt professionnel (--local, dans .git/config) :
+git config --local user.email "sarah.benali@banque-interne.local"
+git config --get user.email                  # -> affiche sarah.benali@banque-interne.local dans ce dossier !
+git config --local --unset user.email        # -> supprime la surcharge locale et revient au --global
+```
+
+## 9. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)
+
+Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de compte lorsque vous faites un git push dans le terminal (message d'erreur : « Support for password authentication was removed »). Pour relier votre VM Ubuntu en toute sécurité, Git propose deux méthodes officielles :
+
+> **Astuce : passer d’HTTPS à SSH (ou l’inverse) sans tout recloner**
+> Si vous avez cloné en HTTPS mais souhaitez passer en SSH (ou vice-versa), il suffit d'exécuter : git remote set-url origin git@github.com:pseudo/repo.git (ou https://github.com/pseudo/repo.git), puis de vérifier avec git remote -v.
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **Méthode 1 : Clé SSH (Ed25519) git@github.com:user/repo.git** | Un duo cadenas/clé : vous déposez votre clé publique (id_ed25519.pub) dans GitHub, et gardez votre clé privée secrète sur votre VM Ubuntu (chmod 600). Passe par le port 22. | Choix recommandé au quotidien pour un développeur : une fois configurée, vous ne tapez plus jamais aucun mot de passe ni token. |
+| **Méthode 2 : HTTPS + Token (PAT) https://github.com/user/repo.git** | Vous générez dans GitHub un secret temporaire (Personal Access Token, ex : github_pat_...) limité au strict dépôt voulu avec date d'expiration. Passe par le port HTTPS 443. | Indispensable sur un réseau d'entreprise ou d'école qui bloque le port SSH 22, ou pour un accès temporaire/restreint. |
+
+## 10. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation
+
+Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).
+
+Chaque développeur commence donc par un « git clone » de ce dépôt unique sur sa VM Ubuntu, crée SA propre branche (ex : feature/prenom-vip), pousse sa branche, puis ouvre une Pull Request (PR) vers main. Personne ne peut fusionner sans qu'un collègue ou le Tech Lead relise le code et clique sur « Approve ».
+
+> **Oups ! J’ai commité directement sur main et GitHub refuse mon push (protected branch hook declined)**
+> Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/prenom-fix  (2) git push -u origin feature/prenom-fix  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main.
+
+```mermaid
+sequenceDiagram
+  actor Lead as Formateur / Tech Lead
+  participant GH as Dépôt Partagé Unique (GitHub)
+  actor Dev1 as Dev A (VM Ubuntu 1)
+  actor Dev2 as Dev B (VM Ubuntu 2)
+  Lead->>GH: 1. Crée le repo, protège main & invite les collaborateurs
+  Dev1->>GH: 2. git clone <url-repo-partage>
+  Dev2->>GH: 2. git clone <url-repo-partage>
+  Dev1->>GH: 3. git switch -c feature/devA && git push -u origin feature/devA
+  Dev1->>GH: 4. Ouvre une Pull Request vers main
+  Lead->>GH: 5. Relit le diff (Request Changes ou Approve) -> Merge dans main !
+  Dev2->>GH: 6. git switch main && git pull origin main (reçoit le code de Dev A !)
+```
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **1. Comment (Commentaire simple)** | Le Reviewer pose une question ou suggère une petite amélioration sans bloquer la fusion. | Pour clarifier un choix technique ou discuter d’un détail mineur. |
+| **2. Request Changes (Demande de corrections)** | Le Reviewer bloque explicitement le bouton Merge tant que le problème signalé (bug, faille, test manquant) n’est pas corrigé. | Le développeur ajoute un nouveau commit sur la MÊME branche (git push) : la PR se met à jour toute seule ! |
+| **3. Approve (Approbation)** | Le Reviewer valide officiellement la qualité du code (badge vert « Approved ») et débloque la fusion dans main. | Une fois que la CI est verte ET que le nombre requis d’approbations (souvent 1 ou 2) est atteint. |
+
+### Rôle 1 — Ce que fait le Chef de Projet / Formateur (une seule fois sur GitHub)
+
+ATTENTION : Par défaut sur GitHub, AUCUNE branche main n'est protégée automatiquement (même sur un dépôt Public !). 1) Crée UN dépôt partagé (ex : pulse-order-team) en visibilité PUBLIC : sur un compte GitHub Gratuit (Free), seul un dépôt Public débloque le menu de protection (sur un dépôt Privé gratuit, le menu est grisé/payant), mais vous devez quand même activer la règle à la main à l'étape 3 !  2) Ajoute l'équipe dans Settings -> Collaborators -> Add people (rôle Write) ; chaque élève accepte l'invitation reçue par mail ou cloche GitHub.  3) Active manuellement la protection via Settings -> Rules -> Rulesets -> New branch ruleset (cible : Default branch, Enforcement : Active, cocher « Require a pull request before merging » + « Required approvals : 1 ») OU via l'ancien menu Settings -> Branches -> Add classic branch protection rule (pattern : main).
+
+### Rôle 2 — Ce que fait chaque Développeur pour proposer son code (Pull Request)
+
+Le développeur fait git clone <url> (jamais git init), crée sa branche (git switch -c feature/prenom), commite et pousse (git push -u origin feature/prenom). Sur GitHub, il clique sur « Compare & pull request », vérifie que « base: main <- compare: feature/prenom », choisit le Chef de Projet dans « Reviewers » à droite, puis clique sur « Create pull request ».
+
+### Rôle 3 — Comment le Chef de Projet demande une correction puis approuve
+
+Dans la PR, le Chef de Projet ouvre l'onglet « Files changed », clique sur le « + » bleu d'une ligne pour commenter -> « Start a review » -> « Finish your review » -> « Request changes ». Le développeur corrige sur sa VM Ubuntu et fait simplement git add / git commit / git push sur la MÊME branche (on ne recrée JAMAIS une 2e PR !). Le Chef de Projet revient dans « Files changed » -> « Review changes » -> « Approve » -> puis onglet « Conversation » -> « Squash and merge » -> « Delete branch ».
+
+## 11. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)
+
+Pour passer d'utilisateur occasionnel à vrai ingénieur DevOps, il faut comprendre ce qui se passe réellement dans le dossier caché .git/. Git n'est pas un outil qui enregistre des « diffs lettre par lettre » : c'est un système de stockage adressable par contenu (Content-Addressable Storage).
+
+À chaque fichier ajouté dans Git, le moteur calcule le hash cryptographique de « blob <taille>\0<contenu> », compresse le fichier entier avec zlib, et le range dans .git/objects/<2 premiers caractères>/<38 suivants>. Deux conséquences majeures : (1) si deux dossiers contiennent un fichier identique, Git ne le stocke qu'UNE SEULE fois (déduplication automatique) ; (2) les lignes rouges/vertes de git diff et les conflits sont calculés à la volée ligne par ligne (algorithme Myers diff) entre deux Blobs.
+
+```mermaid
+flowchart LR
+  HEAD["HEAD
+(ref: refs/heads/main)"] --> REF["refs/heads/main
+(Fichier texte 41 octets
+= SHA du commit)"]
+  REF --> COMMIT["Objet Commit
+Auteur + Message
++ Parent + Tree"]
+  COMMIT --> TREE["Objet Tree
+(Arborescence dossiers)"]
+  TREE --> B1["Blob 1 (zlib)
+src/app.py"]
+  TREE --> B2["Blob 2 (zlib)
+src/config.py"]
+```
+
+| Notion | Image simple | Rôle concret |
+| :--- | :--- | :--- |
+| **.git/objects/ (4 types)** | La base de données immuable | Contient 4 types d’objets compressés en zlib : Blob (contenu brut d’un fichier, sans son nom), Tree (dossier associant noms + permissions + SHA), Commit (pointeur vers un Tree + parent + auteur + message) et Tag annoté. |
+| **.git/index (Staging)** | Le cache binaire stat() + carton | Enregistre les fichiers préparés ET met en cache leurs métadonnées OS (inode, taille, mtime). Quand vous lancez git status, Git compare d’abord mtime/taille via stat() sans relire les 10 000 fichiers du projet ! |
+| **.git/refs/ & .git/HEAD** | Les pointeurs légers (41 octets) | Chaque branche (refs/heads/main) et tag (refs/tags/v1.0) est un minuscule fichier texte de 41 octets (40 caractères SHA + retour ligne). Créer une branche coûte 0 copie de fichier et 1 milliseconde. |
+| **.git/objects/pack/ & .git/logs/** | Compression delta & boîte noire reflog | pack/*.pack regroupe les objets avec compression delta ; logs/ enregistre chaque mouvement de HEAD et de branche pendant 90 jours (source de git reflog). |
+
+### Cycle de vie du stockage : Objets libres (Loose) -> Packfiles (Delta) -> Purge (git gc / prune)
+
+Au début, chaque commit crée de petits fichiers individuels (« loose objects ») dans .git/objects/. Périodiquement (ou manuellement via git gc), Git déclenche son ramasse-miettes : (1) Il compacte les objets dans un Packfile (.pack + index .idx) en stockant la version la plus récente en entier et les anciennes versions sous forme de deltas binaires compressés (gain d'espace x5 à x10 !). (2) Il ne purge JAMAIS un commit encore relié à une branche ou un tag. Seuls les objets orphelins (ex : vieux commits abandonnés après rebase ou reset --hard) sont purgés par git prune après un délai de grâce (90 jours dans reflog, 14 jours par défaut pour gc.pruneExpire).
+
+### Pourquoi un gros fichier supprimé fait-il quand même grossir .git/ — et comment fonctionne Git LFS ?
+
+Si vous commitez un fichier binaire de 300 Mo (.zip, modèle IA .onnx, vidéo .mp4, dataset) puis le supprimez au commit suivant, son Blob de 300 Mo reste gravé dans le commit précédent (chaque collègue qui fait git clone téléchargera ces 300 Mo inutilement !). La solution officielle est Git LFS (Large File Storage) : au lieu de stocker les 300 Mo dans .git/objects/, Git LFS stocke dans Git un minuscule fichier texte « pointeur » de 130 octets (contenant l'empreinte SHA-256 et la taille), et range le vrai fichier binaire sur un serveur de stockage LFS séparé (inclus dans GitHub/GitLab). Lors d'un git checkout, seul le binaire de la version active est téléchargé ! (Et si un gros fichier a déjà contaminé l'historique, on le réécrit avec git filter-repo --path fichier.zip --invert-paths puis git gc --prune=now.)
+
+### Écritures atomiques & le fichier .git/index.lock
+
+Pour éviter toute corruption si votre VM plante au milieu d'un git add ou si deux commandes tournent en parallèle, Git crée un verrou .git/index.lock, écrit le nouvel index dedans, puis le renomme atomiquement en .git/index. Si un crash laisse l'erreur « Unable to create .git/index.lock: File exists », vérifiez qu'aucun processus git ne tourne (ps aux | grep git) puis supprimez simplement rm -f .git/index.lock.
+
+```bash
+# 1. Mesurer la taille de .git/ et distinguer objets libres vs Packfiles
+du -sh .git/
+git count-objects -vH
+
+# 2. Ouvrir le vrai contenu des objets internes (Commit -> Tree -> Blob)
+git cat-file -t HEAD          # Affiche : commit
+git cat-file -p HEAD          # Affiche le Tree SHA, le parent, l'auteur et le message
+git cat-file -p HEAD^{tree}   # Affiche les permissions (100644/100755), Blobs et noms de fichiers
+
+# 3. Compresser manuellement en Packfile et vérifier le gain de place
+git gc --aggressive
+git count-objects -vH
+
+# 4. Lister les 5 plus gros Blobs cachés dans tout l'historique .git/
+git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '/^blob/ {print $2, $3}' | sort -nr | head -n 5
+```
+
+```bash
+# 1. Installer Git LFS sur Ubuntu (1 seule fois sur la VM)
+sudo apt update && sudo apt install -y git-lfs
+git lfs install
+
+# 2. Déclarer les extensions lourdes à déléguer à LFS (met à jour .gitattributes)
+git lfs track "*.zip" "*.onnx" "*.mp4"
+git add .gitattributes
+
+# 3. Commiter et pousser normalement : Git n'envoie qu'un pointeur de 130 octets dans .git/ !
+git add datasets/model.onnx
+git commit -m "feat(data): ajout modèle binaire géré par Git LFS"
+git push origin main
+
+# 4. Vérifier les fichiers gérés par LFS
+git lfs ls-files
+```
+
+## 12. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)
+
+Git a été conçu à l'origine par Linus Torvalds pour le noyau Linux et son modèle POSIX (ext4). Lorsque votre équipe mêle des postes Windows (NTFS) et des serveurs/VMs Ubuntu (ext4), le système de fichiers sous-jacent influence directement le comportement, les permissions et la vitesse de Git.
+
+Comprendre ces 6 différences techniques évite 90 % des bugs « mystérieux » entre collègues Windows et serveurs CI/CD Linux :
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **1. Sensibilité à la casse (Case Sensitivity)** | ext4 (Linux) : Config.py et config.py sont 2 fichiers distincts. NTFS (Windows) : insensible à la casse (Git active core.ignorecase=true) — les deux noms pointent sur le même fichier. | Piège réel : si un collègue Linux crée les deux, Windows les écrase ! Pour renommer Config.py -> config.py sous Windows, utilisez toujours git mv Config.py config.py. |
+| **2. Bit exécutable (100755 vs 100644)** | ext4 stocke nativement le bit UNIX +x dans l’inode (Git suit core.filemode=true). NTFS n’a pas de bit UNIX +x (Git force core.filemode=false). | Un script deploy.sh créé sous Windows arrive en 100644 sur Ubuntu -> Permission denied en CI ! Corrigez dans Git : git update-index --chmod=+x scripts/deploy.sh. |
+| **3. Fins de ligne (LF \n vs CRLF \r\n)** | Linux/macOS terminent chaque ligne par LF (\n). Windows utilise historiquement CRLF (\r\n). | Un script Bash sauvegardé en CRLF sous Windows plante sur Ubuntu avec « /usr/bin/env: bash\r: No such file or directory ». Solution universelle : ajouter .gitattributes à la racine du dépôt ! |
+| **4. Performances I/O (stat() / inodes)** | Sur ext4, lstat() lit les métadonnées d’un inode en mémoire noyau ultra-rapidement. Sur NTFS, l’ouverture de descripteurs Win32 + antivirus (Windows Defender) rend git status 3x à 5x plus lent. | Règle d’or WSL2 / VMware : clonez TOUJOURS dans le système ext4 Linux (~/bootcamp-cicd), JAMAIS dans un dossier partagé Windows (/mnt/c/...). |
+| **5. Liens symboliques (Symlinks 120000)** | ext4 crée des symlinks nativement sans privilège. Sous NTFS, créer un symlink exige le Mode Développeur Windows + core.symlinks=true, sinon Git écrit un simple fichier texte. | Évitez les symlinks dans un dépôt multi-OS, ou documentez l’activation du Mode Développeur Windows pour l’équipe. |
+| **6. Longueur de chemin & Caractères interdits** | ext4 accepte des chemins jusqu’à 4096 octets et presque tous les caractères. NTFS a une limite historique MAX_PATH de 260 caractères et interdit : * ? " < > | ainsi que CON, AUX, NUL. | Sous Windows, activez git config --global core.longpaths true et n’utilisez jamais de « : » ou de noms réservés dans vos fichiers. |
+
+```bash
+# À placer à la racine du dépôt Git (commité dans main pour toute l'équipe !)
+# Ouvrir .gitattributes avec nano :
+nano .gitattributes
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+# Normaliser automatiquement tous les fichiers texte en LF (\n) dans le dépôt
+* text=auto eol=lf
+
+# Forcer strictement LF sur les scripts Linux, Dockerfiles et YAML CI/CD
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+Dockerfile text eol=lf
+
+# Ne jamais altérer les fichiers binaires
+*.png binary
+*.jpg binary
+*.pdf binary
+*.tar.gz binary
+
+# Marquer un script exécutable dans l'Index Git (fonctionne même depuis Windows !)
+git update-index --chmod=+x scripts/deploy-blue-green.sh
+```
+
+## 13. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)
+
+Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.
+
+• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !
+
+• GitLab CE Self-Managed (grandes entreprises — 4 à 8 Go RAM) : Alternative tout-en-un auto-hébergée combinant Forge Git, Merge Requests, GitLab CI et Registry.
+
+> **Continuité du Bootcamp & Atelier Dédié (3h00)**
+> À l'Étape 11 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea.
+
+## Comprendre les Conflits Git sans stress : ce n'est PAS une erreur !
+
+Quand le terminal affiche « CONFLICT (content): Merge conflict in src/config.py » — ou quand GitHub affiche « This branch has conflicts that must be resolved » sur votre Pull Request — le premier réflexe d'un débutant est de croire qu'il a tout cassé. Rassurez-vous : rien n'est cassé, et aucun travail n'est perdu.
+
+Dans 95 % des cas, même si deux développeurs modifient le même fichier (l'un en haut à la ligne 5, l'autre en bas à la ligne 60), Git est assez intelligent pour combiner les deux changements automatiquement.
+
+Le scénario classique en entreprise (sur un dépôt partagé) : Dev A et Dev B partent tous les deux de la même version de main et ouvrent chacun une Pull Request en modifiant LA MÊME LIGNE de src/config.py (ex : REQUEST_TIMEOUT_MS = 2500 vs 8000). La PR de Dev A est approuvée et fusionnée en premier dans main. Aussitôt, la PR de Dev B passe en conflit sur GitHub ! Dev B doit alors rapatrier le nouveau main sur sa branche (git fetch origin && git merge origin/main), trancher humainement, commiter et faire git push : sa PR repasse immédiatement au VERT pour approbation.
+
+## Dossier Noir : Les 8 Grandes Catastrophes Git & Playbooks de Sauvetage
+
+### Catastrophe N°1 — Tout l’historique du serveur écrasé (git push --force sur main) (CRITIQUE)
+
+- **Scénario :** Un développeur initialise un nouveau dossier vide (git init), ajoute 1 fichier, relie origin et tape git push -f origin main (ou force un vieux rebase) : 3 ans et 4 000 commits de toute l'entreprise disparaissent instantanément de GitHub / GitLab / Gitea !
+- **Sous le capot :** Git est un système DISTRIBUÉ : le serveur distant n'est qu'une copie parmi d'autres ! Tant qu'un seul collègue (ou le dernier workspace Jenkins CI, ou le reflog de l'auteur) n'a pas purgé son .git/objects/, le graphe complet des 4 000 commits existe toujours intégralement.
+- **Prévention :** Activez immédiatement Branch Protection sur main ( GitHub / Gitea ) ou git config receive.denyNonFastForwards true sur un serveur bare : le serveur rejettera catégoriquement tout --force !
+
+```bash
+# CAS A — Depuis le PC d'un collègue qui n'a PAS encore fait git fetch/pull :
+git log origin/main --oneline -n 5          # Vérifier le dernier bon SHA (ex: 7f3a91c)
+git push --force-with-lease origin 7f3a91c:main
+
+# CAS B — Depuis le PC même de celui qui a fait la bêtise (grâce au reflog de origin/main) :
+git reflog show origin/main -n 10           # Retrouver l'ancien SHA juste avant le force-push
+git push --force-with-lease origin <ANCIEN_SHA_SAIN>:main
+```
+
+### Catastrophe N°2 — Le cauchemar du git rebase sur une branche partagée (Commits doublés !) (MAJEUR)
+
+- **Scénario :** Deux développeurs travaillent ensemble sur feature/panier. Dev A fait git rebase main puis git push -f. Dev B (qui possède encore les anciens commits sur sa VM) fait un simple git pull puis git push : soudain, 30 commits apparaissent EN DOUBLE dans l'historique et les mêmes conflits reviennent en boucle !
+- **Sous le capot :** Un rebase ne déplace pas les commits : il fabrique de NOUVEAUX commits avec de nouveaux numéros SHA (C1 -> C1'). Quand Dev B fait git pull (merge), Git croit que C1 et C1' sont deux travaux différents et fusionne les deux lignées !
+- **Prévention :** Règle d'Or absolue : on ne fait git rebase QUE sur une branche strictement personnelle. Dès que 2 humains poussent sur la même branche, utilisez uniquement git merge.
+
+```bash
+# 1. Si vous êtes actuellement coincé au milieu d'un rebase infernal (étape 4/18) :
+git rebase --abort
+
+# 2. Si votre collègue a rebasé la branche partagée et que vous n'avez PAS de commit local inédit :
+git fetch origin
+git switch feature/panier
+git reset --hard origin/feature/panier      # S'aligne proprement sur les nouveaux SHA sans fusionner !
+
+# 3. Si vous aviez 1 commit personnel inédit au-dessus de l'ancienne branche :
+git fetch origin
+git rebase --onto origin/feature/panier <ANCIEN_SHA_PARTAGE> feature/panier
+```
+
+### Catastrophe N°3 — Branche de 2 semaines supprimée avant fusion (git branch -D) (FRÉQUENT)
+
+- **Scénario :** En voulant faire le ménage dans ses branches locales, un développeur tape git branch -D feature/facturation (avec un -D majuscule qui ignore l'alerte de sécurité), puis réalise avec horreur que sa branche n'avait jamais été poussée ni fusionnée dans main !
+- **Sous le capot :** Une branche dans Git n'est PAS un dossier contenant vos fichiers : ce n'est qu'un post-it texte de 41 octets (.git/refs/heads/feature/facturation). Le supprimer retire le post-it, mais tous vos commits restent intacts pendant 90 jours dans .git/objects/ !
+- **Prévention :** Utilisez toujours git branch -d (minuscule) au quotidien : Git refusera poliment de supprimer toute branche non fusionnée.
+
+```bash
+# 1. Ouvrir la boîte noire reflog et repérer le dernier message de commit de la branche :
+git reflog -n 20
+
+# 2. Recréer la branche exactement sur ce numéro SHA :
+git branch feature/facturation <SHA_RETROUVE>
+git switch feature/facturation              # Vos 2 semaines de code sont de retour à 100 % !
+```
+
+### Catastrophe N°4 — La SEULE vraie perte définitive : git clean -fdx ou git restore . sans git add (IRRÉVERSIBLE)
+
+- **Scénario :** Vous codez toute la matinée sur 4 nouveaux fichiers sans faire aucun git add ni git commit. En voulant nettoyer des fichiers temporaires, vous copiez-collez git clean -fdx (ou git restore . sur un fichier modifié) : tout votre travail de la matinée est désintégré.
+- **Sous le capot :** C'est la frontière vitale à connaître : tant qu'un fichier n'a JAMAIS été passé par git add, aucun objet Blob n'existe dans .git/objects/ (ni dans reflog). En revanche, si vous aviez fait ne serait-ce qu'UN SEUL git add (même sans commit !), le Blob existe bel et bien dans .git/objects/ !
+- **Prévention :** Ne tapez JAMAIS git clean -fd sans avoir d’abord vérifié la liste avec git clean -nd, et faites des commits de brouillon réguliers sur votre branche (ou git stash -u).
+
+```bash
+# 1. Si vous aviez fait au moins UN "git add" avant un reset --hard malheureux :
+git fsck --lost-found                       # Extrait tous les Blobs orphelins dans .git/lost-found/other/ !
+ls -la .git/lost-found/other/
+git cat-file -p <SHA_DU_BLOB>               # Affiche le code source sauvé !
+
+# 2. Si aucun git add n'avait jamais été fait :
+# Git ne peut rien faire -> vérifiez immédiatement l'historique local de votre éditeur (VS Code Timeline) !
+
+# 3. Réflexe préventif OBLIGATOIRE avant tout git clean : toujours lancer -nd (--dry-run) !
+git clean -nd                               # Affiche la liste sans RIEN supprimer
+```
+
+### Catastrophe N°5 — Supprimer le dossier .git/ (rm -rf .git) vs supprimer src/ (rm -rf src/) (MAJEUR)
+
+- **Scénario :** Deux erreurs opposées : (A) un script mal écrit fait rm -rf src/ et efface tout votre code Python ; (B) un débutant voulant « réinitialiser un conflit » tape rm -rf .git !
+- **Sous le capot :** Dans le cas A (rm -rf src/), votre code est intact dans .git/objects/ : réparation en 0,1s. Dans le cas B (rm -rf .git), vos fichiers .py sont toujours là sur l'établi, mais vous avez détruit tout l'historique, les branches et le lien avec origin !
+- **Prévention :** Ne touchez jamais manuellement à rm dans .git/ (à la seule exception d'un fichier verrou fantôme .git/index.lock après un crash avéré).
+
+```bash
+# CAS A — Vous avez supprimé vos fichiers source (rm -rf src/), mais .git/ est toujours là :
+git restore .                               # 100 % du projet réapparaît en un éclair !
+
+# CAS B — Vous avez détruit .git/ (rm -rf .git), mais le dépôt existe sur origin :
+cd ..
+git clone <URL_ORIGIN> pulse-order-rescue   # Recloner l'historique propre à côté
+cp -r pulse-order/src/* pulse-order-rescue/src/
+cd pulse-order-rescue && git status && git diff
+```
+
+### Catastrophe N°6 — Commiter pendant 4 heures en « HEAD détaché » puis les voir disparaître (FRÉQUENT)
+
+- **Scénario :** Vous faites git checkout v0.1.0 pour tester une ancienne version, vous oubliez que vous êtes en Detached HEAD, vous codez et faites 4 commits, puis vous tapez git switch main : vos 4 commits se volatilisent instantanément !
+- **Sous le capot :** En mode HEAD détaché, HEAD avançait directement de commit en commit sans faire avancer aucun nom de branche. Dès que HEAD repart sur main, vos 4 commits deviennent « orphelins » (dangling commits) — mais restent protégés 90 jours par reflog !
+- **Prévention :** Pour repartir d’un tag ou d’un ancien commit afin de coder, créez toujours une branche dès la première seconde : git switch -c hotfix/v0.1.1 v0.1.0.
+
+```bash
+# 1. Retrouver le SHA du dernier commit créé avant le "git switch main" :
+git reflog -n 10
+
+# 2. Poser immédiatement une vraie branche sur ce SHA pour le sauver :
+git branch feature/sauvetage-detached <SHA_ORPHELIN>
+git switch main
+git merge feature/sauvetage-detached
+```
+
+### Catastrophe N°7 — Clé secrète (.env / mot de passe DB / clé Cloud) ou fichier 500 Mo déjà poussé (SÉCURITÉ)
+
+- **Scénario :** Un développeur pousse par erreur un fichier .env contenant le mot de passe de production (ou une archive vidéo de 500 Mo). Paniqué, il fait vite git rm .env && git commit -m "suppression" && git push en croyant avoir effacé sa trace.
+- **Sous le capot :** FAUX SENTIMENT DE SÉCURITÉ : le commit n°2 ne fait qu'enregistrer que .env n'est plus présent dans l'arbre actuel, mais le commit n°1 contenant le mot de passe en clair (ou le Blob de 500 Mo) reste téléchargeable par n'importe qui via git log -p !
+- **Prévention :** Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 8 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.
+
+```bash
+# ÉTAPE 1 ABSOLUE (< 60 secondes) : RÉVOQUER / CHANGER LE MOT DE PASSE !
+# Des robots scannent les dépôts publics en moins de 10 secondes : un secret poussé est grillé à vie.
+
+# ÉTAPE 2 : Réécrire tout l'historique pour expurger définitivement le fichier de tous les commits :
+sudo apt install -y git-filter-repo
+git filter-repo --path .env --invert-paths
+
+# ÉTAPE 3 : Ajouter dans .gitignore puis pousser l'historique nettoyé en prévenant l'équipe :
+echo ".env" >> .gitignore && git add .gitignore && git commit -m "chore: ignore .env"
+git push --force origin --all
+```
+
+### Catastrophe N°8 — Coincé dans un champ de ruines au milieu d’un rebase ou merge géant (FRÉQUENT)
+
+- **Scénario :** Vous lancez un rebase ou un merge de 25 commits : des conflits éclatent partout, vous éditez à moitié 6 fichiers, rien ne marche plus, et Git refuse de changer de branche (« error: you need to resolve your current index first »).
+- **Sous le capot :** Tant que le dossier temporaire .git/rebase-merge/ ou le fichier .git/MERGE_HEAD existe, Git est dans un état transactionnel intermédiaire — et garde précieusement le SHA exact d'avant l'opération dans ORIG_HEAD !
+- **Prévention :** Avant une opération délicate (gros rebase), posez un tag ou une branche témoin gratuite en 1 seconde : git branch sauvegarde-avant-rebase.
+
+```bash
+# 1. Vérifier quelle opération exacte est bloquée :
+git status
+
+# 2. Appuyer sur le bouton d'annulation correspondant (retour 100 % propre garanti !) :
+git merge --abort                           # Si un merge est en cours
+git rebase --abort                          # Si un rebase est en cours
+git cherry-pick --abort                     # Si un cherry-pick est en cours
+```

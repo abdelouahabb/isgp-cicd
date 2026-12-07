@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Copy, Check, CheckSquare, Square } from 'lucide-react';
 import {
   SHELL_COURSE_FR,
@@ -48,7 +48,7 @@ export function AddendumShellView() {
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
-        <section className="space-y-4">
+        <section id="add-shell-intro" className="space-y-4 scroll-mt-6">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
             1. Pourquoi le Scripting Shell (Bash) est indispensable en DevOps
           </h2>
@@ -127,8 +127,12 @@ export function AddendumShellView() {
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
             <table className="w-full text-left border-collapse">
               <tbody className="divide-y divide-[var(--border-muted)]">
-                {SHELL_COURSE_FR.devopsToolsTable.map((row) => (
-                  <tr key={row.tool} className="hover:bg-[var(--bg-surface)]">
+                {SHELL_COURSE_FR.devopsToolsTable.map((row, idx) => (
+                  <tr
+                    key={row.tool}
+                    id={`add-shell-tool-${idx}`}
+                    className="hover:bg-[var(--bg-surface)] scroll-mt-6"
+                  >
                     <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-80">
                       {row.tool}
                     </td>
@@ -149,10 +153,11 @@ export function AddendumShellView() {
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
             5. Scripts DevOps Prêts à Tester sur votre VM Ubuntu
           </h2>
-          {SHELL_COURSE_FR.practicalScripts.map((sc) => (
+          {SHELL_COURSE_FR.practicalScripts.map((sc, idx) => (
             <div
               key={sc.title}
-              className="border border-[var(--border-default)] rounded-md overflow-hidden"
+              id={`add-shell-script-${idx}`}
+              className="border border-[var(--border-default)] rounded-md overflow-hidden scroll-mt-6"
             >
               <div className="px-5 py-3.5 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -199,7 +204,7 @@ export function AddendumKubernetesView() {
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
-        <section className="space-y-4">
+        <section id="add-k8s-intro" className="space-y-4 scroll-mt-6">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
             1. Pourquoi Kubernetes ? (Orchestration de vos Conteneurs Tornado)
           </h2>
@@ -242,7 +247,7 @@ export function AddendumKubernetesView() {
 
         {/* Section dédiée : Images Docker Hôte vs Images Minikube */}
         {K8S_COURSE_FR.imageIsolation && (
-          <section className="space-y-5">
+          <section id="add-k8s-images" className="space-y-5 scroll-mt-6">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
               {K8S_COURSE_FR.imageIsolation.title}
             </h2>
@@ -306,7 +311,8 @@ export function AddendumKubernetesView() {
               return (
                 <div
                   key={step.id}
-                  className="border border-[var(--border-default)] rounded-md overflow-hidden"
+                  id={step.id}
+                  className="border border-[var(--border-default)] rounded-md overflow-hidden scroll-mt-6"
                 >
                   <div className="px-5 py-4 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
                     <button
@@ -356,8 +362,12 @@ export function AddendumKubernetesView() {
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
             <table className="w-full text-left border-collapse">
               <tbody className="divide-y divide-[var(--border-muted)]">
-                {K8S_COURSE_FR.kubectlCheatsheet.map((row) => (
-                  <tr key={row.cmd} className="hover:bg-[var(--bg-surface)]">
+                {K8S_COURSE_FR.kubectlCheatsheet.map((row, idx) => (
+                  <tr
+                    key={row.cmd}
+                    id={`add-kubectl-${idx}`}
+                    className="hover:bg-[var(--bg-surface)] scroll-mt-6"
+                  >
                     <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
                       {row.cmd}
                     </td>
@@ -390,7 +400,7 @@ export function AddendumKubernetesView() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-muted)]">
                   {K8S_COURSE_FR.troubleshootingTable.map((row, idx) => (
-                    <tr key={idx}>
+                    <tr key={idx} id={`add-k8s-diag-${idx}`} className="scroll-mt-6">
                       <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--danger-fg)]">
                         {row.symptome}
                       </td>
@@ -436,7 +446,7 @@ export function AddendumJenkinsView() {
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
-        <section className="space-y-4">
+        <section id="add-jenkins-intro" className="space-y-4 scroll-mt-6">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
             1. C’est quoi Jenkins ? (Architecture Controller / Agent & Vocabulaire)
           </h2>
@@ -515,7 +525,8 @@ export function AddendumJenkinsView() {
               return (
                 <div
                   key={step.id}
-                  className="border border-[var(--border-default)] rounded-md overflow-hidden"
+                  id={step.id}
+                  className="border border-[var(--border-default)] rounded-md overflow-hidden scroll-mt-6"
                 >
                   <div className="px-5 py-4 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-3">
                     <button
@@ -572,8 +583,12 @@ export function AddendumJenkinsView() {
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
             <table className="w-full text-left border-collapse">
               <tbody className="divide-y divide-[var(--border-muted)]">
-                {JENKINS_COURSE_FR.cheatsheet.map((row) => (
-                  <tr key={row.cmd} className="hover:bg-[var(--bg-surface)]">
+                {JENKINS_COURSE_FR.cheatsheet.map((row, idx) => (
+                  <tr
+                    key={row.cmd}
+                    id={`add-jenkins-cmd-${idx}`}
+                    className="hover:bg-[var(--bg-surface)] scroll-mt-6"
+                  >
                     <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
                       {row.cmd}
                     </td>
@@ -605,7 +620,7 @@ export function AddendumJenkinsView() {
               </thead>
               <tbody className="divide-y divide-[var(--border-muted)]">
                 {JENKINS_COURSE_FR.troubleshootingTable.map((row, idx) => (
-                  <tr key={idx}>
+                  <tr key={idx} id={`add-jenkins-diag-${idx}`} className="scroll-mt-6">
                     <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--danger-fg)]">
                       {row.symptome}
                     </td>
@@ -636,7 +651,7 @@ export function AddendumLinuxView() {
 
         {LINUX_COMPANION_FR.linuxConcepts && <SubTopicList items={LINUX_COMPANION_FR.linuxConcepts} />}
 
-        {LINUX_COMPANION_FR.sections.map((sec) => (
+        {LINUX_COMPANION_FR.sections.map((sec, si) => (
           <section key={sec.title} className="space-y-4">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
               {sec.title}
@@ -644,8 +659,12 @@ export function AddendumLinuxView() {
             <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
               <table className="w-full text-left border-collapse">
                 <tbody className="divide-y divide-[var(--border-muted)]">
-                  {sec.rows.map((r) => (
-                    <tr key={r.cmd} className="hover:bg-[var(--bg-surface)]">
+                  {sec.rows.map((r, ri) => (
+                    <tr
+                      key={r.cmd}
+                      id={`add-linux-${si}-${ri}`}
+                      className="hover:bg-[var(--bg-surface)] scroll-mt-6"
+                    >
                       <td className="px-4 py-3 font-mono text-[15px] font-medium text-[var(--text-primary)] whitespace-nowrap w-96">
                         {r.cmd}
                       </td>
@@ -663,7 +682,7 @@ export function AddendumLinuxView() {
           </section>
         ))}
 
-        <section className="space-y-4">
+        <section id="add-docker-compose" className="space-y-4 scroll-mt-6">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
             4. Orchestration locale multi-conteneurs : Docker Compose
           </h2>
@@ -710,7 +729,7 @@ function OnPremToolTutorial({ tutorial }) {
 
   return (
     <div className="w-full space-y-12">
-      <section className="space-y-4">
+      <section id={`add-onprem-tut-${tutorial.id}`} className="space-y-4 scroll-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-[var(--border-default)]">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             {tutorial.title}
@@ -916,8 +935,12 @@ function OnPremToolTutorial({ tutorial }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-muted)]">
-              {tutorial.troubleshooting.map((row) => (
-                <tr key={row.symptome}>
+              {tutorial.troubleshooting.map((row, ti) => (
+                <tr
+                  key={row.symptome}
+                  id={`add-onprem-trouble-${tutorial.id}-${ti}`}
+                  className="scroll-mt-6"
+                >
                   <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--danger-fg)]">
                     {row.symptome}
                   </td>
@@ -995,7 +1018,7 @@ export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSub
           <OnPremToolTutorial key={activeTutorial.id} tutorial={activeTutorial} />
         ) : (
           <div className="w-full space-y-12">
-            <section className="space-y-4">
+            <section id="add-onprem-intro" className="space-y-4 scroll-mt-6">
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
                 1. Pourquoi Git et Jenkins ne suffisent pas en On-Premise (Usine Logicielle Souveraine)
               </h2>
@@ -1042,7 +1065,7 @@ export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSub
               </div>
             </section>
 
-            <section className="space-y-4">
+            <section id="add-onprem-pillars" className="space-y-4 scroll-mt-6">
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
                 3. Les 6 Briques Clés au-delà de Git & Jenkins (cliquez un onglet ci-dessus pour le tutoriel complet)
               </h2>
@@ -1092,8 +1115,8 @@ export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSub
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-muted)]">
-                    {ONPREM_STACK_COURSE_FR.offlineCheatsheet.map((row) => (
-                      <tr key={row.cmd}>
+                    {ONPREM_STACK_COURSE_FR.offlineCheatsheet.map((row, idx) => (
+                      <tr key={row.cmd} id={`add-onprem-cmd-${idx}`} className="scroll-mt-6">
                         <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--text-primary)] whitespace-pre-wrap">
                           {row.cmd}
                         </td>
@@ -1120,6 +1143,18 @@ export function AddendumGlossaryView() {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Tous');
   const [activeDay, setActiveDay] = useState('all');
+
+  useEffect(() => {
+    const onOpenGlossaryTerm = (e) => {
+      if (e.detail?.id?.startsWith('gloss-')) {
+        setQuery('');
+        setActiveCategory('Tous');
+        setActiveDay('all');
+      }
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenGlossaryTerm);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenGlossaryTerm);
+  }, []);
 
   const categories = ['Tous', ...Array.from(new Set(DEVOPS_GLOSSARY_FR.map((i) => i.category).filter(Boolean)))];
   const dayOptions = [
@@ -1224,7 +1259,11 @@ export function AddendumGlossaryView() {
             </thead>
             <tbody className="divide-y divide-[var(--border-muted)]">
               {filtered.map((item) => (
-                <tr key={item.term} className="hover:bg-[var(--bg-surface)]">
+                <tr
+                  key={item.term}
+                  id={`gloss-${DEVOPS_GLOSSARY_FR.indexOf(item)}`}
+                  className="hover:bg-[var(--bg-surface)] scroll-mt-6"
+                >
                   <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)] align-top">
                     {item.term}
                   </td>

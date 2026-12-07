@@ -1,33 +1,240 @@
-# Cours Complet Jour 5 : Déploiement Continu (CD), Architecture Ubuntu Production & Observabilité
+# Cours Complet Jour 5 — Production Zero-Downtime (Nginx / Ansible / ArgoCD) & Observabilité
 
-Bienvenue dans la cinquième journée du Bootcamp DevOps & CI/CD. Aujourd'hui, nous voyons comment une application passe réellement en production sur un serveur Linux/Ubuntu sans coupure de service, comment gérer la base de données et les secrets, et comment surveiller la production.
+## Définitions, Fondations & Acronymes du Jour 5
 
----
+| Terme / Acronyme | Analogie | Définition |
+| :--- | :--- | :--- |
+| **12-Factor App** | Les 12 commandements d’une app prête pour la prod | Ensemble des 12 principes d’architecture rendant une application moderne portable, sans état local (stateless), configurée par variables d’environnement et prête pour la production. |
+| **Adresse IP & Port Réseau** | Adresse d’immeuble + numéro d’appartement | L’adresse IP désigne une machine sur le réseau (ex : 192.168.1.40) ; le Port (0 à 65535) désigne le logiciel précis qui écoute dessus (80 = HTTP, 443 = HTTPS, 3000 = Gitea, 8090 = Jenkins). |
+| **API (Application Programming Interface)** | Menu contractuel entre deux logiciels | Contrat d’interface standardisé permettant à deux logiciels de communiquer (ex : requêtes HTTP JSON sur /api/quote). |
+| **APM (Application Performance Monitoring)** | Stéthoscope applicatif | Surveillance fine des performances d’une application en production (temps de réponse par route, requêtes lentes, taux d’erreur). |
+| **Blue / Green & Warm Standby** | 2 pistes parallèles avec retour instantané | Stratégie de déploiement avec deux environnements parallèles permettant une bascule instantanée et un rollback en < 1 seconde grâce à l’ancien slot gardé chaud en veille. |
+| **CaC (Configuration as Code)** | Réglages OS reproductibles par code | Gestion automatisée et versionnée dans Git de la configuration interne des systèmes et logiciels (ex : playbooks Ansible). |
+| **Canary Release** | Tester l’eau avec 5 % du trafic | Envoi progressif d’une petite fraction du trafic réel (ex : 1 % puis 5 %) sur la nouvelle version pour valider sa stabilité avant généralisation. |
+| **CD (Continuous Delivery / Deployment)** | Prêt au clic vs livraison 100 % auto | Livraison Continue (prêt à déployer au clic à tout moment) ou Déploiement Continu (chaque changement validé par la CI part automatiquement en production). |
+| **CDN (Content Delivery Network)** | Entrepôts caches près de chaque ville | Réseau mondial de serveurs caches rapprochant les contenus statiques des utilisateurs finaux pour réduire la latence et absorber la charge. |
+| **Clé Publique vs Clé Privée (Asymétrique)** | Cadenas ouvert distribué + clé secrète unique | Vous partagez librement votre clé publique (id_ed25519.pub ou certificat TLS) avec les serveurs, tandis que votre clé privée reste secrète sur votre machine (chmod 600). Base absolue de SSH et HTTPS. |
+| **Configuration Drift (Dérive)** | Serveurs « flocons de neige » uniques | Divergence progressive entre des serveurs censés être identiques, causée par des modifications manuelles non tracées en SSH. |
+| **CRD (Custom Resource Definition)** | Extension métier dans Kubernetes | Extension permettant d’ajouter de nouveaux types d’objets métier dans Kubernetes (utilisée par ArgoCD, Prometheus Operator, etc.). |
+| **DNS (Domain Name System)** | Annuaire téléphonique mondial | Annuaire distribué traduisant un nom de domaine lisible par l’humain (ex : api.banque.fr) en adresse IP réseau. |
+| **DRP / PRA (Plan de Reprise d’Activité)** | Plan de secours testé sur site miroir | Disaster Recovery Plan : procédures techniques testées permettant de redémarrer le système sur un site de secours après un sinistre majeur. |
+| **Error Budget (Budget d’Erreur)** | Quota de panne tolérée avant gel | Marge d’indisponibilité tolérée découlant du SLO (ex : 0,1 % = 43 min/mois pour un SLO à 99,9 %). Une fois épuisé, l’équipe gèle les nouveautés pour stabiliser. |
+| **Expand & Contract** | Pont temporaire avant démolition | Patron de migration SQL sans coupure en 3 temps (ajouter, migrer en double écriture, puis nettoyer) garantissant la compatibilité N / N-1 lors d’un Blue/Green. |
+| **FinOps (Financial Operations)** | Contrôle budgétaire de l’infrastructure | Pratique collaborant entre ingénierie et finance pour rendre visibles, maîtriser et optimiser les coûts d’infrastructure. |
+| **GitOps** | Git pilote automatiquement la production | Modèle opérationnel où Git est l’unique source de vérité de l’infrastructure : un agent (ex : ArgoCD) réconcilie automatiquement la production avec Git. |
+| **HPA (Horizontal Pod Autoscaler)** | Ouverture automatique de nouvelles caisses | Mécanisme Kubernetes qui multiplie ou réduit automatiquement le nombre de Pods d’un service selon la charge CPU, mémoire ou requêtes. |
+| **HTTP (GET / POST) & Codes Statut** | Langage du Web & météo numérique | GET lit une ressource, POST envoie des données. Codes : 200 = OK ; 400 = requête invalide ; 401/403 = non authentifié / interdit ; 404 = introuvable ; 500 = bug serveur ; 502/503 = passerelle / service indisponible. |
+| **Idempotence** | Appuyer 10 fois sur le bouton d’ascenseur | Propriété d’une opération (ex : Ansible, kubectl apply) pouvant être exécutée 1 fois ou 10 fois en produisant exactement le même état final sans effet secondaire. |
+| **Ingress (Kubernetes)** | Aiguilleur HTTPS à l’entrée du cluster | Objet Kubernetes définissant les règles de routage HTTP/HTTPS (noms de domaine, chemins, certificats TLS) vers les services internes du cluster. |
+| **K8s (Kubernetes)** | Chef d’orchestre de conteneurs | Orchestrateur open-source de référence (8 lettres entre K et s) automatisant le déploiement, la montée en charge et l’auto-réparation des conteneurs. |
+| **LB (Load Balancer)** | Aiguilleur vers les guichets ouverts | Répartiteur de charge distribuant les requêtes entrantes entre plusieurs instances saines et écartant automatiquement celles en panne. |
+| **Liveness / Readiness Probe** | Pouls vital vs panneau « Ouvert » | Sondes HTTP (/healthz) indiquant si un conteneur est vivant (Liveness -> redémarrer sinon) et prêt à recevoir du trafic client (Readiness). |
+| **localhost (127.0.0.1) vs 0.0.0.0** | Parler dans son miroir vs ouvrir toutes les fenêtres | 127.0.0.1 (localhost) n’accepte que les connexions de la machine elle-même (100 % privé). 0.0.0.0 écoute sur toutes les interfaces réseau (indispensable à l’intérieur d’un conteneur Docker). |
+| **MTBF (Mean Time Between Failures)** | Durée moyenne sans panne | Temps moyen écoulé entre deux pannes consécutives d’un système en production (mesure la stabilité globale). |
+| **mTLS (Mutual TLS)** | Double contrôle d’identité par certificat | Chiffrement HTTPS où le serveur ET le client présentent chacun un certificat valide pour prouver mutuellement leur identité (pilier du Zero Trust). |
+| **MTTD (Mean Time To Detect)** | Temps pour voir qu’il y a une panne | Temps moyen nécessaire entre l’apparition réelle d’une panne et le déclenchement de l’alerte par le système d’observabilité. |
+| **MTTR (Mean Time To Recover)** | Temps pour rétablir le service | Temps moyen nécessaire pour rétablir un service après un incident (un rollback Blue/Green fait chuter le MTTR à quelques secondes). |
+| **OTel (OpenTelemetry)** | Prise universelle de télémétrie | Standard open-source CNCF unifiant la collecte et l’export des 3 piliers de l’observabilité : Métriques, Logs et Traces. |
+| **PKI (Public Key Infrastructure)** | Préfecture interne des certificats HTTPS | Infrastructure de gestion des certificats numériques (Autorité de Certification) permettant d’émettre et révoquer des certificats HTTPS internes ou publics. |
+| **Pod (Kubernetes)** | Cosse réseau contenant 1+ conteneur | Plus petite unité déployable dans Kubernetes, encapsulant un ou plusieurs conteneurs partageant la même IP réseau locale. |
+| **Processus, PID & Démon (systemd)** | Programme vivant + numéro d’immatriculation | Un programme en cours d’exécution est un processus portant un numéro PID unique. Un démon (service géré par systemd comme Nginx ou Jenkins) tourne en arrière-plan et redémarre automatiquement. |
+| **PVC (Persistent Volume Claim)** | Disque dur durable attaché au Pod | Demande de stockage disque persistant dans Kubernetes permettant de conserver des données (base SQL, uploads) au-delà de la vie d’un Pod. |
+| **RCA (Root Cause Analysis)** | Enquête aérienne sans blâme | Analyse structurée de la cause racine d’un incident en production, documentée dans un Post-Mortem sans blâme pour éviter toute récidive. |
+| **REST (Representational State Transfer)** | Standard universel des API HTTP | Style d’architecture d’API web s’appuyant sur les verbes HTTP (GET, POST, PUT, DELETE), des statuts standards (200, 400, 503) et JSON. |
+| **Reverse Proxy (Nginx)** | Hôtesse d’accueil & aiguilleur HTTPS | Serveur frontal recevant les requêtes HTTPS des clients, gérant TLS et les relayant vers les ports internes des applications. |
+| **Rollback** | Marche arrière d’urgence < 1s | Retour immédiat à la dernière version stable connue lorsqu’un déploiement échoue ou dégrade les indicateurs clients. |
+| **RPO (Recovery Point Objective)** | Perte maximale de données tolérée | Âge maximal de la dernière sauvegarde utilisable après un crash (ex : RPO = 5 min impose des sauvegardes ou réplications toutes les 5 minutes). |
+| **RTO (Recovery Time Objective)** | Durée maximale de coupure tolérée | Durée maximale d’indisponibilité tolérée avant que le service ne doive impérativement être rétabli après un incident majeur. |
+| **SLI / SLO / SLA** | Mesure réelle, objectif interne & contrat | Indicateur mesuré réel (SLI), objectif interne de fiabilité visé (SLO, ex : 99,9 %) et engagement contractuel client (SLA). |
+| **SRE (Site Reliability Engineering)** | Exploitation pilotée par le code | Approche d’ingénierie de la fiabilité traitant les opérations de production comme un problème logiciel (automatisation, SLO, Error Budget). |
+| **TLS (Transport Layer Security)** | Enveloppe HTTPS scellée | Protocole cryptographique assurant le chiffrement et l’authenticité des connexions HTTPS modernes (remplaçant l’ancien SSL). |
+| **WAF (Web Application Firewall)** | Détecteur d’attaques HTTP à l’entrée | Pare-feu applicatif filtrant en temps réel le trafic HTTP/HTTPS entrant pour bloquer injections SQL, XSS et robots malveillants. |
+| **Zero-Downtime** | Changement de moteur en plein vol | Mise à jour en production réalisée sans aucune coupure perceptible ni perte de requête pour les utilisateurs connectés. |
 
-## 1. Continuous Delivery vs Continuous Deployment & Les 3 Environnements
-- **Livraison Continue (*Delivery*)** : Artefact prêt à tout moment, validation humaine finale pour la production.
-- **Déploiement Continu (*Deployment*)** : Chaque commit 100 % vert part automatiquement en production.
-- **3 Environnements** : `Dev` (poste/VM locale) -> `Staging / Pré-prod` (sosie de la prod) -> `Production` (vrais utilisateurs).
+## Aide-Mémoire des Commandes & Exemples Concrets (`PulseOrder`)
 
-## 2. Architecture Réelle d'un Serveur Ubuntu de Production
-On n'expose jamais Python/Tornado directement sur Internet :
-- **Nginx (Reverse Proxy sur ports 80 / 443)** : Reçoit les connexions HTTPS (certificats TLS Let's Encrypt), gère la compression, la sécurité et aiguille le trafic vers le port interne de l'application (`127.0.0.1:8881` pour Bleu ou `127.0.0.1:8882` pour Vert).
-- **Gestionnaire de processus (`systemd` ou Docker `--restart unless-stopped`)** : Relance automatiquement l'application si elle plante ou si la VM Ubuntu redémarre.
+### 1. Piloter Nginx en Production (Zero-Downtime & TLS Souverain)
 
-## 3. Les 4 Stratégies de Déploiement (*Zero-Downtime*) & Les 2 Types de Rollback Blue/Green
-1. **Recreate** : Arrêt de v1 puis démarrage de v2 (coupure courte).
-2. **Rolling Update** : Remplacement progressif serveur par serveur.
-3. **Blue / Green** : v1 (Bleu) et v2 (Vert) tournent en parallèle ; Nginx bascule 100 % du trafic d'un coup, avec deux filets de sécurité :
-   - **Auto-Rollback avant bascule** : Si la candidate échoue `/healthz` ou le Smoke Test, Nginx ne bascule jamais et le conteneur cassé est supprimé.
-   - **Rollback manuel instantané après bascule (< 1 seconde)** : Après une bascule réussie, l'ancien slot reste **actif en veille (warm standby)**. Si un bug métier apparaît 5 minutes plus tard, `./scripts/rollback-blue-green.sh` renvoie Nginx sur l'ancien slot sans rien reconstruire ni redémarrer.
-4. **Canary Release** : 5 % du trafic testé sur v2 avant passage progressif à 100 %.
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `sudo nginx -t && sudo systemctl reload nginx` | Teste d’abord la syntaxe de configuration, puis recharge les workers SANS couper un seul client connecté. | `sudo nginx -t && sudo systemctl reload nginx` → *configuration file /etc/nginx/nginx.conf test is successful -> Reload 0ms* |
+| `sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log` | Suit en direct le trafic HTTP entrant et détecte immédiatement toute erreur 502/503. | `sudo tail -n 5 /var/log/nginx/access.log` → *127.0.0.1 - "GET /healthz HTTP/1.1" 200 64* |
+| `sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 ...` | Génère un certificat HTTPS interne pour chiffrer les flux sur un réseau privé d’entreprise. | `sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/pulse.key -out /etc/ssl/certs/pulse.crt -subj "/CN=pulse.interne"` → *Crée la clé privée et le certificat X.509 local valable 1 an* |
+| `sudo certbot --nginx -d <domaine>` | (Option serveur Internet public) Provisionne et renouvelle un certificat Let’s Encrypt public. | `sudo certbot --nginx -d api.pulse-order.fr` → *Successfully deployed certificate for api.pulse-order.fr* |
 
-## 4. Sondes (`/healthz`, `/readyz`), Migrations Base de Données & 12-Factor App
-- **Sondes & Auto-Rollback** : Si `/healthz` renvoie `HTTP 503`, la bascule est annulée automatiquement.
-- **Règle d'Or des Migrations SQL (*Expand-and-Contract*)** : Pendant un déploiement sans coupure, v1 et v2 tournent ensemble. Ne supprimez/renommez jamais une colonne encore lue par v1 ! Ajoutez d'abord la nouvelle colonne, déployez v2, puis nettoyez l'ancienne dans une étape ultérieure.
-- **Configuration 12-Factor** : Zéro secret dans le code ; variables injectées par environnement (`.env` protégé en `chmod 600` ou coffre-fort).
+**Scénario concret — Modifier l’aiguillage amont de Nginx en toute sécurité sans jamais risquer une coupure :**
 
-## 5. Observabilité (Logs, Métriques, Traces), SLI/SLO & Post-Mortem sans Blâme
-- **3 Piliers** : Logs structurés (quoi/pourquoi), Métriques (CPU, RAM, erreurs 5xx, latence p95), Traces distribuées (où la requête ralentit).
-- **SLI / SLO** : Objectif mesurable de fiabilité (ex : 99,9 % des requêtes HTTP réussies en < 300 ms).
-- **Post-Mortem sans blâme (*Blameless*)** : Après un incident, on ne punit pas la personne qui a déployé ; on renforce le pipeline et les tests pour que l'erreur devienne impossible.
+```bash
+cat /etc/nginx/conf.d/pulse_upstream.inc       # -> server 127.0.0.1:8881;
+sudo nginx -t                                  # -> Toujours tester AVANT de recharger !
+sudo systemctl reload nginx                    # -> Bascule gracieuse des workers
+```
+
+### 2. Déploiement Blue/Green, Rollback < 1s & Automatisation Ansible
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `./scripts/deploy-blue-green.sh <version> true` | Démarre la nouvelle version sur le slot inactif (:8881 ou :8882), valide /healthz, puis bascule Nginx. | `./scripts/deploy-blue-green.sh 2.0.0 true` → *[OK] Slot green (:8882) healthy -> Trafic basculé vers v2.0.0 (blue en veille)* |
+| `./scripts/rollback-blue-green.sh` | Retour arrière d’urgence en < 1 seconde vers le slot précédent gardé chaud en Warm Standby. | `./scripts/rollback-blue-green.sh` → *[ROLLBACK OK] Trafic restauré sur slot blue (v1.0.0) en 0.2s !* |
+| `ansible-playbook -i inventory.ini deploy-pulse.yml` | Déploie de manière idempotente la nouvelle version sur 1 ou 50 serveurs Ubuntu en SSH sans agent. | `ansible-playbook -i ansible/inventory.ini ansible/deploy-pulse.yml` → *PLAY RECAP : ok=5  changed=1  unreachable=0  failed=0* |
+| `ansible-playbook --check --diff -i inventory.ini deploy-pulse.yml` | Mode simulation Ansible (--check) : montre exactement ce qui changerait sur la prod sans rien modifier. | `ansible-playbook --check --diff -i ansible/inventory.ini ansible/deploy-pulse.yml` → *Affiche le diff exact avant d’autoriser la mise en production* |
+
+**Scénario concret — Vivre une bascule v1.0.0 -> v2.0.0 suivie d’un Rollback instantané :**
+
+```bash
+./scripts/deploy-blue-green.sh 2.0.0 true
+curl -fsS http://127.0.0.1/healthz             # -> {"status":"ok","version":"2.0.0"}
+./scripts/rollback-blue-green.sh               # -> Retour immédiat en < 1s !
+curl -fsS http://127.0.0.1/healthz             # -> {"status":"ok","version":"1.0.0"}
+```
+
+### 3. Observabilité Temps Réel (Prometheus :9090 / Grafana :3001) & Sondes
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `curl -fsS http://127.0.0.1/healthz` | Interroge la sonde Readiness de production derrière Nginx (200 OK = prêt ; 503 = isolé du trafic). | `curl -fsS http://127.0.0.1/healthz | jq .` → *{ "status": "ok", "version": "2.0.0", "slot": "green" }* |
+| `curl -fsS http://127.0.0.1:8881/metrics` | Lit les compteurs temps réel exposés au format Prometheus (requêtes totales, erreurs 5xx, latence). | `curl -fsS http://127.0.0.1:8881/metrics | grep pulse_` → *pulse_http_requests_total{status="200"} 142   pulse_errors_total 0* |
+| `docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"` | Vue synthétique immédiate des deux slots Blue (:8881) et Green (:8882) sur le serveur. | `docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"` → *pulse-green  Up 4m (healthy)  127.0.0.1:8882->8888/tcp* |
+| `chmod 600 .env && ls -la .env` | Restreint la lecture du fichier de configuration sensible au seul propriétaire du service. | `chmod 600 .env && ls -la .env` → *-rw------- 1 ubuntu ubuntu 84 .env* |
+
+**Scénario concret — Interroger Prometheus (:9090) en ligne de commande (PromQL) pour vérifier le taux d’erreur :**
+
+```bash
+curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="pulse-order"}' | jq '.data.result[0].value'
+# -> [ 1733500000, "1" ]  (1 = cible vivante et scrutée avec succès par Prometheus !)
+```
+
+## 1. Livraison Continue vs Déploiement Continu & Les 3 Environnements
+
+Arrivé au Jour 5, le code est testé et empaqueté automatiquement. Il reste l'étape la plus sensible : mettre l'application entre les mains des vrais utilisateurs sans jamais provoquer de panne visible.
+
+Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Delivery (Livraison Continue), chaque version verte est prête à être livrée à tout moment mais un humain clique sur le bouton final de mise en production ; en Continuous Deployment (Déploiement Continu), même ce clic disparaît et chaque changement validé part automatiquement en production.
+
+Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients).
+
+| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `sudo systemctl restart nginx en pleine production` | Coupe immédiatement tous les processus workers et interrompt brutalement les paiements et téléchargements des clients connectés à cet instant. | `sudo nginx -t && ; sudo systemctl reload nginx` |
+| `docker stop app && docker run app:v2` | Pendant les 5 à 30 secondes où l'ancien conteneur est éteint et le nouveau démarre, tous vos utilisateurs reçoivent une page d'erreur 502 Bad Gateway ! | `Blue/Green (:8881 / :8882) ; + bascule après /healthz 200 OK` |
+| `« docker ps dit Up, donc la prod marche ! »` | Un processus Python peut rester « Up » dans Docker tout en étant bloqué (deadlock) ou en renvoyant HTTP 500 sur 100 % des commandes clients. | `Sonde réelle curl -fsS /healthz ; + alertes Prometheus (taux 5xx)` |
+| `Modifier un fichier .py en SSH direct sur la prod` | Crée une dérive (« Configuration Drift ») non testée, non tracée dans Git, qui sera silencieusement écrasée dès le prochain déploiement automatique. | `Rollback < 1s vers le slot sain, ; puis correctif propre via Git -> CI` |
+
+## 2. Architecture Réelle d’un Serveur Ubuntu de Production (Nginx + TLS + systemd/Docker)
+
+Comment une vraie application web tourne-t-elle sur un serveur Ubuntu en production ? On n'expose presque jamais Python/Tornado directement sur le port 80/443 d'Internet. On place toujours un Reverse Proxy (comme Nginx) devant l'application :
+
+• Nginx (ports 80 / 443) : C'est l'hôtesse d'accueil sécurisée. Elle chiffre la connexion HTTPS (certificat TLS Let's Encrypt), absorbe les attaques réseau, sert les fichiers statiques très vite, et redirige le trafic vers le port interne local de votre application (ex : 127.0.0.1:8881 pour le Slot Bleu ou 127.0.0.1:8882 pour le Slot Vert).
+
+• Gestionnaire de processus (systemd ou Docker --restart unless-stopped) : Si vous lancez simplement python -m src.app dans un terminal, l'application meurt dès que vous fermez le terminal ou si la VM redémarre ! systemd (ou Docker) garantit que le service démarre automatiquement avec Ubuntu et redémarre tout seul en cas de crash.
+
+```mermaid
+flowchart LR
+  CLIENT["Navigateur Client
+(HTTPS :443)"] --> NGINX["Nginx Reverse Proxy
+(TLS / Routage)"]
+  NGINX -->|"Trafic Actif
+(127.0.0.1:8881)"| BLUE["Conteneur Tornado Bleu
+v1.1.0 (Docker)"]
+  NGINX -.->|"Bascule Blue/Green
+(127.0.0.1:8882)"| GREEN["Conteneur Tornado Vert
+v2.0.0 (Candidate / Standby)"]
+  BLUE --> DB[("Base de Données
+& Cache")]
+  GREEN --> DB
+```
+
+### Pourquoi sudo systemctl reload nginx (et JAMAIS restart) en production ?
+
+systemctl restart nginx coupe brutalement le processus maître et interrompt toutes les connexions HTTP en cours (les utilisateurs voient une erreur réseau). Au contraire, sudo nginx -t && sudo systemctl reload nginx vérifie d'abord la syntaxe, lance de nouveaux workers avec la nouvelle configuration (ex: port 8882), et laisse les anciens workers finir proprement leurs requêtes en cours : 0 requête perdue !
+
+### Activer HTTPS : Certificat Interne / PKI Entreprise (On-Premise Offline) vs Let’s Encrypt (Serveur Public)
+
+En réseau interne / banque (Offline-First sans exposition Internet), on génère un certificat TLS signé par la PKI interne de l'entreprise (ou auto-signé en labo avec openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/pulse.key -out /etc/ssl/certs/pulse.crt). Sur un serveur Ubuntu exposé sur Internet avec un nom de domaine public (ex: api.mon-entreprise.com), Let's Encrypt automatise le renouvellement tous les 90 jours : sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d api.mon-entreprise.com.
+
+## 3. Les 4 Stratégies de Déploiement sans coupure (Zero-Downtime)
+
+Éteindre le serveur de production pendant 2 minutes pour copier la nouvelle version affiche une page d'erreur à vos clients. Les équipes DevOps choisissent l'une de ces 4 stratégies selon leur criticité :
+
+```mermaid
+flowchart LR
+  USERS["Utilisateurs (100% Trafic)"] --> LB["Load Balancer / Nginx"]
+  LB -->|"95% (Stable)"| BLUE["Slot Bleu : v1.1.0
+(Version saine active)"]
+  LB -->|"5% (Canary / Test)"| GREEN["Slot Vert : v2.0.0
+(Nouvelle candidate)"]
+  GREEN --> PROBE{"Sondes /healthz
+& Métriques 5xx"}
+  PROBE -->|"HTTP 200 & 0% erreur"| PROMOTE["Bascule 100% sur v2.0.0"]
+  PROBE -->|"HTTP 503 ou pic d'erreurs"| ROLLBACK["Auto-Rollback : 100% reste sur v1.1.0"]
+```
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **1. Recreate (Arrêt / Relance)** | On arrête complètement la v1, puis on démarre la v2 sur le même serveur. | Environnements de test/dev ou applications internes tolérant une courte coupure. |
+| **2. Rolling Update (Progressif)** | On met à jour les serveurs un par un (serveur 1 -> v2, puis serveur 2 -> v2, etc.). | Stratégie par défaut sur Kubernetes / Cloud Run : zéro coupure et coût serveur constant. |
+| **3. Blue / Green (Bleu / Vert)** | On démarre la v2 (Vert) en parallèle de la v1 (Bleu). Une fois vérifiée, Nginx bascule 100 % du trafic sur Vert instantanément. | Applications critiques (et déploiements sur VM Ubuntu + Nginx) nécessitant un rollback en 1 seconde. |
+| **4. Canary Release (Canari)** | On redirige d’abord 5 % des utilisateurs vers la v2, puis 25 %, 50 % et 100 % si les taux d’erreur restent à 0 %. | Plateformes à fort trafic voulant limiter le rayon d’impact d’un bug imprévu. |
+
+### Rollback Blue/Green #1 — Auto-Rollback AVANT la bascule (Sondes rouges)
+
+Le script démarre la nouvelle version sur le slot inactif (ex : Vert :8882) et appelle GET /healthz + un Smoke Test POST /api/quote. Si la sonde renvoie HTTP 503 ou échoue, Nginx ne bascule jamais : le conteneur Vert défectueux est supprimé et 100 % des clients restent sereinement sur Bleu.
+
+### Rollback Blue/Green #2 — Rollback Manuel INSTANTANÉ APRÈS la bascule (< 1 seconde)
+
+Que faire si v2.0.0 passe les sondes /healthz, passe en production sur Vert, mais qu'un bug métier apparaît 5 minutes plus tard ? En vrai Blue/Green, on NE supprime PAS l'ancien slot Bleu tout de suite : on le garde actif en veille (« Warm Standby »). Un simple script ./scripts/rollback-blue-green.sh rebasculera Nginx vers Bleu en moins d'une seconde, sans rien reconstruire ni redémarrer.
+
+## 4. Sondes (/healthz), Migrations SQL sans coupure & Configuration 12-Factor
+
+Trois détails techniques font la différence entre un déploiement amateur et une mise en production professionnelle :
+
+### Sondes Readiness (/readyz ou /healthz), Liveness & Smoke Tests
+
+Avant d'envoyer le moindre utilisateur, le script de déploiement interroge GET /healthz (Readiness : base et cache prêts -> HTTP 200) puis lance 2 ou 3 Smoke Tests critiques. Si une sonde renvoie HTTP 503, la bascule est annulée automatiquement (Auto-Rollback).
+
+### Le piège des Migrations de Base de Données (Règle « Expand-and-Contract »)
+
+Pendant un déploiement Blue/Green ou Rolling Update, v1 et v2 tournent EN MÊME TEMPS sur la même base de données ! Si la v2 supprime ou renomme immédiatement une colonne SQL encore lue par la v1, tous les utilisateurs sur la v1 plantent. La règle d'or : (1) Ajoutez la nouvelle colonne sans toucher à l'ancienne (Expand), (2) Déployez la v2, (3) Supprimez l'ancienne colonne dans un déploiement ultérieur une fois la v1 éteinte (Contract).
+
+### Configuration & Secrets en Production (Méthode 12-Factor App)
+
+Le code source ne contient jamais d'adresse IP de production ni de mot de passe. Sur Ubuntu, la configuration vit dans des variables d'environnement ou un fichier .env protégé par des permissions Linux strictes (chmod 600 .env, lisible uniquement par l'utilisateur du service) ou dans un coffre-fort dédié.
+
+## 5. Les 3 Piliers de l’Observabilité, SLI/SLO & Culture Post-Mortem sans Blâme
+
+Conduire une voiture sans compteur de vitesse ni voyant moteur serait imprudent. En production, l'observabilité est votre tableau de bord et repose sur 3 piliers complémentaires :
+
+| Notion | Image simple | Rôle concret |
+| :--- | :--- | :--- |
+| **1. Logs (Journaux)** | La boîte noire / journal de bord | Lignes datées et structurées (JSON) décrivant chaque erreur précise (consultées via journalctl ou docker logs). |
+| **2. Métriques (Indicateurs)** | Les compteurs du tableau de bord | Courbes chiffrées mesurées en continu : CPU %, RAM %, requêtes/sec, taux d’erreur HTTP 5xx et temps de réponse p95 (ex : Prometheus / Grafana). |
+| **3. Traces distribuées** | Le suivi GPS d’un colis | Suit une seule requête de bout en bout (Nginx -> API -> Service Paiement -> PostgreSQL) pour voir exactement où elle perd 800 ms. |
+
+### SLI, SLO et Alerting intelligent
+
+Un SLI (Indicator) est la mesure réelle (ex : 99,94 % de requêtes HTTP réussies ce mois-ci). Un SLO (Objective) est la promesse interne de l'équipe (ex : >= 99,9 %). On configure les alertes sur les symptômes vécus par les clients (taux d'erreur 5xx > 1 % pendant 2 min) plutôt que de réveiller l'équipe pour un pic CPU temporaire sans impact.
+
+### Culture DevOps : le Post-Mortem sans blâme (Blameless Post-Mortem)
+
+Quand une panne survient en production, une équipe DevOps mature ne cherche jamais « qui est le coupable ? ». Elle rédige un Post-Mortem factuel (chronologie, cause racine, impact) pour répondre à une seule question : « Quel test automatique, quelle sonde ou quelle protection manquait dans notre pipeline pour rendre cette erreur humaine impossible à l'avenir ? ».
+
+## 6. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana
+
+Votre script Bash deploy-blue-green.sh fonctionne parfaitement sur 1 serveur Ubuntu. En entreprise, trois outils souverains prennent le relais pour industrialiser la production :
+
+• Ansible (Déploiement SSH sans agent) : Exécute vos déploiements Nginx/Docker en parallèle sur 50 serveurs Ubuntu via SSH de façon idempotente (Templates Jinja2 + Handlers Nginx + chiffrement ansible-vault).
+
+• ArgoCD (GitOps sur Kubernetes / k3s / Minikube) : Surveille votre dépôt Git interne et synchronise automatiquement vos manifests k8s/ avec auto-réparation (Self-Heal).
+
+• Prometheus + Grafana + Loki (Observabilité 100 % locale) : Remplace Datadog/CloudWatch en collectant les métriques (/metrics), déclenchant de vraies alertes (alerts.yml) et centralisant tous les logs conteneurs.
+
+> **Bouquet Final du TP Jour 5 & Ateliers Dédiés**
+> Les Étapes 6 et 7 du TP Jour 5 couronnent le bootcamp en lançant votre supervision Prometheus + Grafana (:9090 / :3001) et votre premier déploiement Ansible. Retrouvez les sessions complètes 4h00 dans Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD et 6. Prometheus & Grafana.
+
+## Matrice de Diagnostic & Dépannage
+
+| Symptôme / Erreur | Cause probable | Action corrective |
+| :--- | :--- | :--- |
+| `HTTP 503 Service Unavailable sur /healthz au déploiement` | La nouvelle version a démarré, mais une dépendance critique (base de données, cache ou variable d'environnement) n'est pas prête. | Laissez le Rollback automatique protéger la prod, puis consultez les logs applicatifs (docker logs / journalctl) pour corriger le démarrage. |
+| `HTTP 502 Bad Gateway renvoyé par Nginx / Reverse Proxy` | Le serveur applicatif écoute sur le mauvais port (ou sur 127.0.0.1 au lieu de 0.0.0.0 dans un conteneur) ou a crashé immédiatement. | Vérifiez la variable PORT, le bind réseau dans Nginx (proxy_pass) et les logs de démarrage. |
+| `Erreurs SQL « column does not exist » sur la v1 pendant la mise à jour` | Une migration destructive a renommé ou supprimé une colonne alors que des instances v1 servaient encore des requêtes. | Appliquez toujours la méthode Expand-and-Contract (migrations rétrocompatibles en deux temps). |
+| `Faut-il faire un Rollback ou un Hotfix en cas d’incident actif ?` | Un bug critique touche déjà les utilisateurs en production. | Règle DevOps : faites d’abord un Rollback immédiat pour rétablir le service en quelques secondes, puis prenez le temps de coder, tester et redéployer le correctif (Hotfix) sereinement. |

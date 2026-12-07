@@ -1,55 +1,73 @@
 # TP Jour 2 : Intégration Continue (CI) Réelle sur VM Ubuntu — Python 3, Tornado, Ruff & Pytest
 
-Ce guide prolonge directement le dépôt `~/bootcamp-cicd/pulse-order` créé au Jour 1 sur votre VM **Ubuntu 24.04 LTS (VMware Workstation)**, en utilisant **Python 3 + Tornado** (déjà vu dans vos travaux précédents !).
+> **Environnement :** Ubuntu 24.04 LTS · Python 3.12 · Tornado · Ruff · Pytest
 
----
+100 % autonome (zéro dépendance bloquante au Jour 1) : vous construisez l’API web Tornado complète (config.py + pricing.py + app.py), installez Ruff et Pytest, et automatisez un portail CI Fail-Fast avec couverture >= 80 %.
 
-## Étape 0 : Installer les Prérequis Python sur Ubuntu 24.04 & Créer l'Environnement Virtuel (`.venv`)
+## Prérequis
 
-Sur Ubuntu 24.04 LTS, on installe `python3-venv` et `python3-pip`, puis on isole les dépendances du projet dans `.venv` (pour ne jamais polluer le Python système d'Ubuntu) :
+- Ce TP est 100 % indépendant : tous les fichiers nécessaires (y compris src/config.py) sont inclus dans ce Jour 2 !
+- VM Ubuntu 24.04 LTS (pour installer Tornado, Ruff et Pytest via pip ou votre miroir Nexus).
+
+## Étape 0 — Préparer le dossier et créer l’environnement virtuel Python (.venv)
+
+**Objectif :** Initialiser le dossier de travail (ou continuer depuis le Jour 1), isoler les dépendances dans .venv et figer requirements.txt.
 
 ```bash
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip
-
-cd ~/bootcamp-cicd/pulse-order
+mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
+[ -d .git ] || git init -b main
 python3 -m venv .venv
 source .venv/bin/activate
-python --version
-```
 
-Installez **Tornado** (serveur web asynchrone), **Ruff** (linter Python ultra-rapide), **Pytest** et **pytest-cov** (tests + mesure de couverture) :
-
-```bash
 pip install --upgrade pip
 pip install tornado==6.4.2 ruff==0.9.6 pytest==8.3.4 pytest-cov==6.0.0
 pip freeze > requirements.txt
 cat requirements.txt
 ```
 
----
+**Résultat attendu :** Votre invite de terminal affiche (.venv) au début de la ligne et requirements.txt liste tornado==6.4.2, ruff, pytest et pytest-cov.
 
-## Étape 1 : Écrire le Moteur Métier (`src/pricing.py`) & l'API Tornado (`src/app.py`)
+## Étape 1 — Construire et comprendre l’architecture 2 couches (src/pricing.py + src/app.py)
 
-Créez le package `src/` et la logique métier de calcul de commande :
+**Objectif :** Ne JAMAIS tout mélanger dans un seul fichier ! Nous séparons le cerveau métier pur (src/pricing.py, testable en 1 ms sans réseau) de la couche web Tornado (src/app.py, qui gère uniquement HTTP/JSON).
 
 ```bash
 mkdir -p src tests scripts
+# __init__.py indique à Python que src/ et tests/ sont des packages importables (from src.pricing import ...)
 touch src/__init__.py tests/__init__.py
 
-cat << 'EOF' > src/pricing.py
+# ==============================================================================
+# FICHIER 0 : src/config.py — Constantes partagées (inclus ici pour rendre le Jour 2 100 % autonome !)
+# ==============================================================================
+# Ouvrir src/config.py avec nano :
+nano src/config.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+SERVICE_NAME = "pulse-order"
+REQUEST_TIMEOUT_MS = 5000
+DEFAULT_TAX_RATE = 0.08
+PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}
+
+# ==============================================================================
+# FICHIER 1 : src/pricing.py — Logique métier PURE (zéro dépendance HTTP/Tornado)
+# ==============================================================================
+# Ouvrir src/pricing.py avec nano :
+nano src/pricing.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 from src.config import DEFAULT_TAX_RATE, PROMO_CODES
 
+# Règles métier centralisées en constantes (faciles à modifier et à tester)
 FREE_SHIPPING_THRESHOLD = 100.0
 STANDARD_SHIPPING_FEE = 12.0
 
 
 def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
+    # 1. Validation défensive des entrées : rejeter immédiatement toute donnée incohérente
     if not isinstance(items, list) or len(items) == 0:
         raise ValueError("La commande doit contenir au moins un article.")
     if tax_rate < 0 or tax_rate > 0.5:
         raise ValueError("Le taux de TVA doit être compris entre 0 et 0.5.")
 
+    # 2. Calcul du sous-total brut en vérifiant chaque article (prix >= 0, quantité > 0)
     subtotal = 0.0
     for item in items:
         price = item.get("price", -1)
@@ -58,11 +76,13 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
             raise ValueError(f"Article invalide : {item.get('name', 'inconnu')}")
         subtotal += price * qty
 
+    # 3. Normalisation du code promo (" devops20 " -> "DEVOPS20") pour tolérer la saisie humaine
     normalized = promo_code.strip().upper() if promo_code else None
     discount_rate = PROMO_CODES.get(normalized, 0.0) if normalized else 0.0
     discount_amount = round(subtotal * discount_rate, 2)
     discounted_subtotal = round(subtotal - discount_amount, 2)
 
+    # 4. Frais de port offerts dès 100 € APRÈS remise, puis TVA et total arrondis au centime
     shipping = 0.0 if discounted_subtotal >= FREE_SHIPPING_THRESHOLD else STANDARD_SHIPPING_FEE
     tax = round(discounted_subtotal * tax_rate, 2)
     total = round(discounted_subtotal + tax + shipping, 2)
@@ -76,13 +96,13 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
         "total": total,
         "applied_promo": normalized if discount_rate > 0 else None,
     }
-EOF
-```
 
-Créez l'application HTTP **Tornado** (`src/app.py`) exposant `GET /healthz` et `POST /api/quote` :
-
-```bash
-cat << 'EOF' > src/app.py
+# ==============================================================================
+# FICHIER 2 : src/app.py — Couche HTTP Tornado (traduit HTTP <-> src/pricing.py)
+# ==============================================================================
+# Ouvrir src/app.py avec nano :
+nano src/app.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
 import tornado.ioloop
@@ -91,16 +111,19 @@ from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
 
+# Handler 1 : Sonde de santé GET /healthz (utilisée par Docker, Nginx et Kubernetes !)
 class HealthHandler(tornado.web.RequestHandler):
     def get(self):
         self.set_header("Content-Type", "application/json")
         self.write({"status": "ok", "service": SERVICE_NAME})
 
 
+# Handler 2 : API métier POST /api/quote (lit le JSON, appelle pricing.py, renvoie HTTP 200 ou 400)
 class QuoteHandler(tornado.web.RequestHandler):
     def post(self):
         self.set_header("Content-Type", "application/json")
         try:
+            # Décode le corps JSON envoyé par le client (ex: curl -d '{"items":[...]}')
             payload = json.loads(self.request.body.decode("utf-8") or "{}")
             summary = calculate_order_summary(
                 payload.get("items"),
@@ -110,10 +133,13 @@ class QuoteHandler(tornado.web.RequestHandler):
             self.set_status(200)
             self.write({"ok": True, "quote": summary})
         except (ValueError, json.JSONDecodeError) as exc:
+            # Transforme une erreur de saisie client en HTTP 400 propre (et NON en crash HTTP 500 !)
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
 
 
+# Fonction factory make_app() : indispensable pour que les tests d'intégration puissent
+# instancier l'API Tornado en mémoire SANS bloquer sur IOLoop.start() !
 def make_app():
     return tornado.web.Application(
         [
@@ -124,68 +150,93 @@ def make_app():
 
 
 if __name__ == "__main__":
+    # Port configurable par variable d'environnement (principe 12-Factor, Jour 5)
     port = int(os.environ.get("PORT", "8888"))
     app = make_app()
+    # address="0.0.0.0" : obligatoire pour accepter le trafic dans un conteneur Docker (Jour 3)
     app.listen(port, address="0.0.0.0")
     print(f"Serveur Tornado {SERVICE_NAME} démarré sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
-EOF
 ```
 
----
+> **Note :** Pourquoi cette séparation est-elle une règle d’or DevOps ? Parce que 70 % de vos bugs viennent de la logique métier (src/pricing.py) : en l’isolant de Tornado, on peut exécuter 100 tests unitaires en 50 millisecondes. Et grâce à make_app(), src/app.py reste testable en intégration HTTP sans lancer de vrai serveur à la main.
 
-## Étape 2 : Tester l'API Tornado manuellement avec `curl`
+**Résultat attendu :** Les deux modules commentés src/pricing.py et src/app.py sont créés proprement.
 
-Dans un premier terminal, démarrez Tornado :
+## Étape 2 — Démarrer votre serveur Tornado et vérifier avec curl
+
+**Objectif :** Constater que votre serveur Tornado répond en direct sur Ubuntu avant d’écrire les tests automatisés.
+
 ```bash
-python -m src.app
-```
+# Démarrer Tornado en arrière-plan (&) et capturer son PID ($!) pour l'arrêter proprement ensuite
+python -m src.app &
+TORNADO_PID=$!
+sleep 1
 
-Dans un second terminal Ubuntu, testez vos deux routes :
-```bash
-curl -s http://127.0.0.1:8888/healthz
+# 1. Tester la sonde de santé (doit renvoyer HTTP 200 + {"status": "ok"})
+curl -s http://127.0.0.1:8888/healthz && echo ""
+
+# 2. Tester le calcul d'une vraie commande (3 x 50€ = 150€ - 20% = 120€ + 0€ port + 8% TVA = 129.6€)
 curl -s -X POST http://127.0.0.1:8888/api/quote \
   -H "Content-Type: application/json" \
-  -d '{"items":[{"name":"Livre DevOps","price":50,"quantity":3}],"promo_code":"DEVOPS20"}'
+  -d '{"items":[{"name":"Livre DevOps","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
+
+# Arrêter le serveur de test manuel (libère le port 8888)
+kill $TORNADO_PID
 ```
-*(Arrêtez le serveur avec `Ctrl+C` une fois vérifié.)*
 
----
+**Résultat attendu :** {"status": "ok", "service": "pulse-order"} puis {"ok": true, "quote": {..., "total": 129.6, "applied_promo": "DEVOPS20"}}.
 
-## Étape 3 : Configurer l'Analyse Statique avec Ruff (`pyproject.toml`)
+## Étape 3 — Configurer le Linter Statique Ruff et Pytest (pyproject.toml)
+
+**Objectif :** Comprendre chaque famille de règles activées dans pyproject.toml (le fichier de configuration standard moderne en Python).
 
 ```bash
-cat << 'EOF' > pyproject.toml
+# Ouvrir pyproject.toml avec nano :
+nano pyproject.toml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 [tool.ruff]
-line-length = 100
-target-version = "py312"
+line-length = 100          # Longueur max lisible d'une ligne en Code Review
+target-version = "py312"   # Cible explicitement Python 3.12 (Ubuntu 24.04)
 
 [tool.ruff.lint]
+# Familles de règles activées :
+#   E = Erreurs de style PEP 8 (pycodestyle)
+#   F = Imports inutilisés, variables non définies (Pyflakes)
+#   W = Avertissements d'espaces/formatage
+#   B = Bugs subtils Python (flake8-bugbear, ex: argument mutable par défaut)
 select = ["E", "F", "W", "B"]
 
 [tool.pytest.ini_options]
+# Ajoute la racine du projet au PYTHONPATH pour que "from src.pricing import ..." fonctionne partout
 pythonpath = ["."]
-EOF
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# Lancer l'analyse statique sur tout le dépôt (sans exécuter le code !)
 ruff check .
 ```
 
----
+**Résultat attendu :** All checks passed! (code de sortie 0).
 
-## Étape 4 : Écrire les Tests Unitaires (Modèle AAA — `tests/test_pricing.py`)
+## Étape 4 — Écrire les Tests Unitaires (Modèle AAA : tests/test_pricing.py)
+
+**Objectif :** Protéger chaque règle métier critique (port payant < 100€, promo insensible à la casse + port gratuit >= 100€, et rejet des entrées invalides) sans aucun serveur réseau.
 
 ```bash
-cat << 'EOF' > tests/test_pricing.py
+# Ouvrir tests/test_pricing.py avec nano :
+nano tests/test_pricing.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import pytest
 from src.pricing import calculate_order_summary
 
 
 def test_standard_order_below_free_shipping():
-    # Arrange
+    # Contrat vérifié : sous 100 €, les frais de port de 12 € DOIVENT être facturés
+    # 1. ARRANGE (données d'entrée fixes et déterministes)
     items = [{"name": "Clavier", "price": 60, "quantity": 1}]
-    # Act
+    # 2. ACT (appel direct à la fonction pure)
     result = calculate_order_summary(items, promo_code=None, tax_rate=0.10)
-    # Assert
+    # 3. ASSERT (vérification de chaque champ calculé)
     assert result["subtotal"] == 60.0
     assert result["shipping"] == 12.0
     assert result["tax"] == 6.0
@@ -193,6 +244,7 @@ def test_standard_order_below_free_shipping():
 
 
 def test_promo_devops20_and_free_shipping():
+    # Contrat vérifié : "devops20" en minuscules applique -20% ET port offert (>= 100€)
     items = [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
     result = calculate_order_summary(items, promo_code="devops20", tax_rate=0.08)
     assert result["discounted_subtotal"] == 120.0
@@ -202,40 +254,46 @@ def test_promo_devops20_and_free_shipping():
 
 
 def test_rejects_empty_cart_and_negative_price():
+    # Contrat vérifié : les données invalides doivent lever ValueError (jamais un total négatif !)
     with pytest.raises(ValueError, match="au moins un article"):
         calculate_order_summary([])
 
     with pytest.raises(ValueError, match="Article invalide"):
         calculate_order_summary([{"name": "Bug", "price": -5, "quantity": 1}])
-EOF
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 pytest -v tests/test_pricing.py
 ```
 
----
+**Résultat attendu :** 3 passed in ~0.05s.
 
-## Étape 5 : Écrire les Tests d'Intégration HTTP Tornado (`tests/test_api_integration.py`)
+## Étape 5 — Écrire les Tests d’Intégration HTTP Tornado (tests/test_api_integration.py)
 
-Grâce à `tornado.testing.AsyncHTTPTestCase`, Tornado démarre un vrai serveur HTTP sur un port libre pour chaque test puis l'arrête proprement :
+**Objectif :** Vérifier le câblage complet (routage URL + JSON + codes HTTP 200/400) grâce à tornado.testing.AsyncHTTPTestCase qui démarre un vrai serveur éphémère en local.
 
 ```bash
-cat << 'EOF' > tests/test_api_integration.py
+# Ouvrir tests/test_api_integration.py avec nano :
+nano tests/test_api_integration.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 from tornado.testing import AsyncHTTPTestCase
 from src.app import make_app
 
 
 class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
+    # Tornado démarre automatiquement make_app() sur un port local aléatoire libre avant chaque test
     def get_app(self):
         return make_app()
 
     def test_healthz_returns_200(self):
+        # self.fetch() envoie une VRAIE requête HTTP GET vers le serveur Tornado de test
         response = self.fetch("/healthz")
         assert response.code == 200
         body = json.loads(response.body)
         assert body["status"] == "ok"
 
     def test_quote_endpoint_calculates_valid_order(self):
+        # Vérifie la chaîne complète : JSON POST -> QuoteHandler -> pricing.py -> JSON HTTP 200
         payload = json.dumps({
             "items": [{"name": "Dock USB-C", "price": 60, "quantity": 2}],
             "promo_code": "BOOTCAMP10",
@@ -250,47 +308,102 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
         assert body["quote"]["total"] == 118.8
 
     def test_quote_endpoint_rejects_empty_items_with_400(self):
+        # Vérifie qu'une ValueError métier est bien convertie en HTTP 400 (et pas en crash HTTP 500 !)
         response = self.fetch("/api/quote", method="POST", body=json.dumps({"items": []}))
         assert response.code == 400
         body = json.loads(response.body)
         assert body["ok"] is False
-EOF
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 pytest -v tests/test_api_integration.py
 ```
 
----
+**Résultat attendu :** 3 passed — les routes HTTP Tornado /healthz et /api/quote sont vérifiées automatiquement.
 
-## Étape 6 : Créer le Portail CI Fail-Fast avec Couverture >= 80 % (`scripts/ci-gate.sh`)
+## Étape 6 — Assembler le Portail CI Fail-Fast avec Couverture >= 80 %
+
+**Objectif :** Réunir Ruff + Pytest + Couverture dans un seul script exécutable scripts/ci-gate.sh qui échoue immédiatement (set -euo pipefail) au premier problème.
 
 ```bash
-cat << 'EOF' > scripts/ci-gate.sh
+# Ouvrir scripts/ci-gate.sh avec nano :
+nano scripts/ci-gate.sh
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
+# Mode strict Bash : -e arrête le script au 1er exit != 0 (Fail-Fast !), -u interdit variables vides
 set -euo pipefail
 
-echo "==> [1/3] Analyse Statique (Ruff)"
+# Étape 1 (la plus rapide : ~0.2s) -> bloque les erreurs de syntaxe/lint avant de lancer Pytest
+echo "==> [1/2] Analyse Statique Python (Ruff)"
 ruff check .
 
-echo "==> [2/3] Tests Unitaires & Intégration Tornado + Couverture >= 80%"
+# Étape 2 -> lance tous les tests + mesure la couverture sur src/ + échoue si < 80%
+echo "==> [2/2] Tests Unitaires + Intégration Tornado + Couverture >= 80%"
 pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
 
 echo "==> [CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !"
-EOF
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 chmod +x scripts/ci-gate.sh
 ./scripts/ci-gate.sh
 ```
 
----
+**Résultat attendu :** 6 passed, couverture totale ~90%+ (>= 80%), et "[CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !".
 
-## Étape 7 : Expérience « Casser & Réparer » en Direct sur votre VM Ubuntu
+## Étape 7 — Expérience « Casser & Réparer » puis Push sur Git
 
-1. **Testez le Fail-Fast du Linter** : Ajoutez `import os` inutilisé en haut de `src/pricing.py`, lancez `./scripts/ci-gate.sh` -> Ruff bloque dès l'étape `[1/3]` (`F401`). Retirez la ligne.
-2. **Testez une Régression Métier** : Changez `FREE_SHIPPING_THRESHOLD = 100.0` en `500.0` dans `src/pricing.py`, lancez `./scripts/ci-gate.sh` -> Ruff passe, mais `test_promo_devops20_and_free_shipping` échoue ! Remettez `100.0`.
-3. **Commitez votre travail proprement sur Git** :
+**Objectif :** Vérifier sur votre VM Ubuntu que le portail CI bloque réellement une faute Linter ET une régression métier avant de commiter.
 
 ```bash
-git add .gitignore requirements.txt pyproject.toml src/ tests/ scripts/ci-gate.sh
-git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture 80%"
+# 1. Test Fail-Fast Linter : injecter un import inutilisé
+sed -i '1i import os' src/pricing.py
+./scripts/ci-gate.sh || echo "Ruff a bien bloqué le pipeline avant Pytest !"
+git checkout -- src/pricing.py 2>/dev/null || sed -i '1d' src/pricing.py
+
+# 2. Test Régression Métier : casser FREE_SHIPPING_THRESHOLD (100 -> 500)
+sed -i 's/FREE_SHIPPING_THRESHOLD = 100.0/FREE_SHIPPING_THRESHOLD = 500.0/' src/pricing.py
+./scripts/ci-gate.sh || echo "Pytest a bien attrapé la régression métier !"
+sed -i 's/FREE_SHIPPING_THRESHOLD = 500.0/FREE_SHIPPING_THRESHOLD = 100.0/' src/pricing.py
+
+# 3. Validation finale au vert et commit Git
+./scripts/ci-gate.sh
+git add requirements.txt pyproject.toml src/ tests/ scripts/ci-gate.sh
+git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture >= 80%"
 git push origin main
 ```
+
+**Résultat attendu :** Chaque panne est bloquée avec un code de sortie différent de 0, puis la validation finale passe au vert et est poussée sur origin.
+
+## Étape 8 — (Cap On-Premise Air-Gap) Bundle PyPI Hors-Ligne (wheels) & Rapport coverage.xml (SonarQube)
+
+**Objectif :** Prouver que vous pouvez installer les dépendances Python sans Internet (mode Air-Gap / Nexus) et générer le rapport XML de couverture attendu par SonarQube.
+
+```bash
+cd ~/bootcamp-cicd/pulse-order
+source .venv/bin/activate
+
+# 1. Pré-télécharger toutes les roues Python (.whl) pour un serveur sans Internet (Air-Gap)
+mkdir -p ~/offline-wheels
+pip download -r requirements.txt -d ~/offline-wheels
+ls -lh ~/offline-wheels | head -n 10
+
+# 2. Tester l'installation 100 % hors-ligne dans un venv temporaire (--no-index)
+python3 -m venv /tmp/venv-offline
+/tmp/venv-offline/bin/pip install --no-index --find-links=~/offline-wheels -r requirements.txt
+rm -rf /tmp/venv-offline
+
+# 3. Générer le rapport Cobertura coverage.xml prêt pour SonarQube (Addendum -> 5. Stack On-Premise -> 3. SonarQube)
+pytest --cov=src --cov-report=xml:coverage.xml
+ls -lh coverage.xml
+```
+
+**Résultat attendu :** Installation réussie en mode --no-index (zéro requête Internet) et fichier coverage.xml généré.
+
+## Checklist de Validation de Fin de Journée
+
+- [ ] Environnement virtuel .venv créé et Tornado/Ruff/Pytest figés dans requirements.txt.
+- [ ] Serveur web Tornado (/healthz et POST /api/quote) testé en direct avec curl.
+- [ ] Ruff configuré dans pyproject.toml et exécuté sans erreur.
+- [ ] Tests unitaires (test_pricing.py) et tests d’intégration Tornado (test_api_integration.py) verts.
+- [ ] Portail ./scripts/ci-gate.sh validé avec une couverture réelle >= 80 %.
+- [ ] Panne Linter et panne métier provoquées, bloquées par la CI, puis réparées et poussées sur Git.
+- [ ] (On-Premise) Bundle wheels hors-ligne (--no-index) et coverage.xml pour SonarQube générés.

@@ -1,41 +1,344 @@
-# Cours Complet Jour 2 : L'Intégration Continue (CI), le Linting & les Tests Automatisés
+# Cours Complet Jour 2 — Intégration Continue, Ruff, Pytest, SonarQube & Proxy Nexus
 
-Bienvenue dans la deuxième journée du Bootcamp DevOps & CI/CD. Hier, nous avons appris à versionner notre code proprement avec **Git**. Aujourd'hui, nous répondons à la question suivante : *comment s'assurer automatiquement que chaque nouveau commit ne casse rien avant de le fusionner dans `main` ?*
+## Définitions, Fondations & Acronymes du Jour 2
 
----
+| Terme / Acronyme | Analogie | Définition |
+| :--- | :--- | :--- |
+| **Air-Gapped (Réseau Isolé)** | Salle blanche coupée d’Internet | Environnement physique ou logique totalement coupé d’Internet public (banque, défense, industrie), imposant des dépôts miroirs internes (Nexus, Harbor, base CVE Trivy locale). |
+| **API (Application Programming Interface)** | Menu contractuel entre deux logiciels | Contrat d’interface standardisé permettant à deux logiciels de communiquer (ex : requêtes HTTP JSON sur /api/quote). |
+| **Assertion (assert)** | La vérification du résultat attendu | Instruction dans un test qui compare la valeur réelle calculée par votre code à la valeur attendue (ex : assert total == 129.6). Si l’égalité est fausse, le test passe immédiatement au ROUGE. |
+| **AST (Abstract Syntax Tree)** | Radiographie grammaticale du code | Représentation en arbre de votre code source utilisée par les linters (Ruff, Bandit) pour détecter bugs et failles sans exécuter le programme. |
+| **BDD (Behavior-Driven Development)** | Scénario métier en langage naturel | Méthode de conception décrivant les comportements attendus d’un logiciel sous forme de scénarios lisibles par tous (Étant donné / Quand / Alors). |
+| **CI (Continuous Integration)** | Banc d’essai automatique à chaque commit | Intégration Continue : pratique consistant à fusionner fréquemment le code en lançant automatiquement lint, sécurité et tests dans un environnement vierge. |
+| **Couverture de Code (Coverage)** | Le surligneur des lignes réellement testées | Pourcentage des lignes et embranchements logiques (if / else) de votre code source effectivement parcourus pendant l’exécution des tests (notre seuil CI exige >= 80 %). |
+| **CVE / CVSS** | Numéro de faille + note de gravité 0 à 10 | Identifiant mondial officiel d’une faille de sécurité publique (Common Vulnerabilities and Exposures) accompagné d’une note de gravité de 0 à 10 (CVSS). |
+| **DAST (Dynamic Application Security Testing)** | Tester les serrures en conditions réelles | Audit sécurité boîte noire testant l’application en train de tourner (requêtes HTTP réelles) pour débusquer failles d’authentification ou injections. |
+| **Dette Technique** | Intérêts cachés sur des raccourcis de code | Coût de maintenance accumulé lorsqu’on choisit des solutions rapides non testées ou dupliquées, mesuré en jours-homme par SonarQube. |
+| **DevSecOps** | Sécurité intégrée dès la chaîne de montage | Intégration native et automatisée de la sécurité à chaque étape du cycle DevOps (du premier commit jusqu’à la surveillance en production). |
+| **E2E (End-to-End Testing)** | Essai routier complet de la voiture | Tests de bout en bout validant un parcours utilisateur complet à travers toute la chaîne (interface, API, base de données). |
+| **Fail-Fast** | Arrêt d’urgence sur une chaîne d’usine | Arrêter immédiatement un pipeline dès la première erreur (code de sortie != 0) pour alerter vite et économiser des ressources. |
+| **Fixture (@pytest.fixture)** | Le plateau d’ingrédients neuf avant chaque recette | Fonction réutilisable qui prépare un jeu de données propre (ex : un panier client) avant chaque test afin qu’aucun test ne pollue le suivant. |
+| **HTTP (GET / POST) & Codes Statut** | Langage du Web & météo numérique | GET lit une ressource, POST envoie des données. Codes : 200 = OK ; 400 = requête invalide ; 401/403 = non authentifié / interdit ; 404 = introuvable ; 500 = bug serveur ; 502/503 = passerelle / service indisponible. |
+| **JSON vs YAML** | Format machines strict vs fiche structurée par espaces | JSON ({ "cle": "valeur" }) est le format universel des API web. YAML utilise strictement l’indentation par espaces (jamais de tabulation) pour les pipelines CI/CD, Ansible et Kubernetes. |
+| **Linter & Formateur (ex : Ruff)** | Correcteur grammatical & mise en page auto | Le Linter relit le code sans le lancer pour détecter fautes de syntaxe, imports morts ou variables inconnues ; le Formateur aligne automatiquement le style pour éviter les débats en revue. |
+| **Mock (Doublure / Bouchon)** | Un cascadeur remplaçant un service externe | Fausse dépendance contrôlée remplaçant une API bancaire, un serveur mail ou un service externe pendant les tests pour rester rapide, déterministe et 100 % hors-ligne. |
+| **Quality Gate (Portail Qualité)** | Le barrage tricolore avant la fusion | Ensemble des critères obligatoires (Lint + Sécurité + Tests + Couverture >= 80 %, ex : SonarQube ou ci-gate.sh) devant tous être VERTS pour débloquer la fusion sur main. |
+| **Runner / Agent CI** | Un ordinateur Linux vierge prêté pour 2 minutes | Machine ouvrière neutre (agent Jenkins Linux/Docker ou runner auto-hébergé) qui clone le dépôt, installe les dépendances et exécute les tests sans aucun réglage caché. |
+| **SAST / SCA** | Contrôle du code + contrôle des dépendances | SAST (Bandit, SonarQube) analyse votre code source au repos contre les failles ; SCA (pip-audit, Trivy) vérifie si vos dépendances tierces ont des CVE. |
+| **Shift-Left** | Vérifier les freins dès l’usine | Déplacer les contrôles qualité, tests et sécurité le plus tôt possible (« à gauche » sur la frise du projet) dès le poste du développeur. |
+| **Smoke Test** | Coup de démarreur éclair | Vérification rapide (ex : curl /healthz) juste après le démarrage d’un conteneur ou d’un déploiement pour prouver que le service répond sans erreur. |
+| **stdout, stderr & Exit Code ($?)** | Réponse normale, canal d’erreur & feu vert/rouge | Tout programme Linux émet une sortie normale (stdout), une sortie d’erreur (stderr) et un code numérique final : 0 = SUCCÈS, 1..255 = ÉCHEC (c’est ce qui pilote tous les pipelines CI/CD). |
+| **TDD (Test-Driven Development)** | Écrire le contrôle avant le code | Développement piloté par les tests en boucle Rouge -> Vert -> Refactor : on écrit d’abord le test qui échoue, puis le code minimal pour le faire passer. |
+| **Terminal & Shell (Bash)** | La ligne directe avec Linux | Fenêtre texte permettant d’envoyer des commandes précises au système d’exploitation ; Bash est l’interpréteur de commandes par défaut d’Ubuntu. |
+| **Test Flaky (Instable)** | Une ampoule qui clignote au hasard | Test qui réussit parfois et échoue parfois sans aucune modification du code (souvent lié à l’heure système, à l’aléatoire ou au réseau). À éliminer en priorité absolue. |
+| **Trunk-Based Development** | Petites fusions quotidiennes sur main | Pratique consistant à fusionner de petites Pull Requests fréquentes sur la branche principale main chaque jour plutôt que de laisser diverger des branches longues. |
+| **UAT (User Acceptance Testing)** | Validation finale par le client métier | Phase de recette métier où les utilisateurs finaux valident que la fonctionnalité répond bien au besoin exprimé avant la mise en ligne. |
+| **Variable d’Environnement & PATH** | Post-it de configuration en mémoire | Paire CLE=VALEUR lue par les programmes au démarrage (ex : PORT=8888, VAULT_ADDR=...). PATH liste les dossiers (/usr/bin, .venv/bin) où Linux cherche vos commandes. |
 
-## 1. C'est quoi l'Intégration Continue (CI) ?
+## Aide-Mémoire des Commandes & Exemples Concrets (`PulseOrder`)
 
-Autrefois, les développeurs travaillaient chacun dans leur coin pendant plusieurs semaines, puis tentaient de réunir tout le code juste avant la mise en production. Résultat : des dizaines de bugs cachés surgissaient en même temps (« l'enfer de l'intégration »).
+### 1. Environnement Virtuel Python (.venv), Dépendances & Cache Offline (Wheels / Nexus)
 
-**L'Intégration Continue (CI)** repose sur deux règles simples :
-1. Fusionner son code souvent (petits changements réguliers via Pull Request).
-2. Faire vérifier **automatiquement** chaque changement par un robot dans un environnement propre et identique pour tout le monde (ce qui met fin au célèbre *« Pourtant ça marchait sur ma machine ! »*).
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `python3 -m venv .venv && source .venv/bin/activate` | Crée un environnement Python isolé (obligatoire sur Ubuntu 24.04 PEP 668) et l’active dans le terminal. | `python3 -m venv .venv && source .venv/bin/activate && which python` → */home/ubuntu/bootcamp-cicd/pulse-order/.venv/bin/python* |
+| `pip install -r requirements.txt` | Installe exactement les versions figées (==) utilisées par l’équipe et le Runner CI. | `pip install -r requirements.txt` → *Successfully installed tornado-6.4.2 pytest-8.3.4 ruff-0.9.6* |
+| `pip download -r requirements.txt -d ./wheels` | Télécharge tous les paquets .whl vérifiés dans un dossier local pour travailler 100 % hors-ligne. | `pip download -r requirements.txt -d ./wheels && ls ./wheels | head -n 3` → *tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl* |
+| `pip install --no-index --find-links=./wheels -r requirements.txt` | Installe toute la stack à 0 octet Internet depuis le cache local (ou miroir interne Nexus :8081). | `pip install --no-index --find-links=./wheels -r requirements.txt` → *Looking in links: ./wheels -> Installation hors-ligne réussie en 0,8s* |
+| `pip freeze > requirements.txt` | Exporte la liste exacte des paquets installés et leurs versions pour rendre la CI reproductible. | `pip freeze | grep -E "tornado|pytest|ruff"` → *pytest==8.3.4   ruff==0.9.6   tornado==6.4.2* |
 
----
+**Scénario concret — Préparer une installation Python 100 % Air-Gapped (sans Internet) sur Ubuntu :**
 
-## 2. La Pyramide des Tests
-
-```text
-          /\
-         /  \        Tests End-to-End (E2E) ~10 %
-        / E2E\       Simulent un vrai utilisateur dans le navigateur (lents)
-       /------\
-      / Intég. \     Tests d'Intégration ~20 %
-     /----------\    Vérifient que plusieurs briques communiquent bien (ex: API HTTP + calcul)
-    /  Unitaires \   Tests Unitaires ~70 %
-   /--------------\  Testent une seule fonction isolée en quelques millisecondes
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip download -r requirements.txt -d ./wheels
+# Même câble réseau débranché, n'importe quel Runner CI installe tout instantanément :
+pip install --no-index --find-links=./wheels -r requirements.txt
 ```
 
-- **Tests Unitaires** (`tests/orderPricing.test.js`) : Rapides, isolés, sans réseau ni base de données. Ils vérifient la logique métier pure (remises, TVA, frais de port, cas invalides).
-- **Tests d'Intégration** (`tests/api.integration.test.js`) : Démarrent le vrai serveur HTTP (`src/apiServer.js`) et envoient de vraies requêtes `POST /api/quote` pour vérifier que l'API et le moteur de calcul fonctionnent ensemble.
+### 2. Analyse Statique & Formatage Ultra-Rapide (Ruff)
 
----
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `ruff check .` | Vérifie tout le projet Python en < 50 ms (syntaxe, imports inutilisés F401, variables inconnues F821). | `ruff check src/ tests/` → *All checks passed! (exit code 0)* |
+| `ruff check --fix .` | Corrige automatiquement les erreurs mécaniques simples (ex : nettoyage des imports morts). | `ruff check --fix src/pricing.py` → *Found 1 error (1 fixed, 0 remaining).* |
+| `ruff format --check .` | Vérifie en lecture seule que la mise en page respecte le standard d’équipe (bloque en CI si mal formaté). | `ruff format --check src/` → *3 files already formatted* |
 
-## 3. Les 4 Étapes de notre Portail CI (Fail-Fast)
+**Scénario concret — Corriger une alerte Ruff avant de commiter :**
 
-Notre script `scripts/ci-gate.sh` exécute 4 contrôles successifs. Dès qu'une étape renvoie un **code de sortie différent de `0`**, le pipeline s'arrête immédiatement (*Fail-Fast*) :
-1. **Analyse Statique / Linter (`scripts/lint.js`)** : Vérifie la syntaxe et bloque `debugger`, `eval()` et `var`.
-2. **Tests Unitaires (`node --test tests/orderPricing.test.js`)** : Vérifie les règles métier selon le modèle **AAA** (*Arrange, Act, Assert*).
-3. **Tests d'Intégration API (`node --test tests/api.integration.test.js`)** : Vérifie les routes HTTP `/healthz` et `/api/quote`.
-4. **Couverture de Code (`scripts/coverage-check.js`)** : Mesure le pourcentage réel de lignes exécutées par les tests et exige un seuil minimum de `80 %`.
+```bash
+ruff check src/pricing.py          # -> src/pricing.py:2:8: F401 'os' imported but unused
+ruff check --fix src/pricing.py    # -> Supprime proprement l'import inutile
+ruff format src/ && ruff check .   # -> All checks passed!
+```
+
+### 3. Tests Unitaires, Intégration Tornado & Débogage Rapide (Pytest)
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `pytest -v` | Lance toute la suite (tests/test_*.py) en affichant le verdict détaillé de chaque fonction de test. | `pytest -v` → *tests/test_pricing.py::test_vip_discount PASSED [100%]* |
+| `pytest -k "<mot>" -v` | Exécute uniquement les tests dont le nom contient le mot-clé indiqué (gain de temps en développement). | `pytest -k "promo" -v` → *2 passed, 6 deselected in 0.04s* |
+| `pytest -x --lf` | S’arrête dès la 1re erreur (-x) et ne relance au tour suivant que les tests échoués (--lf = last failed). | `pytest -x --lf` → *run-last-failure: rerun previous 1 failure first* |
+| `pytest -v tests/test_api_integration.py` | Démarre le vrai serveur Tornado en mémoire (AsyncHTTPTestCase) et teste /healthz et /api/quote. | `pytest -v tests/test_api_integration.py` → *test_healthz_returns_200 PASSED  /  test_quote_valid PASSED* |
+
+**Scénario concret — Cycle TDD / Régression : isoler et réparer un test précis en 5 secondes :**
+
+```bash
+pytest -k "shipping" -v            # -> FAILED AssertionError: assert 12.0 == 0.0
+nano src/pricing.py                # -> Correction du seuil de livraison gratuite (>= 100)
+pytest --lf -v                     # -> Relance uniquement le test en échec : PASSED !
+```
+
+### 4. Couverture >= 80 %, Sécurité (Bandit / pip-audit / SonarQube) & Portail CI
+
+| Syntaxe | Rôle | Exemple concret & Sortie |
+| :--- | :--- | :--- |
+| `pytest --cov=src --cov-report=term-missing --cov-fail-under=80` | Exige >= 80 % de couverture sur src/ et affiche les numéros exacts des lignes oubliées (colonne Missing). | `pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80` → *TOTAL coverage: 94.12% — Required test coverage of 80% reached.* |
+| `bandit -r src/ -ll` | Scanner SAST : analyse src/ pour bloquer les failles de sévérité moyenne/haute (secrets, eval, SQLi). | `bandit -r src/ -ll` → *No issues identified. (0 High / 0 Medium)* |
+| `pip-audit -r requirements.txt` | Scanner SCA : confronte vos versions Python à la base publique des vulnérabilités CVE. | `pip-audit -r requirements.txt` → *No known vulnerabilities found* |
+| `sonar-scanner -Dsonar.projectKey=pulse-order -Dsonar.host.url=http://127.0.0.1:9000` | Envoie le rapport de couverture coverage.xml au serveur SonarQube On-Premise (:9000) pour valider la Quality Gate. | `pytest --cov=src --cov-report=xml && sonar-scanner -Dsonar.projectKey=pulse-order` → *QUALITY GATE STATUS: PASSED (0 Bugs, 0 Vulnerabilities, Cov 94%)* |
+| `./scripts/ci-gate.sh && echo $?` | Exécute l’intégralité du portail qualité local avant git push et vérifie le code retour UNIX (0 = VERT). | `./scripts/ci-gate.sh && echo "Code sortie : $?"` → *[CI GATE PASSED] -> Code sortie : 0* |
+
+**Scénario concret — Lancer tout le Portail Qualité local exactement comme le Runner CI :**
+
+```bash
+set -euo pipefail
+ruff check .
+bandit -r src/ -ll
+pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+echo "Verdict final CI : $?"       # -> 0 (prêt pour git push !)
+```
+
+## 1. C'est quoi l'Intégration Continue (CI) ? (La fin du « ça marche sur mon PC »)
+
+Imaginez une usine automobile où 5 équipes fabriquent chacune une pièce dans leur atelier fermé pendant deux mois (moteur, freins, direction, phares, électronique). La veille du salon de l'auto, on essaie d'assembler la voiture pour la première fois : rien ne s'emboîte, les câbles sont trop courts, les freins bloquent le moteur. En informatique, on appelle ce cauchemar « l'enfer de l'intégration ».
+
+L'Intégration Continue (CI) applique exactement l'inverse : dès qu'un développeur propose un petit changement sur Git, un robot démarre automatiquement dans une machine vierge et neutre (le Runner CI). Il télécharge le code, vérifie la qualité d'écriture, lance toute la batterie de tests et rend un verdict indiscutable en quelques secondes : VERT (fusion autorisée) ou ROUGE (fusion bloquée).
+
+Grâce à ce banc d'essai neutre, l'excuse « pourtant ça marchait sur mon ordinateur ! » disparaît : si un fichier manque ou qu'un réglage local était oublié, le Runner CI le détecte immédiatement.
+
+```mermaid
+flowchart LR
+  PUSH["git push / PR"] --> S1["1. Linter Statique"]
+  S1 -->|"exit 0"| S2["2. Tests Unitaires"]
+  S2 -->|"exit 0"| S3["3. Tests Intégration API"]
+  S3 -->|"exit 0"| S4["4. Couverture >= 80%"]
+  S4 -->|"exit 0"| OK["CI VERT : Fusion autorisée"]
+
+  S1 -.->|"exit 1 (Fail-Fast)"| FAIL["CI BLOQUÉ"]
+  S2 -.->|"exit 1 (Fail-Fast)"| FAIL
+  S3 -.->|"exit 1 (Fail-Fast)"| FAIL
+```
+
+| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `pip install tornado (globalement hors .venv)` | Pollue ou casse le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes différentes de celles du serveur CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
+| `« pytest est VERT, donc tout est testé ! »` | 2 tests triviaux peuvent passer à 100 % tout en laissant 85 % de votre logique de facturation jamais exécutée ! Sans mesure de couverture, le VERT est trompeur. | `pytest --cov=src --cov-report=term-missing --cov-fail-under=80` |
+| `Script Bash CI sans set -euo pipefail` | En Bash par défaut, si ruff échoue à la ligne 2 mais qu'un simple echo réussit à la dernière ligne, le script renvoie exit 0 : votre CI passe au VERT sur du code cassé ! | `set -euo pipefail ; (et vérifier avec echo $?)` |
+| `Ajouter # noqa partout pour faire taire Ruff` | Éteindre l'alarme incendie n'éteint pas le feu : vous masquez une variable non initialisée ou un secret codé en dur qui plantera en production. | `Lire le code exact (F821, B105) ; et corriger la cause racine` |
+
+## 2. La Pyramide des Tests, Économie du Bug & Anti-Pattern du « Cône de Glace »
+
+Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde et coûtent presque zéro, d'autres nécessitent un navigateur complet et prennent 30 secondes. En ingénierie logicielle, la « Pyramide des Tests » (popularisée par Mike Cohn) définit l'équilibre idéal : ~70 % de tests unitaires rapides à la base, ~20 % de tests d'intégration API au milieu, et ~10 % de tests End-to-End (E2E) au sommet.
+
+Pourquoi cet équilibre est-il vital économiquement ? Plus un bug est découvert tard, plus il coûte cher : corrigé en 2 minutes sur le poste du développeur (1×), bloqué en CI sur la Pull Request (5×), repéré en recette/staging (20×), ou subi par les clients en production avec incident et rollback (100×).
+
+L'erreur la plus fréquente en entreprise est l'anti-pattern du « Cône de Glace » (la pyramide inversée) : presque aucun test unitaire, mais une montagne de tests manuels ou E2E lents et fragiles qui cassent au moindre changement de bouton CSS. À l'inverse, une vraie culture CI applique aussi la règle du Test de Régression : dès qu'un bug réel est découvert, on commence par écrire le test automatisé qui reproduit ce bug (test ROUGE), puis on écrit le correctif (test VERT) — garantissant mathématiquement que ce bug ne reviendra jamais.
+
+```mermaid
+flowchart TB
+  E2E["Sommet (~10%) : Tests End-to-End (E2E)
+Navigateur complet · Lents"]
+  INT["Milieu (~20%) : Tests d'Intégration
+API HTTP + Logique métier (~100 ms)"]
+  UNIT["Base (~70%) : Tests Unitaires
+Fonctions pures isolées (< 5 ms)"]
+
+  E2E --- INT
+  INT --- UNIT
+```
+
+| Niveau | Vitesse | Rôle | Fichier |
+| :--- | :--- | :--- | :--- |
+| **1. Tests Unitaires (Base)** | Ultra-rapides (< 5 ms) | Testent une seule fonction pure isolée (ex: calculate_order_summary dans src/pricing.py) avec des cas normaux, des codes promo et des cas pièges (panier vide, prix négatif -> ValueError). | `tests/test_pricing.py` |
+| **2. Tests d'Intégration (Milieu)** | Rapides (~50-200 ms) | Vérifient l'assemblage réel entre plusieurs composants via tornado.testing.AsyncHTTPTestCase : démarrage d'un vrai serveur Tornado en mémoire + requêtes GET /healthz et POST /api/quote. | `tests/test_api_integration.py` |
+| **3. Tests End-to-End / E2E (Sommet)** | Plus lents (secondes) | Pilotent un vrai navigateur complet (Playwright / Cypress) du clic « Ajouter au panier » jusqu'à la confirmation de paiement. | `(Utilisés en pré-production / Jour 5)` |
+
+## 3. Analyse Statique (AST), Environnement .venv, Couverture (Lignes vs Branches) & Exit Codes UNIX
+
+Comment un outil d'analyse statique comme Ruff peut-il trouver des bugs en 20 millisecondes sans même exécuter votre programme ? Contrairement à une simple recherche texte (grep), un linter moderne lit votre code source et le transforme en AST (Abstract Syntax Tree — Arbre Syntaxique Abstrait) : une représentation structurée de chaque fonction, import, boucle et portée de variable. Il peut ainsi prouver mathématiquement qu'une variable n'est jamais définie ou qu'un import est mort, avant même qu'un seul test ne démarre.
+
+De la même manière, la couverture de code (Code Coverage) possède deux niveaux qu'il faut distinguer : la couverture de LIGNES (Line Coverage : cette ligne a-t-elle été exécutée au moins une fois ?) et la couverture de BRANCHES (Branch Coverage, activée avec --cov-branch : pour un « if promo_code: », avons-nous testé le cas Vrai ET le cas Faux ?). Viser 80 %+ sur la logique métier (src/pricing.py) tout en gardant des assertions strictes est l'équilibre standard de l'industrie.
+
+Enfin, comment le Runner CI sait-il si une étape a réussi ou échoué ? Il s'appuie sur le contrat des processus UNIX/Linux : tout programme écrit ses logs normaux sur stdout (flux 1), ses erreurs sur stderr (flux 2), et renvoie au noyau un entier entre 0 et 255 appelé Exit Code (consultable via echo $?). Par convention universelle : 0 = SUCCÈS, 1 = erreur applicative/test échoué, 2 = erreur d'argument, 127 = binaire introuvable. En mode strict Bash (set -euo pipefail), le moindre code != 0 interrompt immédiatement la chaîne (Fail-Fast).
+
+### L'Analyse Statique Python avec Ruff — le correcteur ultra-rapide du code
+
+Ruff relit tout votre code Python SANS même l'exécuter (en quelques millisecondes). Il détecte les erreurs de syntaxe, les imports inutilisés (F401), les variables non définies (F821) et les mauvaises pratiques avant même de lancer Pytest.
+
+### Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)
+
+Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.4.2, pytest==8.3.4). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !
+
+### La Couverture de Code (pytest-cov) — et son piège classique !
+
+L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure exactement quelles lignes de src/ ont été exécutées par vos tests et affiche les numéros de lignes non couvertes (Missing). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient les assertions (assert) ! La couverture sert avant tout à repérer les branches if/else oubliées.
+
+## 4. Écrire des Tests Professionnels : Règle AAA, Cas d’Erreur (pytest.raises) & Test HTTP Tornado
+
+Un bon test automatisé se lit comme une petite histoire en 3 temps (modèle AAA : Arrange, Act, Assert). Pensez toujours à tester à la fois le « chemin heureux » (données valides) ET les cas d'erreur (panier vide, quantité négative, JSON malformé) :
+
+```bash
+import pytest
+from src.pricing import calculate_order_summary
+
+def test_promo_devops20_and_free_shipping():
+    # 1. ARRANGE (Préparer les données d'entrée)
+    items = [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
+
+    # 2. ACT (Exécuter exactement la fonction à tester)
+    result = calculate_order_summary(items, promo_code="devops20", tax_rate=0.08)
+
+    # 3. ASSERT (Vérifier que le résultat réel correspond au résultat attendu)
+    assert result["discounted_subtotal"] == 120.0
+    assert result["shipping"] == 0.0
+    assert result["total"] == 129.6
+
+def test_empty_cart_raises_value_error():
+    # Vérifier qu'une entrée invalide déclenche bien l'exception attendue
+    with pytest.raises(ValueError, match="vide"):
+        calculate_order_summary([])
+```
+
+```bash
+import json
+from tornado.testing import AsyncHTTPTestCase
+from src.app import make_app
+
+class TestPulseOrderApi(AsyncHTTPTestCase):
+    def get_app(self):
+        return make_app()   # Démarre l'application Tornado sur un port éphémère
+
+    def test_healthz_returns_200(self):
+        response = self.fetch("/healthz")
+        assert response.code == 200
+        assert json.loads(response.body)["status"] == "ok"
+```
+
+## 5. Tests Avancés en Entreprise : Isolation, Fixtures, Paramétrage & Théorie des Mocks (Doublures)
+
+Écrire 3 petits tests unitaires est facile ; maintenir une suite de 800 tests qui restent rapides, fiables et lisibles pendant 5 ans demande une vraie discipline d'architecture de test. Le principe fondamental est l'Isolation Totale (propriété FIRST : Fast, Independent, Repeatable, Self-Validating, Timely) : un test ne doit jamais dépendre de l'ordre d'exécution d'un autre test ni modifier un état global partagé.
+
+En pratique, dès que votre code parle à une dépendance externe (API de paiement Stripe, serveur SMTP, horloge système, base PostgreSQL), vous utilisez des Doublures de Test (Test Doubles) : un Stub renvoie une réponse figée prédéfinie, un Mock vérifie en plus que la fonction a bien été appelée avec les bons arguments, et un Fake fournit une implémentation légère en mémoire (ex : SQLite :memory:). Attention toutefois au piège du sur-mocking (over-mocking) : si vous remplacez tellement de composants par des mocks que le test ne vérifie plus que vos propres fausses données, il restera vert même si la vraie intégration est cassée — d'où la nécessité de garder de vrais tests d'intégration Tornado !
+
+### 1. Paramétrage (@pytest.mark.parametrize) — 1 fonction, N scénarios testés
+
+Au lieu d'écrire 4 fonctions séparées pour tester BOOTCAMP10, DEVOPS20, un code vide et un code en minuscules, @pytest.mark.parametrize exécute automatiquement le même test pour chaque ligne de votre tableau d'entrées et affiche exactement quelle ligne échoue !
+
+### 2. Fixtures (@pytest.fixture) — Préparer un état propre partagé (Setup / Teardown)
+
+Une fixture est une fonction réutilisable injectée par son nom en paramètre de vos tests (ex : un panier de commande valide, une base SQLite temporaire en mémoire). Chaque test repart d'une copie fraîche, empêchant qu'un test ne pollue le suivant.
+
+### 3. Mocks & Monkeypatch (Doublures) — Isoler les dépendances externes
+
+Un test unitaire ne doit JAMAIS appeler la vraie API bancaire Stripe, envoyer un vrai email ou dépendre d'Internet ! Avec monkeypatch.setenv(...) ou unittest.mock.patch(...), on remplace temporairement une variable d'environnement ou un appel réseau par une réponse simulée instantanée et 100 % déterministe.
+
+```bash
+import pytest
+from src.pricing import calculate_order_summary
+
+@pytest.fixture
+def sample_items():
+    # Fournit un panier propre et indépendant à chaque test qui le demande
+    return [{"name": "Clavier Mécanique", "price": 50.0, "quantity": 2}]
+
+@pytest.mark.parametrize(
+    "promo_code, expected_subtotal",
+    [
+        (None, 100.0),
+        ("BOOTCAMP10", 90.0),
+        ("devops20", 80.0),   # Vérifie aussi l'insensibilité à la casse !
+    ],
+)
+def test_promo_codes_table(sample_items, promo_code, expected_subtotal):
+    result = calculate_order_summary(sample_items, promo_code=promo_code, tax_rate=0.0)
+    assert result["discounted_subtotal"] == expected_subtotal
+
+def test_env_override_with_monkeypatch(monkeypatch):
+    # Simule une variable d'environnement uniquement pendant la durée de ce test
+    monkeypatch.setenv("APP_VERSION", "2.0.0-test")
+    import os
+    assert os.environ["APP_VERSION"] == "2.0.0-test"
+```
+
+## 6. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)
+
+Historiquement, l'audit de sécurité avait lieu une fois par an, juste avant la mise en production — quand corriger une faille d'architecture coûtait des semaines de retard. Le « Shift-Left Security » (ou DevSecOps) renverse cette logique en exécutant des scanners automatisés à chaque Pull Request.
+
+Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.4.2 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !).
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **1. SCA — Audit des Dépendances (pip-audit)** | Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.4.2) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database). | À chaque PR et chaque nuit (cron) : bloque la CI dès qu’une faille critique est publiée sur une librairie tierce. |
+| **2. SAST — Analyse Statique Sécurité (bandit -r src/)** | Inspecte l’arbre syntaxique de votre code Python pour repérer injections SQL, eval()/exec(), mots de passe en dur, hashlib.md5() faible ou subprocess(..., shell=True). | À chaque commit dans le portail CI (rapide : < 2 secondes). |
+| **3. Secret Scanning (gitleaks / pre-commit)** | Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant. | En local via .git/hooks/pre-commit ET côté serveur dans la CI. |
+
+```bash
+# Dans votre environnement virtuel (.venv activé) :
+pip install pip-audit bandit
+
+# 1. SCA : vérifier que vos dépendances requirements.txt n'ont aucune CVE connue
+pip-audit -r requirements.txt
+
+# 2. SAST : scanner tout le dossier src/ contre les failles Python courantes
+bandit -r src/ -ll
+```
+
+## 7. Culture CI d’Entreprise : Trunk-Based Development, « Stop the Line », Tests Flaky & Quality Gate
+
+L'Intégration Continue n'est pas seulement un outil technique (Pytest ou GitHub Actions) : c'est d'abord une discipline d'équipe héritée du Lean Manufacturing (Toyota). Deux principes culturels font toute la différence entre une équipe qui livre sereinement 10 fois par jour et une équipe bloquée en permanence :
+
+• Trunk-Based Development (petits lots fréquents) : Plutôt que de travailler 3 semaines sur une branche géante de 4 000 lignes (qui provoquera des conflits massifs et des revues impossibles), chaque développeur découpe son travail en petites Pull Requests fusionnées chaque jour sur main (le « tronc »). Si une fonctionnalité n'est pas finie, on la masque derrière un Feature Flag (variable booléenne) plutôt que de la laisser diverger hors de main.
+
+• Le principe « Stop the Line » (la corde Andon) & Tolérance zéro aux tests Flaky : Si un build casse sur main, réparer la CI (ou faire git revert) devient la priorité N°1 de toute l'équipe avant d'ajouter la moindre nouvelle fonctionnalité. De même, un test « flaky » (qui échoue 1 fois sur 5 sans raison apparente) détruit la confiance dans la CI car les développeurs prennent l'habitude d'ignorer le rouge et de cliquer sur « Re-run » : un test flaky doit être immédiatement mis en quarantaine et rendu déterministe.
+
+• Budgets de temps (< 5 minutes) : En plaçant les contrôles par ordre croissant de lenteur (Ruff 0.2s -> Bandit 1s -> Unitaires 0.5s -> Intégration Tornado 2s) dans un script strict (set -euo pipefail) relié aux Branch Protection Rules de main, le Quality Gate protège la production sans jamais ralentir les développeurs.
+
+```mermaid
+flowchart LR
+  PR["Pull Request"] --> G1["1. Ruff Lint
+(0.2s)"]
+  G1 -->|"exit 0"| G2["2. Sécurité
+Bandit + pip-audit"]
+  G2 -->|"exit 0"| G3["3. Tests Unitaires
+Pytest (< 1s)"]
+  G3 -->|"exit 0"| G4["4. Intégration Tornado
++ Couverture >= 80%"]
+  G4 -->|"exit 0"| MERGE["Quality Gate VERT
+PR fusionnable !"]
+  G1 -.->|"exit != 0"| RED["BLOQUÉ (Fail-Fast)"]
+  G2 -.->|"exit != 0"| RED
+  G3 -.->|"exit != 0"| RED
+  G4 -.->|"exit != 0"| RED
+```
+
+## 8. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate) & Nexus (Proxy PyPI Offline)
+
+Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions arrivent immédiatement dès le Jour 2 : comment suivre la qualité du code sur la durée pour 50 développeurs, et comment exécuter pip install sans accès à pypi.org ?
+
+• SonarQube Community (On-Premise :9000) : Centralise l'historique de vos bugs, failles OWASP, duplications et couverture Pytest (coverage.xml) avec la méthode « Clean as You Code » et un Quality Gate bloquant pour Jenkins.
+
+• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : Met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !
+
+> **Pratique immédiate & Ateliers Dédiés (3h30)**
+> L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer le rapport coverage.xml pour SonarQube. Retrouvez les sessions complètes dans Addendum -> 5. Stack On-Premise -> 2. Nexus & Harbor et 3. SonarQube & Trivy.
+
+## Matrice de Diagnostic & Dépannage
+
+| Symptôme / Erreur | Cause probable | Action corrective |
+| :--- | :--- | :--- |
+| `ruff check . échoue (exit 1 — Étape 1 rouge, Pytest ignoré)` | Erreur de syntaxe Python, import inutilisé (F401) ou variable non définie (F821) détectée avant les tests. | Lisez le fichier et la ligne affichés par Ruff (ex: src/pricing.py:1:8), corrigez (ou testez ruff check --fix) et relancez. |
+| `AssertionError : assert 0.0 == 12.0 (Étape 2 rouge)` | Régression métier ! Une formule de calcul (seuil de port gratuit, remise promo ou TVA) ne respecte plus le contrat. | Comparez la valeur obtenue vs attendue dans la sortie Pytest et corrigez src/pricing.py. |
+| `Unitaires VERTS, mais Test d'Intégration Tornado ROUGE (HTTP 500 au lieu de 200)` | La fonction de calcul est juste, mais la plomberie HTTP (route, désérialisation JSON ou statut dans src/app.py) est cassée. | Inspectez les handlers Tornado dans src/app.py : c'est la preuve concrète qu'il faut combiner tests unitaires ET intégration ! |
+| `FAIL Required test coverage of 80% not reached (Étape 4 rouge)` | De nouvelles branches if/else ont été ajoutées sans écrire les tests correspondants. | Regardez la colonne "Missing" de pytest --cov-report=term-missing et ajoutez un test pour ces lignes exactes. |
+| `Test « Flaky » (passe parfois au vert, échoue parfois au rouge sans rien changer)` | Le test dépend d'une donnée imprévisible : l'heure système (datetime.now()), random ou une API Internet externe. | Rendez le test 100 % déterministe en passant des valeurs fixes en paramètres (comme tax_rate=0.08). |

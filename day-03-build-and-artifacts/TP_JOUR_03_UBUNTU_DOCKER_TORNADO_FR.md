@@ -1,10 +1,17 @@
-# TP Jour 3 : Docker Engine, Dockerfile Durci (Python/Tornado), Artefact SHA-256 & SBOM sur VM Ubuntu
+# TP Jour 3 : Docker Engine, Dockerfile Durci (Python/Tornado), SHA-256 & SBOM sur VM Ubuntu
 
-Ce TP continue directement dans votre dépôt `~/bootcamp-cicd/pulse-order` sur votre VM **Ubuntu 24.04 LTS (VMware Workstation)**.
+> **Environnement :** Ubuntu 24.04 LTS · Docker Engine · Python 3.12 · Tornado · SHA-256
 
----
+100 % autonome : installez Docker Engine sur Ubuntu 24.04, conteneurisez l’API Tornado en appliquant les 6 règles de sécurité de production, exportez un artefact signé en SHA-256 + SBOM, et poussez sur votre Registry privé local.
 
-## Étape 0 : Installer Docker Engine Officiellement sur Ubuntu 24.04 LTS
+## Prérequis
+
+- 100 % indépendant des Jours 1–2 : si vous attaquez directement au Jour 3, copiez en 1 clic la commande « Démarrage autonome » ci-dessus pour récupérer requirements.txt et src/ automatiquement !
+- VM Ubuntu 24.04 LTS pour installer Docker Engine et tirer l’image de base python:3.12.8-slim.
+
+## Étape 0 — Installer Docker Engine officiellement sur Ubuntu 24.04 LTS
+
+**Objectif :** Configurer le dépôt officiel Docker, installer docker-ce et autoriser votre utilisateur Ubuntu à exécuter docker sans sudo.
 
 ```bash
 sudo apt update
@@ -21,7 +28,7 @@ echo \
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-# Autoriser votre utilisateur à lancer docker sans sudo
+# Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande)
 sudo usermod -aG docker "$USER"
 newgrp docker
 
@@ -29,14 +36,18 @@ docker --version
 docker run --rm hello-world
 ```
 
----
+**Résultat attendu :** Hello from Docker! This message shows that your installation appears to be working correctly.
 
-## Étape 1 : Écrire `.dockerignore` et le `Dockerfile` de Production (Python 3.12 + Tornado)
+## Étape 1 — Écrire .dockerignore et un Dockerfile de Production sécurisé
+
+**Objectif :** Exclure .git/.env/.venv du contexte Docker, épingler python:3.12.8-slim, optimiser le cache par couches, créer USER appuser, ajouter HEALTHCHECK et CMD en tableau JSON.
 
 ```bash
 cd ~/bootcamp-cicd/pulse-order
 
-cat << 'EOF' > .dockerignore
+# Ouvrir .dockerignore avec nano :
+nano .dockerignore
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 .git
 .venv
 .env
@@ -48,90 +59,112 @@ __pycache__
 tests
 dist
 *.log
-EOF
 
-cat << 'EOF' > Dockerfile
+# Ouvrir Dockerfile avec nano :
+nano Dockerfile
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+# 1. Image de base officielle épinglée (JAMAIS :latest) et légère (-slim = Debian minimal)
 FROM python:3.12.8-slim
 
+# 2. Variables Python indispensables en conteneur :
+#    - PYTHONDONTWRITEBYTECODE=1 : évite les fichiers .pyc inutiles
+#    - PYTHONUNBUFFERED=1 : envoie les logs Tornado immédiatement vers "docker logs"
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=8888
 
+# Dossier de travail interne au conteneur
 WORKDIR /app
 
-# 1. Créer un utilisateur système non-root dédié
+# 3. Sécurité : créer un utilisateur système non-root dédié (évite de tourner en root !)
 RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 
-# 2. Installer les dépendances avant de copier src/ (optimisation du cache)
+# 4. Optimisation du Cache par Couches : copier requirements.txt AVANT src/
+#    -> si seul src/ change, pip install reste en cache (rebuild en 1s !)
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 3. Copier uniquement le code applicatif avec droits appuser
+# 5. Copier uniquement le code applicatif avec droits appuser
 COPY --chown=appuser:appgroup src/ ./src/
 
+# Documentation du port interne écouté par Tornado
 EXPOSE 8888
 
+# Basculer définitivement sur l'utilisateur non-root avant le démarrage
 USER appuser
 
+# 6. Sonde de santé intégrée : Docker interroge /healthz toutes les 15s (healthy / unhealthy)
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
 
+# Format tableau JSON (exec form) : Python devient PID 1 et reçoit proprement SIGTERM
 CMD ["python", "-m", "src.app"]
-EOF
 ```
 
----
+> **Note :** Remarquez l’ordre stratégique des lignes du Dockerfile : ce qui change rarement (OS + requirements.txt) est en haut pour profiter du cache Docker ; ce qui change souvent (src/) est tout en bas !
 
-## Étape 2 : Construire l'Image Docker & Observer le Cache par Couches
+**Résultat attendu :** Les fichiers .dockerignore et Dockerfile respectent les 6 règles d’or de sécurité.
+
+## Étape 2 — Construire l’image Docker et observer le Cache par Couches
+
+**Objectif :** Construire pulse-order-tornado:1.0.0, inspecter sa taille et ses couches, puis relancer le build pour constater la vitesse du cache.
 
 ```bash
 docker build -t pulse-order-tornado:1.0.0 .
 docker images pulse-order-tornado
 docker history pulse-order-tornado:1.0.0
 
-# Relancez immédiatement le build pour observer l'effet CACHED (< 1 seconde) :
+# Relancez immédiatement pour observer le mode CACHED (< 1 seconde) :
 docker build -t pulse-order-tornado:1.0.0 .
 ```
 
----
+**Résultat attendu :** Le second build affiche CACHED sur toutes les étapes et termine en moins de 1 seconde.
 
-## Étape 3 : Exécuter le Conteneur, Vérifier `USER appuser`, `HEALTHCHECK` & l'API Tornado
+## Étape 3 — Lancer le conteneur Tornado et vérifier non-root, HEALTHCHECK & API
+
+**Objectif :** Vérifier concrètement que le conteneur tourne sous appuser (et non root), que HEALTHCHECK passe à healthy et que l’API répond sur le port 8888.
 
 ```bash
 docker run -d --name pulse-order-test -p 8888:8888 pulse-order-tornado:1.0.0
 
-# 1. Vérifier que le processus ne tourne PAS en root
+# 1. Preuve d'isolation sécurité (doit afficher appuser, JAMAIS root)
 docker exec pulse-order-test whoami
 
-# 2. Tester l'API Tornado conteneurisée
+# 2. Test HTTP en direct sur le conteneur Tornado
 curl -s http://127.0.0.1:8888/healthz && echo ""
 curl -s -X POST http://127.0.0.1:8888/api/quote \
   -H "Content-Type: application/json" \
   -d '{"items":[{"name":"Docker Book","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
 
-# 3. Attendre 16s puis vérifier l'état HEALTHCHECK Docker
+# 3. Vérifier la sonde HEALTHCHECK intégrée
 sleep 16
 docker inspect --format='{{.State.Health.Status}}' pulse-order-test
 
-# 4. Nettoyage du conteneur de test
+# 4. Supprimer le conteneur de test
 docker rm -f pulse-order-test
 ```
 
----
+**Résultat attendu :** whoami retourne "appuser", /api/quote retourne total: 129.6, et Health.Status affiche "healthy".
 
-## Étape 4 : Exporter l'Artefact `.tar.gz`, Empreinte SHA-256 & SBOM
+## Étape 4 — Exporter l’Artefact .tar.gz, calculer SHA-256 et générer le SBOM
+
+**Objectif :** Produire un artefact binaire transportable accompagné de son empreinte SHA-256 et de la liste exacte des paquets Python embarqués (sbom.json).
 
 ```bash
-mkdir -p dist
+mkdir -p dist scripts
 docker save pulse-order-tornado:1.0.0 | gzip > dist/pulse-order-tornado-1.0.0.tar.gz
 sha256sum dist/pulse-order-tornado-1.0.0.tar.gz > dist/sha256sums.txt
 cat dist/sha256sums.txt
 sha256sum -c dist/sha256sums.txt
 
-# Générer un inventaire SBOM des paquets Python embarqués
-python3 - << 'EOF'
+# Ouvrir scripts/generate_sbom.py avec nano :
+nano scripts/generate_sbom.py
+# Coller le script Python ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json, subprocess, datetime
-deps = subprocess.check_output(["docker", "run", "--rm", "pulse-order-tornado:1.0.0", "pip", "freeze"], text=True).strip().splitlines()
+deps = subprocess.check_output(
+    ["docker", "run", "--rm", "pulse-order-tornado:1.0.0", "pip", "freeze"],
+    text=True,
+).strip().splitlines()
 sbom = {
     "service": "pulse-order-tornado",
     "version": "1.0.0",
@@ -140,26 +173,33 @@ sbom = {
 }
 with open("dist/sbom.json", "w") as f:
     json.dump(sbom, f, indent=2)
-print("SBOM écrit dans dist/sbom.json :", len(deps), "paquets recensés.")
-EOF
+print("SBOM généré dans dist/sbom.json :", len(deps), "paquets recensés.")
+
+# Exécuter le script puis afficher le SBOM généré :
+python3 scripts/generate_sbom.py
 cat dist/sbom.json
 ```
 
----
+**Résultat attendu :** dist/pulse-order-tornado-1.0.0.tar.gz: OK et dist/sbom.json affiche la liste exacte des dépendances.
 
-## Étape 5 : Expérience d'Intégrité — Détecter 1 Octet Corrompu
+## Étape 5 — Expérience d’Intégrité : détecter 1 octet corrompu avec sha256sum
+
+**Objectif :** Constater en direct qu’un seul octet modifié après le build invalide immédiatement la signature cryptographique.
 
 ```bash
 cp dist/pulse-order-tornado-1.0.0.tar.gz dist/tampered.tar.gz
 printf "X" >> dist/tampered.tar.gz
 sed 's/pulse-order-tornado-1.0.0.tar.gz/tampered.tar.gz/' dist/sha256sums.txt > dist/tampered.sha256
-sha256sum -c dist/tampered.sha256 || echo "Intégrité protégée : sha256sum a détecté la modification de 1 octet !"
+
+sha256sum -c dist/tampered.sha256 || echo "Parfait : sha256sum a bloqué l'artefact altéré !"
 rm -f dist/tampered.tar.gz dist/tampered.sha256
 ```
 
----
+**Résultat attendu :** dist/tampered.tar.gz: FAILED — preuve concrète de la protection contre la corruption.
 
-## Étape 6 : Versionner `Dockerfile` et `.dockerignore` dans Git
+## Étape 6 — Ignorer dist/, commiter le Dockerfile et poser le Tag v1.0.0
+
+**Objectif :** Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore.
 
 ```bash
 grep -qxF "dist/" .gitignore || echo "dist/" >> .gitignore
@@ -168,3 +208,42 @@ git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dock
 git tag -a v1.0.0 -m "Première image Docker de production PulseOrder"
 git push origin main --tags
 ```
+
+**Résultat attendu :** Commit propre poussé sur origin avec le tag v1.0.0.
+
+## Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (localhost:5000) & Scan CVE Trivy
+
+**Objectif :** Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR) et l’auditer contre les failles CVE avec Trivy.
+
+```bash
+# 1. Démarrer votre Registry Docker privé interne sur le port 5000
+docker rm -f registry-local 2>/dev/null || true
+docker run -d --name registry-local --restart unless-stopped \
+  -p 5000:5000 -v registry_data:/var/lib/registry registry:2
+
+# 2. Étiqueter et pousser pulse-order-tornado:1.0.0 dans votre Registry interne
+docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
+docker push localhost:5000/pulse-order-tornado:1.0.0
+curl -fsS http://127.0.0.1:5000/v2/_catalog
+
+# 3. Installer Trivy (si absent) et scanner les failles CVE de votre image Tornado :
+if ! command -v trivy >/dev/null 2>&1; then
+  sudo apt update && sudo apt install -y wget gnupg
+  wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
+  echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list > /dev/null
+  sudo apt update && sudo apt install -y trivy
+fi
+trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
+```
+
+**Résultat attendu :** {"repositories":["pulse-order-tornado"]} sur votre Registry privé local (localhost:5000).
+
+## Checklist de Validation de Fin de Journée
+
+- [ ] Docker Engine installé officiellement sur Ubuntu 24.04 et utilisable sans sudo.
+- [ ] Dockerfile durci écrit (python:3.12.8-slim, USER appuser, HEALTHCHECK, CMD JSON, .dockerignore).
+- [ ] Image pulse-order-tornado:1.0.0 construite et cache par couches observé.
+- [ ] Conteneur vérifié en non-root (whoami = appuser) avec sonde healthy et API /api/quote OK.
+- [ ] Artefact .tar.gz exporté avec sha256sums.txt, SBOM généré et test d’altération détecté.
+- [ ] Dockerfile et .dockerignore commités et taggés v1.0.0 dans Git.
+- [ ] (On-Premise) Image poussée sur le Registry privé local (localhost:5000).

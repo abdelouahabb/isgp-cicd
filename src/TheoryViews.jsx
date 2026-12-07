@@ -411,9 +411,9 @@ function ChapterBlock({ ch }) {
   );
 }
 
-function DiagnosticTable({ title, rows }) {
+function DiagnosticTable({ id, rowIdPrefix, title, rows }) {
   return (
-    <section className="space-y-4">
+    <section id={id} className="space-y-4 scroll-mt-6">
       <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
         {title}
       </h2>
@@ -428,7 +428,11 @@ function DiagnosticTable({ title, rows }) {
           </thead>
           <tbody className="divide-y divide-[var(--border-muted)]">
             {rows.map((row, idx) => (
-              <tr key={idx}>
+              <tr
+                key={idx}
+                id={rowIdPrefix ? `${rowIdPrefix}-${idx}` : undefined}
+                className="scroll-mt-6"
+              >
                 <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--danger-fg)]">
                   {row.symptome}
                 </td>
@@ -447,12 +451,30 @@ function DiagnosticTable({ title, rows }) {
   );
 }
 
-function CollapsibleCheatsheet({ title, commandGroups, actionSlot }) {
+function CollapsibleCheatsheet({ cheatsheetId, cmdIdPrefix, title, commandGroups, actionSlot }) {
   const [open, setOpen] = useState(false);
   const totalCommands = commandGroups.reduce((acc, g) => acc + g.commands.length, 0);
 
+  useEffect(() => {
+    const onOpenTarget = (e) => {
+      const targetId = e.detail?.id;
+      if (!targetId) return;
+      if (
+        (cheatsheetId && targetId === cheatsheetId) ||
+        (cmdIdPrefix && targetId.startsWith(`cmd-${cmdIdPrefix}-`))
+      ) {
+        setOpen(true);
+      }
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenTarget);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenTarget);
+  }, [cheatsheetId, cmdIdPrefix]);
+
   return (
-    <section className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)]">
+    <section
+      id={cheatsheetId}
+      className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)] scroll-mt-6"
+    >
       <div className="px-5 py-4 bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -477,7 +499,7 @@ function CollapsibleCheatsheet({ title, commandGroups, actionSlot }) {
 
       {open && (
         <div className="p-5 sm:p-6 border-t border-[var(--border-default)] space-y-8">
-          {commandGroups.map((group) => {
+          {commandGroups.map((group, gi) => {
             const hasExamples = group.commands.some((c) => Boolean(c.example));
             return (
               <div key={group.category} className="space-y-3">
@@ -499,8 +521,12 @@ function CollapsibleCheatsheet({ title, commandGroups, actionSlot }) {
                       </thead>
                     )}
                     <tbody className="divide-y divide-[var(--border-muted)]">
-                      {group.commands.map((c) => (
-                        <tr key={c.cmd} className="hover:bg-[var(--bg-surface)] align-top">
+                      {group.commands.map((c, ci) => (
+                        <tr
+                          key={c.cmd}
+                          id={cmdIdPrefix ? `cmd-${cmdIdPrefix}-${gi}-${ci}` : undefined}
+                          className="hover:bg-[var(--bg-surface)] align-top scroll-mt-6"
+                        >
                           <td className="px-4 py-3 font-mono text-[14.5px] font-semibold text-[var(--text-primary)] w-72">
                             {c.cmd}
                           </td>
@@ -683,6 +709,8 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab, onOpenG
         {/* Aide-Mémoire & Référence Complète des Commandes Git (repliable) */}
         <CollapsibleCheatsheet
           key="day-01-cheatsheet"
+          cheatsheetId="cheatsheet-day-01"
+          cmdIdPrefix="day-01"
           title="Aide-Mémoire & Référence Complète des Commandes Git (Cheatsheet)"
           commandGroups={GIT_COMMAND_GROUPS_FR}
           actionSlot={
@@ -989,6 +1017,8 @@ export function StandardDayTheoryView({ dayId, onOpenPracticalTab, onOpenGlossar
         {cfg.commandGroups && (
           <CollapsibleCheatsheet
             key={`${dayId}-cheatsheet`}
+            cheatsheetId={`cheatsheet-${dayId}`}
+            cmdIdPrefix={dayId}
             title={cfg.cheatsheetTitle}
             commandGroups={cfg.commandGroups}
           />
@@ -998,7 +1028,12 @@ export function StandardDayTheoryView({ dayId, onOpenPracticalTab, onOpenGlossar
           <ChapterBlock key={ch.id} ch={ch} />
         ))}
 
-        <DiagnosticTable title={cfg.diagnosticTitle} rows={cfg.diagnostics} />
+        <DiagnosticTable
+          id={`diag-${dayId}`}
+          rowIdPrefix={`diag-${dayId}`}
+          title={cfg.diagnosticTitle}
+          rows={cfg.diagnostics}
+        />
 
         <UbuntuVmNotice dayNumber={cfg.dayNumber} onOpenPracticalTab={onOpenPracticalTab} />
       </div>

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev:client": "vite",
-    "build": "vite build",
+    "sync:docs": "node scripts/sync-markdown-docs.mjs",
+    "build": "node scripts/sync-markdown-docs.mjs && vite build",
     "start": "node server.js"
   },
   "dependencies": {

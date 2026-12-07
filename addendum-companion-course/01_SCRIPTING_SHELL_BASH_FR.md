@@ -1,66 +1,105 @@
-# Addendum 1 : Maîtriser le Scripting Shell & Bash pour le DevOps
+# Addendum 1 — Scripting Shell (Bash) Robuste pour CI/CD
 
-Dans le monde DevOps, **Bash** est le langage universel qui relie tous les outils entre eux : vos hooks Git (`.git/hooks/pre-commit`), vos scripts CI (`ci-gate.sh`), vos pipelines GitHub Actions / GitLab CI (`run: |`) et vos scripts de déploiement Blue/Green parlent tous Bash.
+Le Shell Bash est la colle universelle du DevOps : les hooks Git, les scripts CI (ci-gate.sh), les étapes run: des pipelines YAML, les Dockerfiles et les scripts de déploiement Blue/Green sont tous écrits en Shell. Maîtriser ces fondamentaux vous rend autonome sur n'importe quel serveur Linux.
 
----
+## 1. Fondamentaux Bash
 
-## 1. Anatomie d'un Script Bash de Production
-Commencez **toujours** vos scripts par ces deux lignes :
+### Terminal vs Shell (Bash) vs Noyau Linux : qui fait quoi ?
+
+Le Terminal est simplement la fenêtre graphique où vous tapez du texte. Le Shell (Bash = Bourne Again Shell) est le programme qui lit vos commandes, remplace les variables ($HOME, $(date)) et demande au Noyau Linux (Kernel) de lancer les vrais programmes (/usr/bin/git, /usr/bin/python3). Quand vous tapez une commande sans chemin complet (ex : ruff), Bash cherche dans chaque dossier listé dans la variable $PATH.
+
+### Variables locales vs Variables d'environnement (export) & Guillemets ('...' vs "...")
+
+Une variable simple (APP="pulse") n'existe que dans le terminal actuel. Pour qu'un programme enfant (ex : python -m src.app) puisse la lire via os.environ, il faut écrire « export APP="pulse" » (ou la passer devant la commande : PORT=8881 python -m src.app). Côté guillemets : les guillemets SIMPLES ('...') figent le texte brut ('$APP' affiche littéralement $APP), tandis que les guillemets DOUBLES ("$APP") remplacent la variable ET protègent contre les espaces dans les noms de fichiers.
+
+### Nettoyage garanti en cas de crash : la commande trap
+
+En production, si un script crée un fichier temporaire ou un conteneur de test puis échoue en plein milieu (set -e), ce fichier reste bloqué sur le disque. Ajouter « trap 'rm -f /tmp/mon-lock' EXIT » en haut du script garantit que Bash exécutera toujours ce nettoyage quoi qu'il arrive (succès, erreur ou Ctrl+C).
+
+## 2. Mode Strict (`set -euo pipefail`)
+
+| Option | Rôle | Pourquoi est-ce vital en CI/CD ? |
+| :--- | :--- | :--- |
+| `#!/usr/bin/env bash` | Shebang (1ère ligne obligatoire) | Indique à Ubuntu quel interpréteur utiliser pour lancer le fichier lorsqu’on exécute ./script.sh. |
+| `set -e` | Arrêt sur erreur (Fail-Fast) | Stoppe immédiatement le script dès qu’une commande renvoie un code différent de 0, évitant de continuer dans un état cassé. |
+| `set -u` | Variables non définies interdites | Empêche une faute de frappe dans une variable (ex: rm -rf "${DIR}/" si DIR est vide) de faire des dégâts. |
+| `set -o pipefail` | Erreurs dans les pipes (\|) | Garantit que cmd1 \| cmd2 échoue si cmd1 échoue (par défaut Bash ne regarde que le code de retour de la dernière commande). |
+
+## 3. Syntaxe Essentielle
+
+| Concept | Syntaxe | Note |
+| :--- | :--- | :--- |
+| **Variables & Guillemets** | `APP="pulse-order" ; echo "${APP}"` | Jamais d’espace autour du signe =. Entourez toujours "${VAR}" de guillemets doubles. |
+| **Arguments du script** | `$1 (1er arg), $2, $# (nombre), "$@" (tous)` | Valeur par défaut sûre : VERSION="${1:-1.0.0}" (utilise 1.0.0 si $1 est omis). |
+| **Tests de fichiers & chaînes** | `[ -f ".env" ] · [ -d "src" ] · [ -n "$VAR" ]` | -f = fichier existe, -d = dossier existe, -n = chaîne non vide, -z = chaîne vide. |
+| **Codes de sortie & opérateurs** | `cmd1 && cmd2  \|  cmd1 \|\| echo "échec"` | && exécute cmd2 seulement si cmd1 réussit (exit 0) ; \|\| exécute le secours si cmd1 échoue. |
+| **Redirections flux** | `> out.log  ·  >> append.log  ·  2>&1  ·  >/dev/null` | 1 = sortie standard (stdout), 2 = erreurs (stderr). 2>&1 fusionne erreurs et sortie. |
+| **Permissions d’exécution** | `chmod +x script.sh && ./script.sh` | Indispensable sous Linux avant d’exécuter un nouveau script. |
+
+## 4. Outils CLI Indispensables en Pipeline
+
+| Outil | Usage DevOps |
+| :--- | :--- |
+| `grep -rnE "motif" src/` | Chercher un texte ou une regex dans des fichiers ou logs (ex: détecter des secrets). |
+| `sed -i 's/ancien/nouveau/g' fichier` | Modifier automatiquement du texte dans un fichier sans ouvrir nano. |
+| `awk '{print $1, $9}' access.log` | Extraire des colonnes précises (ex: IP client et code HTTP dans Nginx). |
+| `jq '.quote.total'` | Lire et filtrer proprement des réponses JSON renvoyées par une API. |
+| `curl -fsS http://127.0.0.1/healthz` | Tester une route HTTP (-f échoue sur 4xx/5xx, -s silencieux, -S affiche les erreurs). |
+| `crontab -e` | Planifier l’exécution automatique d’un script (ex: 0 2 * * * chaque nuit à 2h00). |
+
+## 5. Scripts Pratiques Prêts pour la Production
+
+### Script Pratique 1 — Sonde de supervision avec tentatives (healthcheck-retry.sh)
+
+Attend qu’un serveur Tornado ou Docker soit prêt en réessayant jusqu’à 5 fois toutes les 2 secondes (très utilisé dans les pipelines CI/CD).
 
 ```bash
 #!/usr/bin/env bash
-set -euo pipefail
-```
-
-- `#!/usr/bin/env bash` (*Shebang*) : Indique à Linux d'exécuter ce fichier avec Bash.
-- `set -e` : Arrête immédiatement le script dès qu'une commande échoue (*Fail-Fast*).
-- `set -u` : Bloque l'utilisation d'une variable non définie (évite le catastrophique `rm -rf "${DIR}/"` quand `DIR` est vide !).
-- `set -o pipefail` : Si une commande dans un pipeline `cmd1 | cmd2` échoue, tout le pipeline échoue.
-
-Rendez toujours le script exécutable : `chmod +x mon-script.sh` puis lancez `./mon-script.sh`.
-
----
-
-## 2. Variables, Arguments, Conditions, Boucles & Fonctions
-
-```bash
-#!/usr/bin/env bash
+# Mode strict : stoppe à la 1re erreur (-e), interdit variables vides (-u), propage erreurs dans les pipes
 set -euo pipefail
 
-# Variables (JAMAIS d'espace autour du =) et valeur par défaut
-APP_NAME="${1:-pulse-order}"
-PORT="${2:-8888}"
+# Paramètre $1 avec valeur par défaut sûre si aucun argument n'est fourni
+URL="${1:-http://127.0.0.1:8888/healthz}"
+MAX_RETRIES=5
 
-# Condition sur fichier / chaîne
-if [ -f ".env" ]; then
-  echo "Fichier .env détecté pour ${APP_NAME}"
-else
-  echo "Attention : aucun fichier .env trouvé"
-fi
-
-# Fonction réutilisable
-check_url() {
-  local url="$1"
-  if curl -fsS --max-time 3 "${url}" >/dev/null; then
-    echo "[OK] ${url} répond"
-  else
-    echo "[KO] ${url} inaccessible" >&2
-    return 1
+# Boucle de 1 à 5 : utile car un conteneur Docker/Tornado met ~1-2s à ouvrir son port TCP
+for i in $(seq 1 "${MAX_RETRIES}"); do
+  # -f échoue sur HTTP 4xx/5xx, -s silencieux, -S affiche erreur, --max-time évite un blocage infini
+  if curl -fsS --max-time 2 "${URL}" >/dev/null; then
+    echo "[OK] Service prêt sur ${URL} (tentative ${i}/${MAX_RETRIES})"
+    exit 0
   fi
-}
-
-# Boucle sur plusieurs endpoints
-for path in "/healthz" "/api/quote"; do
-  echo "Vérification de http://127.0.0.1:${PORT}${path}"
+  echo "[ATTENTE] Tentative ${i}/${MAX_RETRIES} échouée, nouvelle vérification dans 2s..."
+  sleep 2
 done
+
+# >&2 envoie le message d'erreur sur le flux standard d'erreur (stderr, fd 2)
+echo "[ERREUR] Le service sur ${URL} n'a pas répondu après ${MAX_RETRIES} tentatives." >&2
+exit 1
 ```
 
----
+### Script Pratique 2 — Sauvegarde horodatée avec rotation automatique (backup-rotate.sh)
 
-## 3. Les 6 Outils Texte Indispensables en DevOps
-- `grep -rnE "motif" dossier/` : Chercher un texte ou une expression régulière dans des fichiers/logs.
-- `sed -i 's/ancien/nouveau/g' fichier` : Remplacer du texte automatiquement sans ouvrir d'éditeur.
-- `awk '{print $1, $9}' access.log` : Extraire des colonnes précises (ex: IP et code HTTP dans Nginx).
-- `jq '.quote.total'` : Lire et filtrer proprement des réponses JSON en ligne de commande.
-- `curl -fsS` : Interroger une API HTTP (`-f` échoue sur HTTP 4xx/5xx, `-s` silencieux, `-S` affiche les erreurs).
-- `crontab -e` : Planifier un script périodique (ex: `0 2 * * * /home/ubuntu/backup.sh` tous les jours à 2h00).
+Compresse un dossier en .tar.gz daté et ne conserve que les 5 sauvegardes les plus récentes (planifiable avec cron).
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+SRC_DIR="${1:-$HOME/bootcamp-cicd/pulse-order/src}"
+BACKUP_DIR="$HOME/backups"
+# Date triable alphabétiquement (AAAAMMJJ-HHMMSS) pour un classement chronologique naturel
+TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
+ARCHIVE="${BACKUP_DIR}/pulse-order-${TIMESTAMP}.tar.gz"
+
+mkdir -p "${BACKUP_DIR}"
+# -c créer, -z compresser gzip, -f fichier cible, -C se placer dans le dossier parent
+tar -czf "${ARCHIVE}" -C "$(dirname "${SRC_DIR}")" "$(basename "${SRC_DIR}")"
+echo "[BACKUP OK] Archive créée : ${ARCHIVE}"
+
+# Rotation : ls -1t trie du plus récent au plus ancien ; tail -n +6 sélectionne à partir du 6e ;
+# xargs -r rm -f supprime les plus anciens (-r évite une erreur s'il y a <= 5 fichiers)
+ls -1t "${BACKUP_DIR}"/pulse-order-*.tar.gz | tail -n +6 | xargs -r rm -f
+echo "[ROTATION] Sauvegardes conservées :"
+ls -lh "${BACKUP_DIR}"/pulse-order-*.tar.gz
+```

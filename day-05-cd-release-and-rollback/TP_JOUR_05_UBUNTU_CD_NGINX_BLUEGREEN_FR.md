@@ -1,29 +1,41 @@
-# TP Jour 5 : Déploiement Continu Blue/Green sans Coupure avec Nginx, Docker Tornado & Auto-Rollback sur VM Ubuntu
+# TP Jour 5 : Déploiement Blue/Green Zero-Downtime avec Nginx, Docker Tornado & Auto-Rollback
 
-Ce dernier TP transforme votre VM **Ubuntu 24.04 LTS (VMware Workstation)** en véritable serveur de production : **Nginx** sur le port `80` aiguille le trafic vers deux slots Docker Tornado (**Bleu `:8881`** et **Vert `:8882`**), protégés par des sondes `/healthz` et un retour arrière automatique.
+> **Environnement :** Ubuntu 24.04 LTS · Nginx Reverse Proxy · Docker Blue/Green · Observabilité
 
----
+Vous transformez votre VM Ubuntu en serveur de production : Nginx (port 80) route le trafic vers deux conteneurs Tornado (Bleu :8881 et Vert :8882), avec bascule sans coupure, sondes /healthz, rollback automatique et inspection des logs/métriques.
 
-## Étape 0 : Installer et Démarrer Nginx sur Ubuntu 24.04 LTS
+## Prérequis
+
+- 100 % indépendant des Jours 1–4 : si vous démarrez directement au Jour 5, exécutez le bloc « Démarrage autonome » ci-dessus pour récupérer instantanément Dockerfile, requirements.txt, src/ et scripts/ sans naviguer dans les autres jours !
+- Docker Engine installé et droits sudo sur la VM Ubuntu 24.04 pour gérer Nginx.
+
+## Étape 0 — Installer et activer Nginx (et jq) sur Ubuntu 24.04 LTS
+
+**Objectif :** Installer le Reverse Proxy Nginx + jq et vérifier que Nginx est géré par systemd.
 
 ```bash
 sudo apt update
-sudo apt install -y nginx curl
+sudo apt install -y nginx curl jq
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
 curl -I http://127.0.0.1
 ```
 
----
+**Résultat attendu :** Active: active (running) et HTTP/1.1 200 OK.
 
-## Étape 1 : Exposer `APP_VERSION` et `CACHE_READY` dans `src/app.py` (Tornado)
+## Étape 1 — Vérifier le Dockerfile, mettre à jour src/app.py (APP_VERSION & CACHE_READY) et builder les images
 
-Mettons à jour `src/app.py` afin que `/healthz` renvoie la version active et simule une sonde `HTTP 503` si `CACHE_READY=false` :
+**Objectif :** S’assurer que le Dockerfile du Jour 3 est bien présent dans le dossier courant, ajouter la version et la sonde HTTP 503 dans src/app.py, puis construire les images 1.0.0, 1.1.0 et 2.0.0.
 
 ```bash
 cd ~/bootcamp-cicd/pulse-order
 
-cat << 'EOF' > src/app.py
+# Vérifier que Dockerfile et requirements.txt (créés aux Jours 2 et 3) sont bien présents ici :
+ls -la Dockerfile requirements.txt src/
+
+# Ouvrir src/app.py avec nano :
+nano src/app.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
 import tornado.ioloop
@@ -87,16 +99,20 @@ if __name__ == "__main__":
     app.listen(port, address="0.0.0.0")
     print(f"Tornado {SERVICE_NAME} v{APP_VERSION} sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
-EOF
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 docker build -t pulse-order-tornado:1.0.0 .
 docker build -t pulse-order-tornado:1.1.0 .
 docker build -t pulse-order-tornado:2.0.0 .
 ```
 
----
+> **Note :** Si vous attaquez directement le Jour 5 sans avoir fait le Jour 3 (Dockerfile manquant), ouvrez l’onglet "3. Fichiers Code" de ce Jour 5 : vous y trouverez le Dockerfile complet, requirements.txt et src/ (ou cliquez sur "Copier curl | tar -xz" pour récupérer tout le dossier autonome en 1 commande) !
 
-## Étape 2 : Démarrer le Slot Bleu (`:8881`) et Configurer Nginx en Reverse Proxy
+**Résultat attendu :** Les trois images Docker (1.0.0, 1.1.0 et 2.0.0) sont prêtes sur votre VM Ubuntu.
+
+## Étape 2 — Démarrer le Slot Bleu (:8881) et configurer Nginx Reverse Proxy
+
+**Objectif :** Relier le port public 80 de Nginx au conteneur Tornado Bleu sur 127.0.0.1:8881 avec redémarrage automatique (--restart unless-stopped).
 
 ```bash
 docker rm -f pulse-blue pulse-green 2>/dev/null || true
@@ -107,7 +123,9 @@ docker run -d --name pulse-blue --restart unless-stopped \
 
 echo "proxy_pass http://127.0.0.1:8881;" | sudo tee /etc/nginx/conf.d/pulse-upstream.inc > /dev/null
 
-sudo tee /etc/nginx/sites-available/pulse-order > /dev/null << 'EOF'
+# Ouvrir /etc/nginx/sites-available/pulse-order avec sudo nano :
+sudo nano /etc/nginx/sites-available/pulse-order
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 server {
     listen 80 default_server;
     server_name _;
@@ -119,8 +137,8 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 }
-EOF
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/pulse-order /etc/nginx/sites-enabled/pulse-order
 sudo nginx -t
@@ -129,12 +147,17 @@ sudo systemctl reload nginx
 curl -s http://127.0.0.1/healthz && echo ""
 ```
 
----
+**Résultat attendu :** {"status": "ok", "service": "pulse-order", "version": "1.0.0"} servi directement par Nginx sur le port 80.
 
-## Étape 3 : Écrire le Contrôleur Blue/Green + Sondes + Auto-Rollback (`scripts/deploy-blue-green.sh`)
+## Étape 3 — Écrire les Scripts Blue/Green (Déploiement Warm Standby + Rollback en 1 seconde)
+
+**Objectif :** Automatiser la bascule Nginx zéro-coupure en gardant l’ancien slot chaud en veille (Warm Standby), et créer rollback-blue-green.sh pour revenir en arrière en < 1 seconde.
 
 ```bash
-cat << 'EOF' > scripts/deploy-blue-green.sh
+mkdir -p scripts
+# Ouvrir scripts/deploy-blue-green.sh avec nano :
+nano scripts/deploy-blue-green.sh
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -172,7 +195,7 @@ if curl -fsS "http://127.0.0.1:${NEXT_PORT}/healthz" && \
   echo "proxy_pass http://127.0.0.1:${NEXT_PORT};" | sudo tee "${UPSTREAM_FILE}" >/dev/null
   sudo nginx -t && sudo systemctl reload nginx
   echo "[SUCCÈS] Production désormais servie par v${VERSION} (${NEXT_SLOT} :${NEXT_PORT})."
-  echo "[STANDBY] L'ancien slot ${ACTIVE_SLOT} (:${ACTIVE_PORT}) reste actif en veille pour un rollback en 1 seconde."
+  echo "[STANDBY] L'ancien slot ${ACTIVE_SLOT} (:${ACTIVE_PORT}) reste actif en veille pour un rollback en 1s."
 else
   echo ""
   echo "[ALERTE] La candidate v${VERSION} a échoué les sondes ! Auto-Rollback immédiat..."
@@ -180,9 +203,10 @@ else
   echo "[ROLLBACK OK] Trafic 100% préservé sur ${ACTIVE_SLOT} (:${ACTIVE_PORT})."
   exit 1
 fi
-EOF
 
-cat << 'EOF' > scripts/rollback-blue-green.sh
+# Ouvrir scripts/rollback-blue-green.sh avec nano :
+nano scripts/rollback-blue-green.sh
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -203,47 +227,142 @@ echo "==> [ROLLBACK INSTANTANÉ] Bascule Nginx vers ${STANDBY_SLOT} (:${STANDBY_
 echo "proxy_pass http://127.0.0.1:${STANDBY_PORT};" | sudo tee "${UPSTREAM_FILE}" >/dev/null
 sudo nginx -t && sudo systemctl reload nginx
 curl -fsS http://127.0.0.1/healthz && echo ""
-EOF
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 chmod +x scripts/deploy-blue-green.sh scripts/rollback-blue-green.sh
 ```
 
----
+**Résultat attendu :** Scripts deploy-blue-green.sh et rollback-blue-green.sh prêts et exécutables.
 
-## Étape 4 : Tester les 2 Types de Rollback (Auto-Rollback avant bascule + Rollback Manuel en 1 seconde après bascule)
+## Étape 4 — Pratiquer les 2 Rollbacks : Auto-Rollback avant bascule & Rollback Manuel en 1s après bascule
+
+**Objectif :** Tester en conditions réelles les deux filets de sécurité Blue/Green : blocage automatique d’une v2.0.0 cassée, puis rollback instantané après mise en prod.
 
 ```bash
-# 1. Déployer v1.1.0 saine (bascule Bleu -> Vert sans coupure ; Bleu v1.0.0 reste en standby)
+# 1. Promouvoir v1.1.0 (Bleu -> Vert sans coupure ; Bleu v1.0.0 reste chaud en standby)
 ./scripts/deploy-blue-green.sh 1.1.0 true
 curl -s http://127.0.0.1/healthz && echo ""
 
-# 2. SCÉNARIO A — Auto-Rollback AVANT bascule : v2.0.0 cassée (CACHE_READY=false -> HTTP 503)
-./scripts/deploy-blue-green.sh 2.0.0 false || echo "Incident évité grâce à l'Auto-Rollback !"
+# 2. SCÉNARIO A (Auto-Rollback AVANT bascule) : v2.0.0 cassée (HTTP 503)
+./scripts/deploy-blue-green.sh 2.0.0 false || echo "Production protégée !"
 curl -s http://127.0.0.1/healthz && echo ""
 
-# 3. Promouvoir v2.0.0 saine (bascule Vert -> Bleu ; Vert v1.1.0 reste chaud en standby !)
+# 3. Corriger et déployer v2.0.0 saine (Vert -> Bleu ; Vert v1.1.0 reste en standby !)
 ./scripts/deploy-blue-green.sh 2.0.0 true
 curl -s http://127.0.0.1/healthz && echo ""
 
-# 4. SCÉNARIO B — Rollback Manuel INSTANTANÉ APRÈS bascule (bug métier découvert en prod sur v2.0.0)
+# 4. SCÉNARIO B (Rollback Manuel INSTANTANÉ APRÈS bascule) : bug métier détecté sur v2.0.0 !
 ./scripts/rollback-blue-green.sh
-# Retour immédiat sur v1.1.0 (Vert) en < 1 seconde, sans reconstruire ni redémarrer !
 ```
 
----
+**Résultat attendu :** Scénario A bloque v2.0.0 cassée (reste sur 1.1.0) ; Scénario B bascule instantanément de v2.0.0 vers v1.1.0 en < 1 seconde sans redémarrer de conteneur.
 
-## Étape 5 : Observabilité en Production & Hygiène Secrets sur Ubuntu
+## Étape 5 — Observabilité en Production (Logs, Métriques Docker & Permissions .env)
+
+**Objectif :** Savoir inspecter les journaux Tornado, les logs d’accès Nginx, la consommation CPU/RAM et verrouiller les permissions Linux du fichier .env.
 
 ```bash
-# 1. Logs applicatifs Tornado & journaux d'accès Nginx
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+# 1. Conteneur actif + Logs applicatifs Tornado + Logs d'accès Nginx
+docker ps --format "table {{.Names}}	{{.Status}}	{{.Ports}}"
 docker logs --tail 20 "$(docker ps --filter 'name=pulse-' --format '{{.Names}}' | head -n 1)"
 sudo tail -n 15 /var/log/nginx/access.log
 
-# 2. Métriques CPU / RAM temps réel des conteneurs
+# 2. Métriques CPU / Mémoire temps réel
 docker stats --no-stream
 
-# 3. Permissions strictes 12-Factor sur le fichier .env
+# 3. Hygiène 12-Factor : protéger .env (lecture/écriture propriétaire uniquement)
 chmod 600 .env
 ls -la .env
 ```
+
+**Résultat attendu :** Logs HTTP visibles dans Nginx, métriques CPU/RAM affichées et .env protégé en -rw------- (600).
+
+## Étape 6 — (Cap On-Premise Multi-Serveurs) Automatiser le déploiement avec Ansible
+
+**Objectif :** Passer d’un script Bash local à un Playbook Ansible déclaratif capable de déployer PulseOrder sur 1 ou 50 serveurs Ubuntu via SSH.
+
+```bash
+sudo apt update && sudo apt install -y ansible
+mkdir -p ~/ansible-pulse && cd ~/ansible-pulse
+
+# Ouvrir inventory.ini avec nano :
+nano inventory.ini
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+[prod_servers]
+localhost ansible_connection=local
+
+# Ouvrir check-prod.yml avec nano :
+nano check-prod.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+---
+- name: Audit et vérification santé production PulseOrder
+  hosts: prod_servers
+  tasks:
+    - name: Vérifier que Nginx est actif
+      ansible.builtin.command: systemctl is-active nginx
+      changed_when: false
+
+    - name: Vérifier la sonde /healthz derrière Nginx (HTTP 200)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1/healthz"
+        status_code: 200
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+ansible-playbook -i inventory.ini check-prod.yml
+```
+
+> **Note :** Pour l’atelier complet 4h00 (Templates Jinja2, Handlers Nginx, Ansible Vault et ArgoCD GitOps sur Minikube), ouvrez Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD.
+
+**Résultat attendu :** PLAY RECAP : ok=3 changed=0 failed=0 — votre production répond HTTP 200 sous contrôle Ansible.
+
+## Étape 7 — (Bouquet Final Observabilité) Prometheus (:9090) & Grafana (:3001) 100 % locaux
+
+**Objectif :** Démarrer votre propre stack d’observabilité souveraine (Node Exporter + Prometheus + Grafana) pour surveiller CPU, RAM et disponibilité en direct.
+
+```bash
+mkdir -p ~/onprem-obs && cd ~/onprem-obs
+
+# Ouvrir prometheus.yml avec nano :
+nano prometheus.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+global:
+  scrape_interval: 10s
+scrape_configs:
+  - job_name: 'ubuntu-vm'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+# Ouvrir docker-compose.yml avec nano :
+nano docker-compose.yml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    ports: ["9100:9100"]
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["9090:9090"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana-oss:11.3.0
+    ports: ["3001:3000"]
+    environment: ["GF_SECURITY_ADMIN_USER=admin", "GF_SECURITY_ADMIN_PASSWORD=admin"]
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+docker compose up -d
+sleep 5
+curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'
+```
+
+> **Note :** Ouvrez Prometheus (http://127.0.0.1:9090) et Grafana (http://127.0.0.1:3001, login admin/admin). Pour les règles d’alerte FIRING et l’instrumentation /metrics Tornado, ouvrez Addendum -> 5. Stack On-Premise -> 6. Prometheus & Grafana.
+
+**Résultat attendu :** Target ubuntu-vm en état "up" dans Prometheus et Grafana accessible sur http://127.0.0.1:3001 !
+
+## Checklist de Validation de Fin de Journée
+
+- [ ] Nginx installé, activé via systemd et configuré en Reverse Proxy sur le port 80.
+- [ ] Conteneur Tornado Bleu démarré avec --restart unless-stopped et servi par Nginx.
+- [ ] Script Blue/Green avec Warm Standby + rollback-blue-green.sh écrits et testés.
+- [ ] Auto-Rollback avant bascule (HTTP 503) et Rollback Manuel instantané (< 1s) vérifiés.
+- [ ] Logs Tornado/Nginx, métriques docker stats et permissions chmod 600 .env maîtrisés.
+- [ ] (On-Premise) Playbook Ansible + stack Prometheus (:9090) / Grafana (:3001) validés en local.
