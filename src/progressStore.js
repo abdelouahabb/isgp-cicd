@@ -1,0 +1,146 @@
+import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
+import { DAY_QUIZZES_FR } from './quizDataFr.js';
+import { K8S_COURSE_FR, JENKINS_COURSE_FR } from './addendumDataFr.js';
+import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
+import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
+
+function safeJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+export function notifyProgressUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('bootcamp:progress-updated'));
+  }
+}
+
+export function computeBootcampProgress() {
+  const ubuntuSteps = safeJson('cicd-ubuntu-tp-steps');
+  const warRoomState = safeJson('bootcamp_warroom_v1');
+  const k8sSteps = safeJson('cicd-k8s-tp-steps');
+  const jenkinsSteps = safeJson('cicd-jenkins-tp-steps');
+
+  const dayIds = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05'];
+  let totalLabDone = 0;
+  let totalLabSteps = 0;
+  let totalQuizCorrect = 0;
+  let totalQuizAnswered = 0;
+  let totalQuizQuestions = 0;
+
+  const days = dayIds.map((dayId, idx) => {
+    const lab = PRACTICAL_LABS_FR[dayId];
+    const quiz = DAY_QUIZZES_FR[dayId];
+    const quizAnswers = safeJson(`bootcamp_quiz_${dayId}`);
+
+    const labSteps = lab?.steps || [];
+    const labDone = labSteps.filter((s) => Boolean(ubuntuSteps[s.id])).length;
+    const labTotal = labSteps.length;
+
+    const qList = quiz?.questions || [];
+    const quizAnswered = qList.filter((q) => quizAnswers[q.id] !== undefined).length;
+    const quizCorrect = qList.filter((q) => quizAnswers[q.id] === q.correctIndex).length;
+    const quizTotal = qList.length;
+    const quizPassed = quizTotal > 0 && quizAnswered === quizTotal && quizCorrect >= quiz.passingScore;
+
+    totalLabDone += labDone;
+    totalLabSteps += labTotal;
+    totalQuizCorrect += quizCorrect;
+    totalQuizAnswered += quizAnswered;
+    totalQuizQuestions += quizTotal;
+
+    return {
+      dayId,
+      dayNumber: idx + 1,
+      labDone,
+      labTotal,
+      labComplete: labTotal > 0 && labDone === labTotal,
+      quizAnswered,
+      quizCorrect,
+      quizTotal,
+      passingScore: quiz?.passingScore || 8,
+      quizPassed,
+      dayCertified: labTotal > 0 && labDone === labTotal && quizPassed,
+    };
+  });
+
+  // War Room SRE (10 two-stage incidents = 20 diagnostic/remediation points)
+  let warRoomAttempted = 0;
+  let warRoomSolved = 0;
+  let warRoomPoints = 0;
+  const warRoomMaxPoints = WAR_ROOM_INCIDENTS_FR.length * 2;
+
+  for (const inc of WAR_ROOM_INCIDENTS_FR) {
+    const entry = warRoomState[inc.id];
+    if (entry && (entry.rc !== undefined || entry.ac !== undefined)) {
+      warRoomAttempted += 1;
+    }
+    const rcOk = entry?.rc === inc.correctRootCause;
+    const acOk = entry?.ac === inc.correctAction;
+    if (rcOk) warRoomPoints += 1;
+    if (acOk) warRoomPoints += 1;
+    if (rcOk && acOk) warRoomSolved += 1;
+  }
+
+  // Addendum Workshops (Minikube + Jenkins + 6 On-Premise Tutorials)
+  const addendumLabs = [
+    {
+      id: 'add-k8s',
+      label: 'Kubernetes Local (Minikube)',
+      tab: 'add-k8s',
+      done: K8S_COURSE_FR.minikubeSteps.filter((s) => Boolean(k8sSteps[s.id])).length,
+      total: K8S_COURSE_FR.minikubeSteps.length,
+    },
+    {
+      id: 'add-jenkins',
+      label: 'Jenkins LTS & Jenkinsfile',
+      tab: 'add-jenkins',
+      done: JENKINS_COURSE_FR.steps.filter((s) => Boolean(jenkinsSteps[s.id])).length,
+      total: JENKINS_COURSE_FR.steps.length,
+    },
+    ...ONPREM_TUTORIALS_FR.map((tut) => {
+      const doneMap = safeJson(`bootcamp_onprem_${tut.id}_done`);
+      return {
+        id: `onprem-${tut.id}`,
+        label: `On-Premise : ${tut.tabLabel}`,
+        tab: 'add-onprem',
+        subTab: tut.id,
+        done: tut.steps.filter((s) => Boolean(doneMap[s.id])).length,
+        total: tut.steps.length,
+      };
+    }),
+  ];
+
+  const addendumDone = addendumLabs.reduce((a, b) => a + b.done, 0);
+  const addendumTotal = addendumLabs.reduce((a, b) => a + b.total, 0);
+
+  // Core 5-Day Certification readiness: Labs (44) + Quizzes (52) + War Room (20 pts) = 116 core points
+  const coreEarned = totalLabDone + totalQuizCorrect + warRoomPoints;
+  const coreMax = totalLabSteps + totalQuizQuestions + warRoomMaxPoints;
+  const corePct = coreMax > 0 ? Math.round((coreEarned / coreMax) * 100) : 0;
+
+  return {
+    days,
+    ByDay: Object.fromEntries(days.map((d) => [d.dayId, d])),
+    totalLabDone,
+    totalLabSteps,
+    totalQuizCorrect,
+    totalQuizAnswered,
+    totalQuizQuestions,
+    warRoomAttempted,
+    warRoomSolved,
+    warRoomTotal: WAR_ROOM_INCIDENTS_FR.length,
+    warRoomPoints,
+    warRoomMaxPoints,
+    addendumLabs,
+    addendumDone,
+    addendumTotal,
+    coreEarned,
+    coreMax,
+    corePct,
+    certified: corePct >= 80,
+  };
+}

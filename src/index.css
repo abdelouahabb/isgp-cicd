@@ -121,6 +121,7 @@
   header,
   aside,
   .btn,
+  .no-print,
   nav[aria-label="Sommaire du cours"] {
     display: none !important;
   }

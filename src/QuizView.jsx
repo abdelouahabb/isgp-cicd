@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, XCircle, RotateCcw, Award } from 'lucide-react';
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import { InlineCodeText } from './RichProse.jsx';
+import { notifyProgressUpdated } from './progressStore.js';
 
 export function DayQuizView({ dayId }) {
   const quiz = DAY_QUIZZES_FR[dayId];
@@ -14,36 +15,58 @@ export function DayQuizView({ dayId }) {
       return {};
     }
   });
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong'
 
   if (!quiz) return null;
 
+  const persist = (next) => {
+    setAnswers(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    notifyProgressUpdated();
+  };
+
   const selectOption = (qId, optIdx) => {
-    setAnswers((prev) => {
-      if (prev[qId] !== undefined) return prev; // Lock first genuine attempt until reset
-      const next = { ...prev, [qId]: optIdx };
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignore
+    if (answers[qId] !== undefined) return; // Lock first genuine attempt until retry/reset
+    persist({ ...answers, [qId]: optIdx });
+  };
+
+  const resetWrongOnly = () => {
+    const next = { ...answers };
+    for (const q of quiz.questions) {
+      if (next[q.id] !== undefined && next[q.id] !== q.correctIndex) {
+        delete next[q.id];
       }
-      return next;
-    });
+    }
+    setFilterMode('all');
+    persist(next);
   };
 
   const resetQuiz = () => {
     setAnswers({});
+    setFilterMode('all');
     try {
       localStorage.removeItem(storageKey);
     } catch {
       // ignore
     }
+    notifyProgressUpdated();
   };
 
   const total = quiz.questions.length;
   const answeredCount = quiz.questions.filter((q) => answers[q.id] !== undefined).length;
   const correctCount = quiz.questions.filter((q) => answers[q.id] === q.correctIndex).length;
+  const wrongCount = answeredCount - correctCount;
   const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
   const passed = answeredCount === total && correctCount >= quiz.passingScore;
+
+  const visibleQuestions =
+    filterMode === 'wrong'
+      ? quiz.questions.filter((q) => answers[q.id] !== undefined && answers[q.id] !== q.correctIndex)
+      : quiz.questions;
 
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
@@ -52,14 +75,14 @@ export function DayQuizView({ dayId }) {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="font-mono text-xs text-[var(--accent-fg)] font-semibold">
-                Auto-Évaluation & Certification · Seuil de réussite : {quiz.passingScore}/{total}
+                Auto-Évaluation &amp; Certification · Seuil de réussite : {quiz.passingScore}/{total}
               </div>
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] mt-1">
                 {quiz.title}
               </h2>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="text-[15px] text-[var(--text-secondary)]">
                 Score :{' '}
                 <span className="font-mono font-bold text-[var(--text-primary)]">
@@ -67,10 +90,21 @@ export function DayQuizView({ dayId }) {
                 </span>{' '}
                 <span className="text-sm">({answeredCount} répondues)</span>
               </div>
+              {wrongCount > 0 && (
+                <button
+                  type="button"
+                  onClick={resetWrongOnly}
+                  className="btn text-xs"
+                  title="Effacer uniquement vos réponses erronées pour les retenter sans perdre vos bonnes réponses"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Réessayer les erreurs ({wrongCount})</span>
+                </button>
+              )}
               {answeredCount > 0 && (
                 <button type="button" onClick={resetQuiz} className="btn text-xs">
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Recommencer</span>
+                  <span>Tout recommencer</span>
                 </button>
               )}
             </div>
@@ -82,6 +116,29 @@ export function DayQuizView({ dayId }) {
               style={{ width: `${(answeredCount / total) * 100}%` }}
             />
           </div>
+
+          {wrongCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFilterMode('all')}
+                className={`btn text-xs ${
+                  filterMode === 'all' ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
+                }`}
+              >
+                Toutes les questions ({total})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterMode('wrong')}
+                className={`btn text-xs ${
+                  filterMode === 'wrong' ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
+                }`}
+              >
+                À revoir uniquement ({wrongCount})
+              </button>
+            </div>
+          )}
 
           {answeredCount === total && (
             <div
@@ -106,7 +163,7 @@ export function DayQuizView({ dayId }) {
                   ) : (
                     <>
                       <strong>Score final : {correctCount}/{total} ({pct} %).</strong> Relisez les
-                      explications ci-dessous puis cliquez sur « Recommencer » pour viser{' '}
+                      explications ci-dessous puis cliquez sur « Réessayer les erreurs » pour viser{' '}
                       {quiz.passingScore}/{total}.
                     </>
                   )}
@@ -117,7 +174,8 @@ export function DayQuizView({ dayId }) {
         </section>
 
         <div className="space-y-6">
-          {quiz.questions.map((q, qIdx) => {
+          {visibleQuestions.map((q) => {
+            const qIdx = quiz.questions.indexOf(q);
             const picked = answers[q.id];
             const isAnswered = picked !== undefined;
             const isCorrect = picked === q.correctIndex;

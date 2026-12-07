@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo, Suspense, lazy } from 'react';
 import {
   FileText,
   X,
@@ -14,6 +14,9 @@ import {
   Check,
   Presentation,
   BookOpen,
+  ShieldAlert,
+  Award,
+  CheckCircle2,
 } from 'lucide-react';
 import { searchCurriculum, SEARCH_INDEX } from './searchIndex.js';
 import {
@@ -22,19 +25,41 @@ import {
   StandardDayTheoryView,
   PracticalLabView,
 } from './TheoryViews.jsx';
-import { DayQuizView } from './QuizView.jsx';
-import { SystemStatusModal } from './SystemStatusModal.jsx';
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
-import {
-  AddendumShellView,
-  AddendumKubernetesView,
-  AddendumJenkinsView,
-  AddendumLinuxView,
-  AddendumOnPremStackView,
-  AddendumGlossaryView,
-} from './AddendumView.jsx';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import { CodePre } from './CodeBlock.jsx';
+import { computeBootcampProgress } from './progressStore.js';
+
+const DayQuizView = lazy(() =>
+  import('./QuizView.jsx').then((m) => ({ default: m.DayQuizView }))
+);
+const SystemStatusModal = lazy(() =>
+  import('./SystemStatusModal.jsx').then((m) => ({ default: m.SystemStatusModal }))
+);
+const AddendumShellView = lazy(() =>
+  import('./AddendumView.jsx').then((m) => ({ default: m.AddendumShellView }))
+);
+const AddendumKubernetesView = lazy(() =>
+  import('./AddendumView.jsx').then((m) => ({ default: m.AddendumKubernetesView }))
+);
+const AddendumJenkinsView = lazy(() =>
+  import('./AddendumView.jsx').then((m) => ({ default: m.AddendumJenkinsView }))
+);
+const AddendumLinuxView = lazy(() =>
+  import('./AddendumView.jsx').then((m) => ({ default: m.AddendumLinuxView }))
+);
+const AddendumOnPremStackView = lazy(() =>
+  import('./AddendumView.jsx').then((m) => ({ default: m.AddendumOnPremStackView }))
+);
+const AddendumGlossaryView = lazy(() =>
+  import('./AddendumView.jsx').then((m) => ({ default: m.AddendumGlossaryView }))
+);
+const WarRoomView = lazy(() =>
+  import('./MasteryView.jsx').then((m) => ({ default: m.WarRoomView }))
+);
+const CertificationDashboardView = lazy(() =>
+  import('./MasteryView.jsx').then((m) => ({ default: m.CertificationDashboardView }))
+);
 
 const DAY_HEADERS_FR = {
   'day-01': {
@@ -67,6 +92,11 @@ const DAY_HEADERS_FR = {
     title: 'Addendum : Ateliers Dédiés & Cours Compagnon (Bash, Kubernetes, Jenkins, Stack On-Premise & Glossaire)',
     subtitle: 'Ateliers demi-journée autonomes pour approfondir chaque outil souverain (Gitea, Nexus, SonarQube, Vault, Ansible, Grafana) + Bash & Minikube.',
   },
+  mastery: {
+    tabLabel: 'War Room SRE & Certification',
+    title: 'War Room SRE (10 Incidents Production) & Bilan Certifiant 5 Jours',
+    subtitle: 'Mettez vos connaissances à l’épreuve sur 10 vraies pannes d’entreprise (diagnostic forensique + remédiation sûre) et éditez votre attestation de parcours.',
+  },
 };
 
 export default function App() {
@@ -83,10 +113,11 @@ export default function App() {
     const raw = window.location.hash.replace(/^#/, '');
     if (!raw) return { dayId: 'day-01', tab: 'theory', subTab: 'overview' };
     const [d, t, sub] = raw.split('/');
-    const validDays = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05', 'addendum'];
+    const validDays = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05', 'addendum', 'mastery'];
+    const defaultTab = d === 'addendum' ? 'add-shell' : d === 'mastery' ? 'war-room' : 'theory';
     return {
       dayId: validDays.includes(d) ? d : 'day-01',
-      tab: t || (d === 'addendum' ? 'add-shell' : 'theory'),
+      tab: t || defaultTab,
       subTab: sub || 'overview',
     };
   };
@@ -99,6 +130,18 @@ export default function App() {
   const [showLeftSidebar, setShowLeftSidebar] = useState(false);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [copiedCurl, setCopiedCurl] = useState(false);
+  const [copiedFileContent, setCopiedFileContent] = useState(false);
+  const [progress, setProgress] = useState(computeBootcampProgress);
+
+  useEffect(() => {
+    const refreshProgress = () => setProgress(computeBootcampProgress());
+    window.addEventListener('bootcamp:progress-updated', refreshProgress);
+    window.addEventListener('storage', refreshProgress);
+    return () => {
+      window.removeEventListener('bootcamp:progress-updated', refreshProgress);
+      window.removeEventListener('storage', refreshProgress);
+    };
+  }, []);
 
   useEffect(() => {
     const suffix =
@@ -201,19 +244,58 @@ export default function App() {
     });
   }, [fetchCurriculum, loadDayFile]);
 
-  const currentDay = curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
+  const MASTERY_VIRTUAL_DAY = useMemo(
+    () => ({ id: 'mastery', dayNumber: 7, folder: 'war-room-sre', defaultFile: '', files: [] }),
+    []
+  );
+  const navDays = useMemo(
+    () => (curriculum?.days ? [...curriculum.days, MASTERY_VIRTUAL_DAY] : []),
+    [curriculum, MASTERY_VIRTUAL_DAY]
+  );
+
+  const currentDay =
+    selectedDayId === 'mastery'
+      ? MASTERY_VIRTUAL_DAY
+      : curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
   const isDay1 = currentDay?.id === 'day-01';
   const isAddendum = currentDay?.id === 'addendum';
+  const isMastery = currentDay?.id === 'mastery';
   const hasCodeFiles = Boolean(currentDay?.files?.length);
   const hasPracticalLab = currentDay ? Boolean(PRACTICAL_LABS_FR[currentDay.id]) : false;
   const hasQuiz = currentDay ? Boolean(DAY_QUIZZES_FR[currentDay.id]) : false;
   const dayHeader = currentDay ? DAY_HEADERS_FR[currentDay.id] : null;
   const lineCount = fileContent ? fileContent.split('\n').length : 1;
+  const slidesDeckTarget =
+    isAddendum && activeTab === 'add-glossary'
+      ? 'acronyms'
+      : isMastery
+      ? 'intro'
+      : currentDay?.id || 'day-01';
+
+  const navigateTo = useCallback(
+    (dayId, tab, subTab) => {
+      const target = curriculum?.days?.find((d) => d.id === dayId);
+      setSelectedDayId(dayId);
+      setActiveTab(tab);
+      if (subTab) setOnPremSubTab(subTab);
+      if (target?.defaultFile) {
+        loadDayFile(target.id, target.defaultFile);
+      } else {
+        setSelectedFilePath('');
+        setFileContent('');
+        setShowLeftSidebar(false);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [curriculum, loadDayFile]
+  );
 
   const handleSelectDay = (day) => {
     setSelectedDayId(day.id);
     if (day.id === 'addendum') {
       setActiveTab('add-shell');
+    } else if (day.id === 'mastery') {
+      setActiveTab('war-room');
     } else {
       setActiveTab('theory');
     }
@@ -402,11 +484,20 @@ export default function App() {
           <div className="flex items-center gap-2.5 shrink-0 text-[15px]">
             <button
               type="button"
-              onClick={() => {
-                setSelectedDayId('addendum');
-                setActiveTab('add-glossary');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onClick={() => navigateTo('mastery', 'war-room')}
+              title="Ouvrir la War Room SRE (10 incidents réels) & le Bilan Certifiant 5 Jours"
+              className="btn"
+            >
+              <ShieldAlert className="w-4 h-4 text-[var(--accent-fg)]" />
+              <span className="hidden xl:inline">War Room</span>
+              <span className="font-mono text-xs text-[var(--text-secondary)]">
+                {progress.corePct}%
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigateTo('addendum', 'add-glossary')}
               title="Ouvrir le Glossaire Unifié (Fondations IT & Acronymes DevOps)"
               className="btn"
             >
@@ -415,7 +506,7 @@ export default function App() {
             </button>
 
             <a
-              href={`/slides.html?day=${currentDay.id === 'day-01' ? 'intro' : currentDay.id}`}
+              href={`/slides.html?day=${slidesDeckTarget}`}
               title="Ouvrir la présentation HTML plein écran (Slides)"
               className="btn"
             >
@@ -471,8 +562,10 @@ export default function App() {
           className="px-6 border-t border-[var(--border-muted)] bg-[var(--bg-canvas)] overflow-x-auto"
         >
           <div className="flex items-center gap-1.5 min-w-max">
-            {curriculum.days.map((day) => {
+            {navDays.map((day) => {
               const isSelected = day.id === currentDay.id;
+              const dProg = progress.ByDay?.[day.id];
+              const started = dProg && (dProg.labDone > 0 || dProg.quizAnswered > 0);
               return (
                 <button
                   key={day.id}
@@ -483,7 +576,25 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
                   }`}
                 >
+                  {day.id === 'mastery' && (
+                    <Award className="w-4 h-4 text-[var(--accent-fg)] shrink-0" />
+                  )}
                   <span>{DAY_HEADERS_FR[day.id]?.tabLabel || `Jour ${day.dayNumber}`}</span>
+                  {dProg?.dayCertified ? (
+                    <CheckCircle2
+                      className="w-3.5 h-3.5 text-[var(--success-fg)] shrink-0"
+                      title="TP et Quiz validés"
+                    />
+                  ) : started ? (
+                    <span className="font-mono text-xs text-[var(--text-muted)]">
+                      {dProg.labDone}/{dProg.labTotal}
+                    </span>
+                  ) : null}
+                  {day.id === 'mastery' && progress.warRoomSolved > 0 && (
+                    <span className="font-mono text-xs text-[var(--success-fg)]">
+                      {progress.warRoomSolved}/{progress.warRoomTotal}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -545,17 +656,25 @@ export default function App() {
           <div className="px-6 sm:px-10 pt-6 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <div className="text-[15px] text-[var(--text-secondary)]">
-                {isAddendum ? 'Cours Compagnon' : `Jour ${currentDay.dayNumber} sur 5`} ·{' '}
-                <code className="font-mono text-sm">{currentDay.folder}/</code>
+                {isMastery
+                  ? 'Évaluation Finale & Astreinte SRE'
+                  : isAddendum
+                  ? 'Cours Compagnon'
+                  : `Jour ${currentDay.dayNumber} sur 5`}{' '}
+                · <code className="font-mono text-sm">{currentDay.folder}/</code>
               </div>
               <a
-                href={`/slides.html?day=${currentDay.id}`}
+                href={`/slides.html?day=${slidesDeckTarget}`}
                 className="btn btn-primary"
                 title="Ouvrir le diaporama HTML plein écran de cette journée avant de plonger dans le cours"
               >
                 <Presentation className="w-4 h-4" />
                 <span>
-                  {isAddendum
+                  {isMastery
+                    ? 'Slides Fondements DevOps (Plein Écran)'
+                    : isAddendum && activeTab === 'add-glossary'
+                    ? 'Slides Acronymes DevOps (Plein Écran)'
+                    : isAddendum
                     ? 'Slides Stack On-Premise (Plein Écran)'
                     : `Slides Jour ${currentDay.dayNumber} — Présentation (Plein Écran)`}
                 </span>
@@ -568,7 +687,30 @@ export default function App() {
               {dayHeader?.subtitle || currentDay.subtitle}
             </p>
 
-            {isAddendum ? (
+            {isMastery ? (
+              <div className="flex flex-wrap items-center gap-7 mt-5">
+                <button
+                  onClick={() => setActiveTab('war-room')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'war-room'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  1. War Room SRE — 10 Incidents Production ({progress.warRoomSolved}/{progress.warRoomTotal})
+                </button>
+                <button
+                  onClick={() => setActiveTab('certification')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'certification'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  2. Tableau de Bord &amp; Attestation Certifiante ({progress.corePct} %)
+                </button>
+              </div>
+            ) : isAddendum ? (
               <div className="flex flex-wrap items-center gap-7 mt-5">
                 <button
                   onClick={() => setActiveTab('add-shell')}
@@ -712,7 +854,19 @@ export default function App() {
             )}
           </div>
 
-          {isAddendum && activeTab === 'add-shell' ? (
+          <Suspense
+            fallback={
+              <div className="p-10 flex items-center justify-center gap-2 text-base text-[var(--text-secondary)]">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Chargement du module...</span>
+              </div>
+            }
+          >
+          {isMastery && activeTab === 'certification' ? (
+            <CertificationDashboardView onNavigate={navigateTo} />
+          ) : isMastery ? (
+            <WarRoomView />
+          ) : isAddendum && activeTab === 'add-shell' ? (
             <AddendumShellView />
           ) : isAddendum && activeTab === 'add-k8s' ? (
             <AddendumKubernetesView />
@@ -762,6 +916,33 @@ export default function App() {
                   {currentDay.folder}/{selectedFilePath}
                 </code>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!fileContent || fileLoading}
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(fileContent);
+                        setCopiedFileContent(true);
+                        setTimeout(() => setCopiedFileContent(false), 1800);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="btn text-xs"
+                    title="Copier l'intégralité de ce fichier pour le coller dans nano sur votre VM Ubuntu"
+                  >
+                    {copiedFileContent ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[var(--success-fg)]" />
+                        <span>Contenu copié (nano)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copier le fichier (nano)</span>
+                      </>
+                    )}
+                  </button>
                   <a
                     href={`/api/days/${currentDay.id}/bundle.tar.gz`}
                     download={`${currentDay.folder}.tar.gz`}
@@ -828,10 +1009,15 @@ export default function App() {
               )}
             </div>
           )}
+          </Suspense>
         </main>
       </div>
 
-      <SystemStatusModal open={statusModalOpen} onClose={() => setStatusModalOpen(false)} />
+      {statusModalOpen && (
+        <Suspense fallback={null}>
+          <SystemStatusModal open={statusModalOpen} onClose={() => setStatusModalOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

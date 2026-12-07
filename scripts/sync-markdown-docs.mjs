@@ -293,6 +293,12 @@ const shellMd = [
   ...SHELL_COURSE_FR.practicalScripts.map(
     (s) => `### ${s.title}\n\n${s.description}\n\n\`\`\`bash\n${s.code}\n\`\`\`\n`
   ),
+  '## 6. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)\n',
+  '| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |\n| :--- | :--- | :--- |',
+  ...(SHELL_COURSE_FR.misconceptionsTable || []).map(
+    (r) => `| **${escMdCell(r.croyance)}** | ${escMdCell(r.realite)} | ${escMdCell(r.reflexe)} |`
+  ),
+  '',
 ].join('\n');
 fs.writeFileSync(path.join(ROOT, 'addendum-companion-course/01_SCRIPTING_SHELL_BASH_FR.md'), shellMd, 'utf8');
 
@@ -326,6 +332,12 @@ const k8sMd = [
   '| Symptôme | Cause racine | Action corrective |\n| :--- | :--- | :--- |',
   ...K8S_COURSE_FR.troubleshootingTable.map((t) => `| **${escMdCell(t.symptome)}** | ${escMdCell(t.cause)} | ${escMdCell(t.action)} |`),
   '',
+  '## 6. Idées Reçues & Fausses Croyances sur Kubernetes (Vrai / Faux)\n',
+  '| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |\n| :--- | :--- | :--- |',
+  ...(K8S_COURSE_FR.misconceptionsTable || []).map(
+    (r) => `| **${escMdCell(r.croyance)}** | ${escMdCell(r.realite)} | ${escMdCell(r.reflexe)} |`
+  ),
+  '',
 ].join('\n');
 fs.writeFileSync(path.join(ROOT, 'addendum-companion-course/02_KUBERNETES_MINIKUBE_FR.md'), k8sMd, 'utf8');
 
@@ -339,6 +351,12 @@ const linuxMd = [
     return `## ${sec.title}\n\n| Commande | Rôle |\n| :--- | :--- |\n${rows}\n`;
   }),
   `## Exemple Complet \`docker-compose.yml\`\n\n\`\`\`yaml\n${LINUX_COMPANION_FR.dockerComposeExample}\n\`\`\`\n`,
+  '## Idées Reçues & Pièges Classiques sous Linux, Réseau & Docker Compose (Vrai / Faux)\n',
+  '| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |\n| :--- | :--- | :--- |',
+  ...(LINUX_COMPANION_FR.misconceptionsTable || []).map(
+    (r) => `| **${escMdCell(r.croyance)}** | ${escMdCell(r.realite)} | ${escMdCell(r.reflexe)} |`
+  ),
+  '',
 ].join('\n');
 fs.writeFileSync(path.join(ROOT, 'addendum-companion-course/03_LINUX_RESEAU_SYSTEMD_FR.md'), linuxMd, 'utf8');
 

@@ -103,3 +103,13 @@ ls -1t "${BACKUP_DIR}"/pulse-order-*.tar.gz | tail -n +6 | xargs -r rm -f
 echo "[ROTATION] Sauvegardes conservées :"
 ls -lh "${BACKUP_DIR}"/pulse-order-*.tar.gz
 ```
+
+## 6. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Les guillemets autour d’une variable ("$DIR") sont optionnels en Bash »** | Sans guillemets, Bash découpe la variable sur chaque espace et développe les étoiles (*) : si $DIR est vide ou contient un espace, rm -rf $DIR/tmp peut devenir rm -rf /tmp (ou pire) ! | Toujours entourer 100 % des variables de guillemets doubles : "${DIR}" et utiliser ${DIR:?Variable requise}. |
+| **« Mettre set -e seul suffit à arrêter un script en cas d’erreur dans un pipeline (\|) »** | Avec set -e seul, dans la commande pytest \| tee test.log, Bash ignore l’échec de pytest (code 1) car tee réussit (code 0) ! Seul set -o pipefail capture l’échec d’un maillon gauche. | Utiliser systématiquement le trio complet en tête de chaque script DevOps : set -euo pipefail. |
+| **« Faire chmod 777 script.sh est le moyen propre de régler un Permission denied »** | chmod 777 donne le droit d’ÉCRITURE à tous les utilisateurs et services de la machine : n’importe quel processus compromis peut modifier votre script qui sera ensuite lancé en root ! | Utiliser chmod 755 (ou chmod +x) pour un script exécutable, et chmod 600 pour toute clé privée SSH ou fichier .env. |
+| **« Faire export VAR=ok dans ./mon-script.sh transmet la variable au terminal parent »** | Sous UNIX/Linux, un processus enfant hérite d’une copie de l’environnement de son père, mais ne peut JAMAIS modifier la mémoire de son processus parent quand il se termine. | Pour charger des variables dans le shell courant, sourcer le fichier (source env.sh) ou lire sa sortie stdout : VAL="$(./mon-script.sh)". |
+| **« Un script qui marche dans mon terminal marchera forcément dans cron »** | Le démon cron exécute vos tâches avec un environnement quasi vide (PATH réduit à /usr/bin:/bin, sans ~/.bashrc ni .venv activé ni répertoire courant). | Dans tout script planifié par cron ou systemd, définir explicitement cd /chemin/absolu et appeler /chemin/absolu/.venv/bin/python. |

@@ -133,6 +133,33 @@ ls -1t "\${BACKUP_DIR}"/pulse-order-*.tar.gz | tail -n +6 | xargs -r rm -f
 echo "[ROTATION] Sauvegardes conservées :"
 ls -lh "\${BACKUP_DIR}"/pulse-order-*.tar.gz`
     }
+  ],
+  misconceptionsTable: [
+    {
+      croyance: '« Les guillemets autour d’une variable ("$DIR") sont optionnels en Bash »',
+      realite: 'Sans guillemets, Bash découpe la variable sur chaque espace et développe les étoiles (*) : si $DIR est vide ou contient un espace, rm -rf $DIR/tmp peut devenir rm -rf /tmp (ou pire) !',
+      reflexe: 'Toujours entourer 100 % des variables de guillemets doubles : "${DIR}" et utiliser ${DIR:?Variable requise}.'
+    },
+    {
+      croyance: '« Mettre set -e seul suffit à arrêter un script en cas d’erreur dans un pipeline (|) »',
+      realite: 'Avec set -e seul, dans la commande pytest | tee test.log, Bash ignore l’échec de pytest (code 1) car tee réussit (code 0) ! Seul set -o pipefail capture l’échec d’un maillon gauche.',
+      reflexe: 'Utiliser systématiquement le trio complet en tête de chaque script DevOps : set -euo pipefail.'
+    },
+    {
+      croyance: '« Faire chmod 777 script.sh est le moyen propre de régler un Permission denied »',
+      realite: 'chmod 777 donne le droit d’ÉCRITURE à tous les utilisateurs et services de la machine : n’importe quel processus compromis peut modifier votre script qui sera ensuite lancé en root !',
+      reflexe: 'Utiliser chmod 755 (ou chmod +x) pour un script exécutable, et chmod 600 pour toute clé privée SSH ou fichier .env.'
+    },
+    {
+      croyance: '« Faire export VAR=ok dans ./mon-script.sh transmet la variable au terminal parent »',
+      realite: 'Sous UNIX/Linux, un processus enfant hérite d’une copie de l’environnement de son père, mais ne peut JAMAIS modifier la mémoire de son processus parent quand il se termine.',
+      reflexe: 'Pour charger des variables dans le shell courant, sourcer le fichier (source env.sh) ou lire sa sortie stdout : VAL="$(./mon-script.sh)".'
+    },
+    {
+      croyance: '« Un script qui marche dans mon terminal marchera forcément dans cron »',
+      realite: 'Le démon cron exécute vos tâches avec un environnement quasi vide (PATH réduit à /usr/bin:/bin, sans ~/.bashrc ni .venv activé ni répertoire courant).',
+      reflexe: 'Dans tout script planifié par cron ou systemd, définir explicitement cd /chemin/absolu et appeler /chemin/absolu/.venv/bin/python.'
+    }
   ]
 };
 
@@ -485,6 +512,33 @@ curl -s "\${BG_URL}/healthz" && echo ""    # -> "version": "1.0.0-blue"`,
       cause: 'Le selector du Service ne correspond pas aux labels des Pods, ou la readinessProbe (/healthz) est rouge.',
       action: 'Vérifiez que des IP de Pods apparaissent bien dans : kubectl get endpoints pulse-order-svc.'
     }
+  ],
+  misconceptionsTable: [
+    {
+      croyance: '« Un Pod Kubernetes est simplement le nouveau nom d’un Conteneur Docker »',
+      realite: 'Un Pod est une enveloppe logique pouvant contenir 1 conteneur principal + des conteneurs auxiliaires (sidecars logs/mTLS) qui partagent exactement la même adresse IP (localhost) et les mêmes volumes.',
+      reflexe: 'Ne créez jamais un Pod nu en production : pilotez-le toujours via un Deployment qui gère réplicas, Rolling Update et auto-guérison.'
+    },
+    {
+      croyance: '« Modifier un ConfigMap ou un Secret met immédiatement à jour les variables ENV des Pods actifs »',
+      realite: 'Sous Linux, les variables d’environnement d’un processus sont figées à sa naissance ! Modifier un ConfigMap injecté via envFrom ne change rien dans les Pods déjà démarrés tant qu’un rollout restart n’a pas lieu.',
+      reflexe: 'Après modification d’un ConfigMap injecté en ENV, lancez : kubectl rollout restart deployment/pulse-order.'
+    },
+    {
+      croyance: '« Dépasser limits.cpu tue le Pod tout comme dépasser limits.memory »',
+      realite: 'Asymétrie fondamentale du noyau Linux : le CPU est une ressource compressible (le Pod est simplement ralenti / throttlé), tandis que la RAM est incompressible (dépasser limits.memory déclenche immédiatement OOMKilled Exit 137) !',
+      reflexe: 'Dimensionnez toujours requests.memory = limits.memory avec une marge réaliste mesurée sous charge.'
+    },
+    {
+      croyance: '« Un Secret Kubernetes (type: Opaque) chiffre mes mots de passe de manière sécurisée car il est en Base64 »',
+      realite: 'Base64 n’est PAS un chiffrement, c’est un simple encodage réversible en 1 seconde sans clé (echo "..." | base64 -d) ! Par défaut, etcd stocke les Secrets non chiffrés si EncryptionConfiguration n’est pas activé.',
+      reflexe: 'Ne commitez jamais un Secret YAML Base64 dans Git ; injectez depuis HashiCorp Vault (External Secrets / Agent) et restreignez le RBAC.'
+    },
+    {
+      croyance: '« Une livenessProbe et une readinessProbe font le même travail : autant pointer les deux sur la même vérification »',
+      realite: 'Piège de cascade catastrophique : si votre base SQL ralentit 5 secondes et que votre livenessProbe teste SQL, Kubernetes TUE et redémarre tous vos Pods en boucle au lieu de simplement couper le trafic entrant !',
+      reflexe: 'livenessProbe = « mon processus Python est-il vivant ? » (léger) ; readinessProbe = « mes dépendances sont-elles prêtes à servir du trafic ? ».'
+    }
   ]
 };
 
@@ -834,7 +888,34 @@ services:
     depends_on:
       - tornado-api
     ports:
-      - "8085:80"`
+      - "8085:80"`,
+  misconceptionsTable: [
+    {
+      croyance: '« kill -9 <PID> est la commande normale pour arrêter proprement un service Linux bloqué »',
+      realite: 'kill -9 envoie SIGKILL : le noyau détruit instantanément le processus SANS lui laisser fermer ses transactions SQL, vider ses buffers disque ni supprimer ses fichiers verrous (.lock) !',
+      reflexe: 'Toujours envoyer SIGTERM d’abord (systemctl stop ou kill -15 <PID>) pour un arrêt gracieux ; réserver kill -9 au dernier recours absolu.'
+    },
+    {
+      croyance: '« J’ai fait rm /var/log/gros-fichier.log (20 Go), donc mon disque plein est immédiatement libéré »',
+      realite: 'Sous Linux (ext4), tant qu’un processus actif (Nginx, Python, Docker) garde ce fichier ouvert en écriture, l’espace disque (df -h) reste occupé à 100 % malgré la disparition du nom de fichier (ls) !',
+      reflexe: 'Vider à chaud avec truncate -s 0 fichier.log (ou recharger le démon : systemctl reload), et repérer les fichiers fantômes via sudo lsof +L1.'
+    },
+    {
+      croyance: '« Dans docker-compose.yml, depends_on: [postgres] attend que PostgreSQL soit prêt à recevoir du SQL »',
+      realite: 'Par défaut, depends_on attend seulement que le conteneur ait DÉMARRÉ (0,2s), alors que PostgreSQL met encore 3 à 8 secondes à initialiser son moteur SQL : votre API Python plante au démarrage !',
+      reflexe: 'Utiliser depends_on avec condition: service_healthy (couplé à un healthcheck: pg_isready) + reconnexion avec backoff dans l’application.'
+    },
+    {
+      croyance: '« Lancer docker compose down efface définitivement les volumes nommés de ma base de données »',
+      realite: 'docker compose down supprime les conteneurs et le réseau virtuel, mais PRÉSERVE volontairement les volumes nommés pour éviter la perte accidentelle de données (seul down -v les détruit).',
+      reflexe: 'Ne jamais taper docker compose down -v en production ou pré-production sans une sauvegarde vérifiée.'
+    },
+    {
+      croyance: '« Écouter sur 127.0.0.1 et sur 0.0.0.0 veulent tous deux dire "écouter sur cette machine" »',
+      realite: '127.0.0.1 (loopback) n’accepte QUE les connexions nées à l’intérieur même de la machine ; 0.0.0.0 écoute sur TOUTES les cartes réseau (Ethernet, Wi-Fi, pont Docker) et expose le port au réseau local.',
+      reflexe: 'Vérifier systématiquement la colonne Local Address de ss -tulpn : les services internes doivent afficher 127.0.0.1:PORT.'
+    }
+  ]
 };
 
 export const DEVOPS_GLOSSARY_FR = [
@@ -1137,6 +1218,33 @@ curl -fsS http://127.0.0.1:5000/v2/_catalog`,
     {
       cmd: 'docker save pulse-order-tornado:1.0.0 -o pulse-order.tar && docker load -i pulse-order.tar',
       desc: 'Transfère une image Docker d’une machine à une autre en mode 100 % air-gapped (sans réseau).'
+    }
+  ],
+  misconceptionsTable: [
+    {
+      croyance: '« Un réseau Air-Gapped (coupé d’Internet) est naturellement protégé, inutile de scanner les CVE »',
+      realite: 'Les bibliothèques importées en salle blanche via clé USB ou archive contiennent exactement les mêmes failles CVE critiques que sur Internet, et toute compromission interne se propage latéralement si rien n’est scanné.',
+      reflexe: 'Synchroniser régulièrement la base CVE Trivy hors-ligne (trivy image --offline-scan) et filtrer tout paquet entrant via Nexus / Harbor.'
+    },
+    {
+      croyance: '« En réseau interne privé, ajouter curl -k / --insecure ou verify=False partout est acceptable »',
+      realite: 'Désactiver la vérification TLS rend l’ensemble de vos pipelines vulnérable à l’interception (Man-in-the-Middle) sur le réseau interne et masque les certificats expirés jusqu’au jour où un client strict bloque tout.',
+      reflexe: 'Déployer une vraie Autorité de Certification (PKI) interne (ex: Vault PKI) et installer son certificat racine CA dans /usr/local/share/ca-certificates/.'
+    },
+    {
+      croyance: '« Installer Gitea + Jenkins + Harbor + la Production sur une seule grosse VM Ubuntu est suffisant »',
+      realite: 'En labo pédagogique oui, mais en entreprise réelle un build Jenkins gourmand en RAM ferait tomber la production des clients, et la compromission d’un test donnerait accès à la base de production !',
+      reflexe: 'Séparer strictement au minimum 3 zones : Plan d’outillage (Git/CI/Registry), Pré-production (Staging) et Production.'
+    },
+    {
+      croyance: '« Copier le dossier /var/lib/postgresql/data avec cp -r pendant que la base tourne fait une bonne sauvegarde »',
+      realite: 'Copier à chaud les fichiers binaires d’une base SQL active produit une sauvegarde corrompue et inutilisable (pages mémoire partiellement écrites et journaux WAL incohérents) !',
+      reflexe: 'Toujours utiliser l’outil transactionnel natif (pg_dump -Fc) ET tester régulièrement la restauration réelle sur une VM vierge.'
+    },
+    {
+      croyance: '« Sauvegarder les données sur un second dossier de la même machine protège contre les sinistres »',
+      realite: 'Si le disque physique tombe en panne, si un ransomware chiffre la VM ou si un rm -rf malheureux frappe, la production ET la sauvegarde disparaissent à la même seconde.',
+      reflexe: 'Appliquer la règle 3-2-1 : 3 copies des données, sur 2 supports distincts, dont 1 copie hors-site / immuable hors de portée du serveur.'
     }
   ]
 };

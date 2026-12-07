@@ -63,3 +63,13 @@ services:
     ports:
       - "8085:80"
 ```
+
+## Idées Reçues & Pièges Classiques sous Linux, Réseau & Docker Compose (Vrai / Faux)
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« kill -9 <PID> est la commande normale pour arrêter proprement un service Linux bloqué »** | kill -9 envoie SIGKILL : le noyau détruit instantanément le processus SANS lui laisser fermer ses transactions SQL, vider ses buffers disque ni supprimer ses fichiers verrous (.lock) ! | Toujours envoyer SIGTERM d’abord (systemctl stop ou kill -15 <PID>) pour un arrêt gracieux ; réserver kill -9 au dernier recours absolu. |
+| **« J’ai fait rm /var/log/gros-fichier.log (20 Go), donc mon disque plein est immédiatement libéré »** | Sous Linux (ext4), tant qu’un processus actif (Nginx, Python, Docker) garde ce fichier ouvert en écriture, l’espace disque (df -h) reste occupé à 100 % malgré la disparition du nom de fichier (ls) ! | Vider à chaud avec truncate -s 0 fichier.log (ou recharger le démon : systemctl reload), et repérer les fichiers fantômes via sudo lsof +L1. |
+| **« Dans docker-compose.yml, depends_on: [postgres] attend que PostgreSQL soit prêt à recevoir du SQL »** | Par défaut, depends_on attend seulement que le conteneur ait DÉMARRÉ (0,2s), alors que PostgreSQL met encore 3 à 8 secondes à initialiser son moteur SQL : votre API Python plante au démarrage ! | Utiliser depends_on avec condition: service_healthy (couplé à un healthcheck: pg_isready) + reconnexion avec backoff dans l’application. |
+| **« Lancer docker compose down efface définitivement les volumes nommés de ma base de données »** | docker compose down supprime les conteneurs et le réseau virtuel, mais PRÉSERVE volontairement les volumes nommés pour éviter la perte accidentelle de données (seul down -v les détruit). | Ne jamais taper docker compose down -v en production ou pré-production sans une sauvegarde vérifiée. |
+| **« Écouter sur 127.0.0.1 et sur 0.0.0.0 veulent tous deux dire "écouter sur cette machine" »** | 127.0.0.1 (loopback) n’accepte QUE les connexions nées à l’intérieur même de la machine ; 0.0.0.0 écoute sur TOUTES les cartes réseau (Ethernet, Wi-Fi, pont Docker) et expose le port au réseau local. | Vérifier systématiquement la colonne Local Address de ss -tulpn : les services internes doivent afficher 127.0.0.1:PORT. |

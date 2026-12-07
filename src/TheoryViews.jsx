@@ -13,6 +13,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { DEVOPS_GLOSSARY_FR } from './addendumDataFr.js';
+import { notifyProgressUpdated } from './progressStore.js';
 import {
   GIT_THEORY_CHAPTERS_FR,
   GIT_COMMAND_GROUPS_FR,
@@ -1100,6 +1101,7 @@ export function PracticalLabView({ dayId }) {
       } catch {
         // ignore
       }
+      queueMicrotask(notifyProgressUpdated);
       return next;
     });
   };
@@ -1118,6 +1120,7 @@ export function PracticalLabView({ dayId }) {
       } catch {
         // ignore
       }
+      queueMicrotask(notifyProgressUpdated);
       return next;
     });
   };

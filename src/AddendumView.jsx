@@ -13,6 +13,44 @@ import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
 import { SubTopicList, InlineCodeText } from './RichProse.jsx';
 import { extractNanoFiles } from './nanoExtractor.js';
+import { notifyProgressUpdated } from './progressStore.js';
+
+function AddendumMisconceptionsSection({ id, title, rows }) {
+  if (!rows || rows.length === 0) return null;
+  return (
+    <section id={id} className="space-y-4 scroll-mt-6">
+      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+        {title}
+      </h2>
+      <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+        <table className="w-full text-left border-collapse">
+          <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+            <tr>
+              <th className="px-4 py-3 font-semibold w-72">Idée reçue / Fausse croyance</th>
+              <th className="px-4 py-3 font-semibold">La réalité technique sous le capot</th>
+              <th className="px-4 py-3 font-semibold w-72">Impact concret &amp; Bon réflexe</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border-muted)]">
+            {rows.map((row) => (
+              <tr key={row.croyance} className="hover:bg-[var(--bg-surface)]">
+                <td className="px-4 py-3.5 font-semibold text-[var(--danger-fg)] leading-snug align-top">
+                  <InlineCodeText text={row.croyance} />
+                </td>
+                <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                  <InlineCodeText text={row.realite} />
+                </td>
+                <td className="px-4 py-3.5 text-[15px] text-[var(--text-primary)] leading-relaxed align-top">
+                  <InlineCodeText text={row.reflexe} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 function CopyBtn({ text, label = 'Copier' }) {
   const [copied, setCopied] = useState(false);
@@ -175,6 +213,12 @@ export function AddendumShellView() {
             </div>
           ))}
         </section>
+
+        <AddendumMisconceptionsSection
+          id="add-shell-misconceptions"
+          title="6. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)"
+          rows={SHELL_COURSE_FR.misconceptionsTable}
+        />
       </div>
     </div>
   );
@@ -197,6 +241,7 @@ export function AddendumKubernetesView() {
       } catch {
         // ignore
       }
+      queueMicrotask(notifyProgressUpdated);
       return next;
     });
   };
@@ -417,6 +462,12 @@ export function AddendumKubernetesView() {
             </div>
           </section>
         )}
+
+        <AddendumMisconceptionsSection
+          id="add-k8s-misconceptions"
+          title="7. Idées Reçues & Fausses Croyances sur Kubernetes (Pods, ConfigMaps, Limites & Sondes)"
+          rows={K8S_COURSE_FR.misconceptionsTable}
+        />
       </div>
     </div>
   );
@@ -439,6 +490,7 @@ export function AddendumJenkinsView() {
       } catch {
         // ignore
       }
+      queueMicrotask(notifyProgressUpdated);
       return next;
     });
   };
@@ -697,6 +749,12 @@ export function AddendumLinuxView() {
             />
           </div>
         </section>
+
+        <AddendumMisconceptionsSection
+          id="add-linux-misconceptions"
+          title="5. Idées Reçues & Pièges Classiques sous Linux, Réseau & Docker Compose (Vrai / Faux)"
+          rows={LINUX_COMPANION_FR.misconceptionsTable}
+        />
       </div>
     </div>
   );
@@ -721,6 +779,7 @@ function OnPremToolTutorial({ tutorial }) {
       } catch {
         // ignore
       }
+      queueMicrotask(notifyProgressUpdated);
       return next;
     });
   };
@@ -1132,6 +1191,12 @@ export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSub
                 </table>
               </div>
             </section>
+
+            <AddendumMisconceptionsSection
+              id="add-onprem-misconceptions"
+              title="6. Idées Reçues & Fausses Croyances sur les Infrastructures On-Premise & Air-Gap"
+              rows={ONPREM_STACK_COURSE_FR.misconceptionsTable}
+            />
           </div>
         )}
       </div>

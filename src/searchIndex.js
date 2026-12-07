@@ -26,6 +26,7 @@ import {
 } from './addendumDataFr.js';
 import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
+import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
 
 export function normalizeText(str) {
   return String(str || '')
@@ -499,6 +500,65 @@ function buildSearchIndex() {
       location: 'Addendum · Glossaire DevOps',
       title: g.term,
       body: [g.analogie, g.category, g.def].filter(Boolean).join(' — '),
+    });
+  });
+
+  // Addendum — Idées Reçues (Shell, Kubernetes, Linux, On-Premise)
+  [
+    {
+      id: 'add-shell-misconceptions',
+      tab: 'add-shell',
+      anchorId: 'add-shell-misconceptions',
+      location: 'Addendum · Idées Reçues Bash',
+      rows: SHELL_COURSE_FR.misconceptionsTable,
+    },
+    {
+      id: 'add-k8s-misconceptions',
+      tab: 'add-k8s',
+      anchorId: 'add-k8s-misconceptions',
+      location: 'Addendum · Idées Reçues Kubernetes',
+      rows: K8S_COURSE_FR.misconceptionsTable,
+    },
+    {
+      id: 'add-linux-misconceptions',
+      tab: 'add-linux',
+      anchorId: 'add-linux-misconceptions',
+      location: 'Addendum · Idées Reçues Linux & Compose',
+      rows: LINUX_COMPANION_FR.misconceptionsTable,
+    },
+    {
+      id: 'add-onprem-misconceptions',
+      tab: 'add-onprem',
+      subTab: 'overview',
+      anchorId: 'add-onprem-misconceptions',
+      location: 'Addendum · Idées Reçues On-Premise',
+      rows: ONPREM_STACK_COURSE_FR.misconceptionsTable,
+    },
+  ].forEach(({ id, tab, subTab, anchorId, location, rows }) => {
+    (rows || []).forEach((r, idx) => {
+      addDoc({
+        id: `${id}-${idx}`,
+        dayId: 'addendum',
+        tab,
+        subTab,
+        anchorId,
+        location,
+        title: r.croyance,
+        body: `${r.realite} ${r.reflexe}`,
+      });
+    });
+  });
+
+  // War Room SRE — 10 Incidents de Production Réels
+  WAR_ROOM_INCIDENTS_FR.forEach((inc) => {
+    addDoc({
+      id: `warroom-${inc.id}`,
+      dayId: 'mastery',
+      tab: 'war-room',
+      anchorId: inc.id,
+      location: `War Room SRE · ${inc.dayLabel}`,
+      title: inc.title,
+      body: `${inc.context} ${inc.terminalLog} ${inc.rootCauseOptions.join(' ')} ${inc.actionOptions.join(' ')} ${inc.postMortem}`,
     });
   });
 
