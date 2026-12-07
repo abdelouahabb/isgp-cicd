@@ -364,11 +364,13 @@ sed -i 's/FREE_SHIPPING_THRESHOLD = 100.0/FREE_SHIPPING_THRESHOLD = 500.0/' src/
 ./scripts/ci-gate.sh || echo "Pytest a bien attrapé la régression métier !"
 sed -i 's/FREE_SHIPPING_THRESHOLD = 500.0/FREE_SHIPPING_THRESHOLD = 100.0/' src/pricing.py
 
-# 3. Validation finale au vert et commit Git
+# 3. Validation finale au vert et commit Git (crée automatiquement un origin local si vous avez démarré au Jour 2)
 ./scripts/ci-gate.sh
+git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
+git remote get-url origin >/dev/null 2>&1 || (mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git)
 git add requirements.txt pyproject.toml src/ tests/ scripts/ci-gate.sh
-git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture >= 80%"
-git push origin main
+git diff --cached --quiet || git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture >= 80%"
+git push -u origin main
 ```
 
 **Résultat attendu :** Chaque panne est bloquée avec un code de sortie différent de 0, puis la validation finale passe au vert et est poussée sur origin.

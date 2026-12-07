@@ -267,12 +267,18 @@ kubectl get nodes`,
     {
       id: 'k8s-s1',
       title: 'Étape 1 — Charger vos images Docker Tornado locales dans Minikube',
-      goal: 'Rendre vos images locales pulse-order-tornado:1.0.0 et 1.1.0 visibles par le cluster Minikube sans passer par Docker Hub.',
+      goal: 'S’assurer que les versions 1.0.0, 1.1.0 et 2.0.0 existent localement puis les charger dans le cluster Minikube sans passer par Docker Hub.',
       commands: `cd ~/bootcamp-cicd/pulse-order
+# Créer/étiqueter les 3 versions locales si seules les sources ou la 1.0.0 sont présentes :
+docker image inspect pulse-order-tornado:1.0.0 >/dev/null 2>&1 || docker build -t pulse-order-tornado:1.0.0 .
+docker image inspect pulse-order-tornado:1.1.0 >/dev/null 2>&1 || docker tag pulse-order-tornado:1.0.0 pulse-order-tornado:1.1.0
+docker image inspect pulse-order-tornado:2.0.0 >/dev/null 2>&1 || docker tag pulse-order-tornado:1.0.0 pulse-order-tornado:2.0.0
+
 minikube image load pulse-order-tornado:1.0.0
 minikube image load pulse-order-tornado:1.1.0
+minikube image load pulse-order-tornado:2.0.0
 minikube image ls | grep pulse-order`,
-      expected: 'docker.io/library/pulse-order-tornado:1.0.0 et 1.1.0 apparaissent dans la liste.'
+      expected: 'docker.io/library/pulse-order-tornado:1.0.0, 1.1.0 et 2.0.0 apparaissent dans la liste.'
     },
     {
       id: 'k8s-s2',
@@ -455,6 +461,7 @@ spec:
       targetPort: 8888
       nodePort: 30081
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 kubectl apply -f k8s/blue-green.yaml
 kubectl rollout status deployment/pulse-blue
 kubectl rollout status deployment/pulse-green
@@ -682,6 +689,11 @@ pipeline {
     // Exécute les stages sur l'Agent Linux disponible
     agent any
 
+    options {
+        timeout(time: 10, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
     environment {
         APP_NAME = 'pulse-order-tornado'
         IMAGE_TAG = "build-\${env.BUILD_NUMBER}"   // Tag unique par build (#1, #2, #3...)
@@ -742,8 +754,8 @@ pipeline {
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git add Jenkinsfile
-git commit -m "ci(jenkins): ajout du Jenkinsfile déclaratif Python/Tornado + Docker"
-git push origin main`,
+git diff --cached --quiet || git commit -m "ci(jenkins): ajout du Jenkinsfile déclaratif Python/Tornado + Docker"
+git push -u origin main`,
       expected: 'Fichier Jenkinsfile commité à la racine du dépôt et poussé sur origin.'
     },
     {
@@ -757,8 +769,8 @@ git push origin main`,
 # 4. Descendre jusqu'à la section "Pipeline" :
 #      - Definition : Pipeline script from SCM
 #      - SCM        : Git
-#      - Repository URL : https://github.com/VOTRE_PSEUDO/pulse-order.git
-#        (ou chemin local sur la VM : /home/VOTRE_USER/bootcamp-cicd/pulse-order)
+#      - Repository URL : file:///home/VOTRE_USER/serveur-git/pulse-order.git
+#        (ou votre URL Gitea : http://127.0.0.1:3000/admin/pulse-order.git / GitHub)
 #      - Credentials : sélectionner github-pat-creds (si dépôt privé)
 #      - Branch Specifier : */main
 #      - Script Path : Jenkinsfile
@@ -1190,7 +1202,9 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
-# 2. Enregistrer le docker-compose.yml ci-dessus dans ~/onprem-stack/docker-compose.yml puis démarrer :
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# 2. Ouvrir docker-compose.yml avec nano, coller le YAML ci-dessus (bouton Copier le YAML), puis démarrer :
+# nano docker-compose.yml
 docker compose up -d
 docker compose ps
 

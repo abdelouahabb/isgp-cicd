@@ -838,11 +838,13 @@ sed -i 's/FREE_SHIPPING_THRESHOLD = 100.0/FREE_SHIPPING_THRESHOLD = 500.0/' src/
 ./scripts/ci-gate.sh || echo "Pytest a bien attrapé la régression métier !"
 sed -i 's/FREE_SHIPPING_THRESHOLD = 500.0/FREE_SHIPPING_THRESHOLD = 100.0/' src/pricing.py
 
-# 3. Validation finale au vert et commit Git
+# 3. Validation finale au vert et commit Git (crée automatiquement un origin local si vous avez démarré au Jour 2)
 ./scripts/ci-gate.sh
+git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
+git remote get-url origin >/dev/null 2>&1 || (mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git)
 git add requirements.txt pyproject.toml src/ tests/ scripts/ci-gate.sh
-git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture >= 80%"
-git push origin main`,
+git diff --cached --quiet || git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture >= 80%"
+git push -u origin main`,
         expected: 'Chaque panne est bloquée avec un code de sortie différent de 0, puis la validation finale passe au vert et est poussée sur origin.'
       },
       {
@@ -994,7 +996,8 @@ docker build -t pulse-order-tornado:1.0.0 .`,
         id: 'd3-s3',
         title: 'Étape 3 — Lancer le conteneur Tornado et vérifier non-root, HEALTHCHECK & API',
         goal: 'Vérifier concrètement que le conteneur tourne sous appuser (et non root), que HEALTHCHECK passe à healthy et que l’API répond sur le port 8888.',
-        commands: `docker run -d --name pulse-order-test -p 8888:8888 pulse-order-tornado:1.0.0
+        commands: `docker rm -f pulse-order-test 2>/dev/null || true
+docker run -d --name pulse-order-test -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0
 
 # 1. Preuve d'isolation sécurité (doit afficher appuser, JAMAIS root)
 docker exec pulse-order-test whoami
@@ -1062,11 +1065,11 @@ rm -f dist/tampered.tar.gz dist/tampered.sha256`,
         id: 'd3-s6',
         title: 'Étape 6 — Ignorer dist/, commiter le Dockerfile et poser le Tag v1.0.0',
         goal: 'Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore.',
-        commands: `grep -qxF "dist/" .gitignore || echo "dist/" >> .gitignore
+        commands: `grep -qxF "dist/" .gitignore 2>/dev/null || echo "dist/" >> .gitignore
 git add .gitignore .dockerignore Dockerfile
-git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
-git tag -a v1.0.0 -m "Première image Docker de production PulseOrder"
-git push origin main --tags`,
+git diff --cached --quiet || git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
+git tag -fa v1.0.0 -m "Première image Docker de production PulseOrder"
+git push -u origin main --tags --force`,
         expected: 'Commit propre poussé sur origin avec le tag v1.0.0.'
       },
       {
@@ -1186,7 +1189,7 @@ pipeline {
             steps {
                 sh 'docker build -t pulse-order-tornado:\${BUILD_NUMBER} .'
                 sh '''
-                    docker run -d --name ci-smoke-\${BUILD_NUMBER} -p 18888:8888 pulse-order-tornado:\${BUILD_NUMBER}
+                    docker run -d --name ci-smoke-\${BUILD_NUMBER} -p 127.0.0.1:18888:8888 pulse-order-tornado:\${BUILD_NUMBER}
                     sleep 2
                     curl -fsS http://127.0.0.1:18888/healthz
                 '''
@@ -1203,8 +1206,8 @@ pipeline {
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git add Jenkinsfile
-git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
-git push origin main
+git diff --cached --quiet || git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
+git push -u origin main
 echo "URL locale exacte à coller dans Jenkins -> file://$HOME/serveur-git/pulse-order.git"`,
         note: 'Dans Jenkins (http://127.0.0.1:8090) : "New Item" -> "pulse-order-pipeline" -> "Pipeline" -> OK -> section Pipeline -> "Pipeline script from SCM" -> Git -> Repository URL : collez l’URL file:///home/... affichée ci-dessus (aucun besoin de GitHub !) -> Branches to build : */main -> Script Path : Jenkinsfile -> Save -> "Build Now".',
         expected: 'Les 3 stages du Jenkinsfile passent au VERT dans la Stage View de Jenkins dès le premier "Build Now" !'
@@ -1323,6 +1326,7 @@ jobs:
     needs: [lint-and-docker-audit, tests-matrix]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Récupération du dépôt
         uses: actions/checkout@v4
@@ -1330,13 +1334,17 @@ jobs:
       - name: Construction image Docker
         run: docker build -t pulse-order-tornado:\${{ github.sha }} .
 
-      - name: Smoke Test du conteneur Tornado
+      - name: Smoke Test du conteneur Tornado (loopback 127.0.0.1)
         run: |
-          docker run -d --name ci-smoke -p 8888:8888 pulse-order-tornado:\${{ github.sha }}
+          docker run -d --name ci-smoke -p 127.0.0.1:8888:8888 pulse-order-tornado:\${{ github.sha }}
           sleep 2
           curl -fsS http://127.0.0.1:8888/healthz
-          docker rm -f ci-smoke
 
+      - name: Nettoyage garanti du conteneur de test
+        if: always()
+        run: docker rm -f ci-smoke 2>/dev/null || true
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 3. Valider la syntaxe YAML 100 % en local (offline) :
 yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml`,
         expected: 'yamllint ne renvoie aucune erreur (code 0) : votre workflow YAML déclaratif est valide.'
@@ -1647,6 +1655,7 @@ sudo tail -n 15 /var/log/nginx/access.log
 docker stats --no-stream
 
 # 3. Hygiène 12-Factor : protéger .env (lecture/écriture propriétaire uniquement)
+[ -f .env ] || echo "APP_ENV=production" > .env
 chmod 600 .env
 ls -la .env`,
         expected: 'Logs HTTP visibles dans Nginx, métriques CPU/RAM affichées et .env protégé en -rw------- (600).'

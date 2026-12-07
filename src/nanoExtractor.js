@@ -3,7 +3,8 @@
  *   nano <filename>  (or sudo nano <filename>)
  *   # Coller ... / # Ajouter ... :
  *   <file lines>
- * up to the next "# Ouvrir ... avec ... nano", "# --- Après Ctrl+O...", or end of block.
+ * up to the next "# Ouvrir ... avec ... nano", "# --- Après Ctrl+O...",
+ * numbered step section header ("# 2. ..." after a blank line), or end of block.
  */
 export function extractNanoFiles(commandsText) {
   const raw = String(commandsText || '');
@@ -33,11 +34,10 @@ export function extractNanoFiles(commandsText) {
       const trimmed = lines[j].trim();
       if (
         /^#\s*={10,}/.test(trimmed) ||
-        /^#\s*Ouvrir\s+.+\s+avec\s+(?:sudo\s+)?nano/i.test(trimmed) ||
         /^#\s*---\s*Après\s+Ctrl\+O/i.test(trimmed) ||
-        /^#\s*(?:Exécuter le script|Charger la policy|2\.\s+Tester|2\.\s+Relancer|3\.\s+Valider)/i.test(
-          trimmed
-        )
+        /^#\s*Ouvrir\s+.+\s+avec\s+(?:sudo\s+)?nano/i.test(trimmed) ||
+        /^(?:sudo\s+)?nano\s+[^\s]+$/.test(trimmed) ||
+        /^#\s*(?:Exécuter le script|Charger la policy)/i.test(trimmed)
       ) {
         break;
       }

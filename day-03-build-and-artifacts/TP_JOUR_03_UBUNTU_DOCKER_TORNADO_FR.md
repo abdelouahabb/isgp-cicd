@@ -125,7 +125,8 @@ docker build -t pulse-order-tornado:1.0.0 .
 **Objectif :** Vérifier concrètement que le conteneur tourne sous appuser (et non root), que HEALTHCHECK passe à healthy et que l’API répond sur le port 8888.
 
 ```bash
-docker run -d --name pulse-order-test -p 8888:8888 pulse-order-tornado:1.0.0
+docker rm -f pulse-order-test 2>/dev/null || true
+docker run -d --name pulse-order-test -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0
 
 # 1. Preuve d'isolation sécurité (doit afficher appuser, JAMAIS root)
 docker exec pulse-order-test whoami
@@ -202,11 +203,11 @@ rm -f dist/tampered.tar.gz dist/tampered.sha256
 **Objectif :** Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore.
 
 ```bash
-grep -qxF "dist/" .gitignore || echo "dist/" >> .gitignore
+grep -qxF "dist/" .gitignore 2>/dev/null || echo "dist/" >> .gitignore
 git add .gitignore .dockerignore Dockerfile
-git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
-git tag -a v1.0.0 -m "Première image Docker de production PulseOrder"
-git push origin main --tags
+git diff --cached --quiet || git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
+git tag -fa v1.0.0 -m "Première image Docker de production PulseOrder"
+git push -u origin main --tags --force
 ```
 
 **Résultat attendu :** Commit propre poussé sur origin avec le tag v1.0.0.

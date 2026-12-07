@@ -271,6 +271,7 @@ sudo tail -n 15 /var/log/nginx/access.log
 docker stats --no-stream
 
 # 3. Hygiène 12-Factor : protéger .env (lecture/écriture propriétaire uniquement)
+[ -f .env ] || echo "APP_ENV=production" > .env
 chmod 600 .env
 ls -la .env
 ```

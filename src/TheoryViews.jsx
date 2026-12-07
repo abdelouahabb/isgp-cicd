@@ -1187,14 +1187,18 @@ export function PracticalLabView({ dayId }) {
                 </div>
                 <CopyButton
                   label="Copier l'initialisation autonome"
-                  text={`mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order\ncurl -fsSL ${window.location.origin}/api/days/${dayId}/bundle.tar.gz?flat=1 | tar -xz\n[ -d .git ] || (git init -b main && mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git 2>/dev/null || true && git add . && git commit -m "chore: bootstrap autonome ${dayId}" && git push -u origin main)`}
+                  text={`mkdir -p ~/bootcamp-cicd/pulse-order ~/serveur-git && cd ~/bootcamp-cicd/pulse-order\ncurl -fsSL ${window.location.origin}/api/days/${dayId}/bundle.tar.gz?flat=1 | tar -xz\ngit config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")\n[ -d .git ] || git init -b main\n[ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git\ngit remote get-url origin >/dev/null 2>&1 || git remote add origin ~/serveur-git/pulse-order.git\ngit add . && (git diff --cached --quiet || git commit -m "chore: bootstrap autonome ${dayId}") && git push -u --force origin main`}
                 />
               </div>
               <CodePre
                 code={`# Récupère en 1 seconde tous les fichiers requis par ce Jour (Dockerfile, src/, tests/, scripts/) sans chercher dans les autres jours :
-mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
+mkdir -p ~/bootcamp-cicd/pulse-order ~/serveur-git && cd ~/bootcamp-cicd/pulse-order
 curl -fsSL ${window.location.origin}/api/days/${dayId}/bundle.tar.gz?flat=1 | tar -xz
-[ -d .git ] || (git init -b main && mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git 2>/dev/null || true && git add . && git commit -m "chore: bootstrap autonome ${dayId}" && git push -u origin main)`}
+git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
+[ -d .git ] || git init -b main
+[ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git
+git remote get-url origin >/dev/null 2>&1 || git remote add origin ~/serveur-git/pulse-order.git
+git add . && (git diff --cached --quiet || git commit -m "chore: bootstrap autonome ${dayId}") && git push -u --force origin main`}
                 className="p-4 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded-md font-mono text-[13.5px] overflow-x-auto leading-6 m-0"
               />
             </div>

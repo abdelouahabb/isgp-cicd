@@ -95,19 +95,25 @@ NAME: minikube · STATUS: Ready.
 
 ### Étape 1 — Charger vos images Docker Tornado locales dans Minikube
 
-**Objectif** : Rendre vos images locales pulse-order-tornado:1.0.0 et 1.1.0 visibles par le cluster Minikube sans passer par Docker Hub.
+**Objectif** : S’assurer que les versions 1.0.0, 1.1.0 et 2.0.0 existent localement puis les charger dans le cluster Minikube sans passer par Docker Hub.
 
 ```bash
 cd ~/bootcamp-cicd/pulse-order
+# Créer/étiqueter les 3 versions locales si seules les sources ou la 1.0.0 sont présentes :
+docker image inspect pulse-order-tornado:1.0.0 >/dev/null 2>&1 || docker build -t pulse-order-tornado:1.0.0 .
+docker image inspect pulse-order-tornado:1.1.0 >/dev/null 2>&1 || docker tag pulse-order-tornado:1.0.0 pulse-order-tornado:1.1.0
+docker image inspect pulse-order-tornado:2.0.0 >/dev/null 2>&1 || docker tag pulse-order-tornado:1.0.0 pulse-order-tornado:2.0.0
+
 minikube image load pulse-order-tornado:1.0.0
 minikube image load pulse-order-tornado:1.1.0
+minikube image load pulse-order-tornado:2.0.0
 minikube image ls | grep pulse-order
 ```
 
 **Résultat attendu** :
 
 ```text
-docker.io/library/pulse-order-tornado:1.0.0 et 1.1.0 apparaissent dans la liste.
+docker.io/library/pulse-order-tornado:1.0.0, 1.1.0 et 2.0.0 apparaissent dans la liste.
 ```
 
 ### Étape 2 — Créer les manifestes YAML (ConfigMap, Deployment & Service)
@@ -313,6 +319,7 @@ spec:
       targetPort: 8888
       nodePort: 30081
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 kubectl apply -f k8s/blue-green.yaml
 kubectl rollout status deployment/pulse-blue
 kubectl rollout status deployment/pulse-green

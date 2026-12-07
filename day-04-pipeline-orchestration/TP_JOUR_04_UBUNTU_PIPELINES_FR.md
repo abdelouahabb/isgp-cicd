@@ -85,7 +85,7 @@ pipeline {
             steps {
                 sh 'docker build -t pulse-order-tornado:${BUILD_NUMBER} .'
                 sh '''
-                    docker run -d --name ci-smoke-${BUILD_NUMBER} -p 18888:8888 pulse-order-tornado:${BUILD_NUMBER}
+                    docker run -d --name ci-smoke-${BUILD_NUMBER} -p 127.0.0.1:18888:8888 pulse-order-tornado:${BUILD_NUMBER}
                     sleep 2
                     curl -fsS http://127.0.0.1:18888/healthz
                 '''
@@ -102,8 +102,8 @@ pipeline {
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 git add Jenkinsfile
-git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
-git push origin main
+git diff --cached --quiet || git commit -m "ci(jenkins): ajout Jenkinsfile déclaratif Python/Tornado + Docker"
+git push -u origin main
 echo "URL locale exacte à coller dans Jenkins -> file://$HOME/serveur-git/pulse-order.git"
 ```
 
@@ -237,6 +237,7 @@ jobs:
     needs: [lint-and-docker-audit, tests-matrix]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Récupération du dépôt
         uses: actions/checkout@v4
@@ -244,13 +245,17 @@ jobs:
       - name: Construction image Docker
         run: docker build -t pulse-order-tornado:${{ github.sha }} .
 
-      - name: Smoke Test du conteneur Tornado
+      - name: Smoke Test du conteneur Tornado (loopback 127.0.0.1)
         run: |
-          docker run -d --name ci-smoke -p 8888:8888 pulse-order-tornado:${{ github.sha }}
+          docker run -d --name ci-smoke -p 127.0.0.1:8888:8888 pulse-order-tornado:${{ github.sha }}
           sleep 2
           curl -fsS http://127.0.0.1:8888/healthz
-          docker rm -f ci-smoke
 
+      - name: Nettoyage garanti du conteneur de test
+        if: always()
+        run: docker rm -f ci-smoke 2>/dev/null || true
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 3. Valider la syntaxe YAML 100 % en local (offline) :
 yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml
 ```

@@ -353,6 +353,7 @@ export function AddendumKubernetesView() {
           <div className="space-y-6">
             {K8S_COURSE_FR.minikubeSteps.map((step) => {
               const isDone = Boolean(doneSteps[step.id]);
+              const nanoFiles = extractNanoFiles(step.commands);
               return (
                 <div
                   key={step.id}
@@ -379,7 +380,16 @@ export function AddendumKubernetesView() {
                         {step.title}
                       </span>
                     </button>
-                    <CopyBtn text={step.commands} label="Copier les commandes" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {nanoFiles.map((nf, idx) => (
+                        <CopyBtn
+                          key={`${nf.fullPath}-${idx}`}
+                          text={nf.content}
+                          label={`Copier ${nf.shortName} (nano)`}
+                        />
+                      ))}
+                      <CopyBtn text={step.commands} label="Copier les commandes" />
+                    </div>
                   </div>
                   <div className="p-5 sm:p-6 space-y-4">
                     <p className="text-base text-[var(--text-secondary)] leading-7">
@@ -574,6 +584,7 @@ export function AddendumJenkinsView() {
           <div className="space-y-6">
             {JENKINS_COURSE_FR.steps.map((step) => {
               const isDone = Boolean(doneSteps[step.id]);
+              const nanoFiles = extractNanoFiles(step.commands);
               return (
                 <div
                   key={step.id}
@@ -600,7 +611,16 @@ export function AddendumJenkinsView() {
                         {step.title}
                       </span>
                     </button>
-                    <CopyBtn text={step.commands} label="Copier les commandes" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {nanoFiles.map((nf, idx) => (
+                        <CopyBtn
+                          key={`${nf.fullPath}-${idx}`}
+                          text={nf.content}
+                          label={`Copier ${nf.shortName} (nano)`}
+                        />
+                      ))}
+                      <CopyBtn text={step.commands} label="Copier les commandes" />
+                    </div>
                   </div>
                   <div className="p-5 sm:p-6 space-y-4">
                     <p className="text-base text-[var(--text-secondary)] leading-7">
@@ -1149,9 +1169,18 @@ export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSub
                 />
               </div>
               <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
-                <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
+                <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
                   <span className="font-mono font-medium">Lancement & Test du Registry Privé (Ubuntu)</span>
-                  <CopyBtn text={ONPREM_STACK_COURSE_FR.composeCommands} label="Copier" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {extractNanoFiles(ONPREM_STACK_COURSE_FR.composeCommands).map((nf, idx) => (
+                      <CopyBtn
+                        key={`${nf.fullPath}-${idx}`}
+                        text={nf.content}
+                        label={`Copier ${nf.shortName} (nano)`}
+                      />
+                    ))}
+                    <CopyBtn text={ONPREM_STACK_COURSE_FR.composeCommands} label="Copier les commandes" />
+                  </div>
                 </div>
                 <CodePre
                   code={ONPREM_STACK_COURSE_FR.composeCommands}

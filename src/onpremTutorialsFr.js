@@ -253,10 +253,14 @@ nano ~/.config/pip/pip.conf
 index-url = http://127.0.0.1:8081/repository/pypi-proxy/simple
 trusted-host = 127.0.0.1
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 2. Tester l'installation de tornado dans un venv temporaire via votre Nexus local :
 python3 -m venv /tmp/venv-nexus-test
 /tmp/venv-nexus-test/bin/pip install --no-cache-dir tornado==6.4.2
-rm -rf /tmp/venv-nexus-test`,
+rm -rf /tmp/venv-nexus-test
+
+# 3. (Important) Si vous arrêtez le conteneur Nexus après cet atelier, retirez pip.conf pour ne pas bloquer pip :
+# rm -f ~/.config/pip/pip.conf`,
         note: 'Retournez dans Nexus -> Browse -> pypi-proxy : le fichier tornado-6.4.2.whl est désormais mis en cache localement pour tous les postes de l’entreprise !',
         expected: 'pip affiche "Looking in indexes: http://127.0.0.1:8081/repository/pypi-proxy/simple" et installe tornado depuis Nexus.'
       },
@@ -440,6 +444,7 @@ def insecure_debug_eval(expr):
     password = "HardcodedBankPassword123!"
     return eval(expr)
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 2. Relancer SonarScanner -> observer le Security Hotspot & Vulnerability dans http://127.0.0.1:9000
 # 3. Nettoyer après l'exercice :
 git checkout -- src/pricing.py`,
@@ -579,14 +584,15 @@ path "secret/data/pulse-order/*" {
   capabilities = ["read"]
 }
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # Charger la policy dans Vault :
 docker cp ~/jenkins-pulse-read.hcl vault:/tmp/jenkins-pulse-read.hcl
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
   vault policy write jenkins-pulse-read /tmp/jenkins-pulse-read.hcl
 
-# 2. Activer AppRole et créer un rôle dédié à Jenkins (token TTL 15 minutes)
+# 2. Activer AppRole (idempotent) et créer un rôle dédié à Jenkins (token TTL 15 minutes)
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault sh -c '
-  vault auth enable approle
+  vault auth enable approle 2>/dev/null || true
   vault write auth/approle/role/jenkins-pulse token_policies="jenkins-pulse-read" token_ttl=15m token_max_ttl=1h
   echo "ROLE_ID=$(vault read -field=role_id auth/approle/role/jenkins-pulse/role-id)"
   echo "SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/jenkins-pulse/secret-id)"
@@ -617,10 +623,10 @@ curl -s -o /dev/null -w "Code HTTP autre projet : %{http_code}\n" -H "X-Vault-To
         id: 'onprem-vault-s5',
         title: 'Étape 5 — Émettre un certificat HTTPS interne pour Nginx (PKI Vault, zéro Let’s Encrypt)',
         goal: 'Générer un vrai certificat TLS signé par votre Autorité de Certification Vault et l’extraire pour Nginx.',
-        commands: `# 1. Activer la PKI interne dans Vault et générer le certificat pour api.pulse.local
+        commands: `# 1. Activer la PKI interne dans Vault (idempotent) et générer le certificat pour api.pulse.local
 docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault sh -c '
-  vault secrets enable pki
-  vault write pki/root/generate/internal common_name="Bootcamp Bank Internal CA" ttl=8760h
+  vault secrets enable pki 2>/dev/null || true
+  vault write pki/root/generate/internal common_name="Bootcamp Bank Internal CA" ttl=8760h >/dev/null 2>&1 || true
   vault write pki/roles/pulse-internal allowed_domains="pulse.local" allow_subdomains=true max_ttl=720h
 '
 
@@ -742,6 +748,7 @@ nano inventory.ini
 [prod_servers]
 localhost ansible_connection=local
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 2. Template Jinja2 pour l'upstream Blue/Green
 # Ouvrir templates/upstream.inc.j2 avec nano :
 nano templates/upstream.inc.j2
@@ -751,6 +758,7 @@ upstream pulse_order_backend {
     server 127.0.0.1:{{ app_port }};
 }
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 3. Playbook déclaratif idempotent avec Template + Handler + Sonde /healthz
 # Ouvrir deploy-pulse.yml avec nano :
 nano deploy-pulse.yml
@@ -969,6 +977,7 @@ groups:
           summary: "Service hors-ligne ({{ $labels.instance }})"
           description: "La cible {{ $labels.job }} ne répond plus au scrape Prometheus depuis 15 secondes."
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 2. Configuration Prometheus : scrape Prometheus + Node Exporter + charge alerts.yml
 # Ouvrir prometheus.yml avec nano :
 nano prometheus.yml
@@ -989,6 +998,7 @@ scrape_configs:
     static_configs:
       - targets: ['node-exporter:9100']
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 3. Stack Docker Compose souveraine
 # Ouvrir docker-compose.yml avec nano :
 nano docker-compose.yml
