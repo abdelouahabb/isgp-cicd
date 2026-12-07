@@ -65,13 +65,24 @@ function renderChapterMd(ch) {
     );
     out.push('');
   }
+  if (ch.misconceptionsTable) {
+    out.push(
+      '### Vrai / Faux — Déconstruire les idées reçues & fausses croyances\n\n| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |\n| :--- | :--- | :--- |'
+    );
+    ch.misconceptionsTable.forEach((r) =>
+      out.push(
+        `| **${escMdCell(r.croyance)}** | ${escMdCell(r.realite)} | ${escMdCell(r.reflexe)} |`
+      )
+    );
+    out.push('');
+  }
   if (ch.blindTrapsTable) {
     out.push(
-      '| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |\n| :--- | :--- | :--- |'
+      '### Erreurs classiques de débutant en pratique\n\n| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |\n| :--- | :--- | :--- |'
     );
     ch.blindTrapsTable.forEach((r) =>
       out.push(
-        `| \`${r.aveugle.replace(/\n/g, ' ')}\` | ${r.danger} | \`${r.ingenieur.replace(/\n/g, ' ; ')}\` |`
+        `| \`${escMdCell(r.aveugle)}\` | ${escMdCell(r.danger)} | \`${escMdCell(r.ingenieur.replace(/\n/g, ' ; '))}\` |`
       )
     );
     out.push('');

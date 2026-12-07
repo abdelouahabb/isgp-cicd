@@ -112,13 +112,6 @@ Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Deliv
 
 Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients).
 
-| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
-| :--- | :--- | :--- |
-| `sudo systemctl restart nginx en pleine production` | Coupe immédiatement tous les processus workers et interrompt brutalement les paiements et téléchargements des clients connectés à cet instant. | `sudo nginx -t && ; sudo systemctl reload nginx` |
-| `docker stop app && docker run app:v2` | Pendant les 5 à 30 secondes où l'ancien conteneur est éteint et le nouveau démarre, tous vos utilisateurs reçoivent une page d'erreur 502 Bad Gateway ! | `Blue/Green (:8881 / :8882) ; + bascule après /healthz 200 OK` |
-| `« docker ps dit Up, donc la prod marche ! »` | Un processus Python peut rester « Up » dans Docker tout en étant bloqué (deadlock) ou en renvoyant HTTP 500 sur 100 % des commandes clients. | `Sonde réelle curl -fsS /healthz ; + alertes Prometheus (taux 5xx)` |
-| `Modifier un fichier .py en SSH direct sur la prod` | Crée une dérive (« Configuration Drift ») non testée, non tracée dans Git, qui sera silencieusement écrasée dès le prochain déploiement automatique. | `Rollback < 1s vers le slot sain, ; puis correctif propre via Git -> CI` |
-
 ## 2. Architecture Réelle d’un Serveur Ubuntu de Production (Nginx + TLS + systemd/Docker)
 
 Comment une vraie application web tourne-t-elle sur un serveur Ubuntu en production ? On n'expose presque jamais Python/Tornado directement sur le port 80/443 d'Internet. On place toujours un Reverse Proxy (comme Nginx) devant l'application :
@@ -217,7 +210,71 @@ Un SLI (Indicator) est la mesure réelle (ex : 99,94 % de requêtes HTTP réussi
 
 Quand une panne survient en production, une équipe DevOps mature ne cherche jamais « qui est le coupable ? ». Elle rédige un Post-Mortem factuel (chronologie, cause racine, impact) pour répondre à une seule question : « Quel test automatique, quelle sonde ou quelle protection manquait dans notre pipeline pour rendre cette erreur humaine impossible à l'avenir ? ».
 
-## 6. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana
+## 6. Idées Reçues & Erreurs Classiques de Débutant en Mise en Production, SQL, Rollback & Observabilité
+
+La mise en production est le moment de vérité où chaque fausse croyance se paie immédiatement devant de vrais utilisateurs : croire qu'un conteneur « Up » est sain, penser que Blue/Green isole magiquement la base de données SQL, se fier à une latence moyenne flatteuse ou dépanner à la main en SSH directement sur le serveur.
+
+Clarifions les 8 idées reçues les plus répandues sur le Déploiement Continu et l'Observabilité SRE, ainsi que les 8 erreurs classiques de débutant en production :
+
+> **La Checklist Pré-Bascule en 4 Points d’un Ingénieur SRE**
+> Avant que votre script ne recharge Nginx vers le nouveau slot : (1) le nouveau conteneur répond HTTP 200 sur sa sonde Readiness interne, (2) un Smoke Test métier réel (calcul de panier) renvoie le JSON attendu, (3) nginx -t valide la configuration à 100 %, et (4) l'ancien slot reste chaud (Warm Standby) prêt pour un rollback en moins d'une seconde.
+
+```mermaid
+flowchart TD
+  subgraph DANGER["PIÈGE CLASSIQUE : Blue/Green avec migration SQL destructrice"]
+    B1["Slot Bleu (v1.0 active)
+Lit la colonne price_ht"] --> DB1[("Base SQL UNIQUE
+Si v2 renomme price_ht -> amount_ht :
+Bleu CRASHE & Rollback IMPOSSIBLE !")]
+    G1["Slot Vert (v2.0)
+Exécute RENAME COLUMN"] --> DB1
+  end
+  subgraph SAFE["MÉTHODE SÛRE : Expand & Contract en 3 étapes sans coupure"]
+    E1["1. Expand : Ajouter amount_ht
+(garder price_ht synchronisée)"] --> E2["2. Basculer trafic vers v2.0
+(Rollback vers v1.0 reste 100% possible !)"] --> E3["3. Contract (J+7) : Supprimer price_ht
+une fois v1.0 définitivement retirée"]
+  end
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Continuous Delivery et Continuous Deployment veulent dire exactement la même chose (CD) »** | En Continuous Delivery (Livraison Continue), chaque version validée est prête à partir, mais un humain décide du moment de la bascule en production (standard bancaire/industriel). En Continuous Deployment, 100 % des commits verts sur main partent automatiquement en production sans clic humain. | Maîtrisez d’abord le Continuous Delivery (déploiement automatisé en 1 commande fiable + rollback < 1s) avant d’automatiser le déclenchement. |
+| **« Une route /healthz qui renvoie return {"status": "ok"} suffit à prouver que l’app fonctionne »** | Une sonde superficielle prouve seulement que Python n’a pas crashé (Liveness). Si la connexion PostgreSQL est rompue ou le disque plein, /healthz renvoie quand même 200 OK : Nginx route alors 100 % des clients vers une instance qui leur renvoie HTTP 500 ! | Distinguez Liveness (processus vivant) et Readiness (/readyz ou /healthz vérifiant la connectivité réelle aux dépendances critiques). |
+| **« Avec le déploiement Blue/Green, je peux modifier librement mes colonnes SQL sans coupure »** | Blue (v1) et Green (v2) sont deux conteneurs applicatifs distincts, mais ils lisent et écrivent dans LA MÊME base de données SQL ! Si Green supprime ou renomme une colonne encore utilisée par Blue, Blue plante immédiatement et tout Rollback devient impossible. | Appliquez toujours le patron Expand & Contract en 3 déploiements : 1) Ajouter la colonne compatible, 2) Basculer le code v2, 3) Nettoyer plus tard. |
+| **« Un Rollback Blue/Green en 1 seconde annule 100 % des effets d’une mauvaise mise en production »** | Rebasculer Nginx vers Blue remet instantanément l’ancien CODE en service, mais ne rembobine PAS les lignes SQL corrompues écrites par Green pendant 4 minutes, ni les e-mails ou paiements déjà déclenchés ! | Combinez un Smoke Test métier avant bascule, un Canary progressif (5 % du trafic) et des migrations de données non destructrices. |
+| **« Garantir 99 % de disponibilité (SLA/SLO), c’est déjà l’excellence opérationnelle ! »** | Faites le calcul : 99 % de disponibilité autorise 3,65 jours complets de panne totale par an (plus de 7 heures par mois) ! En ingénierie SRE, 99,9 % = 43 min/mois, et 99,99 % ne tolère que 4 minutes et 22 secondes d’indisponibilité par mois. | Mesurez votre vrai SLI (taux de requêtes réussies hors 5xx) et éliminez toute coupure planifiée grâce au Blue/Green. |
+| **« Notre temps de réponse moyen est de 45 ms, donc tous nos utilisateurs ont un site rapide »** | La moyenne écrase les extrêmes : si 95 % des requêtes répondent en 10 ms mais que les 5 % de clients validant un gros panier subissent un timeout de 10 000 ms, la moyenne affiche un rassurant ~500 ms alors que vos meilleurs clients abandonnent leur achat ! | En observabilité Prometheus/Grafana, pilotez toujours les centiles p95 et p99 (histogram_quantile), jamais la simple moyenne. |
+| **« Générer des gigaoctets de logs texte dans un fichier, c’est faire de l’Observabilité »** | À 3h du matin pendant un incident critique, fouiller 40 Go de texte libre non structuré ralentit le diagnostic (MTTR). Les logs seuls ne donnent ni la tendance globale ni la latence inter-services. | Unissez les 3 piliers : Métriques Prometheus (alerter sur le symptôme), Logs JSON structurés avec request_id (comprendre la cause) et Traces. |
+| **« Corriger vite un fichier de config en SSH direct sur la prod fait gagner du temps »** | C’est le piège du serveur « Flocon de Neige » (Configuration Drift) : la rustine manuelle n’existe pas dans Git. Deux semaines plus tard, le prochain playbook Ansible ou déploiement écrase votre rustine et rallume exactement la même panne ! | En urgence : Rollback < 1s d’abord, puis toute modification passe exclusivement par Git -> Pipeline CI -> Ansible / ArgoCD. |
+
+### Erreurs classiques de débutant en pratique
+
+| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `sudo systemctl restart nginx en pleine journée` | Tue immédiatement les workers Nginx actifs et coupe au milieu les connexions HTTPS, paiements et téléchargements des clients présents. | `sudo nginx -t && ; sudo systemctl reload nginx` |
+| `docker stop app && docker run app:v2` | Crée un trou noir de 5 à 30 secondes à chaque livraison : tous les clients voient une erreur 502 Bad Gateway pendant que Python redémarre. | `Démarrer le slot inactif (:8882), ; tester /healthz, puis reload Nginx` |
+| `« docker ps affiche Up, donc la mise en prod est réussie ! »` | Un conteneur peut être « Up 10 minutes » dans docker ps alors que l'event-loop Tornado est gelée ou renvoie HTTP 500 sur chaque appel métier. | `curl -fsS http://127.0.0.1:8882/healthz ; + Smoke Test POST /api/quote` |
+| `Basculer Nginx sur Green ET détruire Blue à la même seconde` | Si un bug subtil n'apparaît que sous le trafic réel 3 minutes après la bascule, vous avez détruit votre canot de sauvetage : il faut reconstruire en panique ! | `Garder l’ancien slot Blue en veille ; (Warm Standby) pour un Rollback < 1s` |
+| `DROP COLUMN / RENAME COLUMN en même temps que le déploiement v2` | Casse instantanément les instances v1 encore actives et empêche tout retour arrière vers v1 car la colonne attendue par v1 n'existe plus ! | `Migration SQL Expand & Contract : ; ajouter d’abord, supprimer au sprint suivant` |
+| `Stocker une base SQLite ou des factures PDF dans le conteneur Blue` | À la bascule Blue -> Green, le conteneur Green repart d'un système de fichiers neuf : toutes les commandes enregistrées dans Blue semblent avoir disparu ! | `Applications Stateless + base externe ; ou Volume partagé hors conteneur` |
+| `proxy_pass Nginx sans en-têtes X-Forwarded-For / X-Real-IP` | Tornado croit que 100 % des visiteurs ont l'adresse IP 127.0.0.1 (celle de Nginx) : vos journaux d'audit sécurité et votre anti-brute-force deviennent aveugles. | `proxy_set_header Host $host; ; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` |
+| `Chercher « qui a cassé la prod » après un incident` | La culture de la peur pousse les ingénieurs à cacher les alertes et à ne plus oser déployer le vendredi ni le lundi (gel permanent). | `Post-Mortem sans blâme (Blameless) : ; ajouter le test/sonde qui manquait au pipeline` |
+
+```bash
+# 1. Tester le nouveau slot Vert en interne AVANT d'exposer le moindre client réel :
+curl -fsS http://127.0.0.1:8882/healthz && echo " -> Slot Vert SAIN"
+
+# 2. Vérifier la syntaxe Nginx puis recharger les workers avec ZÉRO connexion coupée :
+sudo nginx -t && sudo systemctl reload nginx
+
+# 3. En cas d'alerte 5xx sur Prometheus/Grafana : Rollback instantané (< 1s) vers le slot Bleu resté en veille :
+./scripts/rollback-blue-green.sh
+```
+
+## 7. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana
 
 Votre script Bash deploy-blue-green.sh fonctionne parfaitement sur 1 serveur Ubuntu. En entreprise, trois outils souverains prennent le relais pour industrialiser la production :
 

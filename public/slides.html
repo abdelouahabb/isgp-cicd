@@ -500,7 +500,7 @@
             </svg>
             <span>Plan (G)</span>
           </button>
-          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 45 slides en PDF paysage (Touche P)">
+          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 50 slides en PDF paysage (Touche P)">
             <span>PDF (P)</span>
           </button>
           <button type="button" class="btn" id="btnTheme" title="Basculer Jour / Nuit (Touche T)">
@@ -536,7 +536,7 @@
       <aside class="speaker-notes" id="speakerNotes" style="display: none"></aside>
 
       <footer class="bottombar">
-        <div class="mono" id="slideCounter">Slide 01 / 45</div>
+        <div class="mono" id="slideCounter">Slide 01 / 50</div>
         <div>
           Navigation : <span class="chip">&larr;</span> <span class="chip">&rarr;</span>
           <span class="chip">Espace</span> &middot; <span class="chip">F</span> Plein écran &middot;
@@ -557,7 +557,7 @@
       <div class="grid-overlay-body" id="gridBody"></div>
     </div>
 
-    <!-- Full 45-Slide Print Container (populated automatically before print) -->
+    <!-- Full 50-Slide Print Container (populated automatically before print) -->
     <div class="print-deck" id="printDeck"></div>
 
     <script>
@@ -804,6 +804,19 @@
         },
         {
           deck: 'day-01',
+          kicker: 'Jour 1 · Déconstruire les Fausses Croyances',
+          title: 'Idées Reçues & Erreurs Classiques de Débutant sur Git',
+          subtitle: 'Clarifier les cinq confusions les plus fréquentes pour ne plus jamais utiliser Git à l’aveugle.',
+          bullets: [
+            '<strong>Faux : « Git = GitHub » &amp; « Une branche copie tout le dossier » :</strong> Git est un moteur 100 % local (<span class="chip">.git/</span>), et créer une branche n’écrit qu’un simple pointeur texte de 41 octets.',
+            '<strong>Faux : « Git stocke des diffs ligne par ligne » :</strong> chaque commit est une photographie complète (<em>snapshot</em>) dédupliquée ; changer de branche est donc instantané.',
+            '<strong>Faux : « Ajouter un fichier dans .gitignore le supprime de Git » :</strong> <span class="chip">.gitignore</span> n’agit que sur les fichiers non suivis ; un fichier déjà commité doit être détaché de l’index (<span class="chip">git rm --cached</span>).',
+            '<strong>Faux : « Un commit annulé est perdu à jamais » :</strong> les objets validés sont immuables pendant ~90 jours dans <span class="chip">git reflog</span> ; seul un fichier neuf <em>jamais préparé</em> effacé par <span class="chip">git clean</span> est perdu.',
+          ],
+          notes: 'Posez ces 4 Vrai/Faux à main levée dans la salle : 80 % des apprenants tombent dans le piège du .gitignore sur un fichier déjà commité !',
+        },
+        {
+          deck: 'day-01',
           kicker: 'Jour 1 · Synthèse Avant Pratique',
           title: 'Les 5 Règles Théoriques à Retenir Avant d’Ouvrir le Terminal',
           subtitle: 'Si ces cinq idées sont claires, vous n’utiliserez plus jamais Git à l’aveugle.',
@@ -879,6 +892,19 @@
         },
         {
           deck: 'day-02',
+          kicker: 'Jour 2 · Déconstruire les Fausses Croyances',
+          title: 'Idées Reçues & Erreurs de Débutant en CI, Tests & Couverture',
+          subtitle: 'Le danger majeur en Intégration Continue n’est pas un build rouge, mais un « Faux Vert » qui rassure à tort.',
+          bullets: [
+            '<strong>Faux : « 100 % de tests verts ou 90 % de couverture = zéro bug » :</strong> la couverture mesure les lignes <em>traversées</em>, pas la pertinence des <span class="chip">assert</span> ni les cas limites oubliés.',
+            '<strong>Faux : « Plus il y a de Mocks, meilleurs sont les tests » :</strong> tout simuler finit par tester ses propres bouchons au lieu du vrai serveur HTTP ou du vrai contrat de données.',
+            '<strong>Faux : « Un script Bash échoue automatiquement dès la 1re erreur » :</strong> sans <span class="chip">set -euo pipefail</span>, Bash renvoie le code de sa toute dernière ligne et masque les échecs précédents.',
+            '<strong>Faux : « Le SAST suffit à sécuriser le code » &amp; « .venv est une VM lourde » :</strong> 80 % du code exécuté vient des librairies tierces (exigeant un audit <em>SCA</em>), et <span class="chip">.venv</span> n’a aucun surcoût CPU/RAM.',
+          ],
+          notes: 'Montrez en direct comment un test sans assert fait monter la couverture à 100 % tout en laissant passer une division par zéro.',
+        },
+        {
+          deck: 'day-02',
           kicker: 'Jour 2 · Gouvernance de la Qualité',
           title: 'Définitions : Couverture de Code, Portail Qualité & Proxy de Paquets',
           subtitle: 'Comment mesurer objectivement l’effort de test et garantir l’autonomie hors-ligne de l’entreprise.',
@@ -951,6 +977,19 @@
         },
         {
           deck: 'day-03',
+          kicker: 'Jour 3 · Déconstruire les Fausses Croyances',
+          title: 'Idées Reçues & Erreurs de Débutant sur Docker, Images & Réseau',
+          subtitle: 'Cinq confusions techniques qui causent des fuites de secrets, des pannes réseau ou des pertes de données.',
+          bullets: [
+            '<strong>Faux : « Un conteneur est une mini-VM » &amp; « Ses fichiers sont permanents » :</strong> c’est un processus Linux partageant le noyau hôte, dont la couche d’écriture disparaît à chaque recréation sans <em>Volume</em>.',
+            '<strong>Faux : « Supprimer un secret au RUN suivant l’efface de l’image » :</strong> chaque couche étant immuable, le fichier reste intégralement lisible dans la couche inférieure (<span class="chip">docker history</span>).',
+            '<strong>Faux : « EXPOSE ouvre le port » &amp; « UFW protège docker -p 8888:8888 » :</strong> <span class="chip">EXPOSE</span> n’est que documentaire, et <span class="chip">-p</span> sans <span class="chip">127.0.0.1:</span> modifie <span class="chip">iptables</span> en contournant UFW !',
+            '<strong>Faux : « :latest met à jour tout seul » &amp; « Alpine est toujours meilleur en Python » :</strong> <span class="chip">:latest</span> est une étiquette mutable trompeuse, et <span class="chip">musl</span> (Alpine) force souvent une lente recompilation C++ face à <span class="chip">slim</span>.',
+          ],
+          notes: 'Le contournement du pare-feu UFW par docker -p 8888:8888 surprend même des administrateurs Linux seniors : insistez sur -p 127.0.0.1:8881:8888.',
+        },
+        {
+          deck: 'day-03',
           kicker: 'Jour 3 · Sécurité de la Chaîne d’Approvisionnement',
           title: 'Définitions : Registry Privé, Digest Immuable, Scan CVE & SBOM',
           subtitle: 'Protéger l’origine et le contenu des images avant d’autoriser leur déploiement.',
@@ -1007,6 +1046,19 @@
             code: 'Authentifier le pipeline -> Lire le secret en RAM -> Exécuter l’action -> Révoquer le jeton',
           },
           notes: 'Faites le parallèle avec un badge d’hôtel temporaire qui expire automatiquement au départ du client.',
+        },
+        {
+          deck: 'day-04',
+          kicker: 'Jour 4 · Déconstruire les Fausses Croyances',
+          title: 'Idées Reçues & Erreurs de Débutant dans les Pipelines (Jenkins & YAML)',
+          subtitle: 'Comprendre l’isolation réelle des sous-shells, des espaces de travail et des secrets dans un orchestrateur.',
+          bullets: [
+            '<strong>Faux : « Le Contrôleur Jenkins doit compiler » &amp; « Les jobs partagent leur disque » :</strong> en production les builds tournent sur des <em>Agents</em> isolés dont les fichiers disparaissent sans archivage explicite.',
+            '<strong>Faux : « export VAR=1 persiste à l’étape suivante » :</strong> chaque bloc <span class="chip">sh</span> / <span class="chip">run:</span> lance un sous-shell Bash éphémère qui meurt aussitôt son bloc terminé.',
+            '<strong>Faux : « Le masquage **** protège un secret contre tout script » :</strong> un code non relu ayant accès aux secrets de prod peut les encoder ; d’où le verrouillage par branches protégées et baux Vault courts.',
+            '<strong>Faux : « Monter docker.sock est anodin » &amp; « Tab = Espaces en YAML » :</strong> <span class="chip">docker.sock</span> équivaut aux droits <span class="chip">root</span> sur l’hôte, et YAML rejette toute tabulation tout en convertissant <span class="chip">on / NO</span> en booléens.',
+          ],
+          notes: 'Rappelez également d’inclure systématiquement un timeout global et un bloc post { always } pour ne jamais laisser de conteneurs zombies sur les agents.',
         },
         {
           deck: 'day-04',
@@ -1078,6 +1130,19 @@
             '<strong>Approche Pull / GitOps (ex : ArgoCD sur Kubernetes) :</strong> un automate installé dans le cluster compare en permanence la réalité au dépôt Git et corrige automatiquement tout écart.',
           ],
           notes: 'Faites retenir le mot Idempotence : c’est l’un des concepts théoriques les plus demandés aux examens et entretiens DevOps.',
+        },
+        {
+          deck: 'day-05',
+          kicker: 'Jour 5 · Déconstruire les Fausses Croyances',
+          title: 'Idées Reçues & Erreurs de Débutant en Production, SQL & Observabilité',
+          subtitle: 'Éviter les pièges classiques lors du passage en conditions réelles devant les utilisateurs.',
+          bullets: [
+            '<strong>Faux : « Conteneur Up ou /healthz trivial = service sain » :</strong> un processus actif dont la connexion SQL est morte renvoie des erreurs 500 s’il n’a pas une vraie sonde <em>Readiness</em>.',
+            '<strong>Faux : « Blue/Green isole la base SQL et le Rollback annule les données » :</strong> les deux versions partagent la même base (exigeant <em>Expand &amp; Contract</em>), et un rollback ne rembobine que le code.',
+            '<strong>Faux : « 99 % de SLA et 45 ms de moyenne prouvent l’excellence » :</strong> 99 % autorise 3,65 jours de panne par an, et la moyenne masque les timeouts subis par les 5 % de requêtes critiques (<span class="chip">p95 / p99</span>).',
+            '<strong>Faux : « Dépanner vite en SSH direct sur la prod fait gagner du temps » :</strong> toute rustine hors de Git crée une dérive qui sera écrasée au prochain déploiement Ansible ou GitOps.',
+          ],
+          notes: 'Le calcul 99 % = 3,65 jours de panne par an marque toujours durablement les esprits avant de parler de 99,9 % et 99,99 % !',
         },
         {
           deck: 'day-05',

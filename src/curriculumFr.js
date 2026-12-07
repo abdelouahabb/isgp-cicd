@@ -129,10 +129,52 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch-blind',
-    title: '6. Arrêter d’utiliser Git à l’aveugle : Les 7 Réflexes Copier-Coller qui Causent des Catastrophes',
+    title: '6. Idées Reçues sur Git & Les 7 Erreurs Classiques de Débutant (Arrêter Git à l’aveugle)',
     paragraphs: [
-      "Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, regardons pourquoi tant de personnes en entreprise restent bloquées : elles ont mémorisé par cœur une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) sans savoir ce que chaque commande modifie réellement sur le disque. À la première erreur, c'est la panique : on copie-colle une commande trouvée sur un forum (git push -f ou git reset --hard) et on écrase quatre heures de travail d'un collègue.",
-      "La vraie valeur d'apprendre Git en profondeur, c'est de passer de la peur à la maîtrise totale : savoir inspecter avant d'agir, choisir l'outil chirurgical adapté à la zone visée, et savoir qu'un commit validé dans Git n'est quasiment jamais perdu."
+      "Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, clarifions d'abord les fausses croyances qui piègent même des développeurs expérimentés. Beaucoup apprennent Git comme une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) en s'imaginant un modèle mental erroné — puis paniquent au premier imprévu en copiant-collant une commande destructrice trouvée sur un forum.",
+      "Déconstruire ces 8 idées reçues sur le fonctionnement réel de Git, puis éliminer les 7 réflexes à l'aveugle les plus répandus en entreprise, vous fait passer de la peur à la maîtrise totale :"
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Git et GitHub, c’est la même chose (il faut Internet pour utiliser Git) »',
+        realite: 'Git est un moteur 100 % local et décentralisé créé par Linus Torvalds : toute l’histoire vit dans le dossier caché .git/ sur votre disque Ubuntu. GitHub, GitLab ou Gitea ne sont que des serveurs d’hébergement optionnels pour synchroniser plusieurs machines.',
+        reflexe: 'Travaillez, commitez, créez des branches et explorez git log 100 % hors-ligne ; poussez vers votre forge interne Gitea uniquement pour partager.'
+      },
+      {
+        croyance: '« Git stocke les différences (diffs) ligne par ligne d’un commit à l’autre »',
+        realite: 'Contrairement aux anciens outils (SVN/CVS), chaque commit Git est une photo complète (snapshot) de l’arbre du projet (Tree + Blobs). Si un fichier n’a pas changé, Git pointe simplement vers l’ancien Blob existant : 0 octet dupliqué !',
+        reflexe: 'Changer de branche (git switch) est quasi instantané (< 5 ms) car Git n’a pas à rejouer 2 000 patches ligne par ligne.'
+      },
+      {
+        croyance: '« Créer une branche copie tous les fichiers du projet dans un nouveau dossier »',
+        realite: 'Une branche dans .git/refs/heads/ est un simple fichier texte de 41 octets contenant l’empreinte SHA d’un commit ! Créer 100 branches occupe à peine 4 Ko sur le disque.',
+        reflexe: 'Créez une branche dédiée pour chaque tâche ou expérimentation sans jamais craindre d’alourdir le dépôt.'
+      },
+      {
+        croyance: '« Ajouter un fichier dans .gitignore le retire automatiquement de Git »',
+        realite: '.gitignore ne s’applique QU’AUX fichiers non suivis (Untracked). Si un fichier (.env, __pycache__/) a déjà été commité une seule fois dans l’Index, Git ignore .gitignore et continue de traquer toutes ses modifications !',
+        reflexe: 'Détachez-le de l’Index sans l’effacer de votre disque avec : git rm --cached <fichier> puis commitez.'
+      },
+      {
+        croyance: '« Un commit supprimé (reset --hard / branch -D / amend) est perdu à jamais »',
+        realite: 'Les objets écrits dans .git/objects/ sont immuables : amender ou faire reset ne détruit pas l’ancien commit, cela déplace juste une étiquette vers un nouveau SHA. L’ancien SHA reste conservé ~90 jours dans le journal local.',
+        reflexe: 'Ne réécrivez jamais votre journée dans la panique : ouvrez git reflog, repérez le SHA et restaurez-le en 3 secondes.'
+      },
+      {
+        croyance: '« git clone et git pull servent tous les deux à mettre à jour son projet »',
+        realite: 'git clone télécharge un dépôt entier UNE SEULE FOIS au départ (en créant le dossier et son .git/). Retaper git clone à l’intérieur d’un projet existant crée un sous-dossier Git imbriqué parasite !',
+        reflexe: 'Clonez une seule fois le premier jour ; utilisez ensuite exclusivement git fetch / git pull dans ce dossier.'
+      },
+      {
+        croyance: '« Un conflit de fusion (CONFLICT) signifie que Git a planté ou cassé mon code »',
+        realite: 'Un conflit n’est pas une erreur : c’est un garde-fou vital. Deux personnes ont modifié exactement la même ligne du même fichier ; Git refuse de deviner à votre place pour ne jamais écraser le travail d’un collègue en silence.',
+        reflexe: 'Lisez sereinement les balises <<<<<<< / ======= / >>>>>>> dans votre éditeur, tranchez humainement, puis git add + git commit.'
+      },
+      {
+        croyance: '« Un Tag Git (v1.0.0) est identique à une branche nommée release-1.0 »',
+        realite: 'Une branche est un pointeur mobile qui avance à chaque nouveau commit. Un Tag annoté (git tag -a v1.0.0) est une ancre scellée et immuable qui pointera éternellement vers le commit exact livré en production.',
+        reflexe: 'Utilisez des branches pour développer, et des Tags annotés immuables pour marquer chaque version livrée en production.'
+      }
     ],
     blindTrapsTable: [
       {
@@ -1382,29 +1424,7 @@ export const CI_THEORY_CHAPTERS_FR = [
   S1 -.->|"exit 1 (Fail-Fast)"| FAIL["CI BLOQUÉ"]
   S2 -.->|"exit 1 (Fail-Fast)"| FAIL
   S3 -.->|"exit 1 (Fail-Fast)"| FAIL`,
-    mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.',
-    blindTrapsTable: [
-      {
-        aveugle: 'pip install tornado\n(globalement hors .venv)',
-        danger: "Pollue ou casse le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes différentes de celles du serveur CI.",
-        ingenieur: 'python3 -m venv .venv\nsource .venv/bin/activate\npip install -r requirements.txt'
-      },
-      {
-        aveugle: '« pytest est VERT,\ndonc tout est testé ! »',
-        danger: "2 tests triviaux peuvent passer à 100 % tout en laissant 85 % de votre logique de facturation jamais exécutée ! Sans mesure de couverture, le VERT est trompeur.",
-        ingenieur: 'pytest --cov=src --cov-report=term-missing --cov-fail-under=80'
-      },
-      {
-        aveugle: 'Script Bash CI sans\nset -euo pipefail',
-        danger: "En Bash par défaut, si ruff échoue à la ligne 2 mais qu'un simple echo réussit à la dernière ligne, le script renvoie exit 0 : votre CI passe au VERT sur du code cassé !",
-        ingenieur: 'set -euo pipefail\n(et vérifier avec echo $?)'
-      },
-      {
-        aveugle: 'Ajouter # noqa partout\npour faire taire Ruff',
-        danger: "Éteindre l'alarme incendie n'éteint pas le feu : vous masquez une variable non initialisée ou un secret codé en dur qui plantera en production.",
-        ingenieur: 'Lire le code exact (F821, B105)\net corriger la cause racine'
-      }
-    ]
+    mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.'
   },
   {
     id: 'ci-ch2',
@@ -1610,8 +1630,122 @@ bandit -r src/ -ll`
     mermaidCaption: 'Portail CI complet (Quality Gate) : les vérifications les plus rapides tournent en premier pour un retour immédiat.'
   },
   {
+    id: 'ci-ch-traps',
+    title: '8. Idées Reçues & Erreurs Classiques de Débutant en CI, Tests, Mocks & Couverture',
+    paragraphs: [
+      "En Intégration Continue, le piège le plus dangereux n'est pas un pipeline ROUGE (qui vous avertit honnêtement d'un problème), mais un pipeline « FAUX VERT » : tous les voyants sont verts alors que la logique métier, les dépendances ou la sécurité sont percées de toutes parts.",
+      "Clarifions les 8 grandes idées reçues conceptuelles sur la CI, les tests, les mocks et la couverture de code, puis les 8 erreurs pratiques de débutant à bannir dès aujourd'hui :"
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Faire de la CI, c’est simplement avoir installé Jenkins ou GitHub Actions »',
+        realite: 'La CI est d’abord une pratique d’équipe : fusionner son travail sur main au moins une fois par jour. Faire tourner Jenkins sur une branche isolée pendant 3 semaines, c’est de l’isolation continue — le carnage des conflits aura quand même lieu à la fin !',
+        reflexe: 'Découpez vos tâches en petites Pull Requests quotidiennes (< 200 lignes) protégées par des Feature Flags.'
+      },
+      {
+        croyance: '« Pytest affiche 100 % de tests VERTS, donc mon application n’a pas de bug »',
+        realite: 'Comme l’a formulé Dijkstra : « Les tests prouvent la présence de bugs, jamais leur absence ». Si vos tests ne vérifient que le cas idéal (2 + 2 == 4), votre code plantera dès le premier panier vide, prix négatif ou timeout réseau.',
+        reflexe: 'Pour chaque fonction, testez systématiquement : cas nominal + valeurs limites (0, vide) + cas d’erreur attendus (pytest.raises).'
+      },
+      {
+        croyance: '« 90 % de couverture de code (coverage) prouve que 90 % des fonctionnalités sont justes »',
+        realite: 'La couverture de lignes mesure uniquement quelles lignes Python ont été traversées, PAS si leur résultat a été vérifié par un assert ! Une fonction exécutée sans assert (ou un if sans else testé) gonfle le score artificiellement.',
+        reflexe: 'Activez la couverture de branches (--cov-branch), inspectez les lignes manquantes (term-missing) et exigez de vraies assertions métier.'
+      },
+      {
+        croyance: '« Plus on met de Mocks partout, plus les tests sont professionnels »',
+        realite: 'Abuser des Mocks finit par tester que vos Mocks renvoient bien ce que vous leur avez programmé de renvoyer ! Si la vraie route HTTP Tornado ou le vrai schéma SQL change, 100 % des tests mockés restent VERTS alors que la prod crashe.',
+        reflexe: 'Mockez uniquement l’extérieur imprévisible (API bancaire tierce, horloge), mais gardez de vrais tests d’intégration AsyncHTTPTestCase.'
+      },
+      {
+        croyance: '« Les tests End-to-End (navigateur complet) suffisent puisqu’ils testent comme un vrai client »',
+        realite: 'C’est l’anti-pattern du Cône de Glace : une suite composée à 90 % de tests E2E met 45 minutes, casse au moindre changement de texte CSS et dit « échec » sans indiquer quelle fonction Python est fautive.',
+        reflexe: 'Respectez la Pyramide : ~70 % d’unitaires (< 5 ms), ~20 % d’intégration API (~100 ms), ~10 % d’E2E sur les parcours vitaux.'
+      },
+      {
+        croyance: '« Un Linter (Ruff) ne sert qu’à faire joli sur les espaces et les guillemets »',
+        realite: 'Le formatage (ruff format) est esthétique, mais l’analyse statique AST (ruff check + bandit) parse l’arbre syntaxique pour attraper de vrais crashes avant exécution : variable non définie (F821), argument mutable piégé (B006) ou eval() dangereux.',
+        reflexe: 'Placez ruff check et bandit en toute première étape Fail-Fast (0,2 seconde) avant même de lancer Pytest.'
+      },
+      {
+        croyance: '« Bandit (SAST) est vert, donc notre application Python n’a aucune faille de sécurité »',
+        realite: 'Bandit (SAST) ne lit que VOTRE code dans src/. Or 80 à 90 % du code réellement exécuté en mémoire provient des bibliothèques tierces installées via pip, qui peuvent contenir une CVE critique publiée hier !',
+        reflexe: 'Combinez toujours les deux : SAST sur votre code (bandit -r src/) + SCA sur vos dépendances (pip-audit -r requirements.txt).'
+      },
+      {
+        croyance: '« Un environnement virtuel .venv est une mini machine virtuelle qui ralentit Python »',
+        realite: '.venv n’émule aucun matériel ni système d’exploitation (0 % de surcoût CPU ou RAM). C’est un simple dossier contenant un lien vers python3 et son propre répertoire site-packages/ isolé du système Ubuntu.',
+        reflexe: 'Un projet = un .venv dédié hors de Git (listé dans .gitignore), alimenté par un requirements.txt aux versions figées (==).'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'pip install tornado\n(globalement hors .venv)',
+        danger: "Pollue le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes impossibles à reproduire sur l'agent CI.",
+        ingenieur: 'python3 -m venv .venv\nsource .venv/bin/activate\npip install -r requirements.txt'
+      },
+      {
+        aveugle: 'requirements.txt sans ==\n(ex: tornado au lieu de ==6.4.2)',
+        danger: "Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code !",
+        ingenieur: 'Épingler toutes les versions :\ntornado==6.4.2\npytest==8.3.4'
+      },
+      {
+        aveugle: 'Script Bash CI sans\nset -euo pipefail',
+        danger: "En Bash par défaut, seul le code retour de la DERNIÈRE ligne compte : si ruff échoue à la ligne 3 mais qu'un echo réussit à la ligne 10, le script renvoie exit 0 (FAUX VERT) !",
+        ingenieur: '#!/usr/bin/env bash\nset -euo pipefail'
+      },
+      {
+        aveugle: 'Test sans assert ou avec\ntry / except: pass',
+        danger: "Exécute la fonction (ce qui monte la couverture à 100 % !) mais avale les erreurs sans jamais faire échouer Pytest : un test fantôme qui ne protège rien.",
+        ingenieur: 'Assertions explicites (assert ...)\n+ with pytest.raises(ValueError):'
+      },
+      {
+        aveugle: 'Tests dépendant de l’ordre,\nde datetime.now() ou du Web',
+        danger: "Crée des tests « Flaky » (verts à 14h, rouges à minuit ou quand le Wi-Fi coupe). L'équipe finit par ne plus croire au rouge et clique sur Re-run à l'aveugle.",
+        ingenieur: 'Fixtures isolées (tmp_path),\nhorloge/taux injectés en paramètres'
+      },
+      {
+        aveugle: 'Commiter le dossier .venv/\nou __pycache__/ dans Git',
+        danger: "Envoie 4 000 fichiers binaires compilés pour votre chemin local (/home/alice/...) dans Git : alourdit le dépôt de 150 Mo et casse chez tous vos collègues.",
+        ingenieur: 'Mettre .venv/ et __pycache__/\ndans .gitignore dès la minute 1'
+      },
+      {
+        aveugle: 'Ajouter # noqa ou # nosec\npour faire taire le linter',
+        danger: "Débrancher le détecteur de fumée n'éteint pas l'incendie : vous masquez une variable non initialisée ou un mot de passe en dur qui explosera en production.",
+        ingenieur: 'Lire la règle exacte (ruff rule F821)\net corriger le vrai défaut'
+      },
+      {
+        aveugle: 'Corriger un bug sans écrire\nde Test de Régression',
+        danger: "Vous réparez le bug à la main aujourd'hui ; trois semaines plus tard, un refactoring réintroduit exactement le même bug en production sans que la CI ne bronche.",
+        ingenieur: '1) Écrire le test qui reproduit (ROUGE)\n2) Corriger le code (VERT garanti à vie)'
+      }
+    ],
+    mermaidDiagram: `flowchart LR
+  TRAP["Pourquoi un build « FAUX VERT » arrive en prod ?"] --> C1["Piège 1 : Bash sans set -euo pipefail\n(ruff échoue -> script renvoie quand même exit 0)"]
+  TRAP --> C2["Piège 2 : Fonction appelée sans assert\n(couverture 95% mais 0 vérification métier)"]
+  TRAP --> C3["Piège 3 : Tout est Mocké\n(le vrai serveur HTTP Tornado n'a jamais démarré)"]
+  C1 --> FIX["Parade : set -euo pipefail + --cov-branch + Tests d'intégration réels AsyncHTTPTestCase"]
+  C2 --> FIX
+  C3 --> FIX`,
+    mermaidCaption: 'Les 3 causes majeures d’un pipeline « Faux Vert » en entreprise et la triple parade appliquée sur PulseOrder.',
+    callout: {
+      title: 'Règle d’Or d’un Test Automatisé Fiable : « Si je casse le code, le test DOIT rougir »',
+      body: "Vous doutez de l'efficacité d'un test unitaire que vous venez d'écrire ? Faites l'expérience du saboteur pendant 10 secondes : inversez volontairement un signe (+ au lieu de -) dans src/pricing.py et relancez pytest. Si pytest reste VERT malgré votre sabotage, votre test est une coquille vide !"
+    },
+    codeLabel: 'Vérifier qu’un portail CI ne laisse passer aucun « Faux Vert » (Branches + Sabotage + Dépendances)',
+    codeExample: `# 1. Mesurer la vraie couverture de BRANCHES (if/else) et afficher les lignes non testées :
+pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
+
+# 2. Vérifier que votre script CI propage bien un code de sortie non-nul (exit != 0) en cas d'erreur :
+bash -n scripts/ci-gate.sh                 # Vérifie la syntaxe Bash
+head -n 3 scripts/ci-gate.sh               # Doit contenir : set -euo pipefail
+
+# 3. Combiner analyse de VOTRE code (SAST) + analyse des PAQUETS TIERS (SCA) :
+bandit -r src/ -ll && pip-audit -r requirements.txt`
+  },
+  {
     id: 'ci-ch8',
-    title: '8. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate) & Nexus (Proxy PyPI Offline)',
+    title: '9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate) & Nexus (Proxy PyPI Offline)',
     paragraphs: [
       "Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions arrivent immédiatement dès le Jour 2 : comment suivre la qualité du code sur la durée pour 50 développeurs, et comment exécuter pip install sans accès à pypi.org ?",
       "• SonarQube Community (On-Premise :9000) : Centralise l'historique de vos bugs, failles OWASP, duplications et couverture Pytest (coverage.xml) avec la méthode « Clean as You Code » et un Quality Gate bloquant pour Jenkins.",
@@ -1811,29 +1945,7 @@ export const DAY3_THEORY_CHAPTERS_FR = [
   PKG --> SHA["3. Scellé SHA-256\n+ SBOM (sbom.json)"]
   SHA --> STG["Pré-production\n(ENV=staging)"]
   SHA --> PRD["Production\n(ENV=production)"]`,
-    mermaidCaption: 'Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.',
-    blindTrapsTable: [
-      {
-        aveugle: 'FROM python:latest\n+ COPY . . tout en haut',
-        danger: ":latest peut passer à Python 3.13 du jour au lendemain, invalide le cache pip à chaque virgule modifiée, et copie .git/ et .env à l'intérieur de l'image !",
-        ingenieur: 'FROM python:3.12.8-slim\n+ .dockerignore\n+ COPY requirements.txt avant src/'
-      },
-      {
-        aveugle: 'Dockerfile sans USER\n(tourne en root uid=0)',
-        danger: "Par défaut, le processus dans Docker est root (uid=0). Si un pirate exploite une faille dans votre API, il dispose des droits administrateur dans le conteneur.",
-        ingenieur: 'useradd --uid 10001 appuser\nUSER appuser'
-      },
-      {
-        aveugle: 'Écouter sur 127.0.0.1\ndans le conteneur',
-        danger: "Un conteneur possède sa propre interface loopback isolée : écouter sur 127.0.0.1 à l'intérieur bloque 100 % du trafic venant de la VM hôte (Empty reply from server).",
-        ingenieur: "0.0.0.0 dans l'app Python\n+ -p 127.0.0.1:8881:8888 sur l'hôte"
-      },
-      {
-        aveugle: 'CMD "python -m src.app"\n(forme shell)',
-        danger: "Lance /bin/sh -c en PID 1 : lors d'un docker stop, le signal SIGTERM n'est jamais transmis à Python, qui finit tué brutalement (SIGKILL) après 10 secondes.",
-        ingenieur: 'CMD ["python", "-m", "src.app"]\n(forme exec directe en PID 1)'
-      }
-    ]
+    mermaidCaption: 'Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.'
   },
   {
     id: 'd3-ch2',
@@ -1960,8 +2072,121 @@ docker pull localhost:5000/pulse-order-tornado:1.0.0
     ]
   },
   {
+    id: 'd3-ch-traps',
+    title: '6. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité',
+    paragraphs: [
+      "Docker paraît magique au premier abord (« je lance docker run et ça marche ! »), ce qui engendre énormément de fausses croyances : confondre un conteneur avec une VM, croire que EXPOSE ouvre un port, penser que supprimer un secret à la ligne suivante du Dockerfile l'efface de l'image, ou ignorer que Docker contourne le pare-feu UFW d'Ubuntu !",
+      "Voici les 8 idées reçues fondamentales à déconstruire sur les conteneurs et les 8 erreurs classiques de débutant à éviter absolument avant la production :"
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Un conteneur Docker est une petite Machine Virtuelle (VM) légère »',
+        realite: 'Une VM démarre un noyau d’OS complet émulant du matériel (2 Go RAM, 30s de boot). Un conteneur Docker n’a AUCUN noyau : c’est un simple processus Linux ordinaire tournant sur le noyau de votre VM Ubuntu, isolé par namespaces (vue privée) et cgroups (quotas CPU/RAM).',
+        reflexe: 'Un conteneur démarre en 200 ms, mais attention : une image Linux ARM/x86 ne peut pas utiliser un noyau Windows natif sans VM Linux intermédiaire.'
+      },
+      {
+        croyance: '« Le tag :latest télécharge et met à jour automatiquement mes conteneurs vers la dernière version »',
+        realite: ':latest n’a aucun pouvoir automatique : c’est juste une étiquette texte par défaut si vous omettez le tag ! Pire, elle est mutable : deux serveurs exécutant docker pull app:latest à 15 minutes d’écart peuvent récupérer deux versions différentes.',
+        reflexe: 'Bannissez :latest en production ; utilisez toujours un tag sémantique explicite (1.0.0) ou un digest immuable (@sha256:...).'
+      },
+      {
+        croyance: '« Écrire EXPOSE 8888 dans le Dockerfile ouvre le port 8888 sur ma VM Ubuntu »',
+        realite: 'EXPOSE 8888 n’ouvre strictement AUCUN port réseau ! C’est une simple métadonnée documentaire destinée aux humains lisant docker inspect. Sans l’option -p au lancement, le conteneur reste injoignable depuis l’hôte.',
+        reflexe: 'Publiez explicitement le port au runtime en le liant à localhost : docker run -p 127.0.0.1:8881:8888 ...'
+      },
+      {
+        croyance: '« Faire RUN rm /tmp/cle_secrete (ou nettoyer le cache apt) à la ligne suivante allège et sécurise l’image »',
+        realite: 'Chaque instruction RUN/COPY grave une couche OverlayFS immuable en lecture seule ! Un rm dans la couche N+1 ajoute seulement un marqueur de masquage (whiteout) : le fichier secret ou les 200 Mo de cache restent stockés et extractibles dans la couche N !',
+        reflexe: 'Installez et nettoyez dans le MÊME RUN (apt-get install ... && rm -rf /var/lib/apt/lists/*), et n’écrivez jamais de secret lors du build.'
+      },
+      {
+        croyance: '« Les images Alpine (python:alpine) sont toujours meilleures et plus rapides pour Python »',
+        realite: 'Alpine utilise musl libc au lieu de la bibliothèque standard glibc. Or les paquets Python précompilés (wheels manylinux : cryptography, numpy, psycopg2) exigent glibc : sur Alpine, pip doit installer gcc et tout recompiler pendant 10 minutes !',
+        reflexe: 'Pour Python en entreprise, préférez python:3.12.8-slim (Debian minimal avec glibc officielle, rapide, stable et ~45 Mo compressé).'
+      },
+      {
+        croyance: '« Les données écrites dans un conteneur sont conservées tant qu’on ne désinstalle pas Docker »',
+        realite: 'La fine couche d’écriture d’un conteneur est éphémère : dès que vous mettez à jour l’image (docker rm + nouveau docker run), 100 % des fichiers écrits dans le conteneur (SQLite, uploads clients, logs locaux) disparaissent définitivement.',
+        reflexe: 'Un conteneur applicatif doit être Stateless (sans état) ; montez toujours un Volume Docker (-v data:/var/lib/...) pour toute donnée persistante.'
+      },
+      {
+        croyance: '« Tourner en root dans un conteneur est sans risque puisque le conteneur est isolé »',
+        realite: 'Le conteneur partage le noyau Linux de l’hôte ! Sans User Namespaces rootless, uid=0 (root) dans le conteneur correspond au vrai uid=0 du noyau : en cas de faille noyau ou de volume mal monté, l’attaquant prend le contrôle total du serveur Ubuntu.',
+        reflexe: 'Créez systématiquement un compte dédié non-privilégié (useradd -u 10001 appuser && USER appuser) dans chaque Dockerfile.'
+      },
+      {
+        croyance: '« Refaire docker build sur le serveur de Prod à partir du même commit Git donne la même image »',
+        realite: 'Faux : refaire un build 4 jours plus tard ré-exécute apt-get ou télécharge des sous-dépendances qui ont pu changer entre-temps. Ce n’est plus l’artefact exact qui a passé vos tests de recette !',
+        reflexe: 'Construisez l’image UNE SEULE FOIS en CI, poussez-la dans votre Registry privé, et déployez exactement ce digest SHA-256 partout.'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'COPY . . tout en haut\n+ aucun .dockerignore',
+        danger: "Chaque caractère modifié dans src/app.py invalide le cache Docker et relance pip install au complet ! De plus, COPY . . embarque .git/, .venv/ et votre .env secret dans l'image.",
+        ingenieur: 'Créer .dockerignore (.git, .venv, .env)\n+ COPY requirements.txt AVANT COPY src/'
+      },
+      {
+        aveugle: 'Écouter sur 127.0.0.1\nà l’intérieur du conteneur',
+        danger: "Chaque conteneur a sa propre boucle locale 127.0.0.1 isolée : écouter dessus rejette toutes les requêtes venant du pont Docker de l'hôte (curl: (52) Empty reply from server).",
+        ingenieur: "Écouter sur 0.0.0.0 dans l'app,\nmais restreindre sur l'hôte (-p 127.0.0.1:...)"
+      },
+      {
+        aveugle: 'docker run -p 8888:8888\nen comptant sur le pare-feu UFW',
+        danger: "Piège réseau majeur sur Ubuntu : -p 8888:8888 écrit directement dans iptables NAT et CONTOURNE UFW ! Votre port interne devient ouvert à tout le réseau sur 0.0.0.0:8888.",
+        ingenieur: 'Toujours préfixer par 127.0.0.1 :\n-p 127.0.0.1:8881:8888 (derrière Nginx)'
+      },
+      {
+        aveugle: 'CMD "python -m src.app"\n(forme shell entre guillemets)',
+        danger: "Lance /bin/sh -c en PID 1 au lieu de Python : lors d'un docker stop, sh ne transmet pas le signal SIGTERM, les requêtes en cours ne se ferment pas proprement et Docker tue brutalement (SIGKILL) après 10s.",
+        ingenieur: 'Forme JSON exec obligatoire :\nCMD ["python", "-m", "src.app"]'
+      },
+      {
+        aveugle: 'ARG SECRET_KEY=...\nou ENV DB_PASSWORD=...',
+        danger: "Les valeurs ARG et ENV du Dockerfile restent gravées en clair dans les métadonnées de l'image : n'importe qui ayant l'image les lit en 1 seconde avec docker history --no-trunc !",
+        ingenieur: 'Zéro secret au build ; injecter au\nruntime (--env-file ou HashiCorp Vault)'
+      },
+      {
+        aveugle: 'RUN apt-get update\nRUN apt-get install -y curl',
+        danger: "Séparer update et install sur 2 lignes fige un index apt vieux de 3 mois dans le cache Docker (erreur 404 Not Found lors de l'ajout d'un paquet) et alourdit l'image de 40 Mo.",
+        ingenieur: 'Un seul RUN chaîné :\napt-get update && apt-get install -y --no-install-recommends ... && rm -rf /var/lib/apt/lists/*'
+      },
+      {
+        aveugle: 'Oublier PYTHONUNBUFFERED=1\npour une app Python',
+        danger: "Sans terminal interactif, Python retient stdout en mémoire tampon (buffer) : quand le conteneur plante, docker logs reste désespérément vide !",
+        ingenieur: 'ENV PYTHONDONTWRITEBYTECODE=1 \\\n    PYTHONUNBUFFERED=1'
+      },
+      {
+        aveugle: 'docker run sans limite RAM\nni politique --restart',
+        danger: "En cas de fuite mémoire, un seul conteneur dévore 100 % de la RAM du serveur Ubuntu jusqu'au crash global ; et au redémarrage de la VM, le conteneur reste éteint.",
+        ingenieur: 'docker run -d --restart unless-stopped\n--memory=256m --cpus=1.0 ...'
+      }
+    ],
+    mermaidDiagram: `flowchart LR
+  subgraph BAD["FAUX : 2 lignes RUN séparées (le fichier reste dans la Couche 1 !)"]
+    L1["Couche 1 : RUN cp token.txt /tmp/\n(+1 Ko gravé à vie en lecture seule)"] --> L2["Couche 2 : RUN rm /tmp/token.txt\n(Masqué en surface, mais lisible dans Couche 1 !)"]
+  end
+  subgraph NET["PIÈGE RÉSEAU : Où écoute 127.0.0.1 vs 0.0.0.0 ?"]
+    HOST["Hôte Ubuntu : -p 127.0.0.1:8881:8888\n(Protégé : seul Nginx local peut entrer)"] -->|"Pont veth Docker"| CONT["Dans le conteneur : HOST=0.0.0.0:8888\n(Accepte le trafic venant du pont Docker)"]
+  end`,
+    mermaidCaption: 'Deux réalités sous le capot de Docker : l’immuabilité des couches OverlayFS et la double règle réseau hôte (127.0.0.1) vs conteneur (0.0.0.0).',
+    callout: {
+      title: 'Audit de sécurité en 10 secondes sur n’importe quelle image Docker',
+      body: "Avant de pousser une image vers votre Registry interne, prenez l'habitude d'inspecter ses couches réelles (docker history), son utilisateur effectif (whoami != root) et la table des ports réellement exposés sur l'hôte Ubuntu (ss -tulpn)."
+    },
+    codeLabel: 'Commandes d’audit pour démasquer les erreurs cachées d’une image ou d’un conteneur Docker',
+    codeExample: `# 1. Inspecter chaque couche et vérifier qu'aucun secret ARG/ENV ni cache apt géant ne traîne :
+docker history --no-trunc pulse-order-tornado:1.0.0
+
+# 2. Prouver que le processus ne tourne PAS en root (doit afficher uid=10001(appuser), jamais uid=0) :
+docker run --rm pulse-order-tornado:1.0.0 id
+
+# 3. Vérifier sur la VM Ubuntu que le port est bien lié à 127.0.0.1 et NON exposé sur 0.0.0.0 :
+ss -tulpn | grep 8881`
+  },
+  {
     id: 'd3-ch6',
-    title: '6. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline',
+    title: '7. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline',
     paragraphs: [
       "Construire une image Docker sécurisée ne suffit pas : avant de la déployer en production dans un réseau privé, deux verrous souverains sont indispensables :",
       "• Registry Docker Privé (Harbor en entreprise, registry:2 sur localhost:5000 en labo) : Héberge vos images versionnées en interne sans jamais rien pousser sur Docker Hub ni GHCR. Harbor ajoute le contrôle d'accès RBAC et la signature des images.",
@@ -2136,29 +2361,7 @@ export const DAY4_THEORY_CHAPTERS_FR = [
   J1 -->|"needs (exit 0)"| J2["Job 2 : Tests Unitaires\n& Intégration"]
   J1B -->|"needs (exit 0)"| J2
   J2 -->|"needs (exit 0)"| J3["Job 3 : Build Artefact\n& Push Registry"]`,
-    mermaidCaption: 'Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.',
-    blindTrapsTable: [
-      {
-        aveugle: 'Cliquer 4 fois sur\n« Relancer le build »',
-        danger: "Espérer qu'un pipeline ROUGE devienne VERT par magie gaspille les agents CI et cache un test instable (flaky) ou une vraie panne réseau/dépendance.",
-        ingenieur: 'Ouvrir le 1er stage en échec,\nlire le log exact et reproduire en local'
-      },
-      {
-        aveugle: 'pytest || true\n(pour « forcer » le passage)',
-        danger: "Ajouter || true force le code de sortie à 0 même si 50 tests échouent : Jenkins croit que tout va bien et déploie une version cassée en production !",
-        ingenieur: 'Ne JAMAIS masquer exit != 0 ;\ncorriger le bug avant de livrer'
-      },
-      {
-        aveugle: 'Écrire un mot de passe\ndans Jenkinsfile / YAML',
-        danger: "Le secret reste gravé à jamais dans l'historique Git (.git/objects/) et s'affiche parfois en clair dans la console des builds.",
-        ingenieur: 'withCredentials(...) Jenkins\nou HashiCorp Vault (vault kv get)'
-      },
-      {
-        aveugle: 'Créer ses pipelines à la\nsouris dans l’UI web',
-        danger: "Un job « Freestyle » cliqué à la main n'a ni historique Git, ni revue par un pair, et disparaît si la VM Jenkins crashe sans sauvegarde.",
-        ingenieur: 'Pipeline-as-Code versionné :\nJenkinsfile à la racine du dépôt'
-      }
-    ]
+    mermaidCaption: 'Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.'
   },
   {
     id: 'd4-ch2',
@@ -2422,6 +2625,117 @@ jobs:
         text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe. Utilisez HashiCorp Vault AppRole (on-premise) ou OIDC (cloud) pour générer des jetons éphémères de 5 à 15 minutes."
       }
     ]
+  },
+  {
+    id: 'd4-ch-traps',
+    title: '8. Idées Reçues & Erreurs Classiques de Débutant dans les Pipelines (Jenkins, YAML, Runners & Secrets)',
+    paragraphs: [
+      "Quand on passe d'un script local exécuté dans son terminal à un orchestrateur distribué (Jenkins, GitLab CI, GitHub Actions), les règles du jeu changent complètement : chaque étape lance un sous-shell éphémère, chaque job peut s'exécuter sur une machine différente, et le moindre accès à docker.sock ou à un secret mal protégé engage la sécurité de toute l'entreprise.",
+      "Déconstruisons les 8 idées reçues majeures sur l'orchestration CI/CD et les 8 erreurs classiques de débutant à éviter dans vos Jenkinsfile et pipelines YAML :"
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Le serveur Jenkins Controller (:8090) est fait pour compiler et exécuter tous les builds »',
+        realite: 'Exécuter des jobs lourds directement sur le Controller sature sa mémoire JVM et — pire — permet à n’importe quel script de build d’accéder aux fichiers internes /var/lib/jenkins/secrets/ ! En production, le Controller orchestre uniquement (0 exécuteur local) et délègue tout aux Agents.',
+        reflexe: 'Configurez des Agents dédiés (VM Linux, conteneurs éphémères) avec des droits limités au strict nécessaire.'
+      },
+      {
+        croyance: '« Les fichiers créés au Job 1 sont automatiquement présents sur le disque au Job 2 »',
+        realite: 'Dans un pipeline moderne (GitLab CI, GitHub Actions ou Jenkins multi-agents), chaque Job démarre dans un espace de travail propre, souvent sur un autre conteneur ou un autre serveur ! Tout fichier non exporté est détruit à la fin du Job 1.',
+        reflexe: 'Transmettez explicitement les livrables entre jobs via stash/unstash (Jenkins), artifacts: (YAML) ou un Registry interne.'
+      },
+      {
+        croyance: '« Faire export VERSION=1.2.0 dans un bloc sh / run: garde la variable pour l’étape suivante »',
+        realite: 'Chaque bloc sh "..." (Jenkins) ou - run: (GitHub Actions) démarre un processus Bash tout neuf qui meurt dès la fin du bloc ! Toutes les variables exportées en mémoire dans ce sous-shell s’évaporent instantanément.',
+        reflexe: 'Déclarez les variables partagées dans le bloc environment {} du Jenkinsfile (ou écrivez dans $GITHUB_ENV en YAML).'
+      },
+      {
+        croyance: '« Comme Jenkins / GitHub masque les secrets avec ***, aucun développeur ne peut les lire »',
+        realite: 'Le masquage *** n’est qu’un filtre texte appliqué à l’affichage console ! Si une Pull Request non vérifiée a le droit d’exécuter echo "$SECRET" | base64 sur un agent connecté aux secrets de prod, la valeur est exfiltrée trivialement.',
+        reflexe: 'Isoler les secrets de Production (Protected Branches / Environments + approbation humaine + tokens Vault à durée de vie 5 min).'
+      },
+      {
+        croyance: '« En YAML, Tab et Espaces sont équivalents, et écrire NO ou on donne toujours du texte »',
+        realite: 'La spécification YAML interdit formellement le caractère Tabulation (\\t) pour l’indentation (erreur immédiate). De plus, en YAML 1.1, les mots non entourés de guillemets comme on, off, yes, no, NO sont convertis en booléens true/false !',
+        reflexe: 'Réglez votre éditeur sur 2 espaces (zéro Tab), entourez les chaînes ambiguës de guillemets ("on":, "NO") et validez avec python3 -c "import yaml...".'
+      },
+      {
+        croyance: '« Monter /var/run/docker.sock dans un Agent CI est un simple réglage sans conséquence sécurité »',
+        realite: 'Parler à /var/run/docker.sock revient exactement à posséder les droits root complets sur la machine hôte (un simple docker run -v /:/host permet de lire et modifier tout le système hôte) !',
+        reflexe: 'Réservez les agents Docker aux dépôts internes de confiance, nettoyez les conteneurs en post { always } ou utilisez BuildKit rootless / Kaniko.'
+      },
+      {
+        croyance: '« Écrire uses: actions/outil@main (ou image: outil:latest) est idéal pour profiter des correctifs »',
+        realite: 'C’est le vecteur N°1 des attaques Supply Chain : si le dépôt tiers @main est piraté cette nuit, votre pipeline exécutera demain matin le code malveillant de l’attaquant avec accès à votre code et vos jetons CI !',
+        reflexe: 'Épinglez toujours un SHA de commit complet immuable (ou hébergez une copie auditée de l’outil dans votre Gitea / Nexus interne).'
+      },
+      {
+        croyance: '« Plus un pipeline aligne d’étapes longues (45 min), plus la qualité est élevée »',
+        realite: 'Au-delà de 10 minutes d’attente, les développeurs cessent de pousser de petits commits fréquents : ils accumulent 3 jours de code d’un bloc, ce qui multiplie les conflits et ralentit toute l’entreprise.',
+        reflexe: 'Parallélisez le DAG (Lint + SAST + Audit en simultané < 3 min) en Fail-Fast, et réservez les tests de charge lourds aux builds nocturnes.'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'Cliquer 4 fois sur\n« Relancer le build »',
+        danger: "Espérer qu'un pipeline ROUGE devienne VERT par hasard gaspille les agents CI et dissimule un test non déterministe (flaky) ou une vraie régression.",
+        ingenieur: 'Ouvrir le 1er stage rouge,\nlire la trace exacte et reproduire en local'
+      },
+      {
+        aveugle: 'pytest || true\nou continue-on-error: true',
+        danger: "Force le code de sortie à 0 même si 40 tests ou Trivy échouent : l'orchestrateur croit que tout est valide et pousse une image vulnérable ou cassée en production !",
+        ingenieur: 'Ne JAMAIS étouffer exit != 0 ;\nréparer la cause ou faire git revert'
+      },
+      {
+        aveugle: 'Mot de passe ou token écrit\nen dur dans Jenkinsfile / YAML',
+        danger: "Le secret est répliqué sur le disque (.git/objects/) de chaque personne qui clone le dépôt et reste lisible dans l'historique même après suppression.",
+        ingenieur: 'withCredentials(...) Jenkins\nou injection dynamique HashiCorp Vault'
+      },
+      {
+        aveugle: 'Créer ses jobs à la souris\ndans l’UI (« Freestyle »)',
+        danger: "Aucune trace de qui a changé quoi, aucune revue en Pull Request, et perte totale de la configuration si le serveur Jenkins crashe sans backup XML.",
+        ingenieur: '100 % Pipeline-as-Code :\nJenkinsfile versionné dans Git'
+      },
+      {
+        aveugle: 'Oublier le nettoyage\npost { always { ... } }',
+        danger: "Si le smoke-test plante à mi-chemin, le conteneur de test reste vivant sur le port 18888 : tous les builds suivants échouent avec « Bind: address already in use » et le disque sature !",
+        ingenieur: 'Bloc post { always { sh "docker rm -f ..." } }\nexécuté même en cas de crash'
+      },
+      {
+        aveugle: 'Pipeline sans timeout global\n(commande interactive bloquée)',
+        danger: "Un script qui attend une confirmation clavier [y/N] (faute de -y / --quiet) gèle l'exécuteur Jenkins pendant toute la nuit et bloque toute la file d'attente de l'équipe.",
+        ingenieur: 'options { timeout(time: 10, unit: "MINUTES") }\n+ drapeaux non-interactifs (-y)'
+      },
+      {
+        aveugle: 'Ignorer le Shallow Clone\n(fetch-depth: 1 par défaut)',
+        danger: "Les orchestrateurs ne clonent souvent que le dernier commit pour aller vite : SonarQube (blame), git describe ou les comparaisons git diff main...HEAD échouent alors mystérieusement.",
+        ingenieur: 'Configurer fetch-depth: 0\nquand l’analyse d’historique est requise'
+      },
+      {
+        aveugle: 'Déclencher le stage Deploy\nsur toutes les branches push',
+        danger: "Un développeur pousse une branche brouillon feature/test-wip et écrase accidentellement l'environnement de Staging ou de Production avec du code non relu !",
+        ingenieur: 'Verrouiller Deploy via when { branch "main" }\nou rules: if $CI_COMMIT_TAG'
+      }
+    ],
+    mermaidDiagram: `flowchart LR
+  subgraph S1["Stage 1 (Agent A · Sous-shell Bash #1)"]
+    E1["sh 'export TMP_VAR=ok'\nCrée build/rapport.xml"] --> END1["Fin du bloc sh :\nTMP_VAR disparaît !\nDisque Agent A isolé"]
+  end
+  subgraph S2["Stage 2 (Agent B · Sous-shell Bash #2)"]
+    START2["Espace vierge :\nTMP_VAR est vide\nrapport.xml absent !"]
+  end
+  END1 -.->|"Solution : environment {} + stash / artifacts / Registry"| START2`,
+    mermaidCaption: 'Pourquoi les variables locales (export) et les fichiers non archivés disparaissent d’une étape ou d’un agent CI à l’autre.',
+    callout: {
+      title: 'Les 3 Garde-Fous Obligatoires de tout Jenkinsfile de Production',
+      body: "Avant de valider un Jenkinsfile en revue de code, vérifiez systématiquement la présence : (1) d'un bloc options { timeout(time: 10, unit: 'MINUTES') ; disableConcurrentBuilds() }, (2) d'aucun secret hors de withCredentials / Vault, et (3) d'un bloc post { always { ... } } garantissant le nettoyage des conteneurs temporaires."
+    },
+    codeLabel: 'Squelette défensif anti-pièges pour Jenkinsfile & Validation syntaxique YAML avant commit',
+    codeExample: `# 1. Valider un fichier YAML localement en 0,1s AVANT tout git commit (détecte Tabs et erreurs d'indentation) :
+python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci-pipeline.yml')); print('YAML 100% valide')"
+
+# 2. Vérifier qu'aucun secret ni '|| true' dangereux ne s'est glissé dans vos fichiers de pipeline :
+grep -rnE "(\\|\\| true|continue-on-error:\\s*true|PASSWORD\\s*=)" Jenkinsfile .gitlab-ci.yml .github/ || echo "Aucun anti-pattern détecté"`
   }
 ];
 
@@ -2563,28 +2877,6 @@ export const DAY5_THEORY_CHAPTERS_FR = [
       "Arrivé au Jour 5, le code est testé et empaqueté automatiquement. Il reste l'étape la plus sensible : mettre l'application entre les mains des vrais utilisateurs sans jamais provoquer de panne visible.",
       "Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Delivery (Livraison Continue), chaque version verte est prête à être livrée à tout moment mais un humain clique sur le bouton final de mise en production ; en Continuous Deployment (Déploiement Continu), même ce clic disparaît et chaque changement validé part automatiquement en production.",
       "Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients)."
-    ],
-    blindTrapsTable: [
-      {
-        aveugle: 'sudo systemctl restart nginx\nen pleine production',
-        danger: "Coupe immédiatement tous les processus workers et interrompt brutalement les paiements et téléchargements des clients connectés à cet instant.",
-        ingenieur: 'sudo nginx -t &&\nsudo systemctl reload nginx'
-      },
-      {
-        aveugle: 'docker stop app &&\ndocker run app:v2',
-        danger: "Pendant les 5 à 30 secondes où l'ancien conteneur est éteint et le nouveau démarre, tous vos utilisateurs reçoivent une page d'erreur 502 Bad Gateway !",
-        ingenieur: 'Blue/Green (:8881 / :8882)\n+ bascule après /healthz 200 OK'
-      },
-      {
-        aveugle: '« docker ps dit Up,\ndonc la prod marche ! »',
-        danger: "Un processus Python peut rester « Up » dans Docker tout en étant bloqué (deadlock) ou en renvoyant HTTP 500 sur 100 % des commandes clients.",
-        ingenieur: 'Sonde réelle curl -fsS /healthz\n+ alertes Prometheus (taux 5xx)'
-      },
-      {
-        aveugle: 'Modifier un fichier .py\nen SSH direct sur la prod',
-        danger: "Crée une dérive (« Configuration Drift ») non testée, non tracée dans Git, qui sera silencieusement écrasée dès le prochain déploiement automatique.",
-        ingenieur: 'Rollback < 1s vers le slot sain,\npuis correctif propre via Git -> CI'
-      }
     ]
   },
   {
@@ -2716,8 +3008,122 @@ export const DAY5_THEORY_CHAPTERS_FR = [
     ]
   },
   {
+    id: 'd5-ch-traps',
+    title: '6. Idées Reçues & Erreurs Classiques de Débutant en Mise en Production, SQL, Rollback & Observabilité',
+    paragraphs: [
+      "La mise en production est le moment de vérité où chaque fausse croyance se paie immédiatement devant de vrais utilisateurs : croire qu'un conteneur « Up » est sain, penser que Blue/Green isole magiquement la base de données SQL, se fier à une latence moyenne flatteuse ou dépanner à la main en SSH directement sur le serveur.",
+      "Clarifions les 8 idées reçues les plus répandues sur le Déploiement Continu et l'Observabilité SRE, ainsi que les 8 erreurs classiques de débutant en production :"
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Continuous Delivery et Continuous Deployment veulent dire exactement la même chose (CD) »',
+        realite: 'En Continuous Delivery (Livraison Continue), chaque version validée est prête à partir, mais un humain décide du moment de la bascule en production (standard bancaire/industriel). En Continuous Deployment, 100 % des commits verts sur main partent automatiquement en production sans clic humain.',
+        reflexe: 'Maîtrisez d’abord le Continuous Delivery (déploiement automatisé en 1 commande fiable + rollback < 1s) avant d’automatiser le déclenchement.'
+      },
+      {
+        croyance: '« Une route /healthz qui renvoie return {"status": "ok"} suffit à prouver que l’app fonctionne »',
+        realite: 'Une sonde superficielle prouve seulement que Python n’a pas crashé (Liveness). Si la connexion PostgreSQL est rompue ou le disque plein, /healthz renvoie quand même 200 OK : Nginx route alors 100 % des clients vers une instance qui leur renvoie HTTP 500 !',
+        reflexe: 'Distinguez Liveness (processus vivant) et Readiness (/readyz ou /healthz vérifiant la connectivité réelle aux dépendances critiques).'
+      },
+      {
+        croyance: '« Avec le déploiement Blue/Green, je peux modifier librement mes colonnes SQL sans coupure »',
+        realite: 'Blue (v1) et Green (v2) sont deux conteneurs applicatifs distincts, mais ils lisent et écrivent dans LA MÊME base de données SQL ! Si Green supprime ou renomme une colonne encore utilisée par Blue, Blue plante immédiatement et tout Rollback devient impossible.',
+        reflexe: 'Appliquez toujours le patron Expand & Contract en 3 déploiements : 1) Ajouter la colonne compatible, 2) Basculer le code v2, 3) Nettoyer plus tard.'
+      },
+      {
+        croyance: '« Un Rollback Blue/Green en 1 seconde annule 100 % des effets d’une mauvaise mise en production »',
+        realite: 'Rebasculer Nginx vers Blue remet instantanément l’ancien CODE en service, mais ne rembobine PAS les lignes SQL corrompues écrites par Green pendant 4 minutes, ni les e-mails ou paiements déjà déclenchés !',
+        reflexe: 'Combinez un Smoke Test métier avant bascule, un Canary progressif (5 % du trafic) et des migrations de données non destructrices.'
+      },
+      {
+        croyance: '« Garantir 99 % de disponibilité (SLA/SLO), c’est déjà l’excellence opérationnelle ! »',
+        realite: 'Faites le calcul : 99 % de disponibilité autorise 3,65 jours complets de panne totale par an (plus de 7 heures par mois) ! En ingénierie SRE, 99,9 % = 43 min/mois, et 99,99 % ne tolère que 4 minutes et 22 secondes d’indisponibilité par mois.',
+        reflexe: 'Mesurez votre vrai SLI (taux de requêtes réussies hors 5xx) et éliminez toute coupure planifiée grâce au Blue/Green.'
+      },
+      {
+        croyance: '« Notre temps de réponse moyen est de 45 ms, donc tous nos utilisateurs ont un site rapide »',
+        realite: 'La moyenne écrase les extrêmes : si 95 % des requêtes répondent en 10 ms mais que les 5 % de clients validant un gros panier subissent un timeout de 10 000 ms, la moyenne affiche un rassurant ~500 ms alors que vos meilleurs clients abandonnent leur achat !',
+        reflexe: 'En observabilité Prometheus/Grafana, pilotez toujours les centiles p95 et p99 (histogram_quantile), jamais la simple moyenne.'
+      },
+      {
+        croyance: '« Générer des gigaoctets de logs texte dans un fichier, c’est faire de l’Observabilité »',
+        realite: 'À 3h du matin pendant un incident critique, fouiller 40 Go de texte libre non structuré ralentit le diagnostic (MTTR). Les logs seuls ne donnent ni la tendance globale ni la latence inter-services.',
+        reflexe: 'Unissez les 3 piliers : Métriques Prometheus (alerter sur le symptôme), Logs JSON structurés avec request_id (comprendre la cause) et Traces.'
+      },
+      {
+        croyance: '« Corriger vite un fichier de config en SSH direct sur la prod fait gagner du temps »',
+        realite: 'C’est le piège du serveur « Flocon de Neige » (Configuration Drift) : la rustine manuelle n’existe pas dans Git. Deux semaines plus tard, le prochain playbook Ansible ou déploiement écrase votre rustine et rallume exactement la même panne !',
+        reflexe: 'En urgence : Rollback < 1s d’abord, puis toute modification passe exclusivement par Git -> Pipeline CI -> Ansible / ArgoCD.'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'sudo systemctl restart nginx\nen pleine journée',
+        danger: "Tue immédiatement les workers Nginx actifs et coupe au milieu les connexions HTTPS, paiements et téléchargements des clients présents.",
+        ingenieur: 'sudo nginx -t &&\nsudo systemctl reload nginx'
+      },
+      {
+        aveugle: 'docker stop app &&\ndocker run app:v2',
+        danger: "Crée un trou noir de 5 à 30 secondes à chaque livraison : tous les clients voient une erreur 502 Bad Gateway pendant que Python redémarre.",
+        ingenieur: 'Démarrer le slot inactif (:8882),\ntester /healthz, puis reload Nginx'
+      },
+      {
+        aveugle: '« docker ps affiche Up,\ndonc la mise en prod est réussie ! »',
+        danger: "Un conteneur peut être « Up 10 minutes » dans docker ps alors que l'event-loop Tornado est gelée ou renvoie HTTP 500 sur chaque appel métier.",
+        ingenieur: 'curl -fsS http://127.0.0.1:8882/healthz\n+ Smoke Test POST /api/quote'
+      },
+      {
+        aveugle: 'Basculer Nginx sur Green\nET détruire Blue à la même seconde',
+        danger: "Si un bug subtil n'apparaît que sous le trafic réel 3 minutes après la bascule, vous avez détruit votre canot de sauvetage : il faut reconstruire en panique !",
+        ingenieur: 'Garder l’ancien slot Blue en veille\n(Warm Standby) pour un Rollback < 1s'
+      },
+      {
+        aveugle: 'DROP COLUMN / RENAME COLUMN\nen même temps que le déploiement v2',
+        danger: "Casse instantanément les instances v1 encore actives et empêche tout retour arrière vers v1 car la colonne attendue par v1 n'existe plus !",
+        ingenieur: 'Migration SQL Expand & Contract :\najouter d’abord, supprimer au sprint suivant'
+      },
+      {
+        aveugle: 'Stocker une base SQLite ou\ndes factures PDF dans le conteneur Blue',
+        danger: "À la bascule Blue -> Green, le conteneur Green repart d'un système de fichiers neuf : toutes les commandes enregistrées dans Blue semblent avoir disparu !",
+        ingenieur: 'Applications Stateless + base externe\nou Volume partagé hors conteneur'
+      },
+      {
+        aveugle: 'proxy_pass Nginx sans en-têtes\nX-Forwarded-For / X-Real-IP',
+        danger: "Tornado croit que 100 % des visiteurs ont l'adresse IP 127.0.0.1 (celle de Nginx) : vos journaux d'audit sécurité et votre anti-brute-force deviennent aveugles.",
+        ingenieur: 'proxy_set_header Host $host;\nproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;'
+      },
+      {
+        aveugle: 'Chercher « qui a cassé la prod »\naprès un incident',
+        danger: "La culture de la peur pousse les ingénieurs à cacher les alertes et à ne plus oser déployer le vendredi ni le lundi (gel permanent).",
+        ingenieur: 'Post-Mortem sans blâme (Blameless) :\najouter le test/sonde qui manquait au pipeline'
+      }
+    ],
+    mermaidDiagram: `flowchart TD
+  subgraph DANGER["PIÈGE CLASSIQUE : Blue/Green avec migration SQL destructrice"]
+    B1["Slot Bleu (v1.0 active)\nLit la colonne price_ht"] --> DB1[("Base SQL UNIQUE\nSi v2 renomme price_ht -> amount_ht :\nBleu CRASHE & Rollback IMPOSSIBLE !")]
+    G1["Slot Vert (v2.0)\nExécute RENAME COLUMN"] --> DB1
+  end
+  subgraph SAFE["MÉTHODE SÛRE : Expand & Contract en 3 étapes sans coupure"]
+    E1["1. Expand : Ajouter amount_ht\n(garder price_ht synchronisée)"] --> E2["2. Basculer trafic vers v2.0\n(Rollback vers v1.0 reste 100% possible !)"] --> E3["3. Contract (J+7) : Supprimer price_ht\nune fois v1.0 définitivement retirée"]
+  end`,
+    mermaidCaption: 'Pourquoi Blue/Green ne dispense jamais d’une stratégie SQL rétro-compatible (Expand & Contract) sur une base de données partagée.',
+    callout: {
+      title: 'La Checklist Pré-Bascule en 4 Points d’un Ingénieur SRE',
+      body: "Avant que votre script ne recharge Nginx vers le nouveau slot : (1) le nouveau conteneur répond HTTP 200 sur sa sonde Readiness interne, (2) un Smoke Test métier réel (calcul de panier) renvoie le JSON attendu, (3) nginx -t valide la configuration à 100 %, et (4) l'ancien slot reste chaud (Warm Standby) prêt pour un rollback en moins d'une seconde."
+    },
+    codeLabel: 'Vérifications SRE avant et après bascule en production (Sonde + Syntaxe Nginx + Rollback < 1s)',
+    codeExample: `# 1. Tester le nouveau slot Vert en interne AVANT d'exposer le moindre client réel :
+curl -fsS http://127.0.0.1:8882/healthz && echo " -> Slot Vert SAIN"
+
+# 2. Vérifier la syntaxe Nginx puis recharger les workers avec ZÉRO connexion coupée :
+sudo nginx -t && sudo systemctl reload nginx
+
+# 3. En cas d'alerte 5xx sur Prometheus/Grafana : Rollback instantané (< 1s) vers le slot Bleu resté en veille :
+./scripts/rollback-blue-green.sh`
+  },
+  {
     id: 'd5-ch6',
-    title: '6. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana',
+    title: '7. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana',
     paragraphs: [
       "Votre script Bash deploy-blue-green.sh fonctionne parfaitement sur 1 serveur Ubuntu. En entreprise, trois outils souverains prennent le relais pour industrialiser la production :",
       "• Ansible (Déploiement SSH sans agent) : Exécute vos déploiements Nginx/Docker en parallèle sur 50 serveurs Ubuntu via SSH de façon idempotente (Templates Jinja2 + Handlers Nginx + chiffrement ansible-vault).",

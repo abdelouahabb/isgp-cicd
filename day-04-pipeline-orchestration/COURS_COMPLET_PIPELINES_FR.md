@@ -107,13 +107,6 @@ Dockerfile"]
 & Push Registry"]
 ```
 
-| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
-| :--- | :--- | :--- |
-| `Cliquer 4 fois sur « Relancer le build »` | Espérer qu'un pipeline ROUGE devienne VERT par magie gaspille les agents CI et cache un test instable (flaky) ou une vraie panne réseau/dépendance. | `Ouvrir le 1er stage en échec, ; lire le log exact et reproduire en local` |
-| `pytest || true (pour « forcer » le passage)` | Ajouter || true force le code de sortie à 0 même si 50 tests échouent : Jenkins croit que tout va bien et déploie une version cassée en production ! | `Ne JAMAIS masquer exit != 0 ; ; corriger le bug avant de livrer` |
-| `Écrire un mot de passe dans Jenkinsfile / YAML` | Le secret reste gravé à jamais dans l'historique Git (.git/objects/) et s'affiche parfois en clair dans la console des builds. | `withCredentials(...) Jenkins ; ou HashiCorp Vault (vault kv get)` |
-| `Créer ses pipelines à la souris dans l’UI web` | Un job « Freestyle » cliqué à la main n'a ni historique Git, ni revue par un pair, et disparaît si la VM Jenkins crashe sans sauvegarde. | `Pipeline-as-Code versionné : ; Jenkinsfile à la racine du dépôt` |
-
 ## 2. Voie Souveraine On-Premise : Jenkins LTS, Architecture Controller/Agent & Jenkinsfile Déclaratif
 
 Dans les grandes entreprises (banques, télécoms, industrie, défense) où le code ne quitte jamais le réseau interne, Jenkins LTS reste l'orchestrateur CI/CD open-source de référence. Savoir lire et écrire un Jenkinsfile est l'une des compétences les plus recherchées sur le marché.
@@ -359,6 +352,65 @@ Un job de tests n'a besoin que de lire le code ; ne lui donnez jamais un token r
 ### Sécurité #3 : Ne jamais imprimer un secret dans la console (et préférer les tokens éphémères)
 
 Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe. Utilisez HashiCorp Vault AppRole (on-premise) ou OIDC (cloud) pour générer des jetons éphémères de 5 à 15 minutes.
+
+## 8. Idées Reçues & Erreurs Classiques de Débutant dans les Pipelines (Jenkins, YAML, Runners & Secrets)
+
+Quand on passe d'un script local exécuté dans son terminal à un orchestrateur distribué (Jenkins, GitLab CI, GitHub Actions), les règles du jeu changent complètement : chaque étape lance un sous-shell éphémère, chaque job peut s'exécuter sur une machine différente, et le moindre accès à docker.sock ou à un secret mal protégé engage la sécurité de toute l'entreprise.
+
+Déconstruisons les 8 idées reçues majeures sur l'orchestration CI/CD et les 8 erreurs classiques de débutant à éviter dans vos Jenkinsfile et pipelines YAML :
+
+> **Les 3 Garde-Fous Obligatoires de tout Jenkinsfile de Production**
+> Avant de valider un Jenkinsfile en revue de code, vérifiez systématiquement la présence : (1) d'un bloc options { timeout(time: 10, unit: 'MINUTES') ; disableConcurrentBuilds() }, (2) d'aucun secret hors de withCredentials / Vault, et (3) d'un bloc post { always { ... } } garantissant le nettoyage des conteneurs temporaires.
+
+```mermaid
+flowchart LR
+  subgraph S1["Stage 1 (Agent A · Sous-shell Bash #1)"]
+    E1["sh 'export TMP_VAR=ok'
+Crée build/rapport.xml"] --> END1["Fin du bloc sh :
+TMP_VAR disparaît !
+Disque Agent A isolé"]
+  end
+  subgraph S2["Stage 2 (Agent B · Sous-shell Bash #2)"]
+    START2["Espace vierge :
+TMP_VAR est vide
+rapport.xml absent !"]
+  end
+  END1 -.->|"Solution : environment {} + stash / artifacts / Registry"| START2
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Le serveur Jenkins Controller (:8090) est fait pour compiler et exécuter tous les builds »** | Exécuter des jobs lourds directement sur le Controller sature sa mémoire JVM et — pire — permet à n’importe quel script de build d’accéder aux fichiers internes /var/lib/jenkins/secrets/ ! En production, le Controller orchestre uniquement (0 exécuteur local) et délègue tout aux Agents. | Configurez des Agents dédiés (VM Linux, conteneurs éphémères) avec des droits limités au strict nécessaire. |
+| **« Les fichiers créés au Job 1 sont automatiquement présents sur le disque au Job 2 »** | Dans un pipeline moderne (GitLab CI, GitHub Actions ou Jenkins multi-agents), chaque Job démarre dans un espace de travail propre, souvent sur un autre conteneur ou un autre serveur ! Tout fichier non exporté est détruit à la fin du Job 1. | Transmettez explicitement les livrables entre jobs via stash/unstash (Jenkins), artifacts: (YAML) ou un Registry interne. |
+| **« Faire export VERSION=1.2.0 dans un bloc sh / run: garde la variable pour l’étape suivante »** | Chaque bloc sh "..." (Jenkins) ou - run: (GitHub Actions) démarre un processus Bash tout neuf qui meurt dès la fin du bloc ! Toutes les variables exportées en mémoire dans ce sous-shell s’évaporent instantanément. | Déclarez les variables partagées dans le bloc environment {} du Jenkinsfile (ou écrivez dans $GITHUB_ENV en YAML). |
+| **« Comme Jenkins / GitHub masque les secrets avec ***, aucun développeur ne peut les lire »** | Le masquage *** n’est qu’un filtre texte appliqué à l’affichage console ! Si une Pull Request non vérifiée a le droit d’exécuter echo "$SECRET" \| base64 sur un agent connecté aux secrets de prod, la valeur est exfiltrée trivialement. | Isoler les secrets de Production (Protected Branches / Environments + approbation humaine + tokens Vault à durée de vie 5 min). |
+| **« En YAML, Tab et Espaces sont équivalents, et écrire NO ou on donne toujours du texte »** | La spécification YAML interdit formellement le caractère Tabulation (\t) pour l’indentation (erreur immédiate). De plus, en YAML 1.1, les mots non entourés de guillemets comme on, off, yes, no, NO sont convertis en booléens true/false ! | Réglez votre éditeur sur 2 espaces (zéro Tab), entourez les chaînes ambiguës de guillemets ("on":, "NO") et validez avec python3 -c "import yaml...". |
+| **« Monter /var/run/docker.sock dans un Agent CI est un simple réglage sans conséquence sécurité »** | Parler à /var/run/docker.sock revient exactement à posséder les droits root complets sur la machine hôte (un simple docker run -v /:/host permet de lire et modifier tout le système hôte) ! | Réservez les agents Docker aux dépôts internes de confiance, nettoyez les conteneurs en post { always } ou utilisez BuildKit rootless / Kaniko. |
+| **« Écrire uses: actions/outil@main (ou image: outil:latest) est idéal pour profiter des correctifs »** | C’est le vecteur N°1 des attaques Supply Chain : si le dépôt tiers @main est piraté cette nuit, votre pipeline exécutera demain matin le code malveillant de l’attaquant avec accès à votre code et vos jetons CI ! | Épinglez toujours un SHA de commit complet immuable (ou hébergez une copie auditée de l’outil dans votre Gitea / Nexus interne). |
+| **« Plus un pipeline aligne d’étapes longues (45 min), plus la qualité est élevée »** | Au-delà de 10 minutes d’attente, les développeurs cessent de pousser de petits commits fréquents : ils accumulent 3 jours de code d’un bloc, ce qui multiplie les conflits et ralentit toute l’entreprise. | Parallélisez le DAG (Lint + SAST + Audit en simultané < 3 min) en Fail-Fast, et réservez les tests de charge lourds aux builds nocturnes. |
+
+### Erreurs classiques de débutant en pratique
+
+| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `Cliquer 4 fois sur « Relancer le build »` | Espérer qu'un pipeline ROUGE devienne VERT par hasard gaspille les agents CI et dissimule un test non déterministe (flaky) ou une vraie régression. | `Ouvrir le 1er stage rouge, ; lire la trace exacte et reproduire en local` |
+| `pytest \|\| true ou continue-on-error: true` | Force le code de sortie à 0 même si 40 tests ou Trivy échouent : l'orchestrateur croit que tout est valide et pousse une image vulnérable ou cassée en production ! | `Ne JAMAIS étouffer exit != 0 ; ; réparer la cause ou faire git revert` |
+| `Mot de passe ou token écrit en dur dans Jenkinsfile / YAML` | Le secret est répliqué sur le disque (.git/objects/) de chaque personne qui clone le dépôt et reste lisible dans l'historique même après suppression. | `withCredentials(...) Jenkins ; ou injection dynamique HashiCorp Vault` |
+| `Créer ses jobs à la souris dans l’UI (« Freestyle »)` | Aucune trace de qui a changé quoi, aucune revue en Pull Request, et perte totale de la configuration si le serveur Jenkins crashe sans backup XML. | `100 % Pipeline-as-Code : ; Jenkinsfile versionné dans Git` |
+| `Oublier le nettoyage post { always { ... } }` | Si le smoke-test plante à mi-chemin, le conteneur de test reste vivant sur le port 18888 : tous les builds suivants échouent avec « Bind: address already in use » et le disque sature ! | `Bloc post { always { sh "docker rm -f ..." } } ; exécuté même en cas de crash` |
+| `Pipeline sans timeout global (commande interactive bloquée)` | Un script qui attend une confirmation clavier [y/N] (faute de -y / --quiet) gèle l'exécuteur Jenkins pendant toute la nuit et bloque toute la file d'attente de l'équipe. | `options { timeout(time: 10, unit: "MINUTES") } ; + drapeaux non-interactifs (-y)` |
+| `Ignorer le Shallow Clone (fetch-depth: 1 par défaut)` | Les orchestrateurs ne clonent souvent que le dernier commit pour aller vite : SonarQube (blame), git describe ou les comparaisons git diff main...HEAD échouent alors mystérieusement. | `Configurer fetch-depth: 0 ; quand l’analyse d’historique est requise` |
+| `Déclencher le stage Deploy sur toutes les branches push` | Un développeur pousse une branche brouillon feature/test-wip et écrase accidentellement l'environnement de Staging ou de Production avec du code non relu ! | `Verrouiller Deploy via when { branch "main" } ; ou rules: if $CI_COMMIT_TAG` |
+
+```bash
+# 1. Valider un fichier YAML localement en 0,1s AVANT tout git commit (détecte Tabs et erreurs d'indentation) :
+python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci-pipeline.yml')); print('YAML 100% valide')"
+
+# 2. Vérifier qu'aucun secret ni '|| true' dangereux ne s'est glissé dans vos fichiers de pipeline :
+grep -rnE "(\|\| true|continue-on-error:\s*true|PASSWORD\s*=)" Jenkinsfile .gitlab-ci.yml .github/ || echo "Aucun anti-pattern détecté"
+```
 
 ## Matrice de Diagnostic & Dépannage
 

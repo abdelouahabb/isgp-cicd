@@ -50,6 +50,9 @@ function flattenChapter(ch) {
   if (ch.rulesTable) {
     ch.rulesTable.forEach((r) => parts.push(r.regle, r.risque, r.bonnePratique));
   }
+  if (ch.misconceptionsTable) {
+    ch.misconceptionsTable.forEach((r) => parts.push(r.croyance, r.realite, r.reflexe));
+  }
   if (ch.blindTrapsTable) {
     ch.blindTrapsTable.forEach((r) => parts.push(r.aveugle, r.danger, r.ingenieur));
   }

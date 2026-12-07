@@ -130,13 +130,6 @@ flowchart LR
   S3 -.->|"exit 1 (Fail-Fast)"| FAIL
 ```
 
-| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
-| :--- | :--- | :--- |
-| `pip install tornado (globalement hors .venv)` | Pollue ou casse le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes différentes de celles du serveur CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
-| `« pytest est VERT, donc tout est testé ! »` | 2 tests triviaux peuvent passer à 100 % tout en laissant 85 % de votre logique de facturation jamais exécutée ! Sans mesure de couverture, le VERT est trompeur. | `pytest --cov=src --cov-report=term-missing --cov-fail-under=80` |
-| `Script Bash CI sans set -euo pipefail` | En Bash par défaut, si ruff échoue à la ligne 2 mais qu'un simple echo réussit à la dernière ligne, le script renvoie exit 0 : votre CI passe au VERT sur du code cassé ! | `set -euo pipefail ; (et vérifier avec echo $?)` |
-| `Ajouter # noqa partout pour faire taire Ruff` | Éteindre l'alarme incendie n'éteint pas le feu : vous masquez une variable non initialisée ou un secret codé en dur qui plantera en production. | `Lire le code exact (F821, B105) ; et corriger la cause racine` |
-
 ## 2. La Pyramide des Tests, Économie du Bug & Anti-Pattern du « Cône de Glace »
 
 Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde et coûtent presque zéro, d'autres nécessitent un navigateur complet et prennent 30 secondes. En ingénierie logicielle, la « Pyramide des Tests » (popularisée par Mike Cohn) définit l'équilibre idéal : ~70 % de tests unitaires rapides à la base, ~20 % de tests d'intégration API au milieu, et ~10 % de tests End-to-End (E2E) au sommet.
@@ -322,7 +315,67 @@ PR fusionnable !"]
   G4 -.->|"exit != 0"| RED
 ```
 
-## 8. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate) & Nexus (Proxy PyPI Offline)
+## 8. Idées Reçues & Erreurs Classiques de Débutant en CI, Tests, Mocks & Couverture
+
+En Intégration Continue, le piège le plus dangereux n'est pas un pipeline ROUGE (qui vous avertit honnêtement d'un problème), mais un pipeline « FAUX VERT » : tous les voyants sont verts alors que la logique métier, les dépendances ou la sécurité sont percées de toutes parts.
+
+Clarifions les 8 grandes idées reçues conceptuelles sur la CI, les tests, les mocks et la couverture de code, puis les 8 erreurs pratiques de débutant à bannir dès aujourd'hui :
+
+> **Règle d’Or d’un Test Automatisé Fiable : « Si je casse le code, le test DOIT rougir »**
+> Vous doutez de l'efficacité d'un test unitaire que vous venez d'écrire ? Faites l'expérience du saboteur pendant 10 secondes : inversez volontairement un signe (+ au lieu de -) dans src/pricing.py et relancez pytest. Si pytest reste VERT malgré votre sabotage, votre test est une coquille vide !
+
+```mermaid
+flowchart LR
+  TRAP["Pourquoi un build « FAUX VERT » arrive en prod ?"] --> C1["Piège 1 : Bash sans set -euo pipefail
+(ruff échoue -> script renvoie quand même exit 0)"]
+  TRAP --> C2["Piège 2 : Fonction appelée sans assert
+(couverture 95% mais 0 vérification métier)"]
+  TRAP --> C3["Piège 3 : Tout est Mocké
+(le vrai serveur HTTP Tornado n'a jamais démarré)"]
+  C1 --> FIX["Parade : set -euo pipefail + --cov-branch + Tests d'intégration réels AsyncHTTPTestCase"]
+  C2 --> FIX
+  C3 --> FIX
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Faire de la CI, c’est simplement avoir installé Jenkins ou GitHub Actions »** | La CI est d’abord une pratique d’équipe : fusionner son travail sur main au moins une fois par jour. Faire tourner Jenkins sur une branche isolée pendant 3 semaines, c’est de l’isolation continue — le carnage des conflits aura quand même lieu à la fin ! | Découpez vos tâches en petites Pull Requests quotidiennes (< 200 lignes) protégées par des Feature Flags. |
+| **« Pytest affiche 100 % de tests VERTS, donc mon application n’a pas de bug »** | Comme l’a formulé Dijkstra : « Les tests prouvent la présence de bugs, jamais leur absence ». Si vos tests ne vérifient que le cas idéal (2 + 2 == 4), votre code plantera dès le premier panier vide, prix négatif ou timeout réseau. | Pour chaque fonction, testez systématiquement : cas nominal + valeurs limites (0, vide) + cas d’erreur attendus (pytest.raises). |
+| **« 90 % de couverture de code (coverage) prouve que 90 % des fonctionnalités sont justes »** | La couverture de lignes mesure uniquement quelles lignes Python ont été traversées, PAS si leur résultat a été vérifié par un assert ! Une fonction exécutée sans assert (ou un if sans else testé) gonfle le score artificiellement. | Activez la couverture de branches (--cov-branch), inspectez les lignes manquantes (term-missing) et exigez de vraies assertions métier. |
+| **« Plus on met de Mocks partout, plus les tests sont professionnels »** | Abuser des Mocks finit par tester que vos Mocks renvoient bien ce que vous leur avez programmé de renvoyer ! Si la vraie route HTTP Tornado ou le vrai schéma SQL change, 100 % des tests mockés restent VERTS alors que la prod crashe. | Mockez uniquement l’extérieur imprévisible (API bancaire tierce, horloge), mais gardez de vrais tests d’intégration AsyncHTTPTestCase. |
+| **« Les tests End-to-End (navigateur complet) suffisent puisqu’ils testent comme un vrai client »** | C’est l’anti-pattern du Cône de Glace : une suite composée à 90 % de tests E2E met 45 minutes, casse au moindre changement de texte CSS et dit « échec » sans indiquer quelle fonction Python est fautive. | Respectez la Pyramide : ~70 % d’unitaires (< 5 ms), ~20 % d’intégration API (~100 ms), ~10 % d’E2E sur les parcours vitaux. |
+| **« Un Linter (Ruff) ne sert qu’à faire joli sur les espaces et les guillemets »** | Le formatage (ruff format) est esthétique, mais l’analyse statique AST (ruff check + bandit) parse l’arbre syntaxique pour attraper de vrais crashes avant exécution : variable non définie (F821), argument mutable piégé (B006) ou eval() dangereux. | Placez ruff check et bandit en toute première étape Fail-Fast (0,2 seconde) avant même de lancer Pytest. |
+| **« Bandit (SAST) est vert, donc notre application Python n’a aucune faille de sécurité »** | Bandit (SAST) ne lit que VOTRE code dans src/. Or 80 à 90 % du code réellement exécuté en mémoire provient des bibliothèques tierces installées via pip, qui peuvent contenir une CVE critique publiée hier ! | Combinez toujours les deux : SAST sur votre code (bandit -r src/) + SCA sur vos dépendances (pip-audit -r requirements.txt). |
+| **« Un environnement virtuel .venv est une mini machine virtuelle qui ralentit Python »** | .venv n’émule aucun matériel ni système d’exploitation (0 % de surcoût CPU ou RAM). C’est un simple dossier contenant un lien vers python3 et son propre répertoire site-packages/ isolé du système Ubuntu. | Un projet = un .venv dédié hors de Git (listé dans .gitignore), alimenté par un requirements.txt aux versions figées (==). |
+
+### Erreurs classiques de débutant en pratique
+
+| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `pip install tornado (globalement hors .venv)` | Pollue le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes impossibles à reproduire sur l'agent CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
+| `requirements.txt sans == (ex: tornado au lieu de ==6.4.2)` | Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code ! | `Épingler toutes les versions : ; tornado==6.4.2 ; pytest==8.3.4` |
+| `Script Bash CI sans set -euo pipefail` | En Bash par défaut, seul le code retour de la DERNIÈRE ligne compte : si ruff échoue à la ligne 3 mais qu'un echo réussit à la ligne 10, le script renvoie exit 0 (FAUX VERT) ! | `#!/usr/bin/env bash ; set -euo pipefail` |
+| `Test sans assert ou avec try / except: pass` | Exécute la fonction (ce qui monte la couverture à 100 % !) mais avale les erreurs sans jamais faire échouer Pytest : un test fantôme qui ne protège rien. | `Assertions explicites (assert ...) ; + with pytest.raises(ValueError):` |
+| `Tests dépendant de l’ordre, de datetime.now() ou du Web` | Crée des tests « Flaky » (verts à 14h, rouges à minuit ou quand le Wi-Fi coupe). L'équipe finit par ne plus croire au rouge et clique sur Re-run à l'aveugle. | `Fixtures isolées (tmp_path), ; horloge/taux injectés en paramètres` |
+| `Commiter le dossier .venv/ ou __pycache__/ dans Git` | Envoie 4 000 fichiers binaires compilés pour votre chemin local (/home/alice/...) dans Git : alourdit le dépôt de 150 Mo et casse chez tous vos collègues. | `Mettre .venv/ et __pycache__/ ; dans .gitignore dès la minute 1` |
+| `Ajouter # noqa ou # nosec pour faire taire le linter` | Débrancher le détecteur de fumée n'éteint pas l'incendie : vous masquez une variable non initialisée ou un mot de passe en dur qui explosera en production. | `Lire la règle exacte (ruff rule F821) ; et corriger le vrai défaut` |
+| `Corriger un bug sans écrire de Test de Régression` | Vous réparez le bug à la main aujourd'hui ; trois semaines plus tard, un refactoring réintroduit exactement le même bug en production sans que la CI ne bronche. | `1) Écrire le test qui reproduit (ROUGE) ; 2) Corriger le code (VERT garanti à vie)` |
+
+```bash
+# 1. Mesurer la vraie couverture de BRANCHES (if/else) et afficher les lignes non testées :
+pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
+
+# 2. Vérifier que votre script CI propage bien un code de sortie non-nul (exit != 0) en cas d'erreur :
+bash -n scripts/ci-gate.sh                 # Vérifie la syntaxe Bash
+head -n 3 scripts/ci-gate.sh               # Doit contenir : set -euo pipefail
+
+# 3. Combiner analyse de VOTRE code (SAST) + analyse des PAQUETS TIERS (SCA) :
+bandit -r src/ -ll && pip-audit -r requirements.txt
+```
+
+## 9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate) & Nexus (Proxy PyPI Offline)
 
 Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions arrivent immédiatement dès le Jour 2 : comment suivre la qualité du code sur la durée pour 50 développeurs, et comment exécuter pip install sans accès à pypi.org ?
 

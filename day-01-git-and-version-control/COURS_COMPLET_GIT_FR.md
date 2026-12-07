@@ -329,11 +329,11 @@ Dans Git, HEAD est simplement la flèche « Vous êtes ici ». Normalement, HEAD
 
 Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m "Première version" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !
 
-## 6. Arrêter d’utiliser Git à l’aveugle : Les 7 Réflexes Copier-Coller qui Causent des Catastrophes
+## 6. Idées Reçues sur Git & Les 7 Erreurs Classiques de Débutant (Arrêter Git à l’aveugle)
 
-Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, regardons pourquoi tant de personnes en entreprise restent bloquées : elles ont mémorisé par cœur une formule magique en trois lignes (git add . -> git commit -m "fix" -> git push) sans savoir ce que chaque commande modifie réellement sur le disque. À la première erreur, c'est la panique : on copie-colle une commande trouvée sur un forum (git push -f ou git reset --hard) et on écrase quatre heures de travail d'un collègue.
+Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, clarifions d'abord les fausses croyances qui piègent même des développeurs expérimentés. Beaucoup apprennent Git comme une formule magique en trois lignes (git add . -> git commit -m "fix" -> git push) en s'imaginant un modèle mental erroné — puis paniquent au premier imprévu en copiant-collant une commande destructrice trouvée sur un forum.
 
-La vraie valeur d'apprendre Git en profondeur, c'est de passer de la peur à la maîtrise totale : savoir inspecter avant d'agir, choisir l'outil chirurgical adapté à la zone visée, et savoir qu'un commit validé dans Git n'est quasiment jamais perdu.
+Déconstruire ces 8 idées reçues sur le fonctionnement réel de Git, puis éliminer les 7 réflexes à l'aveugle les plus répandus en entreprise, vous fait passer de la peur à la maîtrise totale :
 
 > **Pourquoi de bons commits changent votre vie : git blame & git bisect**
 > Quand chaque commit fait UNE seule chose logique avec un message clair, Git devient une machine d'enquête redoutable : git blame -L 10,25 src/pricing.py vous révèle instantanément qui a écrit ces lignes, quand et POURQUOI. Et si un bug mystérieux est apparu quelque part dans les 256 derniers commits, git bisect teste automatiquement le commit du milieu (128 -> 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1) et démasque le commit coupable en seulement 8 étapes !
@@ -358,7 +358,22 @@ reset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA
 -> git reset --hard <sha>"]
 ```
 
-| Réflexe à l’aveugle (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Git et GitHub, c’est la même chose (il faut Internet pour utiliser Git) »** | Git est un moteur 100 % local et décentralisé créé par Linus Torvalds : toute l’histoire vit dans le dossier caché .git/ sur votre disque Ubuntu. GitHub, GitLab ou Gitea ne sont que des serveurs d’hébergement optionnels pour synchroniser plusieurs machines. | Travaillez, commitez, créez des branches et explorez git log 100 % hors-ligne ; poussez vers votre forge interne Gitea uniquement pour partager. |
+| **« Git stocke les différences (diffs) ligne par ligne d’un commit à l’autre »** | Contrairement aux anciens outils (SVN/CVS), chaque commit Git est une photo complète (snapshot) de l’arbre du projet (Tree + Blobs). Si un fichier n’a pas changé, Git pointe simplement vers l’ancien Blob existant : 0 octet dupliqué ! | Changer de branche (git switch) est quasi instantané (< 5 ms) car Git n’a pas à rejouer 2 000 patches ligne par ligne. |
+| **« Créer une branche copie tous les fichiers du projet dans un nouveau dossier »** | Une branche dans .git/refs/heads/ est un simple fichier texte de 41 octets contenant l’empreinte SHA d’un commit ! Créer 100 branches occupe à peine 4 Ko sur le disque. | Créez une branche dédiée pour chaque tâche ou expérimentation sans jamais craindre d’alourdir le dépôt. |
+| **« Ajouter un fichier dans .gitignore le retire automatiquement de Git »** | .gitignore ne s’applique QU’AUX fichiers non suivis (Untracked). Si un fichier (.env, __pycache__/) a déjà été commité une seule fois dans l’Index, Git ignore .gitignore et continue de traquer toutes ses modifications ! | Détachez-le de l’Index sans l’effacer de votre disque avec : git rm --cached <fichier> puis commitez. |
+| **« Un commit supprimé (reset --hard / branch -D / amend) est perdu à jamais »** | Les objets écrits dans .git/objects/ sont immuables : amender ou faire reset ne détruit pas l’ancien commit, cela déplace juste une étiquette vers un nouveau SHA. L’ancien SHA reste conservé ~90 jours dans le journal local. | Ne réécrivez jamais votre journée dans la panique : ouvrez git reflog, repérez le SHA et restaurez-le en 3 secondes. |
+| **« git clone et git pull servent tous les deux à mettre à jour son projet »** | git clone télécharge un dépôt entier UNE SEULE FOIS au départ (en créant le dossier et son .git/). Retaper git clone à l’intérieur d’un projet existant crée un sous-dossier Git imbriqué parasite ! | Clonez une seule fois le premier jour ; utilisez ensuite exclusivement git fetch / git pull dans ce dossier. |
+| **« Un conflit de fusion (CONFLICT) signifie que Git a planté ou cassé mon code »** | Un conflit n’est pas une erreur : c’est un garde-fou vital. Deux personnes ont modifié exactement la même ligne du même fichier ; Git refuse de deviner à votre place pour ne jamais écraser le travail d’un collègue en silence. | Lisez sereinement les balises <<<<<<< / ======= / >>>>>>> dans votre éditeur, tranchez humainement, puis git add + git commit. |
+| **« Un Tag Git (v1.0.0) est identique à une branche nommée release-1.0 »** | Une branche est un pointeur mobile qui avance à chaque nouveau commit. Un Tag annoté (git tag -a v1.0.0) est une ancre scellée et immuable qui pointera éternellement vers le commit exact livré en production. | Utilisez des branches pour développer, et des Tags annotés immuables pour marquer chaque version livrée en production. |
+
+### Erreurs classiques de débutant en pratique
+
+| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
 | :--- | :--- | :--- |
 | `git add . (ou git commit -a)` | Glisse AVEUGLÉMENT tous les fichiers du dossier dans le carton : mots de passe temporaires (.env), print("DEBUG"), fichiers de test cassés ou deux sujets différents mélangés dans le même commit. | `git status -s ; git diff ; git add -p ; git diff --staged` |
 | `git pull (tapé machinalement)` | git pull cache en réalité DEUX commandes d'un coup (git fetch + git merge ou git rebase) : il modifie immédiatement votre dossier de travail sans que vous ayez vu ce que vos collègues ont poussé. | `git fetch origin ; git log HEAD..origin/main --oneline ; git merge origin/main` |

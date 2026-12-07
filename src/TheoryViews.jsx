@@ -278,32 +278,71 @@ function ChapterBlock({ ch }) {
         </div>
       )}
 
-      {ch.blindTrapsTable && (
-        <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
-              <tr>
-                <th className="px-4 py-3 font-semibold w-64">Réflexe à l’aveugle (À bannir)</th>
-                <th className="px-4 py-3 font-semibold">Ce qui se passe vraiment sous le capot (Le Danger)</th>
-                <th className="px-4 py-3 font-semibold w-72">Réflexe d’Ingénieur Conscient</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-muted)]">
-              {ch.blindTrapsTable.map((row) => (
-                <tr key={row.aveugle}>
-                  <td className="px-4 py-3.5 font-mono text-[15px] font-semibold text-[var(--danger-fg)] align-top">
-                    {row.aveugle}
-                  </td>
-                  <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
-                    <InlineCodeText text={row.danger} />
-                  </td>
-                  <td className="px-4 py-3.5 font-mono text-[15px] text-[var(--success-fg)] align-top">
-                    {row.ingenieur}
-                  </td>
+      {ch.misconceptionsTable && (
+        <div className="space-y-2.5">
+          <div className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+            Vrai / Faux — Déconstruire les idées reçues &amp; fausses croyances :
+          </div>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold w-72">Idée reçue / Fausse croyance</th>
+                  <th className="px-4 py-3 font-semibold">La réalité technique sous le capot</th>
+                  <th className="px-4 py-3 font-semibold w-72">Impact concret &amp; Bon réflexe</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {ch.misconceptionsTable.map((row) => (
+                  <tr key={row.croyance} className="hover:bg-[var(--bg-surface)]">
+                    <td className="px-4 py-3.5 font-semibold text-[var(--danger-fg)] leading-snug align-top">
+                      <InlineCodeText text={row.croyance} />
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                      <InlineCodeText text={row.realite} />
+                    </td>
+                    <td className="px-4 py-3.5 text-[15px] text-[var(--text-primary)] leading-relaxed align-top">
+                      <InlineCodeText text={row.reflexe} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {ch.blindTrapsTable && (
+        <div className="space-y-2.5">
+          <div className="text-[15.5px] font-semibold text-[var(--text-primary)]">
+            Erreurs classiques de débutant en pratique (Commandes &amp; Configurations pièges) :
+          </div>
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold w-64">Erreur de débutant (À bannir)</th>
+                  <th className="px-4 py-3 font-semibold">Ce qui casse vraiment sous le capot (Le Danger)</th>
+                  <th className="px-4 py-3 font-semibold w-72">Réflexe d’Ingénieur Conscient</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {ch.blindTrapsTable.map((row) => (
+                  <tr key={row.aveugle} className="hover:bg-[var(--bg-surface)]">
+                    <td className="px-4 py-3.5 font-mono text-[15px] font-semibold text-[var(--danger-fg)] align-top whitespace-pre-line">
+                      {row.aveugle}
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                      <InlineCodeText text={row.danger} />
+                    </td>
+                    <td className="px-4 py-3.5 font-mono text-[14.5px] text-[var(--success-fg)] align-top whitespace-pre-line">
+                      {row.ingenieur}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -964,7 +1003,7 @@ const DAY_THEORY_CONFIG = {
     chapters: CI_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes CI (Python, .venv, Ruff, Pytest & Sécurité)',
     commandGroups: CI_COMMAND_GROUPS_FR,
-    diagnosticTitle: '9. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
+    diagnosticTitle: '10. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
     diagnostics: CI_DIAGNOSTIC_MATRIX_FR,
   },
   'day-03': {
@@ -972,7 +1011,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY3_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes Docker, Registry & SHA-256',
     commandGroups: DAY3_COMMAND_GROUPS_FR,
-    diagnosticTitle: '7. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
+    diagnosticTitle: '8. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
     diagnostics: DAY3_DIAGNOSTIC_MATRIX_FR,
   },
   'day-04': {
@@ -980,7 +1019,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY4_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence : Jenkins LTS, Pipelines YAML, GitHub CLI & Runner',
     commandGroups: DAY4_COMMAND_GROUPS_FR,
-    diagnosticTitle: '8. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
+    diagnosticTitle: '9. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
     diagnostics: DAY4_DIAGNOSTIC_MATRIX_FR,
   },
   'day-05': {
@@ -988,7 +1027,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY5_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence Production : Nginx, Blue/Green, Rollback & Observabilité',
     commandGroups: DAY5_COMMAND_GROUPS_FR,
-    diagnosticTitle: '7. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
+    diagnosticTitle: '8. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
     diagnostics: DAY5_DIAGNOSTIC_MATRIX_FR,
   },
 };
