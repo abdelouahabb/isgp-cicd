@@ -237,6 +237,7 @@ export default function App() {
   const [selectedFilePath, setSelectedFilePath] = useState('');
   const [fileContent, setFileContent] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
+  const loadedFileDayRef = useRef('');
 
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -266,6 +267,7 @@ export default function App() {
   }, []);
 
   const loadDayFile = useCallback(async (dayId, relPath) => {
+    loadedFileDayRef.current = dayId;
     setFileLoading(true);
     try {
       const res = await fetch(`/api/days/${dayId}/file?path=${encodeURIComponent(relPath)}`);
@@ -281,12 +283,22 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetchCurriculum().then((data) => {
-      if (data?.days?.length) {
-        loadDayFile(data.days[0].id, data.days[0].defaultFile);
-      }
-    });
-  }, [fetchCurriculum, loadDayFile]);
+    fetchCurriculum();
+  }, [fetchCurriculum]);
+
+  useEffect(() => {
+    if (!curriculum?.days?.length) return;
+    if (loadedFileDayRef.current === selectedDayId) return;
+    const target = curriculum.days.find((d) => d.id === selectedDayId);
+    if (target?.defaultFile) {
+      loadDayFile(target.id, target.defaultFile);
+    } else {
+      loadedFileDayRef.current = selectedDayId;
+      setSelectedFilePath('');
+      setFileContent('');
+      setShowLeftSidebar(false);
+    }
+  }, [curriculum, selectedDayId, loadDayFile]);
 
   const CAPSTONE_VIRTUAL_DAY = useMemo(
     () => ({ id: 'capstone', dayNumber: 7, folder: 'code-to-production', defaultFile: '', files: [] }),
@@ -335,6 +347,7 @@ export default function App() {
       if (target?.defaultFile) {
         loadDayFile(target.id, target.defaultFile);
       } else {
+        loadedFileDayRef.current = dayId;
         setSelectedFilePath('');
         setFileContent('');
         setShowLeftSidebar(false);
@@ -358,6 +371,7 @@ export default function App() {
     if (day.defaultFile) {
       loadDayFile(day.id, day.defaultFile);
     } else {
+      loadedFileDayRef.current = day.id;
       setSelectedFilePath('');
       setFileContent('');
       setShowLeftSidebar(false);
@@ -380,6 +394,7 @@ export default function App() {
     if (targetDay?.defaultFile) {
       loadDayFile(targetDay.id, targetDay.defaultFile);
     } else {
+      loadedFileDayRef.current = result.dayId;
       setSelectedFilePath('');
       setFileContent('');
       setShowLeftSidebar(false);

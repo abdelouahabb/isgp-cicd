@@ -409,7 +409,7 @@ export function CertificationDashboardView({ onNavigate }) {
                 Tableau de Bord de Maîtrise &amp; Certification 5 Jours
               </h2>
               <p className="text-[15px] text-[var(--text-secondary)] mt-1">
-                Agrégation en temps réel de vos TPs Ubuntu ({progress.totalLabDone}/{progress.totalLabSteps}), Quiz quotidiens ({progress.totalQuizCorrect}/{progress.totalQuizQuestions}) et Incidents War Room SRE ({progress.warRoomPoints}/{progress.warRoomMaxPoints} pts).
+                Agrégation en temps réel de vos TPs Ubuntu ({progress.totalLabDone}/{progress.totalLabSteps}), Quiz quotidiens ({progress.totalQuizCorrect}/{progress.totalQuizQuestions}), Synthèse Du Code à la Prod ({progress.capstoneDone}/{progress.capstoneTotal}) et Incidents War Room SRE ({progress.warRoomPoints}/{progress.warRoomMaxPoints} pts).
               </p>
             </div>
 
@@ -425,7 +425,7 @@ export function CertificationDashboardView({ onNavigate }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
             <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-md">
               <div className="text-[var(--text-secondary)]">Score Global Certifiant</div>
               <div className="text-2xl font-bold font-mono text-[var(--text-primary)] mt-1">
@@ -453,6 +453,16 @@ export function CertificationDashboardView({ onNavigate }) {
               </div>
               <div className="text-xs font-mono text-[var(--text-muted)] mt-1">
                 {progress.totalQuizAnswered} questions répondues
+              </div>
+            </div>
+
+            <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-md">
+              <div className="text-[var(--text-secondary)]">Du Code à la Prod</div>
+              <div className="text-2xl font-bold font-mono text-[var(--text-primary)] mt-1">
+                {progress.capstoneDone} / {progress.capstoneTotal}
+              </div>
+              <div className="text-xs font-mono text-[var(--text-muted)] mt-1">
+                Phases fil rouge validées
               </div>
             </div>
 
@@ -536,11 +546,47 @@ export function CertificationDashboardView({ onNavigate }) {
           </div>
         </section>
 
+        {/* Capstone End-to-End Wrap-Up */}
+        <section className="space-y-3 no-print">
+          <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            2. Synthèse Fil Rouge « Du Code à la Production » ({progress.capstoneDone}/{progress.capstoneTotal} phases)
+          </h3>
+          <div className="p-4 border border-[var(--border-default)] rounded-md bg-[var(--bg-canvas)] flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-semibold text-[var(--text-primary)]">
+                  Parcours Réel Bout-en-Bout : Application Tornado de git init au Blue/Green Zero-Downtime &amp; Rollback &lt; 1s
+                </span>
+                {progress.capstoneTotal > 0 && progress.capstoneDone === progress.capstoneTotal ? (
+                  <span className="px-2 py-0.5 rounded border border-[var(--success-fg)] text-[var(--success-fg)] bg-[var(--success-subtle)] font-mono text-xs font-semibold">
+                    VALIDÉ
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded border border-[var(--border-default)] text-[var(--text-muted)] font-mono text-xs">
+                    EN COURS
+                  </span>
+                )}
+              </div>
+              <div className="text-sm text-[var(--text-secondary)]">
+                10 phases professionnelles : gouvernance Git, code 12-Factor (/livez, /readyz, /metrics), portail CI, Tag annoté, image Docker non-root + SBOM, Vault AppRole, pipeline déclaratif, bascule Nginx Blue/Green et rejet automatique HTTP 503.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('capstone', 'e2e')}
+              className="btn text-xs shrink-0"
+            >
+              <span>Ouvrir Du Code à la Prod</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+
         {/* Addendum & Sovereign Stack Workshops */}
         <section className="space-y-3 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
-              2. Ateliers Compagnons &amp; Usine Logicielle On-Premise ({progress.addendumDone}/{progress.addendumTotal} étapes bonus)
+              3. Ateliers Compagnons &amp; Usine Logicielle On-Premise ({progress.addendumDone}/{progress.addendumTotal} étapes bonus)
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
@@ -613,7 +659,7 @@ export function CertificationDashboardView({ onNavigate }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm pt-2">
             <div className="p-3.5 border border-[var(--border-default)] rounded bg-[var(--bg-surface)]">
               <div className="text-[var(--text-secondary)]">Travaux Pratiques Ubuntu</div>
               <div className="font-mono font-bold text-lg text-[var(--text-primary)]">
@@ -624,6 +670,12 @@ export function CertificationDashboardView({ onNavigate }) {
               <div className="text-[var(--text-secondary)]">Quiz Théorie &amp; Pièges</div>
               <div className="font-mono font-bold text-lg text-[var(--text-primary)]">
                 {progress.totalQuizCorrect} / {progress.totalQuizQuestions} réponses exactes
+              </div>
+            </div>
+            <div className="p-3.5 border border-[var(--border-default)] rounded bg-[var(--bg-surface)]">
+              <div className="text-[var(--text-secondary)]">Fil Rouge Code &rarr; Prod</div>
+              <div className="font-mono font-bold text-lg text-[var(--text-primary)]">
+                {progress.capstoneDone} / {progress.capstoneTotal} phases validées
               </div>
             </div>
             <div className="p-3.5 border border-[var(--border-default)] rounded bg-[var(--bg-surface)]">

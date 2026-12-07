@@ -122,9 +122,9 @@ export function computeBootcampProgress() {
   const capstoneDone = CAPSTONE_E2E_FR.phases.filter((p) => Boolean(capstoneState[p.id])).length;
   const capstoneTotal = CAPSTONE_E2E_FR.phases.length;
 
-  // Core 5-Day Certification readiness: Labs (44) + Quizzes (52) + War Room (20 pts) = 116 core points
-  const coreEarned = totalLabDone + totalQuizCorrect + warRoomPoints;
-  const coreMax = totalLabSteps + totalQuizQuestions + warRoomMaxPoints;
+  // Core 5-Day Certification readiness: Labs (44) + Quizzes (52) + Capstone E2E (10) + War Room (20 pts) = 126 core points
+  const coreEarned = totalLabDone + totalQuizCorrect + capstoneDone + warRoomPoints;
+  const coreMax = totalLabSteps + totalQuizQuestions + capstoneTotal + warRoomMaxPoints;
   const corePct = coreMax > 0 ? Math.round((coreEarned / coreMax) * 100) : 0;
 
   return {
