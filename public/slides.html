@@ -500,7 +500,7 @@
             </svg>
             <span>Plan (G)</span>
           </button>
-          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 50 slides en PDF paysage (Touche P)">
+          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 53 slides en PDF paysage (Touche P)">
             <span>PDF (P)</span>
           </button>
           <button type="button" class="btn" id="btnTheme" title="Basculer Jour / Nuit (Touche T)">
@@ -536,7 +536,7 @@
       <aside class="speaker-notes" id="speakerNotes" style="display: none"></aside>
 
       <footer class="bottombar">
-        <div class="mono" id="slideCounter">Slide 01 / 50</div>
+        <div class="mono" id="slideCounter">Slide 01 / 53</div>
         <div>
           Navigation : <span class="chip">&larr;</span> <span class="chip">&rarr;</span>
           <span class="chip">Espace</span> &middot; <span class="chip">F</span> Plein écran &middot;
@@ -557,7 +557,7 @@
       <div class="grid-overlay-body" id="gridBody"></div>
     </div>
 
-    <!-- Full 50-Slide Print Container (populated automatically before print) -->
+    <!-- Full 53-Slide Print Container (populated automatically before print) -->
     <div class="print-deck" id="printDeck"></div>
 
     <script>
@@ -570,6 +570,7 @@
         { id: 'day-05', label: 'Jour 5 : Théorie Prod & SRE', courseHash: '#day-05/theory' },
         { id: 'addendum', label: 'Addendum : Souveraineté', courseHash: '#addendum/add-onprem' },
         { id: 'acronyms', label: 'Acronymes DevOps', courseHash: '#addendum/add-glossary' },
+        { id: 'capstone', label: 'Synthèse : Du Code à la Prod', courseHash: '#capstone/e2e' },
       ];
 
       const SLIDES = [
@@ -1286,8 +1287,52 @@
             '<strong>12-Factor App :</strong> ensemble des 12 principes d’architecture rendant une application portable, configurable par environnement et prête pour le passage à l’échelle.',
             '<strong>APM &amp; OpenTelemetry (OTel) :</strong> <em>Application Performance Monitoring</em> et standard ouvert unifiant la collecte des métriques, journaux (logs) et traces distribuées.',
           ],
-          takeaway: '<strong>Glossaire Complet :</strong> retrouvez les <strong>75+ acronymes et définitions filtrables</strong> dans Addendum &rarr; Glossaire DevOps A–Z.',
+          takeaway: '<strong>Glossaire Complet :</strong> retrouvez les <strong>116 définitions et acronymes filtrables</strong> via <span class="chip">Alt+G</span> ou dans Addendum &rarr; Glossaire DevOps A–Z.',
           notes: 'Cliquez sur « Passer au Glossaire » pour explorer tous les acronymes par catégorie ou via Ctrl+K.',
+        },
+
+        /* ==================== SYNTHÈSE FINALE : DU CODE À LA PRODUCTION (3 SLIDES) ==================== */
+        {
+          deck: 'capstone',
+          targetHash: '#capstone/e2e',
+          kicker: 'Synthèse Finale · 1/3 · De l’Éditeur à l’Artefact Scellé (Phases 1 à 6)',
+          title: 'Du Code à la Production (Partie 1) : Concevoir, Vérifier & Empaqueter',
+          subtitle: 'Comment un Ingénieur DevOps professionnel transforme une demande métier Tornado en un artefact infalsifiable.',
+          bullets: [
+            '<strong>Phases 1 &amp; 2 — Gouvernance Git &amp; Code 12-Factor :</strong> branche dédiée protégée par un hook pre-commit anti-secret, logique pure découplée du HTTP, arrêt <span class="chip">SIGTERM</span> gracieux, sondes distinctes <span class="chip">/livez</span> vs <span class="chip">/readyz</span> et télémétrie <span class="chip">/metrics</span>.',
+            '<strong>Phases 3 &amp; 4 — Portail CI Fail-Fast &amp; Release Tag :</strong> script strict (<span class="chip">set -euo pipefail</span>) enchaînant AST/SAST, tests unitaires + intégration HTTP réelle, couverture de branches &ge; 85 %, relecture du diff et Tag annoté immuable <span class="chip">v1.0.0</span>.',
+            '<strong>Phases 5 &amp; 6 — Conteneur Durci &amp; Supply Chain :</strong> image unique non-root (<span class="chip">uid=10001</span>), <span class="chip">.dockerignore</span> strict, inventaire <em>SBOM</em>, audit CVE <em>Trivy</em> et publication par empreinte <span class="chip">SHA-256</span> sur le Registry privé.',
+          ],
+          notes: 'Cette première diapositive relie les Jours 1, 2 et 3 en une seule trajectoire continue sans couture.',
+        },
+        {
+          deck: 'capstone',
+          targetHash: '#capstone/e2e',
+          kicker: 'Synthèse Finale · 2/3 · Orchestration, Zero-Downtime & SRE (Phases 7 à 10)',
+          title: 'Du Code à la Production (Partie 2) : Protéger, Orchestrer, Déployer & Observer',
+          subtitle: 'Franchir la frontière de la production sans jamais exposer un secret ni couper un seul utilisateur actif.',
+          bullets: [
+            '<strong>Phases 7 &amp; 8 — Secrets Vault &amp; Pipeline-as-Code :</strong> zéro secret dans Git ou Docker (bail mémoire <em>AppRole</em> de 15 min), pipeline borné par un <span class="chip">timeout</span>, smoke-test sur loopback et nettoyage garanti <span class="chip">post { always }</span>.',
+            '<strong>Phase 9 — Bascule Blue / Green Zero-Downtime :</strong> conteneurs liés strictement à <span class="chip">127.0.0.1:8881/8882</span> derrière Nginx, validation préalable de <span class="chip">/readyz</span> et test métier avant <span class="chip">nginx -t &amp;&amp; reload</span>.',
+            '<strong>Phase 10 — Filets SRE &amp; Rollback &lt; 1 Seconde :</strong> rejet automatique d’une version dégradée (<span class="chip">HTTP 503</span> = 0 impact client), retour instantané vers le slot gardé en <em>Warm Standby</em> et suivi des métriques Prometheus.',
+          ],
+          notes: 'Montrez comment chaque verrou posé aux Jours 4 et 5 rend la mise en production du vendredi après-midi totalement sereine.',
+        },
+        {
+          deck: 'capstone',
+          targetHash: '#capstone/e2e',
+          kicker: 'Synthèse Finale · 3/3 · Ce Qui Fait un Vrai Professionnel DevOps',
+          title: 'Conclusion du Bootcamp : Les 5 Réflexes d’un Ingénieur DevOps Senior',
+          subtitle: 'Au-delà des outils qui évoluent tous les cinq ans, ces cinq principes demeurent universels.',
+          bullets: [
+            '<strong>1. Zéro action à l’aveugle :</strong> comprendre ce qui se passe sous le capot (<span class="chip">.git/objects</span>, codes de sortie UNIX, couches OverlayFS, sous-shells, descripteurs Linux).',
+            '<strong>2. Tout est Code &amp; Immuable :</strong> application, tests, <span class="chip">Dockerfile</span>, <span class="chip">Jenkinsfile</span>, playbooks Ansible et manifestes Kubernetes vivent dans Git — zéro bricolage SSH manuel.',
+            '<strong>3. Sécurité dès la première minute (Shift-Left &amp; Zero-Trust) :</strong> moindre privilège partout, secrets éphémères hors du code et audit systématique des dépendances tierces.',
+            '<strong>4. Concevoir pour l’échec &amp; la réversibilité :</strong> toute livraison doit pouvoir être annulée en moins d’une seconde, y compris face à une base de données partagée (<em>Expand &amp; Contract</em>).',
+            '<strong>5. Culture sans blâme :</strong> un incident n’est jamais la faute d’un individu, c’est le signal qu’un verrou automatisé doit enrichir le pipeline.',
+          ],
+          takeaway: '<strong>Place au Fil Rouge Complet :</strong> ouvrez l’onglet <strong>Du Code à la Prod</strong> pour exécuter les 10 phases de bout en bout sur votre VM Ubuntu !',
+          notes: 'Clôture magistrale du cours théorique avant de lancer le fil rouge final ou la War Room SRE.',
         },
       ];
 
@@ -1454,6 +1499,8 @@
             ? 'Passer aux Ateliers'
             : s.deck === 'acronyms'
             ? 'Ouvrir le Glossaire A–Z'
+            : s.deck === 'capstone'
+            ? 'Ouvrir Du Code à la Prod'
             : `Passer au Cours ${deckObj.label.split(' :')[0]}`;
 
         if (showNotes && s.notes) {

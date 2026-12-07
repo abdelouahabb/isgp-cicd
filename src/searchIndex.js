@@ -27,6 +27,7 @@ import {
 import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
+import { CAPSTONE_E2E_FR } from './capstoneDataFr.js';
 
 export function normalizeText(str) {
   return String(str || '')
@@ -560,6 +561,37 @@ function buildSearchIndex() {
       title: inc.title,
       body: `${inc.context} ${inc.terminalLog} ${inc.rootCauseOptions.join(' ')} ${inc.actionOptions.join(' ')} ${inc.postMortem}`,
     });
+  });
+
+  // Synthèse Finale : Du Code à la Production (10 Phases Bout-en-Bout + Amateur vs Pro)
+  addDoc({
+    id: 'capstone-overview',
+    dayId: 'capstone',
+    tab: 'e2e',
+    anchorId: 'cap-valuestream',
+    location: 'Du Code à la Prod · Vue d’Ensemble',
+    title: CAPSTONE_E2E_FR.title,
+    body: `${CAPSTONE_E2E_FR.intro} ${CAPSTONE_E2E_FR.executiveMatrix.map((r) => `${r.phase} ${r.mission} ${r.outil} ${r.gate}`).join(' ')}`,
+  });
+  CAPSTONE_E2E_FR.phases.forEach((p) => {
+    addDoc({
+      id: `capstone-${p.id}`,
+      dayId: 'capstone',
+      tab: 'e2e',
+      anchorId: p.id,
+      location: `Du Code à la Prod · Phase ${p.phaseNumber}/10`,
+      title: p.title,
+      body: `${p.whySenior} ${p.gate} ${p.commands} ${p.expected}`,
+    });
+  });
+  addDoc({
+    id: 'capstone-amateur-vs-pro',
+    dayId: 'capstone',
+    tab: 'e2e',
+    anchorId: 'cap-amateur-vs-pro',
+    location: 'Du Code à la Prod · Synthèse',
+    title: 'Synthèse Finale : Amateur vs Ingénieur DevOps Professionnel (Les 10 Différences)',
+    body: CAPSTONE_E2E_FR.amateurVsProTable.map((r) => `${r.domaine} ${r.amateur} ${r.pro}`).join(' '),
   });
 
   return docs;

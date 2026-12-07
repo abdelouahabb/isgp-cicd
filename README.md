@@ -18,15 +18,16 @@ Pensé pour les environnements bancaires, industriels et réseaux privés où d�
 ├── day-04-pipeline-orchestration/     # Jour 4 : Jenkinsfile (Jenkins LTS), .gitlab-ci.yml, GitHub Actions & HashiCorp Vault (:8200)
 ├── day-05-cd-release-and-rollback/    # Jour 5 : Nginx Blue/Green, Rollback < 1s, Ansible, PKI TLS & Prometheus/Grafana
 ├── addendum-companion-course/         # Addendum : Bash, Kubernetes (Minikube), Jenkins natif, 6 Ateliers On-Premise & Glossaire
-├── public/slides.html                 # Diaporama théorique plein écran autonome (Jour/Nuit, 50 slides, export PDF paysage)
-├── scripts/sync-markdown-docs.mjs     # Synchronisation automatique des 13 supports .md depuis les modules JS canoniques
+├── public/slides.html                 # Diaporama théorique plein écran autonome (Jour/Nuit, 53 slides, export PDF paysage)
+├── scripts/sync-markdown-docs.mjs     # Synchronisation automatique des 14 supports .md depuis les modules JS canoniques
 ├── server.js                          # Serveur Express : API fichiers, export LAN .tar.gz & sonde live (/api/system-check)
 └── src/                               # Application React 19 + Vite (code-splittée) + Tailwind v4 + Mermaid
 ```
 
 ## Fonctionnalités Clés de la Plateforme
 
-- **Diaporama Théorique Plein Écran (`/slides.html`)** : **50 diapositives** grand format centrées sur les fondations IT, les définitions théoriques, les **Idées Reçues (`Vrai / Faux`)** de chaque journée et les acronymes DevOps (`←`/`→`/`Espace`, `F` plein écran, `T` Jour/Nuit, `G` plan visuel, `N` notes formateur, `P` export PDF paysage 50 pages).
+- **Diaporama Théorique Plein Écran (`/slides.html`)** : **53 diapositives** grand format centrées sur les fondations IT, les définitions théoriques, les **Idées Reçues (`Vrai / Faux`)**, les acronymes DevOps et la synthèse finale **Du Code à la Production** (`←`/`→`/`Espace`, `F` plein écran, `T` Jour/Nuit, `G` plan visuel, `N` notes formateur, `P` export PDF paysage 53 pages).
+- **Onglet Dédié « Du Code à la Prod » (Synthèse Bout-en-Bout en 10 Phases)** : parcours complet et exécutable d'un Ingénieur DevOps professionnel livrant une application web **Python 3.12 + Tornado** de `git init` jusqu'au déploiement **Nginx Blue/Green Zero-Downtime** avec sondes `/livez` & `/readyz`, `/metrics` Prometheus, SBOM, Registry `:5000`, **HashiCorp Vault AppRole** et **Rollback `< 1s`**.
 - **Glossaire Unifié (Source de Vérité Unique — 116 définitions A–Z)** : accessible partout sans perdre sa position de lecture via le tiroir latéral **Glossaire Express (`Alt+G`)**, dans l'en-tête repliable de chaque journée (`Jour 1`..`Jour 5`), et en pleine page dans `Addendum -> 6. Glossaire`.
 - **60 Idées Reçues (`Vrai / Faux`) & 39 Erreurs Classiques de Débutant** : chapitres dédiés sur les Jours 1 à 5 + sections dédiées dans l'Addendum (Bash, Kubernetes, Linux/Compose, On-Premise Air-Gap) pour déconstruire chaque fausse croyance technique sous le capot.
 - **War Room SRE & Bilan Certifiant 5 Jours** : **10 enquêtes d'incidents de production réels** en 2 étapes (diagnostic forensique sur logs + remédiation sûre + Post-Mortem sans blâme) et tableau de bord global avec **Attestation PDF imprimable hors-ligne**.

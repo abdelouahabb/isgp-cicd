@@ -29,6 +29,7 @@ import {
   LINUX_COMPANION_FR,
   DEVOPS_GLOSSARY_FR,
 } from '../src/addendumDataFr.js';
+import { CAPSTONE_E2E_FR } from '../src/capstoneDataFr.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const escMdCell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -360,4 +361,33 @@ const linuxMd = [
 ].join('\n');
 fs.writeFileSync(path.join(ROOT, 'addendum-companion-course/03_LINUX_RESEAU_SYSTEMD_FR.md'), linuxMd, 'utf8');
 
-console.log('Synced 13 Markdown course & lab files across day-01..day-05 and addendum-companion-course.');
+const capstoneMd = [
+  `# ${CAPSTONE_E2E_FR.title}\n`,
+  `${CAPSTONE_E2E_FR.intro}\n`,
+  `\`\`\`mermaid\n${CAPSTONE_E2E_FR.valueStreamMermaid}\n\`\`\`\n`,
+  `> ${CAPSTONE_E2E_FR.valueStreamCaption}\n`,
+  '## Cartographie de la Chaîne « From Code to Production »\n',
+  '| Phase | Module | Responsabilité DevOps | Outils | Verrou Bloquant (Gate) |\n| :--- | :--- | :--- | :--- | :--- |',
+  ...CAPSTONE_E2E_FR.executiveMatrix.map(
+    (r) =>
+      `| **${escMdCell(r.phase)}** | ${escMdCell(r.day)} | ${escMdCell(r.mission)} | \`${escMdCell(r.outil)}\` | ${escMdCell(r.gate)} |`
+  ),
+  '',
+  ...CAPSTONE_E2E_FR.phases.map(
+    (p) =>
+      `## ${p.title}\n\n**Pourquoi un Ingénieur Senior procède ainsi** : ${p.whySenior}\n\n> **Verrou (Gate)** : ${p.gate}\n\n\`\`\`bash\n${p.commands}\n\`\`\`\n\n**Preuve attendue** : \`${p.expected}\`\n`
+  ),
+  '## Synthèse Finale : Amateur vs Ingénieur DevOps Professionnel\n',
+  '| Domaine | Pratique Amateur | Standard Ingénieur DevOps Professionnel |\n| :--- | :--- | :--- |',
+  ...CAPSTONE_E2E_FR.amateurVsProTable.map(
+    (r) => `| **${escMdCell(r.domaine)}** | ${escMdCell(r.amateur)} | ${escMdCell(r.pro)} |`
+  ),
+  '',
+].join('\n');
+fs.writeFileSync(
+  path.join(ROOT, 'addendum-companion-course/04_SYNTHESE_DU_CODE_A_LA_PRODUCTION_FR.md'),
+  capstoneMd,
+  'utf8'
+);
+
+console.log('Synced 14 Markdown course, lab & capstone files across day-01..day-05 and addendum-companion-course.');

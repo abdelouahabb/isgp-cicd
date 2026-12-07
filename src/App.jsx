@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   Award,
   CheckCircle2,
+  Layers,
 } from 'lucide-react';
 import { searchCurriculum, SEARCH_INDEX } from './searchIndex.js';
 import {
@@ -63,6 +64,9 @@ const CertificationDashboardView = lazy(() =>
 const GlossaryDrawer = lazy(() =>
   import('./GlossaryDrawer.jsx').then((m) => ({ default: m.GlossaryDrawer }))
 );
+const CapstoneView = lazy(() =>
+  import('./CapstoneView.jsx').then((m) => ({ default: m.CapstoneView }))
+);
 
 const DAY_HEADERS_FR = {
   'day-01': {
@@ -95,6 +99,11 @@ const DAY_HEADERS_FR = {
     title: 'Addendum : Ateliers Dédiés & Cours Compagnon (Bash, Kubernetes, Jenkins, Stack On-Premise & Glossaire)',
     subtitle: 'Ateliers demi-journée autonomes pour approfondir chaque outil souverain (Gitea, Nexus, SonarQube, Vault, Ansible, Grafana) + Bash & Minikube.',
   },
+  capstone: {
+    tabLabel: 'Du Code à la Prod',
+    title: 'Du Code à la Production : Synthèse Réelle Bout-en-Bout (Python 3.12 + Tornado)',
+    subtitle: 'Le parcours complet d’un Ingénieur DevOps professionnel en 10 phases : de la première branche Git jusqu’au déploiement Nginx Blue/Green Zero-Downtime supervisé avec Rollback < 1s.',
+  },
   mastery: {
     tabLabel: 'War Room SRE & Certification',
     title: 'War Room SRE (10 Incidents Production) & Bilan Certifiant 5 Jours',
@@ -116,8 +125,24 @@ export default function App() {
     const raw = window.location.hash.replace(/^#/, '');
     if (!raw) return { dayId: 'day-01', tab: 'theory', subTab: 'overview' };
     const [d, t, sub] = raw.split('/');
-    const validDays = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05', 'addendum', 'mastery'];
-    const defaultTab = d === 'addendum' ? 'add-shell' : d === 'mastery' ? 'war-room' : 'theory';
+    const validDays = [
+      'day-01',
+      'day-02',
+      'day-03',
+      'day-04',
+      'day-05',
+      'addendum',
+      'capstone',
+      'mastery',
+    ];
+    const defaultTab =
+      d === 'addendum'
+        ? 'add-shell'
+        : d === 'capstone'
+        ? 'e2e'
+        : d === 'mastery'
+        ? 'war-room'
+        : 'theory';
     return {
       dayId: validDays.includes(d) ? d : 'day-01',
       tab: t || defaultTab,
@@ -263,21 +288,29 @@ export default function App() {
     });
   }, [fetchCurriculum, loadDayFile]);
 
+  const CAPSTONE_VIRTUAL_DAY = useMemo(
+    () => ({ id: 'capstone', dayNumber: 7, folder: 'code-to-production', defaultFile: '', files: [] }),
+    []
+  );
   const MASTERY_VIRTUAL_DAY = useMemo(
-    () => ({ id: 'mastery', dayNumber: 7, folder: 'war-room-sre', defaultFile: '', files: [] }),
+    () => ({ id: 'mastery', dayNumber: 8, folder: 'war-room-sre', defaultFile: '', files: [] }),
     []
   );
   const navDays = useMemo(
-    () => (curriculum?.days ? [...curriculum.days, MASTERY_VIRTUAL_DAY] : []),
-    [curriculum, MASTERY_VIRTUAL_DAY]
+    () =>
+      curriculum?.days ? [...curriculum.days, CAPSTONE_VIRTUAL_DAY, MASTERY_VIRTUAL_DAY] : [],
+    [curriculum, CAPSTONE_VIRTUAL_DAY, MASTERY_VIRTUAL_DAY]
   );
 
   const currentDay =
-    selectedDayId === 'mastery'
+    selectedDayId === 'capstone'
+      ? CAPSTONE_VIRTUAL_DAY
+      : selectedDayId === 'mastery'
       ? MASTERY_VIRTUAL_DAY
       : curriculum?.days?.find((d) => d.id === selectedDayId) || curriculum?.days?.[0];
   const isDay1 = currentDay?.id === 'day-01';
   const isAddendum = currentDay?.id === 'addendum';
+  const isCapstone = currentDay?.id === 'capstone';
   const isMastery = currentDay?.id === 'mastery';
   const hasCodeFiles = Boolean(currentDay?.files?.length);
   const hasPracticalLab = currentDay ? Boolean(PRACTICAL_LABS_FR[currentDay.id]) : false;
@@ -287,6 +320,8 @@ export default function App() {
   const slidesDeckTarget =
     isAddendum && activeTab === 'add-glossary'
       ? 'acronyms'
+      : isCapstone
+      ? 'capstone'
       : isMastery
       ? 'intro'
       : currentDay?.id || 'day-01';
@@ -313,6 +348,8 @@ export default function App() {
     setSelectedDayId(day.id);
     if (day.id === 'addendum') {
       setActiveTab('add-shell');
+    } else if (day.id === 'capstone') {
+      setActiveTab('e2e');
     } else if (day.id === 'mastery') {
       setActiveTab('war-room');
     } else {
@@ -596,10 +633,24 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)]'
                   }`}
                 >
+                  {day.id === 'capstone' && (
+                    <Layers className="w-4 h-4 text-[var(--accent-fg)] shrink-0" />
+                  )}
                   {day.id === 'mastery' && (
                     <Award className="w-4 h-4 text-[var(--accent-fg)] shrink-0" />
                   )}
                   <span>{DAY_HEADERS_FR[day.id]?.tabLabel || `Jour ${day.dayNumber}`}</span>
+                  {day.id === 'capstone' && progress.capstoneDone > 0 && (
+                    <span
+                      className={`font-mono text-xs ${
+                        progress.capstoneDone === progress.capstoneTotal
+                          ? 'text-[var(--success-fg)] font-semibold'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {progress.capstoneDone}/{progress.capstoneTotal}
+                    </span>
+                  )}
                   {dProg?.dayCertified ? (
                     <CheckCircle2
                       className="w-3.5 h-3.5 text-[var(--success-fg)] shrink-0"
@@ -676,7 +727,9 @@ export default function App() {
           <div className="px-6 sm:px-10 pt-6 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <div className="text-[15px] text-[var(--text-secondary)]">
-                {isMastery
+                {isCapstone
+                  ? 'Synthèse Finale du Bootcamp (Bout-en-Bout)'
+                  : isMastery
                   ? 'Évaluation Finale & Astreinte SRE'
                   : isAddendum
                   ? 'Cours Compagnon'
@@ -690,7 +743,9 @@ export default function App() {
               >
                 <Presentation className="w-4 h-4" />
                 <span>
-                  {isMastery
+                  {isCapstone
+                    ? 'Slides Du Code à la Prod (Plein Écran)'
+                    : isMastery
                     ? 'Slides Fondements DevOps (Plein Écran)'
                     : isAddendum && activeTab === 'add-glossary'
                     ? 'Slides Acronymes DevOps (Plein Écran)'
@@ -707,7 +762,16 @@ export default function App() {
               {dayHeader?.subtitle || currentDay.subtitle}
             </p>
 
-            {isMastery ? (
+            {isCapstone ? (
+              <div className="flex flex-wrap items-center gap-7 mt-5">
+                <button
+                  onClick={() => setActiveTab('e2e')}
+                  className="pb-3 text-[15px] border-b-2 border-[var(--accent-fg)] font-semibold text-[var(--text-primary)] cursor-pointer"
+                >
+                  Parcours Complet en 10 Phases : Du 1er Commit Tornado jusqu’au Blue/Green &amp; Rollback &lt; 1s ({progress.capstoneDone}/{progress.capstoneTotal})
+                </button>
+              </div>
+            ) : isMastery ? (
               <div className="flex flex-wrap items-center gap-7 mt-5">
                 <button
                   onClick={() => setActiveTab('war-room')}
@@ -882,7 +946,9 @@ export default function App() {
               </div>
             }
           >
-          {isMastery && activeTab === 'certification' ? (
+          {isCapstone ? (
+            <CapstoneView onNavigate={navigateTo} />
+          ) : isMastery && activeTab === 'certification' ? (
             <CertificationDashboardView onNavigate={navigateTo} />
           ) : isMastery ? (
             <WarRoomView />

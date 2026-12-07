@@ -24,6 +24,9 @@ export default defineConfig({
           if (id.includes('/src/addendumDataFr.js') || id.includes('/src/onpremTutorialsFr.js')) {
             return 'addendum-data';
           }
+          if (id.includes('/src/capstoneDataFr.js') || id.includes('/src/warRoomDataFr.js')) {
+            return 'capstone-warroom-data';
+          }
         },
       },
     },

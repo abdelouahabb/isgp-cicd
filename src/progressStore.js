@@ -3,6 +3,7 @@ import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import { K8S_COURSE_FR, JENKINS_COURSE_FR } from './addendumDataFr.js';
 import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
+import { CAPSTONE_E2E_FR } from './capstoneDataFr.js';
 
 function safeJson(key) {
   try {
@@ -21,6 +22,7 @@ export function notifyProgressUpdated() {
 export function computeBootcampProgress() {
   const ubuntuSteps = safeJson('cicd-ubuntu-tp-steps');
   const warRoomState = safeJson('bootcamp_warroom_v1');
+  const capstoneState = safeJson('bootcamp_capstone_e2e_v1');
   const k8sSteps = safeJson('cicd-k8s-tp-steps');
   const jenkinsSteps = safeJson('cicd-jenkins-tp-steps');
 
@@ -117,6 +119,9 @@ export function computeBootcampProgress() {
   const addendumDone = addendumLabs.reduce((a, b) => a + b.done, 0);
   const addendumTotal = addendumLabs.reduce((a, b) => a + b.total, 0);
 
+  const capstoneDone = CAPSTONE_E2E_FR.phases.filter((p) => Boolean(capstoneState[p.id])).length;
+  const capstoneTotal = CAPSTONE_E2E_FR.phases.length;
+
   // Core 5-Day Certification readiness: Labs (44) + Quizzes (52) + War Room (20 pts) = 116 core points
   const coreEarned = totalLabDone + totalQuizCorrect + warRoomPoints;
   const coreMax = totalLabSteps + totalQuizQuestions + warRoomMaxPoints;
@@ -138,6 +143,8 @@ export function computeBootcampProgress() {
     addendumLabs,
     addendumDone,
     addendumTotal,
+    capstoneDone,
+    capstoneTotal,
     coreEarned,
     coreMax,
     corePct,
