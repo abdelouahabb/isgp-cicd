@@ -681,6 +681,46 @@
           takeaway: '<strong>Principe du Bootcamp :</strong> nous étudions d’abord le <em>pourquoi</em> et les définitions théoriques en plein écran, puis nous passons à la preuve pratique sur Ubuntu.',
           notes: 'Expliquez le rythme pédagogique : d’abord les concepts purs ici, ensuite le cours détaillé et le TP réel.',
         },
+        {
+          deck: 'intro',
+          kicker: 'Fondations · Zéro Prérequis Supposé (1/3) · Système & Terminal Linux',
+          title: 'Les Bases Linux Expliquées Simplement : Shell, Processus, Droits & Variables',
+          subtitle: 'Aucune notion n’est supposée acquise : voici le vocabulaire de base du système d’exploitation utilisé partout en DevOps.',
+          bullets: [
+            '<strong>Terminal &amp; Shell (Bash) :</strong> fenêtre texte permettant de donner des ordres directs au système ; chaque programme renvoie deux flux — sortie normale (<span class="chip">stdout</span>) et erreurs (<span class="chip">stderr</span>) — plus un code de sortie (<span class="chip">0</span> = réussi).',
+            '<strong>Processus, PID &amp; Démon (Service) :</strong> un programme en train de tourner est un <em>processus</em> portant un numéro unique (<em>PID</em>) ; un <em>démon</em> (géré par <span class="chip">systemd</span>) tourne en arrière-plan en permanence (comme Nginx ou Jenkins).',
+            '<strong>Utilisateur Standard vs <span class="chip">root</span> &amp; <span class="chip">sudo</span> :</strong> sous Linux, un utilisateur normal ne peut pas casser le système ; <span class="chip">root</span> a tous les droits et <span class="chip">sudo</span> prête temporairement ces droits pour une commande précise.',
+            '<strong>Permissions Fichiers (<span class="chip">r / w / x</span>) :</strong> chaque fichier définit qui peut le Lire (<em>r</em>), le Modifier (<em>w</em>) ou l’Exécuter comme un programme (<em>x</em>) — crucial pour les scripts et les clés secrètes.',
+            '<strong>Variable d’Environnement &amp; <span class="chip">PATH</span> :</strong> réglage clé/valeur transmis en mémoire aux programmes (ex : port ou mot de passe) ; <span class="chip">PATH</span> liste les dossiers où Linux cherche vos commandes.',
+          ],
+          notes: 'Prenez 3 minutes sur ces 3 slides de fondations : même un grand débutant ne se sentira jamais largué sur le reste de la semaine.',
+        },
+        {
+          deck: 'intro',
+          kicker: 'Fondations · Zéro Prérequis Supposé (2/3) · Réseau & Protocole Web',
+          title: 'Les Bases Réseau & HTTP : Adresse IP, Port, Localhost & Codes de Statut',
+          subtitle: 'Comprendre exactement comment un navigateur, une API, Docker et Nginx se trouvent sur une machine.',
+          bullets: [
+            '<strong>Adresse IP &amp; Port Réseau :</strong> l’adresse IP est l’adresse postale d’un immeuble (le serveur) ; le <strong>Port</strong> (ex : <span class="chip">80</span>, <span class="chip">443</span>, <span class="chip">8080</span>, <span class="chip">3000</span>) est le numéro de l’appartement (le logiciel précis qui écoute).',
+            '<strong><span class="chip">localhost</span> (<span class="chip">127.0.0.1</span>) vs <span class="chip">0.0.0.0</span> :</strong> <span class="chip">127.0.0.1</span> signifie « uniquement moi-même sur cette machine » (inaccessible de l’extérieur) ; <span class="chip">0.0.0.0</span> signifie « écouter sur toutes les cartes réseau disponibles ».',
+            '<strong>Protocole HTTP &amp; Verbes :</strong> langage de dialogue du Web entre un Client (navigateur / <span class="chip">curl</span>) et un Serveur — principalement <span class="chip">GET</span> (lire une donnée) et <span class="chip">POST</span> (envoyer une donnée).',
+            '<strong>Codes de Statut HTTP (La Météo du Web) :</strong> <span class="chip">200</span> = Succès ; <span class="chip">400 / 401 / 403 / 404</span> = Erreur côté client (demande invalide, non connecté, interdit, introuvable) ; <span class="chip">500 / 502 / 503</span> = Panne côté serveur.',
+          ],
+          notes: 'L’analogie Immeuble (IP) + Appartement (Port) débloque immédiatement 100 % des incompréhensions sur Nginx et Docker -p !',
+        },
+        {
+          deck: 'intro',
+          kicker: 'Fondations · Zéro Prérequis Supposé (3/3) · Formats de Données & Clés',
+          title: 'Les Bases Données & Cryptographie : JSON, YAML, Hash & Clé Publique / Privée',
+          subtitle: 'Quatre notions simples qui reviennent dans tous les outils de Git jusqu’à Kubernetes.',
+          bullets: [
+            '<strong>JSON (JavaScript Object Notation) :</strong> format texte universel structuré par accolades et guillemets utilisé par les API web pour échanger des données entre machines.',
+            '<strong>YAML (Yet Another Markup Language) :</strong> format de configuration lisible par l’humain reposant strictement sur l’<strong>indentation par espaces</strong> (jamais de tabulation) — utilisé en CI/CD, Ansible et Kubernetes.',
+            '<strong>Hachage (Hash — ex : SHA-256) :</strong> opération mathématique à sens unique transformant n’importe quel fichier en empreinte unique de taille fixe (impossible de retrouver le fichier d’origine à partir du hash).',
+            '<strong>Cryptographie Asymétrique (Clé Publique / Clé Privée) :</strong> un duo cadenas ouvert (<em>clé publique</em> que l’on peut distribuer partout) + clé secrète unique (<em>clé privée</em> qui ne quitte jamais votre machine) — base de SSH et HTTPS.',
+          ],
+          notes: 'La métaphore du cadenas (clé publique) et de sa clé (clé privée) rend SSH et les certificats HTTPS limpides en 20 secondes.',
+        },
 
         /* ==================== JOUR 1 : THÉORIE GIT (10 SLIDES) ==================== */
         {

@@ -15,6 +15,77 @@ export const GIT_THEORY_CHAPTERS_FR = [
     }
   },
   {
+    id: 'ch-foundations',
+    collapsible: true,
+    collapsibleSummary: '12 fondations Linux, Réseau, HTTP & Clés (zéro prérequis supposé)',
+    title: 'Prérequis Zéro-Supposition : Les 12 Concepts Informatiques de Base (Linux, Réseau, HTTP, JSON/YAML & Clés)',
+    paragraphs: [
+      "Ce bootcamp ne suppose aucune connaissance cachée : si un terme comme « Port », « localhost », « stdout », « systemd », « JSON », « code HTTP 502 » ou « clé asymétrique » vous paraît flou, ouvrez cette fiche de 2 minutes. Comprendre ces 12 bases rend tous les outils des 5 jours limpides :"
+    ],
+    vocabTable: [
+      {
+        terme: 'Terminal & Shell (Bash)',
+        analogie: 'La ligne directe avec le système',
+        role: 'Fenêtre texte où vous tapez des ordres au système d’exploitation Linux (Bash est l’interpréteur par défaut d’Ubuntu).'
+      },
+      {
+        terme: 'stdout, stderr & Exit Code ($?)',
+        analogie: 'Réponse normale, canal d’erreur & feu vert/rouge',
+        role: 'Tout programme Linux produit une sortie normale (stdout), une sortie d’erreur (stderr) et un code numérique final : 0 = SUCCÈS, 1..255 = ÉCHEC (c’est ainsi que la CI sait si un test a réussi !).'
+      },
+      {
+        terme: 'Processus, PID & Démon (systemd)',
+        analogie: 'Programme vivant + numéro d’immatriculation',
+        role: 'Un programme lancé en mémoire est un processus (identifié par son PID). Un démon (service géré par systemd comme Nginx ou Jenkins) tourne en permanence en arrière-plan et redémarre automatiquement.'
+      },
+      {
+        terme: 'Utilisateur standard vs root & sudo',
+        analogie: 'Locataire vs passe-partout du gardien',
+        role: 'Votre compte Ubuntu normal ne peut pas détruire le système. root est le super-administrateur absolu ; préfixer une commande par sudo lui prête temporairement les droits administrateur.'
+      },
+      {
+        terme: 'Permissions Linux (chmod r/w/x)',
+        analogie: 'Lire, modifier ou lancer un fichier',
+        role: 'Chaque fichier définit les droits Propriétaire / Groupe / Autres : r (4) = lecture, w (2) = écriture, x (1) = exécution. Exemple : chmod 600 .env = lecture/écriture pour moi seul ; chmod +x script.sh = exécutable.'
+      },
+      {
+        terme: 'Variable d’Environnement & PATH',
+        analogie: 'Post-it de configuration en mémoire',
+        role: 'Paire CLE=VALEUR lue par les programmes au démarrage (ex : PORT=8888, VAULT_ADDR=...). La variable spéciale PATH liste les dossiers (/usr/bin, .venv/bin) où Linux cherche vos commandes.'
+      },
+      {
+        terme: 'Adresse IP & Port Réseau',
+        analogie: 'Adresse de l’immeuble + numéro d’appartement',
+        role: 'L’IP désigne la machine sur le réseau (ex : 192.168.1.40) ; le Port (0 à 65535) désigne le logiciel précis qui écoute dessus (80 = HTTP, 443 = HTTPS, 3000 = Gitea, 8090 = Jenkins).'
+      },
+      {
+        terme: 'localhost (127.0.0.1) vs 0.0.0.0',
+        analogie: 'Parler dans son miroir vs ouvrir toutes les fenêtres',
+        role: '127.0.0.1 (localhost) n’accepte que les connexions venant de la machine elle-même (100 % privé). 0.0.0.0 écoute sur toutes les interfaces réseau (indispensable à l’intérieur d’un conteneur Docker !).'
+      },
+      {
+        terme: 'HTTP (GET / POST) & Codes Statut',
+        analogie: 'Le langage du Web et sa météo numérique',
+        role: 'GET lit une ressource, POST envoie des données. Codes : 200 = OK ; 400 = mauvaise requête ; 401/403 = non authentifié / interdit ; 404 = introuvable ; 500 = bug serveur ; 502/503 = passerelle / service indisponible.'
+      },
+      {
+        terme: 'JSON vs YAML',
+        analogie: 'Langage machines strict vs fiche structurée par espaces',
+        role: 'JSON utilise { "cle": "valeur" } pour les échanges API web. YAML utilise uniquement l’indentation (2 espaces, jamais de Tab) pour les fichiers de configuration CI/CD, Ansible et Kubernetes.'
+      },
+      {
+        terme: 'Hachage Cryptographique (SHA-256)',
+        analogie: 'Empreinte digitale à sens unique',
+        role: 'Transforme n’importe quel fichier en signature fixe de 64 caractères : impossible de reconstruire le fichier à partir du hash, mais le moindre octet modifié change complètement l’empreinte.'
+      },
+      {
+        terme: 'Clé Publique vs Clé Privée (Asymétrique)',
+        analogie: 'Cadenas ouvert distribué partout + clé secrète unique',
+        role: 'Vous donnez librement votre clé publique (id_ed25519.pub ou certificat TLS) aux serveurs, mais votre clé privée ne quitte jamais votre disque (chmod 600). Fondement absolu de SSH et HTTPS.'
+      }
+    ]
+  },
+  {
     id: 'ch2',
     title: "2. Les 4 Zones de Git (L'analogie du colis postal)",
     paragraphs: [
@@ -2752,10 +2823,10 @@ jobs:
   {
     id: 'd4-ch-acronyms',
     collapsible: true,
-    collapsibleSummary: '9 acronymes & concepts détaillés du Jour 4',
-    title: '8. Acronymes & Concepts Théoriques Détaillés du Jour 4 (DORA, CALMS, IaC/CaC/PaC, IAM/RBAC, Zero Trust, SSO/OIDC/JWT, OWASP)',
+    collapsibleSummary: '12 acronymes & concepts détaillés du Jour 4',
+    title: '8. Acronymes & Concepts Théoriques Détaillés du Jour 4 (DORA, CALMS, IaC, CaC, PaC, IAM, RBAC, Zero Trust, SSO, OIDC, JWT, OWASP)',
     paragraphs: [
-      "L'orchestration CI/CD et la gestion des accès mobilisent les grands concepts de gouvernance, d'identité et de mesure de performance DevOps :"
+      "L'orchestration CI/CD et la gestion des accès mobilisent les grands concepts de gouvernance, d'identité et de mesure de performance DevOps — chacun expliqué individuellement sans rien supposer :"
     ],
     vocabTable: [
       {
@@ -2769,9 +2840,19 @@ jobs:
         role: 'Culture (collaboration sans silos), Automation (pipelines), Lean (petits lots rapides), Measurement (métriques réelles) et Sharing (partage des connaissances).'
       },
       {
-        terme: 'IaC / CaC / PaC',
-        analogie: 'Toute l’infrastructure écrite comme du code source',
-        role: 'Infrastructure as Code (provisionner VMs/réseaux : Terraform/OpenTofu), Configuration as Code (régler les OS : Ansible), Policy as Code (contrôler la conformité automatiquement : OPA).'
+        terme: 'IaC (Infrastructure as Code)',
+        analogie: 'Plan d’architecte exécutable de vos serveurs',
+        role: 'Créer et détruire automatiquement des machines virtuelles, réseaux, disques et pare-feux à partir de fichiers texte versionnés dans Git (ex : Terraform / OpenTofu).'
+      },
+      {
+        terme: 'CaC (Configuration as Code)',
+        analogie: 'Liste de réglages appliquée à l’identique sur chaque OS',
+        role: 'Automatiser l’installation des paquets Linux, fichiers Nginx et services à l’intérieur des serveurs existants de manière reproductible (ex : playbooks Ansible).'
+      },
+      {
+        terme: 'PaC (Policy as Code)',
+        analogie: 'Le règlement intérieur vérifié par un robot',
+        role: 'Traduire les règles de sécurité et conformité d’entreprise (ex : « zéro conteneur root ») en code évalué automatiquement avant chaque déploiement (ex : Open Policy Agent).'
       },
       {
         terme: 'DAG (Directed Acyclic Graph)',
@@ -2779,9 +2860,14 @@ jobs:
         role: 'Graphe orienté acyclique décrivant l’ordre d’exécution et le parallélisme des stages d’un pipeline (ex : Build attend que Lint ET Tests soient verts).'
       },
       {
-        terme: 'IAM & RBAC',
-        analogie: 'L’annuaire d’identité + les profils de badges',
-        role: 'Identity & Access Management (qui est authentifié) et Role-Based Access Control (droits accordés à un rôle métier — lecteur, développeur, admin — plutôt qu’à un compte isolé).'
+        terme: 'IAM (Identity & Access Management)',
+        analogie: 'L’annuaire officiel de qui a droit d’entrer',
+        role: 'Système centralisant la création des comptes humains ou machines (pipelines), leur authentification et la vérification de leurs permissions.'
+      },
+      {
+        terme: 'RBAC (Role-Based Access Control)',
+        analogie: 'Attribuer des clés à un métier plutôt qu’à un prénom',
+        role: 'Contrôle d’accès basé sur les rôles : on donne des droits à un rôle (Lecteur, Développeur, Déployeur) puis on assigne les utilisateurs à ce rôle pour faciliter les audits.'
       },
       {
         terme: 'Zero Trust (Zéro Confiance)',
@@ -2789,19 +2875,19 @@ jobs:
         role: 'Architecture de sécurité qui ne fait jamais confiance par défaut au réseau interne : chaque requête humaine ou machine (Jenkins -> Vault) doit s’authentifier explicitement.'
       },
       {
-        terme: 'SSO, OIDC & JWT',
-        analogie: 'Passeport unique + protocole de vérification + visa signé',
-        role: 'Single Sign-On (un seul compte central pour Gitea/Jenkins/Grafana), OpenID Connect (authentification sans mot de passe statique) et JSON Web Token (jeton signé auto-porteur).'
+        terme: 'SSO (Single Sign-On)',
+        analogie: 'Un seul passeport pour tous les outils de l’entreprise',
+        role: 'Authentification unique permettant à un ingénieur de se connecter une seule fois pour accéder à Gitea, Jenkins, Vault et Grafana (et de révoquer son accès en 1 clic à son départ).'
       },
       {
-        terme: 'OWASP Top 10',
-        analogie: 'La liste des 10 cambriolages web les plus courants',
-        role: 'Référentiel mondial publié par l’Open Worldwide Application Security Project classant les 10 failles critiques à bloquer (contrôle d’accès cassé, injections, secrets exposés...).'
+        terme: 'OIDC & JWT',
+        analogie: 'Protocole de contrôle + visa cryptographique signé',
+        role: 'OpenID Connect (protocole moderne permettant d’obtenir une identité temporaire sans mot de passe statique) émettant un JSON Web Token (jeton signé auto-porteur et daté).'
       },
       {
-        terme: 'Webhook vs Polling',
-        analogie: 'Sonnette instantanée vs regarder par la fenêtre toutes les minutes',
-        role: 'Un Webhook envoie une requête HTTP immédiate de Gitea vers Jenkins à chaque git push ; le Polling interroge périodiquement le serveur même quand rien n’a changé.'
+        terme: 'OWASP Top 10 & Webhook',
+        analogie: 'Top 10 des failles web + sonnette instantanée',
+        role: 'OWASP publie les 10 failles web majeures à bloquer en priorité. Un Webhook est une requête HTTP envoyée instantanément par Gitea à Jenkins dès qu’un git push arrive (contrairement au Polling périodique).'
       }
     ]
   }
@@ -3151,41 +3237,51 @@ export const DAY5_THEORY_CHAPTERS_FR = [
   {
     id: 'd5-ch-acronyms',
     collapsible: true,
-    collapsibleSummary: '11 acronymes & concepts SRE/Réseau détaillés du Jour 5',
-    title: '7. Acronymes & Concepts Théoriques Détaillés du Jour 5 (SRE, MTTR/MTTD/MTBF, RTO/RPO/PRA, RCA, TLS/mTLS, LB/CDN/WAF, 12-Factor, K8s, OTel, FinOps)',
+    collapsibleSummary: '16 acronymes & concepts SRE, Réseau & K8s détaillés',
+    title: '7. Acronymes & Concepts Théoriques Détaillés du Jour 5 (SRE, SLI/SLO/SLA, Error Budget, MTTR, RTO/RPO, RCA, mTLS, LB/CDN/WAF, K8s, OTel, FinOps)',
     paragraphs: [
-      "En production critique, la maîtrise du vocabulaire SRE, réseau, continuité d'activité et Kubernetes est indispensable pour dialoguer sereinement lors d'un déploiement ou d'un incident :"
+      "En production critique, chaque sigle a un sens opérationnel précis. Voici chaque concept déplié individuellement pour éliminer toute ambiguïté :"
     ],
     vocabTable: [
       {
         terme: 'SRE (Site Reliability Engineering)',
         analogie: 'Traiter l’exploitation comme de l’ingénierie logicielle',
-        role: 'Discipline popularisée par Google qui automatise l’exploitation, fixe des objectifs mesurables (SLO) et utilise l’Error Budget pour équilibrer vitesse d’innovation et stabilité.'
+        role: 'Discipline popularisée par Google qui automatise les opérations, fixe des objectifs mesurables et remplace les tâches manuelles répétitives (« toil ») par du code.'
       },
       {
-        terme: 'SLI / SLO / SLA & Error Budget',
-        analogie: 'Compteur réel, objectif interne, contrat & marge d’erreur',
-        role: 'SLI = mesure réelle (99,95 %) ; SLO = objectif interne (99,9 %) ; SLA = contrat financier client ; Error Budget = quota de panne tolérée (0,1 %) avant gel des nouvelles fonctions.'
+        terme: 'SLI & SLO',
+        analogie: 'Le compteur de vitesse réel vs la vitesse cible visée',
+        role: 'SLI (Service Level Indicator) = mesure réelle observée (ex : 99,95 % de requêtes réussies). SLO (Service Level Objective) = objectif interne que l’équipe s’engage à tenir (ex : 99,9 %).'
       },
       {
-        terme: 'MTTR / MTTD / MTBF',
-        analogie: 'Temps de détection, temps de réparation & intervalle sain',
-        role: 'MTTD (Mean Time To Detect) : temps pour voir la panne ; MTTR (Mean Time To Recover) : temps pour réparer (< 1s en Blue/Green !) ; MTBF : temps moyen entre deux pannes.'
+        terme: 'SLA & Error Budget',
+        analogie: 'Contrat financier client & quota d’erreurs autorisé',
+        role: 'SLA (Service Level Agreement) = contrat juridique avec pénalités. Error Budget = marge de panne tolérée par le SLO (0,1 % = 43 min/mois) ; une fois épuisée, on gèle les nouveautés pour stabiliser.'
       },
       {
-        terme: 'RTO, RPO & PRA / DRP',
-        analogie: 'Temps max coupé & perte de données max tolérée',
-        role: 'RTO (Recovery Time Objective) : durée max de coupure tolérée ; RPO (Recovery Point Objective) : perte max de données (ex : 5 min) ; PRA/DRP : Plan de Reprise d’Activité sur site de secours.'
+        terme: 'MTTD, MTTR & MTBF',
+        analogie: 'Voir la panne, réparer la panne & durée sans panne',
+        role: 'MTTD (Mean Time To Detect) : délai pour détecter ; MTTR (Mean Time To Recover) : délai pour rétablir (< 1s en Blue/Green !) ; MTBF (Mean Time Between Failures) : intervalle moyen sain.'
       },
       {
-        terme: 'RCA & Post-Mortem Sans Blâme',
-        analogie: 'Enquête aérienne pour réparer le système, pas punir le pilote',
-        role: 'Root Cause Analysis : analyse factuelle d’un incident identifiant la cause profonde technique/organisationnelle pour ajouter un garde-fou automatique.'
+        terme: 'RTO (Recovery Time Objective)',
+        analogie: 'Durée maximale de coupure tolérée par l’entreprise',
+        role: 'Temps maximum acceptable pendant lequel le service peut rester indisponible après un sinistre majeur (incendie datacenter, panne totale) avant de causer un préjudice critique.'
       },
       {
-        terme: 'API, REST & DNS',
-        analogie: 'Menu standardisé + annuaire téléphonique mondial',
-        role: 'API REST : dialogue HTTP structuré (GET/POST, JSON, codes 200/400/503). DNS (Domain Name System) : traduit un nom lisible (api.banque.fr) en adresse IP.'
+        terme: 'RPO (Recovery Point Objective)',
+        analogie: 'Perte maximale de données tolérée dans le temps',
+        role: 'Âge maximal de la dernière sauvegarde utilisable après un crash (ex : un RPO de 5 minutes impose de répliquer ou sauvegarder la base au moins toutes les 5 minutes).'
+      },
+      {
+        terme: 'PRA / DRP & RCA',
+        analogie: 'Plan de secours testé & enquête sans blâme',
+        role: 'PRA / DRP (Plan de Reprise d’Activité) : procédure de bascule vers un site de secours. RCA (Root Cause Analysis) : analyse factuelle de la cause racine dans un Post-Mortem sans blâme.'
+      },
+      {
+        terme: 'DNS (Domain Name System)',
+        analogie: 'L’annuaire téléphonique mondial d’Internet',
+        role: 'Traduit automatiquement un nom humain mémorisable (api.pulse-order.fr) en adresse IP numérique comprise par les routeurs.'
       },
       {
         terme: 'TLS, mTLS & PKI',
@@ -3193,24 +3289,39 @@ export const DAY5_THEORY_CHAPTERS_FR = [
         role: 'TLS chiffre HTTPS ; mTLS (Mutual TLS) vérifie l’identité du serveur ET du client par certificat ; PKI (Public Key Infrastructure) est l’autorité qui émet et révoque ces certificats.'
       },
       {
-        terme: 'LB, CDN & WAF',
-        analogie: 'Aiguilleur, entrepôt de proximité & videur filtrant',
-        role: 'Load Balancer (répartit la charge entre serveurs sains), Content Delivery Network (cache proche des utilisateurs) et Web Application Firewall (bloque injections SQL et attaques HTTP).'
+        terme: 'Load Balancer (LB)',
+        analogie: 'L’agent d’accueil répartissant la file vers les guichets ouverts',
+        role: 'Distribue les requêtes clients entre plusieurs serveurs applicatifs sains et cesse immédiatement d’envoyer du trafic vers un serveur dont la sonde /healthz échoue.'
       },
       {
-        terme: 'K8s, Ingress, PVC, HPA & CRD',
-        analogie: 'Les briques clés d’un cluster Kubernetes',
-        role: 'K8s (Kubernetes) orchestre vos conteneurs : Ingress (routage HTTPS), PVC (stockage disque durable), HPA (scaling automatique selon CPU/trafic), CRD (extensions comme ArgoCD).'
+        terme: 'CDN (Content Delivery Network)',
+        analogie: 'Des petits entrepôts locaux près de chaque ville',
+        role: 'Réseau de serveurs caches répartis géographiquement qui servent images, CSS et fichiers statiques au plus près de l’utilisateur pour diviser la latence.'
+      },
+      {
+        terme: 'WAF (Web Application Firewall)',
+        analogie: 'Le détecteur de métaux à l’entrée d’un aéroport',
+        role: 'Pare-feu spécialisé inspectant le contenu HTTP/HTTPS entrant pour bloquer automatiquement injections SQL, scripts malveillants (XSS) et attaques automatisées.'
+      },
+      {
+        terme: 'K8s (Kubernetes) & Ingress',
+        analogie: 'Chef d’orchestre de conteneurs + aiguilleur HTTPS',
+        role: 'Kubernetes automatise déploiement et auto-réparation des conteneurs sur un cluster. L’objet Ingress définit les règles de routage HTTP/HTTPS entrantes vers les services du cluster.'
+      },
+      {
+        terme: 'PVC & HPA (Kubernetes)',
+        analogie: 'Disque dur durable & multiplication automatique des caisses',
+        role: 'PVC (Persistent Volume Claim) attache un stockage disque survivant au redémarrage d’un conteneur. HPA (Horizontal Pod Autoscaler) ajoute ou retire des Pods selon la charge réelle.'
       },
       {
         terme: '12-Factor App',
         analogie: 'Les 12 commandements d’une application prête pour la prod',
-        role: 'Bonnes pratiques d’architecture : 1 dépôt Git, dépendances figées, configuration par variables d’environnement, processus sans état (stateless), logs vers stdout, arrêt gracieux.'
+        role: 'Principes d’architecture garantissant la portabilité : 1 dépôt Git, dépendances figées, config par variables d’environnement, processus sans état (stateless), logs vers stdout, arrêt gracieux.'
       },
       {
         terme: 'APM, OpenTelemetry (OTel) & FinOps',
         analogie: 'Stéthoscope applicatif, prise universelle & contrôle budget',
-        role: 'APM suit la performance fine des routes ; OpenTelemetry unifie Métriques/Logs/Traces sans enfermement fournisseur ; FinOps mesure et optimise le coût réel des infrastructures.'
+        role: 'APM mesure la vitesse de chaque route ; OpenTelemetry (OTel) standardise Métriques/Logs/Traces sans enfermement fournisseur ; FinOps mesure et optimise le coût réel des infrastructures.'
       }
     ]
   }
