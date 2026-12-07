@@ -1,0 +1,39 @@
+# .gitlab-ci.yml — Pipeline GitLab CI/CD Auto-Hébergé (On-Premise) ou SaaS pour PulseOrder
+stages:
+  - quality
+  - test
+  - package
+
+default:
+  timeout: 10 minutes
+
+lint-and-docker-audit:
+  stage: quality
+  image: python:3.12.8-slim
+  script:
+    - pip install --no-cache-dir ruff==0.9.6
+    - ruff check .
+    - grep -qE '^FROM python:[0-9]+\.[0-9]+' Dockerfile
+    - grep -qE '^USER appuser' Dockerfile
+    - grep -qE '^HEALTHCHECK' Dockerfile
+
+unit-and-integration-tests:
+  stage: test
+  image: python:3.12.8-slim
+  needs: ["lint-and-docker-audit"]
+  script:
+    - pip install --no-cache-dir -r requirements.txt
+    - pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
+
+build-and-smoke:
+  stage: package
+  needs: ["unit-and-integration-tests"]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - docker build -t "pulse-order-tornado:${CI_COMMIT_SHORT_SHA}" .
+    - docker run -d --name "gl-smoke-${CI_PIPELINE_ID}" -p 127.0.0.1:18888:8888 "pulse-order-tornado:${CI_COMMIT_SHORT_SHA}"
+    - sleep 2
+    - curl -fsS http://127.0.0.1:18888/healthz
+  after_script:
+    - docker rm -f "gl-smoke-${CI_PIPELINE_ID}" 2>/dev/null || true

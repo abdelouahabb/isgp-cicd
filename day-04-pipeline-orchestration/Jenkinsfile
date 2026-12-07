@@ -3,6 +3,11 @@ pipeline {
     // Exécute les étapes sur n'importe quel Agent Jenkins disponible (ou un conteneur dédié)
     agent any
 
+    options {
+        timeout(time: 10, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
     environment {
         // Variables globales non secrètes partagées par tous les stages
         APP_NAME = 'pulse-order-tornado'

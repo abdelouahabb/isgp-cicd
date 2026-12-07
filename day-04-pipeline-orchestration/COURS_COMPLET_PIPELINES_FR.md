@@ -136,6 +136,11 @@ flowchart LR
 pipeline {
     agent any   // Exécute sur un Agent Jenkins disponible (Linux / Docker)
 
+    options {
+        timeout(time: 10, unit: 'MINUTES')   // Coupe tout blocage interactif > 10 min
+        disableConcurrentBuilds()            // Évite deux builds concurrents sur la même branche
+    }
+
     environment {
         APP_NAME = 'pulse-order-tornado'
         IMAGE_TAG = "${env.BUILD_NUMBER}"   // Numéro unique auto-incrémenté (#1, #2, #3...)

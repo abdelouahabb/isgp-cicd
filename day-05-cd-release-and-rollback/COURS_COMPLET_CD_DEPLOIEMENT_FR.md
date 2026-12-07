@@ -65,7 +65,7 @@
 **Scénario concret — Modifier l’aiguillage amont de Nginx en toute sécurité sans jamais risquer une coupure :**
 
 ```bash
-cat /etc/nginx/conf.d/pulse_upstream.inc       # -> server 127.0.0.1:8881;
+cat /etc/nginx/conf.d/pulse-upstream.inc       # -> proxy_pass http://127.0.0.1:8881;
 sudo nginx -t                                  # -> Toujours tester AVANT de recharger !
 sudo systemctl reload nginx                    # -> Bascule gracieuse des workers
 ```

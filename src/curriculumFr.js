@@ -2384,6 +2384,11 @@ export const DAY4_THEORY_CHAPTERS_FR = [
 pipeline {
     agent any   // Exécute sur un Agent Jenkins disponible (Linux / Docker)
 
+    options {
+        timeout(time: 10, unit: 'MINUTES')   // Coupe tout blocage interactif > 10 min
+        disableConcurrentBuilds()            // Évite deux builds concurrents sur la même branche
+    }
+
     environment {
         APP_NAME = 'pulse-order-tornado'
         IMAGE_TAG = "\${env.BUILD_NUMBER}"   // Numéro unique auto-incrémenté (#1, #2, #3...)
@@ -3167,7 +3172,7 @@ export const DAY5_COMMAND_GROUPS_FR = [
       }
     ],
     sessionTitle: 'Modifier l’aiguillage amont de Nginx en toute sécurité sans jamais risquer une coupure',
-    sessionCode: `cat /etc/nginx/conf.d/pulse_upstream.inc       # -> server 127.0.0.1:8881;
+    sessionCode: `cat /etc/nginx/conf.d/pulse-upstream.inc       # -> proxy_pass http://127.0.0.1:8881;
 sudo nginx -t                                  # -> Toujours tester AVANT de recharger !
 sudo systemctl reload nginx                    # -> Bascule gracieuse des workers`
   },

@@ -60,6 +60,9 @@ const WarRoomView = lazy(() =>
 const CertificationDashboardView = lazy(() =>
   import('./MasteryView.jsx').then((m) => ({ default: m.CertificationDashboardView }))
 );
+const GlossaryDrawer = lazy(() =>
+  import('./GlossaryDrawer.jsx').then((m) => ({ default: m.GlossaryDrawer }))
+);
 
 const DAY_HEADERS_FR = {
   'day-01': {
@@ -129,6 +132,7 @@ export default function App() {
   const [onPremSubTab, setOnPremSubTab] = useState(initialRoute.subTab);
   const [showLeftSidebar, setShowLeftSidebar] = useState(false);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [glossaryDrawerOpen, setGlossaryDrawerOpen] = useState(false);
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [copiedFileContent, setCopiedFileContent] = useState(false);
   const [progress, setProgress] = useState(computeBootcampProgress);
@@ -148,9 +152,20 @@ export default function App() {
       selectedDayId === 'addendum' && activeTab === 'add-onprem' ? `/${onPremSubTab}` : '';
     const nextHash = `#${selectedDayId}/${activeTab}${suffix}`;
     if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, '', nextHash);
+      window.history.pushState(null, '', nextHash);
     }
   }, [selectedDayId, activeTab, onPremSubTab]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseInitialHash();
+      setSelectedDayId(parsed.dayId);
+      setActiveTab(parsed.tab);
+      setOnPremSubTab(parsed.subTab);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   // Barre de recherche instantanée (Ctrl+K)
   const [searchQuery, setSearchQuery] = useState('');
@@ -171,8 +186,12 @@ export default function App() {
         e.preventDefault();
         setSearchOpen(true);
         searchInputRef.current?.focus();
+      } else if (e.altKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        setGlossaryDrawerOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setSearchOpen(false);
+        setGlossaryDrawerOpen(false);
         searchInputRef.current?.blur();
       }
     };
@@ -331,23 +350,24 @@ export default function App() {
     setSearchOpen(false);
     setSearchQuery('');
     if (result.anchorId) {
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          window.dispatchEvent(
-            new CustomEvent('bootcamp:open-chapter', { detail: { id: result.anchorId } })
-          );
-          setTimeout(() => {
-            requestAnimationFrame(() => {
-              const el = document.getElementById(result.anchorId);
-              if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              } else {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            });
-          }, 35);
-        }, 60);
-      });
+      let attempts = 0;
+      const tryScrollToAnchor = () => {
+        attempts += 1;
+        window.dispatchEvent(
+          new CustomEvent('bootcamp:open-chapter', { detail: { id: result.anchorId } })
+        );
+        requestAnimationFrame(() => {
+          const el = document.getElementById(result.anchorId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (attempts < 20) {
+            setTimeout(tryScrollToAnchor, 40);
+          } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      };
+      setTimeout(tryScrollToAnchor, 40);
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -497,8 +517,8 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => navigateTo('addendum', 'add-glossary')}
-              title="Ouvrir le Glossaire Unifié (Fondations IT & Acronymes DevOps)"
+              onClick={() => setGlossaryDrawerOpen(true)}
+              title="Ouvrir le Glossaire Express par-dessus votre lecture sans perdre votre position (Alt+G)"
               className="btn"
             >
               <BookOpen className="w-4 h-4 text-[var(--accent-fg)]" />
@@ -1016,6 +1036,17 @@ export default function App() {
       {statusModalOpen && (
         <Suspense fallback={null}>
           <SystemStatusModal open={statusModalOpen} onClose={() => setStatusModalOpen(false)} />
+        </Suspense>
+      )}
+
+      {glossaryDrawerOpen && (
+        <Suspense fallback={null}>
+          <GlossaryDrawer
+            open={glossaryDrawerOpen}
+            currentDayId={selectedDayId}
+            onClose={() => setGlossaryDrawerOpen(false)}
+            onOpenFullPage={() => navigateTo('addendum', 'add-glossary')}
+          />
         </Suspense>
       )}
     </div>
