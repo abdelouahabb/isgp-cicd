@@ -1119,17 +1119,28 @@ export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSub
 export function AddendumGlossaryView() {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Tous');
+  const [activeDay, setActiveDay] = useState('all');
 
   const categories = ['Tous', ...Array.from(new Set(DEVOPS_GLOSSARY_FR.map((i) => i.category).filter(Boolean)))];
+  const dayOptions = [
+    { id: 'all', label: 'Tous les Jours' },
+    { id: 'day-01', label: 'Jour 1' },
+    { id: 'day-02', label: 'Jour 2' },
+    { id: 'day-03', label: 'Jour 3' },
+    { id: 'day-04', label: 'Jour 4' },
+    { id: 'day-05', label: 'Jour 5' },
+  ];
   const normalizedQuery = query.trim().toLowerCase();
 
   const filtered = DEVOPS_GLOSSARY_FR.filter((item) => {
     const matchCat = activeCategory === 'Tous' || item.category === activeCategory;
-    if (!matchCat) return false;
+    const matchDay = activeDay === 'all' || (item.days || []).includes(activeDay);
+    if (!matchCat || !matchDay) return false;
     if (!normalizedQuery) return true;
     return (
       item.term.toLowerCase().includes(normalizedQuery) ||
       item.def.toLowerCase().includes(normalizedQuery) ||
+      (item.analogie || '').toLowerCase().includes(normalizedQuery) ||
       (item.category || '').toLowerCase().includes(normalizedQuery)
     );
   });
@@ -1138,9 +1149,14 @@ export function AddendumGlossaryView() {
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-2.5 border-b border-[var(--border-default)]">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            Glossaire &amp; Acronymes DevOps, SRE, Cloud &amp; Sécurité ({DEVOPS_GLOSSARY_FR.length} définitions)
-          </h2>
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+              Glossaire Unifié — Fondations IT &amp; Acronymes DevOps ({DEVOPS_GLOSSARY_FR.length} notions)
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)] mt-1">
+              Source de vérité unique du bootcamp : chaque définition affichée dans les Jours 1 à 5 provient directement de ce référentiel.
+            </p>
+          </div>
           <a
             href="/slides.html?day=acronyms"
             className="btn btn-primary shrink-0"
@@ -1155,7 +1171,7 @@ export function AddendumGlossaryView() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filtrer un acronyme ou concept (ex : DORA, MTTR, mTLS, IaC, RTO, OWASP, K8s)..."
+            placeholder="Filtrer un acronyme, fondation ou analogie (ex : localhost, DORA, MTTR, mTLS, IaC, RTO, OWASP)..."
             aria-label="Filtrer le glossaire DevOps"
             className="flex-1 min-w-[260px] px-3.5 py-2 text-[15px] bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-default)] rounded-md focus:outline-none focus:border-[var(--accent-fg)]"
           />
@@ -1164,27 +1180,45 @@ export function AddendumGlossaryView() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setActiveCategory(cat)}
-              className={`btn text-sm ${
-                activeCategory === cat ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {dayOptions.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setActiveDay(d.id)}
+                className={`btn text-sm ${
+                  activeDay === d.id ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
+                }`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setActiveCategory(cat)}
+                className={`btn text-sm ${
+                  activeCategory === cat ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
           <table className="w-full text-left border-collapse">
             <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
               <tr>
-                <th className="px-4 py-3 font-semibold w-72">Terme / Acronyme</th>
-                <th className="px-4 py-3 font-semibold w-48">Domaine</th>
+                <th className="px-4 py-3 font-semibold w-64">Terme / Acronyme</th>
+                <th className="px-4 py-3 font-semibold w-52">Analogie</th>
+                <th className="px-4 py-3 font-semibold w-44">Domaine</th>
                 <th className="px-4 py-3 font-semibold">Définition claire</th>
               </tr>
             </thead>
@@ -1194,7 +1228,10 @@ export function AddendumGlossaryView() {
                   <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)] align-top">
                     {item.term}
                   </td>
-                  <td className="px-4 py-3.5 font-mono text-[13.5px] text-[var(--accent-fg)] whitespace-nowrap align-top">
+                  <td className="px-4 py-3.5 text-[15px] text-[var(--text-primary)] align-top">
+                    {item.analogie || '—'}
+                  </td>
+                  <td className="px-4 py-3.5 font-mono text-[13px] text-[var(--accent-fg)] whitespace-nowrap align-top">
                     {item.category || 'DevOps'}
                   </td>
                   <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
@@ -1204,7 +1241,7 @@ export function AddendumGlossaryView() {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="px-4 py-6 text-center text-[var(--text-muted)]">
+                  <td colSpan={4} className="px-4 py-6 text-center text-[var(--text-muted)]">
                     Aucun acronyme trouvé pour « {query} ».
                   </td>
                 </tr>

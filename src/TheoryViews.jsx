@@ -10,7 +10,9 @@ import {
   ChevronRight,
   RotateCcw,
   List,
+  BookOpen,
 } from 'lucide-react';
+import { DEVOPS_GLOSSARY_FR } from './addendumDataFr.js';
 import {
   GIT_THEORY_CHAPTERS_FR,
   GIT_COMMAND_GROUPS_FR,
@@ -555,7 +557,111 @@ function CollapsibleCheatsheet({ title, commandGroups, actionSlot }) {
   );
 }
 
-export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
+function CollapsibleDayGlossary({ dayId, dayNumber, onOpenGlossary }) {
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState('');
+
+  const dayItems = DEVOPS_GLOSSARY_FR.filter((item) => item.days?.includes(dayId));
+  if (dayItems.length === 0) return null;
+
+  const q = filter.trim().toLowerCase();
+  const visibleItems = q
+    ? dayItems.filter(
+        (i) =>
+          i.term.toLowerCase().includes(q) ||
+          i.def.toLowerCase().includes(q) ||
+          (i.analogie || '').toLowerCase().includes(q)
+      )
+    : dayItems;
+
+  return (
+    <section
+      id={`glossary-${dayId}`}
+      className="border border-[var(--border-default)] rounded-md overflow-hidden bg-[var(--bg-canvas)] scroll-mt-6"
+    >
+      <div className="px-5 py-4 bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer"
+        >
+          {open ? (
+            <ChevronDown className="w-5 h-5 text-[var(--accent-fg)] shrink-0" />
+          ) : (
+            <ChevronRight className="w-5 h-5 text-[var(--accent-fg)] shrink-0" />
+          )}
+          <BookOpen className="w-4 h-4 text-[var(--accent-fg)] shrink-0" />
+          <span className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            Définitions, Fondations &amp; Acronymes du Jour {dayNumber}
+          </span>
+          <span className="font-mono text-sm text-[var(--text-secondary)] shrink-0">
+            ({dayItems.length} notions · {open ? 'Masquer' : 'Afficher'})
+          </span>
+        </button>
+        {onOpenGlossary && (
+          <button type="button" onClick={onOpenGlossary} className="btn shrink-0">
+            <span>Glossaire complet ({DEVOPS_GLOSSARY_FR.length})</span>
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="p-5 sm:p-6 border-t border-[var(--border-default)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={`Filtrer les ${dayItems.length} définitions du Jour ${dayNumber}...`}
+              aria-label={`Filtrer les définitions du Jour ${dayNumber}`}
+              className="flex-1 min-w-[240px] px-3 py-1.5 text-[15px] bg-[var(--bg-canvas)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] border border-[var(--border-default)] rounded-md focus:outline-none focus:border-[var(--accent-fg)]"
+            />
+            <span className="font-mono text-xs text-[var(--text-secondary)]">
+              Source unique synchronisée avec le Glossaire A–Z
+            </span>
+          </div>
+
+          <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[14.5px]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold w-64">Terme / Acronyme</th>
+                  <th className="px-4 py-2.5 font-semibold w-60">Analogie simple</th>
+                  <th className="px-4 py-2.5 font-semibold">Définition claire</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-muted)]">
+                {visibleItems.map((item) => (
+                  <tr key={item.term} className="hover:bg-[var(--bg-surface)] align-top">
+                    <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
+                      {item.term}
+                    </td>
+                    <td className="px-4 py-3 text-[15px] text-[var(--text-primary)]">
+                      {item.analogie || '—'}
+                    </td>
+                    <td className="px-4 py-3 text-[15.5px] text-[var(--text-secondary)] leading-relaxed">
+                      <InlineCodeText text={item.def} />
+                    </td>
+                  </tr>
+                ))}
+                {visibleItems.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="px-4 py-5 text-center text-[var(--text-muted)]">
+                      Aucune notion trouvée pour « {filter} » dans le Jour {dayNumber}.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab, onOpenGlossary }) {
   const [introChapter, ...deepChapters] = GIT_THEORY_CHAPTERS_FR;
 
   return (
@@ -566,6 +672,14 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
         {/* 1. Courte introduction à Git */}
         {introChapter && <ChapterBlock ch={introChapter} />}
 
+        {/* Panneau standardisé : Définitions & Acronymes du Jour 1 (Source Unique) */}
+        <CollapsibleDayGlossary
+          key="day-01-glossary"
+          dayId="day-01"
+          dayNumber={1}
+          onOpenGlossary={onOpenGlossary}
+        />
+
         {/* Aide-Mémoire & Référence Complète des Commandes Git (repliable) */}
         <CollapsibleCheatsheet
           key="day-01-cheatsheet"
@@ -573,12 +687,12 @@ export function Day1TheoryView({ onOpenConflictsTab, onOpenPracticalTab }) {
           commandGroups={GIT_COMMAND_GROUPS_FR}
           actionSlot={
             <button onClick={onOpenConflictsTab} className="btn btn-primary shrink-0">
-              <span>Conflits, Catastrophes & Survie</span>
+              <span>Conflits, Catastrophes &amp; Survie</span>
             </button>
           }
         />
 
-        {/* Chapitres détaillés 2 à 9 */}
+        {/* Chapitres détaillés */}
         {deepChapters.map((ch) => (
           <ChapterBlock key={ch.id} ch={ch} />
         ))}
@@ -851,7 +965,7 @@ const DAY_THEORY_CONFIG = {
   },
 };
 
-export function StandardDayTheoryView({ dayId, onOpenPracticalTab }) {
+export function StandardDayTheoryView({ dayId, onOpenPracticalTab, onOpenGlossary }) {
   const cfg = DAY_THEORY_CONFIG[dayId];
   if (!cfg) return null;
 
@@ -863,6 +977,14 @@ export function StandardDayTheoryView({ dayId, onOpenPracticalTab }) {
         <ChapterToc chapters={cfg.chapters} />
 
         {introChapter && <ChapterBlock ch={introChapter} />}
+
+        {/* Panneau standardisé : Définitions & Acronymes du Jour (Source Unique) */}
+        <CollapsibleDayGlossary
+          key={`${dayId}-glossary`}
+          dayId={dayId}
+          dayNumber={cfg.dayNumber}
+          onOpenGlossary={onOpenGlossary}
+        />
 
         {cfg.commandGroups && (
           <CollapsibleCheatsheet

@@ -13,6 +13,7 @@ import {
   Copy,
   Check,
   Presentation,
+  BookOpen,
 } from 'lucide-react';
 import { searchCurriculum, SEARCH_INDEX } from './searchIndex.js';
 import {
@@ -397,6 +398,20 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 text-[15px]">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedDayId('addendum');
+                setActiveTab('add-glossary');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              title="Ouvrir le Glossaire Unifié (Fondations IT & Acronymes DevOps)"
+              className="btn"
+            >
+              <BookOpen className="w-4 h-4 text-[var(--accent-fg)]" />
+              <span className="hidden lg:inline">Glossaire</span>
+            </button>
+
             <a
               href={`/slides.html?day=${currentDay.id === 'day-01' ? 'intro' : currentDay.id}`}
               title="Ouvrir la présentation HTML plein écran (Slides)"
@@ -686,7 +701,9 @@ export default function App() {
                         : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    {isDay1 ? '5. Quiz & Certification (10 Q)' : '4. Quiz & Certification (10 Q)'}
+                    {isDay1
+                      ? `5. Quiz & Certification (${DAY_QUIZZES_FR[currentDay.id]?.questions?.length || 10} Q)`
+                      : `4. Quiz & Certification (${DAY_QUIZZES_FR[currentDay.id]?.questions?.length || 10} Q)`}
                   </button>
                 )}
               </div>
@@ -713,11 +730,21 @@ export default function App() {
               <Day1TheoryView
                 onOpenConflictsTab={() => setActiveTab('conflicts')}
                 onOpenPracticalTab={() => setActiveTab('practical')}
+                onOpenGlossary={() => {
+                  setSelectedDayId('addendum');
+                  setActiveTab('add-glossary');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
               />
             ) : (
               <StandardDayTheoryView
                 dayId={currentDay.id}
                 onOpenPracticalTab={hasPracticalLab ? () => setActiveTab('practical') : undefined}
+                onOpenGlossary={() => {
+                  setSelectedDayId('addendum');
+                  setActiveTab('add-glossary');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
               />
             )
           ) : activeTab === 'conflicts' && isDay1 ? (
