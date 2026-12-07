@@ -634,6 +634,62 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
       title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
       body: "À l'Étape 11 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
     }
+  },
+  {
+    id: 'ch-acronyms-d1',
+    collapsible: true,
+    collapsibleSummary: '9 acronymes & concepts détaillés du Jour 1',
+    title: '14. Acronymes & Concepts Théoriques Détaillés du Jour 1 (VCS, DVCS, SHA, PR/MR, PAT, SSH, SemVer)',
+    paragraphs: [
+      "Pour être à l'aise en réunion technique comme en entretien DevOps, voici la définition détaillée, l'analogie et l'enjeu concret de chaque acronyme rencontré dans l'univers du contrôle de version :"
+    ],
+    vocabTable: [
+      {
+        terme: 'VCS / DVCS',
+        analogie: 'Carnet central unique vs carnet complet chez chacun',
+        role: 'Version Control System (système centralisé type SVN dépendant d’un serveur unique) vs Distributed VCS (Git : chaque développeur possède l’historique intégral localement et travaille hors-ligne).'
+      },
+      {
+        terme: 'SHA-1 / SHA-256',
+        analogie: 'Empreinte digitale mathématique infalsifiable',
+        role: 'Fonction de hachage cryptographique produisant un identifiant unique à partir du contenu exact d’un fichier ou d’un commit : modifier un seul octet change totalement le SHA.'
+      },
+      {
+        terme: 'HEAD & Detached HEAD',
+        analogie: 'Le marque-page « Vous êtes ici »',
+        role: 'Pointeur indiquant la version ouverte sur votre établi. Normalement posé sur une branche (main) ; posé directement sur un ancien SHA ou tag, on parle de HEAD détaché.'
+      },
+      {
+        terme: 'PR / MR (Pull / Merge Request)',
+        analogie: 'Sas de validation avant la vitrine',
+        role: 'Demande formelle d’intégration d’une branche vers main : déclenche les tests CI, ouvre la discussion ligne par ligne (Code Review) et trace l’approbation.'
+      },
+      {
+        terme: 'SSH vs PAT',
+        analogie: 'Clé cryptographique permanente vs badge temporaire',
+        role: 'Secure Shell (paire de clés Ed25519 sur port 22, sans mot de passe au quotidien) vs Personal Access Token (jeton HTTPS port 443 à durée et droits limités).'
+      },
+      {
+        terme: 'SemVer (MAJEUR.MINEUR.PATCH)',
+        analogie: 'Code de lecture universel des versions (ex : 2.4.1)',
+        role: 'Semantic Versioning : PATCH (+0.0.1) = correction de bug compatible ; MINEUR (+0.1.0) = nouvelle fonction compatible ; MAJEUR (+1.0.0) = changement cassant (breaking change).'
+      },
+      {
+        terme: 'Trunk-Based vs GitFlow',
+        analogie: 'Petits trajets quotidiens vs gros convois mensuels',
+        role: 'Trunk-Based Development fusionne de petites branches chaque jour sur main (idéal CI/CD) ; GitFlow maintient plusieurs branches longues (develop, release, hotfix), souvent plus lourd.'
+      },
+      {
+        terme: 'Git LFS (Large File Storage)',
+        analogie: 'Ticket de vestiaire de 130 octets',
+        role: 'Déporte les lourds fichiers binaires (.onnx, .zip, .mp4) hors de .git/objects/ pour garder un dépôt ultra-rapide tout en conservant le versionnement.'
+      },
+      {
+        terme: 'LF vs CRLF',
+        analogie: 'Saut de ligne Unix vs machine à écrire Windows',
+        role: 'Line Feed (\\n sur Linux/macOS) vs Carriage Return + Line Feed (\\r\\n sur Windows). Normalisés dans toute l’équipe via .gitattributes pour éviter les plantages Bash.'
+      }
+    ]
   }
 ];
 
@@ -1683,6 +1739,62 @@ bandit -r src/ -ll`
       title: 'Pratique immédiate & Ateliers Dédiés (3h30)',
       body: "L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer le rapport coverage.xml pour SonarQube. Retrouvez les sessions complètes dans Addendum -> 5. Stack On-Premise -> 2. Nexus & Harbor et 3. SonarQube & Trivy."
     }
+  },
+  {
+    id: 'ci-ch-acronyms',
+    collapsible: true,
+    collapsibleSummary: '9 acronymes & concepts détaillés du Jour 2',
+    title: '9. Acronymes & Concepts Théoriques Détaillés du Jour 2 (DevSecOps, Shift-Left, SAST/DAST/SCA, CVE/CVSS, TDD/BDD)',
+    paragraphs: [
+      "Voici les définitions approfondies des acronymes de qualité logicielle, de tests et de sécurité applicative qui reviennent dans tous les rapports CI :"
+    ],
+    vocabTable: [
+      {
+        terme: 'DevSecOps',
+        analogie: 'La sécurité intégrée à la chaîne de montage',
+        role: 'Démarche qui intègre automatiquement les contrôles de sécurité (secrets, code, dépendances, images) dans le pipeline CI/CD au lieu de les subir en fin de projet.'
+      },
+      {
+        terme: 'Shift-Left (Décaler à gauche)',
+        analogie: 'Contrôler les freins à l’usine plutôt que sur l’autoroute',
+        role: 'Principe consistant à exécuter tests et audits sécurité le plus tôt possible (« à gauche » de la frise) dès le poste du développeur, là où la correction coûte 100x moins cher.'
+      },
+      {
+        terme: 'AST (Abstract Syntax Tree)',
+        analogie: 'La radiographie grammaticale du code',
+        role: 'Arbre syntaxique généré par les outils d’analyse statique (Ruff, Bandit) pour comprendre la structure logique d’un programme Python sans même l’exécuter.'
+      },
+      {
+        terme: 'SAST vs DAST',
+        analogie: 'Relire le plan d’une banque vs tester les serrures en vrai',
+        role: 'SAST (Static) inspecte le code source au repos (Bandit, SonarQube) ; DAST (Dynamic) attaque l’application en fonctionnement par requêtes HTTP réelles (ex : OWASP ZAP).'
+      },
+      {
+        terme: 'SCA (Software Composition Analysis)',
+        analogie: 'Vérifier la date de péremption de chaque ingrédient',
+        role: 'Audit automatique de toutes les bibliothèques tierces (requirements.txt, paquets OS) pour détecter celles qui contiennent une faille publique connue ou une licence interdite.'
+      },
+      {
+        terme: 'CVE & CVSS (0 à 10)',
+        analogie: 'Numéro de dossier médical + indice de gravité',
+        role: 'Common Vulnerabilities and Exposures (identifiant mondial ex : CVE-2024-xxxx) accompagné du score CVSS (7.0–8.9 = HIGH, 9.0–10.0 = CRITICAL, bloquant en CI).'
+      },
+      {
+        terme: 'TDD vs BDD',
+        analogie: 'Écrire le contrôle avant le cours vs scénario client',
+        role: 'Test-Driven Development (cycle Rouge -> Vert -> Refactor : écrire le test avant le code) vs Behavior-Driven Development (scénarios métier Étant donné / Quand / Alors).'
+      },
+      {
+        terme: 'E2E, UAT & Smoke Test',
+        analogie: 'Essai routier complet, remise des clés & coup de démarreur',
+        role: 'E2E teste le parcours complet ; UAT (User Acceptance Testing) fait valider le métier final ; Smoke Test vérifie en 2 secondes au démarrage que le service répond sans erreur.'
+      },
+      {
+        terme: 'Dette Technique',
+        analogie: 'Des intérêts financiers sur des raccourcis de code',
+        role: 'Coût caché accumulé lorsqu’on choisit des solutions rapides non testées ou dupliquées : mesurée en jours-homme par SonarQube pour éviter la paralysie du projet.'
+      }
+    ]
   }
 ];
 
@@ -2097,6 +2209,57 @@ docker pull localhost:5000/pulse-order-tornado:1.0.0
       title: 'Pratique immédiate & Ateliers Dédiés',
       body: "L'Étape 7 du TP Jour 3 déploie votre Registry Docker privé (localhost:5000) et scanne votre image Tornado avec Trivy. Pour les sessions approfondies (Harbor, Nexus, SonarQube + Trivy dans Jenkins), ouvrez Addendum -> 5. Stack On-Premise."
     }
+  },
+  {
+    id: 'd3-ch-acronyms',
+    collapsible: true,
+    collapsibleSummary: '8 acronymes & concepts détaillés du Jour 3',
+    title: '7. Acronymes & Concepts Théoriques Détaillés du Jour 3 (OCI, CNCF, Immutable Infra, Pets vs Cattle, IaaS/PaaS/SaaS/FaaS)',
+    paragraphs: [
+      "Au-delà de Docker, l'écosystème conteneur et cloud-native repose sur des standards ouverts et des modèles d'hébergement qu'il faut savoir distinguer précisément :"
+    ],
+    vocabTable: [
+      {
+        terme: 'OCI (Open Container Initiative)',
+        analogie: 'La norme ISO des conteneurs maritimes',
+        role: 'Standard industriel ouvert définissant le format des images et runtimes de conteneurs : une image construite avec Docker tourne de façon identique sous Podman, containerd ou Kubernetes.'
+      },
+      {
+        terme: 'CNCF (Cloud Native Computing Foundation)',
+        analogie: 'L’organisme gardien des standards modernes',
+        role: 'Fondation open-source (Linux Foundation) qui héberge et fait évoluer Kubernetes, Prometheus, ArgoCD, Harbor, OpenTelemetry et l’écosystème cloud-native.'
+      },
+      {
+        terme: 'On-Premise vs IaaS / PaaS / SaaS',
+        analogie: 'Cuisiner chez soi vs louer une cuisine vs restaurant',
+        role: 'On-Premise = vos propres serveurs ; IaaS = VMs et réseau loués ; PaaS = environnement d’exécution géré sans administrer l’OS ; SaaS = logiciel prêt à l’emploi.'
+      },
+      {
+        terme: 'FaaS / Serverless',
+        analogie: 'Un taxi à la course plutôt que posséder une voiture',
+        role: 'Function as a Service : exécution de fonctions à la demande facturées à la milliseconde, sans serveur permanent à provisionner ni à patcher.'
+      },
+      {
+        terme: 'Immutable Infrastructure',
+        analogie: 'Remplacer une ampoule plutôt que la souder sous tension',
+        role: 'Ne jamais modifier un serveur ou un conteneur en place : à chaque changement, on construit une nouvelle image propre testée et on remplace l’ancienne.'
+      },
+      {
+        terme: 'Pets vs Cattle',
+        analogie: 'Animal de compagnie unique vs troupeau standardisé',
+        role: 'Métaphore célèbre : abandonner les serveurs artisanaux irremplaçables (Pets) au profit de conteneurs/VMs identiques détruits et recréés automatiquement en 2 secondes (Cattle).'
+      },
+      {
+        terme: 'Namespaces, cgroups & OverlayFS',
+        analogie: 'Cloisons, compteur électrique et calques superposés',
+        role: 'Les 3 briques du noyau Linux qui créent un conteneur : Namespaces (vue isolée PID/réseau), cgroups (quotas RAM/CPU) et OverlayFS (couches lecture seule + écriture éphémère).'
+      },
+      {
+        terme: 'SBOM (CycloneDX / SPDX)',
+        analogie: 'L’étiquette nutritionnelle officielle d’un produit',
+        role: 'Software Bill of Materials : inventaire standardisé de tous les paquets système et Python embarqués dans une image pour réagir en 2 minutes face à une nouvelle CVE mondiale.'
+      }
+    ]
   }
 ];
 
@@ -2585,6 +2748,62 @@ jobs:
         text: "Évitez tout echo $DEPLOY_TOKEN ou printenv dans un script CI : les logs de pipeline sont souvent lisibles par toute l'équipe. Utilisez HashiCorp Vault AppRole (on-premise) ou OIDC (cloud) pour générer des jetons éphémères de 5 à 15 minutes."
       }
     ]
+  },
+  {
+    id: 'd4-ch-acronyms',
+    collapsible: true,
+    collapsibleSummary: '9 acronymes & concepts détaillés du Jour 4',
+    title: '8. Acronymes & Concepts Théoriques Détaillés du Jour 4 (DORA, CALMS, IaC/CaC/PaC, IAM/RBAC, Zero Trust, SSO/OIDC/JWT, OWASP)',
+    paragraphs: [
+      "L'orchestration CI/CD et la gestion des accès mobilisent les grands concepts de gouvernance, d'identité et de mesure de performance DevOps :"
+    ],
+    vocabTable: [
+      {
+        terme: 'DORA Metrics (Les 4 indicateurs)',
+        analogie: 'Le tableau de bord scientifique d’une équipe DevOps',
+        role: 'Mesure objective de la maturité logicielle : (1) Fréquence de déploiement, (2) Lead Time (délai commit -> prod), (3) Change Failure Rate (% d’échecs) et (4) MTTR (temps de restauration).'
+      },
+      {
+        terme: 'CALMS',
+        analogie: 'Les 5 piliers humains et techniques du DevOps',
+        role: 'Culture (collaboration sans silos), Automation (pipelines), Lean (petits lots rapides), Measurement (métriques réelles) et Sharing (partage des connaissances).'
+      },
+      {
+        terme: 'IaC / CaC / PaC',
+        analogie: 'Toute l’infrastructure écrite comme du code source',
+        role: 'Infrastructure as Code (provisionner VMs/réseaux : Terraform/OpenTofu), Configuration as Code (régler les OS : Ansible), Policy as Code (contrôler la conformité automatiquement : OPA).'
+      },
+      {
+        terme: 'DAG (Directed Acyclic Graph)',
+        analogie: 'Un plan de chantier sans boucle infinie',
+        role: 'Graphe orienté acyclique décrivant l’ordre d’exécution et le parallélisme des stages d’un pipeline (ex : Build attend que Lint ET Tests soient verts).'
+      },
+      {
+        terme: 'IAM & RBAC',
+        analogie: 'L’annuaire d’identité + les profils de badges',
+        role: 'Identity & Access Management (qui est authentifié) et Role-Based Access Control (droits accordés à un rôle métier — lecteur, développeur, admin — plutôt qu’à un compte isolé).'
+      },
+      {
+        terme: 'Zero Trust (Zéro Confiance)',
+        analogie: 'Contrôler le badge à chaque porte, même dans le bâtiment',
+        role: 'Architecture de sécurité qui ne fait jamais confiance par défaut au réseau interne : chaque requête humaine ou machine (Jenkins -> Vault) doit s’authentifier explicitement.'
+      },
+      {
+        terme: 'SSO, OIDC & JWT',
+        analogie: 'Passeport unique + protocole de vérification + visa signé',
+        role: 'Single Sign-On (un seul compte central pour Gitea/Jenkins/Grafana), OpenID Connect (authentification sans mot de passe statique) et JSON Web Token (jeton signé auto-porteur).'
+      },
+      {
+        terme: 'OWASP Top 10',
+        analogie: 'La liste des 10 cambriolages web les plus courants',
+        role: 'Référentiel mondial publié par l’Open Worldwide Application Security Project classant les 10 failles critiques à bloquer (contrôle d’accès cassé, injections, secrets exposés...).'
+      },
+      {
+        terme: 'Webhook vs Polling',
+        analogie: 'Sonnette instantanée vs regarder par la fenêtre toutes les minutes',
+        role: 'Un Webhook envoie une requête HTTP immédiate de Gitea vers Jenkins à chaque git push ; le Polling interroge périodiquement le serveur même quand rien n’a changé.'
+      }
+    ]
   }
 ];
 
@@ -2928,6 +3147,72 @@ export const DAY5_THEORY_CHAPTERS_FR = [
       title: 'Bouquet Final du TP Jour 5 & Ateliers Dédiés',
       body: "Les Étapes 6 et 7 du TP Jour 5 couronnent le bootcamp en lançant votre supervision Prometheus + Grafana (:9090 / :3001) et votre premier déploiement Ansible. Retrouvez les sessions complètes 4h00 dans Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD et 6. Prometheus & Grafana."
     }
+  },
+  {
+    id: 'd5-ch-acronyms',
+    collapsible: true,
+    collapsibleSummary: '11 acronymes & concepts SRE/Réseau détaillés du Jour 5',
+    title: '7. Acronymes & Concepts Théoriques Détaillés du Jour 5 (SRE, MTTR/MTTD/MTBF, RTO/RPO/PRA, RCA, TLS/mTLS, LB/CDN/WAF, 12-Factor, K8s, OTel, FinOps)',
+    paragraphs: [
+      "En production critique, la maîtrise du vocabulaire SRE, réseau, continuité d'activité et Kubernetes est indispensable pour dialoguer sereinement lors d'un déploiement ou d'un incident :"
+    ],
+    vocabTable: [
+      {
+        terme: 'SRE (Site Reliability Engineering)',
+        analogie: 'Traiter l’exploitation comme de l’ingénierie logicielle',
+        role: 'Discipline popularisée par Google qui automatise l’exploitation, fixe des objectifs mesurables (SLO) et utilise l’Error Budget pour équilibrer vitesse d’innovation et stabilité.'
+      },
+      {
+        terme: 'SLI / SLO / SLA & Error Budget',
+        analogie: 'Compteur réel, objectif interne, contrat & marge d’erreur',
+        role: 'SLI = mesure réelle (99,95 %) ; SLO = objectif interne (99,9 %) ; SLA = contrat financier client ; Error Budget = quota de panne tolérée (0,1 %) avant gel des nouvelles fonctions.'
+      },
+      {
+        terme: 'MTTR / MTTD / MTBF',
+        analogie: 'Temps de détection, temps de réparation & intervalle sain',
+        role: 'MTTD (Mean Time To Detect) : temps pour voir la panne ; MTTR (Mean Time To Recover) : temps pour réparer (< 1s en Blue/Green !) ; MTBF : temps moyen entre deux pannes.'
+      },
+      {
+        terme: 'RTO, RPO & PRA / DRP',
+        analogie: 'Temps max coupé & perte de données max tolérée',
+        role: 'RTO (Recovery Time Objective) : durée max de coupure tolérée ; RPO (Recovery Point Objective) : perte max de données (ex : 5 min) ; PRA/DRP : Plan de Reprise d’Activité sur site de secours.'
+      },
+      {
+        terme: 'RCA & Post-Mortem Sans Blâme',
+        analogie: 'Enquête aérienne pour réparer le système, pas punir le pilote',
+        role: 'Root Cause Analysis : analyse factuelle d’un incident identifiant la cause profonde technique/organisationnelle pour ajouter un garde-fou automatique.'
+      },
+      {
+        terme: 'API, REST & DNS',
+        analogie: 'Menu standardisé + annuaire téléphonique mondial',
+        role: 'API REST : dialogue HTTP structuré (GET/POST, JSON, codes 200/400/503). DNS (Domain Name System) : traduit un nom lisible (api.banque.fr) en adresse IP.'
+      },
+      {
+        terme: 'TLS, mTLS & PKI',
+        analogie: 'Enveloppe scellée + double vérification de passeport',
+        role: 'TLS chiffre HTTPS ; mTLS (Mutual TLS) vérifie l’identité du serveur ET du client par certificat ; PKI (Public Key Infrastructure) est l’autorité qui émet et révoque ces certificats.'
+      },
+      {
+        terme: 'LB, CDN & WAF',
+        analogie: 'Aiguilleur, entrepôt de proximité & videur filtrant',
+        role: 'Load Balancer (répartit la charge entre serveurs sains), Content Delivery Network (cache proche des utilisateurs) et Web Application Firewall (bloque injections SQL et attaques HTTP).'
+      },
+      {
+        terme: 'K8s, Ingress, PVC, HPA & CRD',
+        analogie: 'Les briques clés d’un cluster Kubernetes',
+        role: 'K8s (Kubernetes) orchestre vos conteneurs : Ingress (routage HTTPS), PVC (stockage disque durable), HPA (scaling automatique selon CPU/trafic), CRD (extensions comme ArgoCD).'
+      },
+      {
+        terme: '12-Factor App',
+        analogie: 'Les 12 commandements d’une application prête pour la prod',
+        role: 'Bonnes pratiques d’architecture : 1 dépôt Git, dépendances figées, configuration par variables d’environnement, processus sans état (stateless), logs vers stdout, arrêt gracieux.'
+      },
+      {
+        terme: 'APM, OpenTelemetry (OTel) & FinOps',
+        analogie: 'Stéthoscope applicatif, prise universelle & contrôle budget',
+        role: 'APM suit la performance fine des routes ; OpenTelemetry unifie Métriques/Logs/Traces sans enfermement fournisseur ; FinOps mesure et optimise le coût réel des infrastructures.'
+      }
+    ]
   }
 ];
 
