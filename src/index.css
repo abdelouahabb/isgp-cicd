@@ -118,19 +118,84 @@
 }
 
 @media print {
+  @page {
+    margin: 12mm;
+  }
+
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"] {
+    color-scheme: light !important;
+    --bg-canvas: #ffffff;
+    --bg-surface: #f6f8fa;
+    --bg-subtle: #eff2f5;
+    --bg-hover: #eaeef2;
+    --bg-active: #dde3ea;
+    --border-default: #d0d7de;
+    --border-muted: #e5e9ee;
+    --text-primary: #1f2328;
+    --text-secondary: #59636e;
+    --text-muted: #6e7781;
+    --accent-fg: #0969da;
+    --success-fg: #1a7f37;
+    --success-subtle: #dafbe1;
+    --danger-fg: #cf222e;
+    --danger-subtle: #ffebe9;
+    --warn-fg: #9a6700;
+    --warn-subtle: #fff8c5;
+    --log-bg: #f6f8fa;
+    --log-fg: #1f2328;
+    --log-err: #cf222e;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   header,
   aside,
+  nav,
   .btn,
-  .no-print,
-  nav[aria-label="Sommaire du cours"] {
+  .no-print {
     display: none !important;
   }
 
+  html,
   body,
-  main {
+  #root,
+  main,
+  main > div {
     background: #ffffff !important;
-    color: #000000 !important;
-    font-size: 12pt !important;
+    color: #1f2328 !important;
+    font-size: 11pt !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .print-certificate {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 2px solid #1f2328 !important;
+    background: #ffffff !important;
+    padding: 18pt !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .print-certificate .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8pt !important;
+  }
+
+  .print-certificate .grid > div {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-certificate input {
+    background: #ffffff !important;
+    color: #1f2328 !important;
+    border: 1px solid #59636e !important;
   }
 
   pre {

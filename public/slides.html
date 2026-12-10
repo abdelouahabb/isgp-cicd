@@ -156,6 +156,12 @@
         background: var(--bg-hover);
       }
 
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+
       .btn-primary {
         background: var(--accent-emphasis);
         border-color: var(--accent-emphasis);
@@ -623,7 +629,7 @@
           bullets: [
             '<strong>Le Syndrome de la « Boîte Noire » :</strong> taper mécaniquement trois commandes copiées sur Internet fonctionne par beau temps, mais provoque la panique au premier imprévu.',
             '<strong>État vs Transition :</strong> chaque outil informatique manipule un <em>état</em> précis ; comprendre où résident les données permet de savoir quelle action est réversible ou irréversible.',
-            '<strong>Diagnostic Rationnel :</strong> un ingénieur ne relance jamais une commande échouée en espérant un miracle — il lit le symptôme, identifie la cause théorique et applique le remède exact.',
+            '<strong>Diagnostic Rationnel :</strong> un ingénieur ne relance jamais une commande échouée en espérant un miracle — il lit le symptôme, identifie la cause théorique et applique le remède exact.',
           ],
           takeaway: '<strong>Principe du Bootcamp :</strong> nous étudions d’abord le <em>pourquoi</em> et les définitions théoriques en plein écran, puis nous passons à la preuve pratique sur Ubuntu.',
           notes: 'Expliquez le rythme pédagogique : d’abord les concepts purs ici, ensuite le cours détaillé et le TP réel.',
@@ -890,7 +896,7 @@
             '<strong>Test Flaky (Instable) :</strong> test qui réussit ou échoue au hasard sans modification du code — poison mortel car l’équipe finit par ignorer les alertes rouges.',
           ],
           miniCode: {
-            label: 'Structure universelle d’un test (Arrange -> Act -> Assert) :',
+            label: 'Structure universelle d’un test (Arrange &rarr; Act &rarr; Assert) :',
             code: 'total = calculer_ttc(ht=100, tva=0.20)   ;   assert total == 120.0',
           },
           notes: 'Expliquez la structure AAA (Arrange / Act / Assert) : 1) préparer les données, 2) appeler la fonction, 3) vérifier le résultat avec assert.',

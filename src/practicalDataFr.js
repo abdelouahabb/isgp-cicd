@@ -250,7 +250,7 @@ if grep -rnE '^(<<<<<<<|=======|>>>>>>>)' src/ 2>/dev/null; then
   echo "[BLOQUÉ] Marqueurs de conflit détectés dans src/ !"
   exit 1
 fi
-if grep -rnE '(API_SECRET|DB_PASSWORD)\s*=' src/ 2>/dev/null; then
+if grep -rnE '(API_SECRET|DB_PASSWORD)\\s*=' src/ 2>/dev/null; then
   echo "[BLOQUÉ] Secret codé en dur détecté dans src/ !"
   exit 1
 fi
@@ -565,7 +565,7 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
     for item in items:
         price = item.get("price", -1)
         qty = item.get("quantity", 0)
-        if not isinstance(price, (int, float)) or price < 0 or qty <= 0:
+        if not isinstance(price, int | float) or price < 0 or qty <= 0:
             raise ValueError(f"Article invalide : {item.get('name', 'inconnu')}")
         subtotal += price * qty
 
@@ -598,8 +598,10 @@ nano src/app.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
+
 import tornado.ioloop
 import tornado.web
+
 from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
@@ -625,7 +627,7 @@ class QuoteHandler(tornado.web.RequestHandler):
             )
             self.set_status(200)
             self.write({"ok": True, "quote": summary})
-        except (ValueError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
             # Transforme une erreur de saisie client en HTTP 400 propre (et NON en crash HTTP 500 !)
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
@@ -647,7 +649,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8888"))
     app = make_app()
     # address="0.0.0.0" : obligatoire pour accepter le trafic dans un conteneur Docker (Jour 3)
-    app.listen(port, address="0.0.0.0")
+    app.listen(port, address="0.0.0.0")  # nosec B104
     print(f"Serveur Tornado {SERVICE_NAME} démarré sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()`,
         note: 'Pourquoi cette séparation est-elle une règle d’or DevOps ? Parce que 70 % de vos bugs viennent de la logique métier (src/pricing.py) : en l’isolant de Tornado, on peut exécuter 100 tests unitaires en 50 millisecondes. Et grâce à make_app(), src/app.py reste testable en intégration HTTP sans lancer de vrai serveur à la main.',
@@ -710,6 +712,7 @@ ruff check .`,
 nano tests/test_pricing.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import pytest
+
 from src.pricing import calculate_order_summary
 
 
@@ -756,7 +759,9 @@ pytest -v tests/test_pricing.py`,
 nano tests/test_api_integration.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
+
 from tornado.testing import AsyncHTTPTestCase
+
 from src.app import make_app
 
 
@@ -788,7 +793,7 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
         assert body["quote"]["total"] == 118.8
 
     def test_quote_endpoint_rejects_empty_items_with_400(self):
-        # Vérifie qu'une ValueError métier est bien convertie en HTTP 400 (et pas en crash HTTP 500 !)
+        # Vérifie qu'une ValueError métier est convertie en HTTP 400 propre (pas HTTP 500 !)
         response = self.fetch("/api/quote", method="POST", body=json.dumps({"items": []}))
         assert response.code == 400
         body = json.loads(response.body)
@@ -1029,18 +1034,21 @@ sha256sum -c dist/sha256sums.txt
 # Ouvrir scripts/generate_sbom.py avec nano :
 nano scripts/generate_sbom.py
 # Coller le script Python ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
-import json, subprocess, datetime
-deps = subprocess.check_output(
+import datetime
+import json
+import subprocess  # nosec B404
+
+deps = subprocess.check_output(  # nosec
     ["docker", "run", "--rm", "pulse-order-tornado:1.0.0", "pip", "freeze"],
     text=True,
 ).strip().splitlines()
 sbom = {
     "service": "pulse-order-tornado",
     "version": "1.0.0",
-    "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
     "packages": deps,
 }
-with open("dist/sbom.json", "w") as f:
+with open("dist/sbom.json", "w", encoding="utf-8") as f:
     json.dump(sbom, f, indent=2)
 print("SBOM généré dans dist/sbom.json :", len(deps), "paquets recensés.")
 
@@ -1295,7 +1303,7 @@ jobs:
 
       - name: Vérification des règles de sécurité Dockerfile
         run: |
-          grep -qE '^FROM python:[0-9]+\.[0-9]+' Dockerfile
+          grep -qE '^FROM python:[0-9]+\\.[0-9]+' Dockerfile
           grep -qE '^USER appuser' Dockerfile
           grep -qE '^HEALTHCHECK' Dockerfile
 
@@ -1435,8 +1443,10 @@ nano src/app.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
+
 import tornado.ioloop
 import tornado.web
+
 from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
@@ -1476,7 +1486,7 @@ class QuoteHandler(tornado.web.RequestHandler):
             )
             self.set_status(200)
             self.write({"ok": True, "version": APP_VERSION, "quote": summary})
-        except (ValueError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
 
@@ -1493,7 +1503,7 @@ def make_app():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8888"))
     app = make_app()
-    app.listen(port, address="0.0.0.0")
+    app.listen(port, address="0.0.0.0")  # nosec B104
     print(f"Tornado {SERVICE_NAME} v{APP_VERSION} sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
 
@@ -1647,7 +1657,7 @@ curl -s http://127.0.0.1/healthz && echo ""
         title: 'Étape 5 — Observabilité en Production (Logs, Métriques Docker & Permissions .env)',
         goal: 'Savoir inspecter les journaux Tornado, les logs d’accès Nginx, la consommation CPU/RAM et verrouiller les permissions Linux du fichier .env.',
         commands: `# 1. Conteneur actif + Logs applicatifs Tornado + Logs d'accès Nginx
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"
 docker logs --tail 20 "$(docker ps --filter 'name=pulse-' --format '{{.Names}}' | head -n 1)"
 sudo tail -n 15 /var/log/nginx/access.log
 

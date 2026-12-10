@@ -117,6 +117,8 @@ pulse-order-tornado:1.0.0"]
 (ENV=production)"]
 ```
 
+> *Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.*
+
 ## 2. Conteneurs Docker, Images, Réseau (-p), Multi-Stage & Cache par Couches
 
 Avant les années 1950, charger un cargo prenait une semaine car les sacs de blé, les caisses en bois et les tonneaux avaient tous des tailles différentes. L'invention du conteneur maritime standardisé a révolutionné le commerce mondial : peu importe ce qu'il y a à l'intérieur, n'importe quel bateau, train ou camion sait le transporter.
@@ -137,6 +139,8 @@ Sonde santé et démarrage propre"]
   L1 --> L2 --> L3 --> L4
 ```
 
+> *Empilement en couches Docker : on place ce qui change rarement en haut (en cache) et le code en bas.*
+
 ### Le piège réseau classique : 0.0.0.0 dans le conteneur vs -p 127.0.0.1:8888:8888 sur l’hôte
 
 Dans un conteneur Docker, votre serveur Tornado DOIT écouter sur address='0.0.0.0' (toutes les interfaces du conteneur) — s'il écoute sur 127.0.0.1 à l'intérieur, aucun trafic venant de l'extérieur du conteneur ne pourra l'atteindre ! Côté hôte Ubuntu, -p 127.0.0.1:8881:8888 relie le port local 8881 de la VM (accessible uniquement à Nginx) au port 8888 du conteneur.
@@ -153,7 +157,7 @@ Un Dockerfile mal écrit peut transformer une petite faille applicative en prise
 | :--- | :--- | :--- |
 | **1. Image épinglée (jamais :latest)** | FROM python:latest change silencieusement de version majeure et casse vos builds du jour au lendemain. | `FROM python:3.12.8-slim` |
 | **2. Utilisateur non-root (USER)** | Par défaut, un conteneur tourne en super-administrateur root ! Si un attaquant compromet l'API, il a tous les droits. | `groupadd --system appgroup && useradd --system --gid appgroup appuser puis USER appuser` |
-| **3. Sonde de santé (HEALTHCHECK)** | Si l'application gèle sans planter, Docker ou l'orchestrateur continue de lui envoyer des utilisateurs. | `HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz')" || exit 1` |
+| **3. Sonde de santé (HEALTHCHECK)** | Si l'application gèle sans planter, Docker ou l'orchestrateur continue de lui envoyer des utilisateurs. | `HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz')" \|\| exit 1` |
 | **4. CMD au format tableau JSON** | Écrire CMD python -m src.app passe par un shell /bin/sh qui avale le signal d’arrêt propre SIGTERM (arrêt brutal au bout de 10s). | `CMD ["python", "-m", "src.app"]` |
 | **5. Fichier .dockerignore complet** | Sans .dockerignore, COPY . embarque votre fichier .env (secrets), .venv/ et tout votre dossier .git/ dans l’image ! | `Lister .git, .env, .venv et __pycache__ dans .dockerignore` |
 | **6. Zéro secret dans ENV ou ARG** | Toute personne qui inspecte l’image (docker history) peut lire en clair les variables ENV gravées dans le Dockerfile. | `Injecter les secrets uniquement au démarrage (docker run -e ... ou --env-file)` |
@@ -165,6 +169,8 @@ Comment prouver qu'une image ou archive téléchargée sur un serveur de product
 • L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : C'est une signature mathématique de 64 caractères calculée sur tous les octets du fichier. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.
 
 • Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Python et chaque paquet embarqué (tornado==6.4.2, etc.). Si une faille publique (CVE) est publiée demain, votre équipe sait en 2 secondes quels services mettre à jour.
+
+**Cycle Registry : 100 % On-Premise / Offline-First (localhost:5000 ou Harbor) & Option Cloud (ghcr.io) :**
 
 ```bash
 # === VOIE 1 (OFFLINE-FIRST / ON-PREMISE) : Registry privé local sur votre VM Ubuntu ===
@@ -226,6 +232,8 @@ flowchart LR
   end
 ```
 
+> *Deux réalités sous le capot de Docker : l’immuabilité des couches OverlayFS et la double règle réseau hôte (127.0.0.1) vs conteneur (0.0.0.0).*
+
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
@@ -243,14 +251,16 @@ flowchart LR
 
 | Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
 | :--- | :--- | :--- |
-| `COPY . . tout en haut + aucun .dockerignore` | Chaque caractère modifié dans src/app.py invalide le cache Docker et relance pip install au complet ! De plus, COPY . . embarque .git/, .venv/ et votre .env secret dans l'image. | `Créer .dockerignore (.git, .venv, .env) ; + COPY requirements.txt AVANT COPY src/` |
-| `Écouter sur 127.0.0.1 à l’intérieur du conteneur` | Chaque conteneur a sa propre boucle locale 127.0.0.1 isolée : écouter dessus rejette toutes les requêtes venant du pont Docker de l'hôte (curl: (52) Empty reply from server). | `Écouter sur 0.0.0.0 dans l'app, ; mais restreindre sur l'hôte (-p 127.0.0.1:...)` |
-| `docker run -p 8888:8888 en comptant sur le pare-feu UFW` | Piège réseau majeur sur Ubuntu : -p 8888:8888 écrit directement dans iptables NAT et CONTOURNE UFW ! Votre port interne devient ouvert à tout le réseau sur 0.0.0.0:8888. | `Toujours préfixer par 127.0.0.1 : ; -p 127.0.0.1:8881:8888 (derrière Nginx)` |
-| `CMD "python -m src.app" (forme shell entre guillemets)` | Lance /bin/sh -c en PID 1 au lieu de Python : lors d'un docker stop, sh ne transmet pas le signal SIGTERM, les requêtes en cours ne se ferment pas proprement et Docker tue brutalement (SIGKILL) après 10s. | `Forme JSON exec obligatoire : ; CMD ["python", "-m", "src.app"]` |
-| `ARG SECRET_KEY=... ou ENV DB_PASSWORD=...` | Les valeurs ARG et ENV du Dockerfile restent gravées en clair dans les métadonnées de l'image : n'importe qui ayant l'image les lit en 1 seconde avec docker history --no-trunc ! | `Zéro secret au build ; injecter au ; runtime (--env-file ou HashiCorp Vault)` |
-| `RUN apt-get update RUN apt-get install -y curl` | Séparer update et install sur 2 lignes fige un index apt vieux de 3 mois dans le cache Docker (erreur 404 Not Found lors de l'ajout d'un paquet) et alourdit l'image de 40 Mo. | `Un seul RUN chaîné : ; apt-get update && apt-get install -y --no-install-recommends ... && rm -rf /var/lib/apt/lists/*` |
-| `Oublier PYTHONUNBUFFERED=1 pour une app Python` | Sans terminal interactif, Python retient stdout en mémoire tampon (buffer) : quand le conteneur plante, docker logs reste désespérément vide ! | `ENV PYTHONDONTWRITEBYTECODE=1 \ ;     PYTHONUNBUFFERED=1` |
-| `docker run sans limite RAM ni politique --restart` | En cas de fuite mémoire, un seul conteneur dévore 100 % de la RAM du serveur Ubuntu jusqu'au crash global ; et au redémarrage de la VM, le conteneur reste éteint. | `docker run -d --restart unless-stopped ; --memory=256m --cpus=1.0 ...` |
+| `COPY . . tout en haut ; + aucun .dockerignore` | Chaque caractère modifié dans src/app.py invalide le cache Docker et relance pip install au complet ! De plus, COPY . . embarque .git/, .venv/ et votre .env secret dans l'image. | `Créer .dockerignore (.git, .venv, .env) ; + COPY requirements.txt AVANT COPY src/` |
+| `Écouter sur 127.0.0.1 ; à l’intérieur du conteneur` | Chaque conteneur a sa propre boucle locale 127.0.0.1 isolée : écouter dessus rejette toutes les requêtes venant du pont Docker de l'hôte (curl: (52) Empty reply from server). | `Écouter sur 0.0.0.0 dans l'app, ; mais restreindre sur l'hôte (-p 127.0.0.1:...)` |
+| `docker run -p 8888:8888 ; en comptant sur le pare-feu UFW` | Piège réseau majeur sur Ubuntu : -p 8888:8888 écrit directement dans iptables NAT et CONTOURNE UFW ! Votre port interne devient ouvert à tout le réseau sur 0.0.0.0:8888. | `Toujours préfixer par 127.0.0.1 : ; -p 127.0.0.1:8881:8888 (derrière Nginx)` |
+| `CMD "python -m src.app" ; (forme shell entre guillemets)` | Lance /bin/sh -c en PID 1 au lieu de Python : lors d'un docker stop, sh ne transmet pas le signal SIGTERM, les requêtes en cours ne se ferment pas proprement et Docker tue brutalement (SIGKILL) après 10s. | `Forme JSON exec obligatoire : ; CMD ["python", "-m", "src.app"]` |
+| `ARG SECRET_KEY=... ; ou ENV DB_PASSWORD=...` | Les valeurs ARG et ENV du Dockerfile restent gravées en clair dans les métadonnées de l'image : n'importe qui ayant l'image les lit en 1 seconde avec docker history --no-trunc ! | `Zéro secret au build ; injecter au ; runtime (--env-file ou HashiCorp Vault)` |
+| `RUN apt-get update ; RUN apt-get install -y curl` | Séparer update et install sur 2 lignes fige un index apt vieux de 3 mois dans le cache Docker (erreur 404 Not Found lors de l'ajout d'un paquet) et alourdit l'image de 40 Mo. | `Un seul RUN chaîné : ; apt-get update && apt-get install -y --no-install-recommends ... && rm -rf /var/lib/apt/lists/*` |
+| `Oublier PYTHONUNBUFFERED=1 ; pour une app Python` | Sans terminal interactif, Python retient stdout en mémoire tampon (buffer) : quand le conteneur plante, docker logs reste désespérément vide ! | `ENV PYTHONDONTWRITEBYTECODE=1 \ ;     PYTHONUNBUFFERED=1` |
+| `docker run sans limite RAM ; ni politique --restart` | En cas de fuite mémoire, un seul conteneur dévore 100 % de la RAM du serveur Ubuntu jusqu'au crash global ; et au redémarrage de la VM, le conteneur reste éteint. | `docker run -d --restart unless-stopped ; --memory=256m --cpus=1.0 ...` |
+
+**Commandes d’audit pour démasquer les erreurs cachées d’une image ou d’un conteneur Docker :**
 
 ```bash
 # 1. Inspecter chaque couche et vérifier qu'aucun secret ARG/ENV ni cache apt géant ne traîne :
@@ -302,6 +312,8 @@ cosign verify (cosign.pub)"}
   VER -->|"Tag muté ou non signé"| REJECT["REJET IMMÉDIAT (Alerte Sécurité)"]
 ```
 
+> *Chaîne d’intégrité Supply-Chain de bout en bout : construction multi-stage Distroless, scellement par digest SHA-256, signature Cosign et vérification avant exécution.*
+
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
@@ -320,6 +332,8 @@ cosign verify (cosign.pub)"}
 ### Comprendre les 3 premiers niveaux SLSA (Supply-chain Levels for Software Artifacts) sans jargon
 
 SLSA est une échelle progressive de maturité sécurité : au Niveau 1, le build est 100 % scripté et génère automatiquement une fiche de provenance + SBOM (plus aucun build manuel sur le laptop d'un dev). Au Niveau 2, le build tourne sur un orchestrateur CI dédié qui signe cryptographiquement la provenance. Au Niveau 3, les agents de build sont éphémères, isolés entre chaque exécution, et la clé privée de signature est protégée hors de portée des scripts utilisateurs.
+
+**Signature & Vérification Cryptographique 100 % Offline d’une Image par Digest avec Cosign :**
 
 ```bash
 # 1. Générer une paire de clés cryptographiques locale (cosign.key privée en Vault CI / cosign.pub publique sur les serveurs Prod) :

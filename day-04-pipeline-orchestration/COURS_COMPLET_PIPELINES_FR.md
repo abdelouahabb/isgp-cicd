@@ -41,7 +41,7 @@
 
 | Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
-| `sudo systemctl status jenkins --no-pager` | Vérifie que le Controller Jenkins LTS tourne sur la VM Ubuntu et écoute sur le port 8090. | `sudo systemctl status jenkins --no-pager | head -n 5` → *Active: active (running) — listening on :8090* |
+| `sudo systemctl status jenkins --no-pager` | Vérifie que le Controller Jenkins LTS tourne sur la VM Ubuntu et écoute sur le port 8090. | `sudo systemctl status jenkins --no-pager \| head -n 5` → *Active: active (running) — listening on :8090* |
 | `sudo cat /var/lib/jenkins/secrets/initialAdminPassword` | Lit le jeton d’initialisation unique demandé lors de l’ouverture initiale de http://127.0.0.1:8090. | `sudo cat /var/lib/jenkins/secrets/initialAdminPassword` → *9f4b2c8e1a704d3b8e110c92a4f5e6d7* |
 | `sudo usermod -aG docker jenkins && sudo systemctl restart jenkins` | Autorise l’utilisateur système jenkins à construire et tester des conteneurs Docker lors des builds. | `id jenkins` → *uid=114(jenkins) groups=119(jenkins),998(docker)* |
 | `sudo journalctl -u jenkins -n 30 --no-pager` | Inspecte les journaux du démon Jenkins en cas d’erreur de port ou de plugin. | `sudo journalctl -u jenkins -n 10 --no-pager` → *Jenkins is fully up and running* |
@@ -116,6 +116,8 @@ Dockerfile"]
 & Push Registry"]
 ```
 
+> *Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.*
+
 ## 2. Voie Souveraine On-Premise : Jenkins LTS, Architecture Controller/Agent & Jenkinsfile Déclaratif
 
 Dans les grandes entreprises (banques, télécoms, industrie, défense) où le code ne quitte jamais le réseau interne, Jenkins LTS reste l'orchestrateur CI/CD open-source de référence. Savoir lire et écrire un Jenkinsfile est l'une des compétences les plus recherchées sur le marché.
@@ -140,7 +142,11 @@ flowchart LR
 (localhost:5000 / Harbor)"]
 ```
 
-```bash
+> *Architecture Jenkins On-Premise : le Controller orchestre et délègue le travail réel aux Agents internes.*
+
+**Jenkinsfile complet et commenté pour PulseOrder (Python 3.12 + Tornado + Docker) :**
+
+```groovy
 // Jenkinsfile — Pipeline Déclaratif versionné à la racine du dépôt Git
 pipeline {
     agent any   // Exécute sur un Agent Jenkins disponible (Linux / Docker)
@@ -228,7 +234,9 @@ Chaque étape sous steps: commence par - name: ... ou - run: ..., exactement com
 
 Si une étape doit exécuter 3 commandes d'affilée, écrivez run: | puis passez à la ligne avec 2 espaces supplémentaires pour chaque commande.
 
-```bash
+**Mini-exemple YAML commenté :**
+
+```python
 # Ceci est un commentaire ignoré par le robot CI
 name: Mon Premier Pipeline Python/Tornado
 
@@ -270,6 +278,8 @@ Récupère les jobs"| GIT
 & Statut Vert/Rouge"| GIT
 ```
 
+> *Fonctionnement d’un Runner auto-hébergé sur VM Ubuntu : connexion sortante sécurisée sans ouvrir de pare-feu.*
+
 | Notion | Image simple | Rôle concret |
 | :--- | :--- | :--- |
 | **Déclencheurs (on: / rules:)** | L’interrupteur automatique | Indique quel événement Git lance le pipeline : un push sur main, une Pull Request, un tag v1.0.0 ou une tâche planifiée (cron). |
@@ -287,7 +297,9 @@ Pour passer d'un pipeline basique à un pipeline d'entreprise rapide et sûr, tr
 
 • Conditions (if: / rules:) : On veut que les tests tournent sur TOUTES les Pull Requests, mais on veut interdire le build/déploiement final depuis une PR ! Grâce à if: github.event_name == 'push' && github.ref == 'refs/heads/main', seule la branche principale déclenche le packaging final.
 
-```bash
+**Exemple A — GitLab CI Auto-Hébergé ou SaaS (.gitlab-ci.yml) :**
+
+```yaml
 stages:
   - test
   - package
@@ -309,7 +321,9 @@ package-release:
     - docker build -t pulse-order-tornado:1.0.0 .
 ```
 
-```bash
+**Exemple B — Équivalent sur GitHub Actions (.github/workflows/ci-pipeline.yml) :**
+
+```yaml
 name: PulseOrder Tornado CI/CD Pipeline
 
 on:
@@ -392,6 +406,8 @@ rapport.xml absent !"]
   END1 -.->|"Solution : environment {} + stash / artifacts / Registry"| START2
 ```
 
+> *Pourquoi les variables locales (export) et les fichiers non archivés disparaissent d’une étape ou d’un agent CI à l’autre.*
+
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
@@ -409,16 +425,18 @@ rapport.xml absent !"]
 
 | Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
 | :--- | :--- | :--- |
-| `Cliquer 4 fois sur « Relancer le build »` | Espérer qu'un pipeline ROUGE devienne VERT par hasard gaspille les agents CI et dissimule un test non déterministe (flaky) ou une vraie régression. | `Ouvrir le 1er stage rouge, ; lire la trace exacte et reproduire en local` |
-| `pytest \|\| true ou continue-on-error: true` | Force le code de sortie à 0 même si 40 tests ou Trivy échouent : l'orchestrateur croit que tout est valide et pousse une image vulnérable ou cassée en production ! | `Ne JAMAIS étouffer exit != 0 ; ; réparer la cause ou faire git revert` |
-| `Mot de passe ou token écrit en dur dans Jenkinsfile / YAML` | Le secret est répliqué sur le disque (.git/objects/) de chaque personne qui clone le dépôt et reste lisible dans l'historique même après suppression. | `withCredentials(...) Jenkins ; ou injection dynamique HashiCorp Vault` |
-| `Créer ses jobs à la souris dans l’UI (« Freestyle »)` | Aucune trace de qui a changé quoi, aucune revue en Pull Request, et perte totale de la configuration si le serveur Jenkins crashe sans backup XML. | `100 % Pipeline-as-Code : ; Jenkinsfile versionné dans Git` |
-| `Oublier le nettoyage post { always { ... } }` | Si le smoke-test plante à mi-chemin, le conteneur de test reste vivant sur le port 18888 : tous les builds suivants échouent avec « Bind: address already in use » et le disque sature ! | `Bloc post { always { sh "docker rm -f ..." } } ; exécuté même en cas de crash` |
-| `Pipeline sans timeout global (commande interactive bloquée)` | Un script qui attend une confirmation clavier [y/N] (faute de -y / --quiet) gèle l'exécuteur Jenkins pendant toute la nuit et bloque toute la file d'attente de l'équipe. | `options { timeout(time: 10, unit: "MINUTES") } ; + drapeaux non-interactifs (-y)` |
-| `Ignorer le Shallow Clone (fetch-depth: 1 par défaut)` | Les orchestrateurs ne clonent souvent que le dernier commit pour aller vite : SonarQube (blame), git describe ou les comparaisons git diff main...HEAD échouent alors mystérieusement. | `Configurer fetch-depth: 0 ; quand l’analyse d’historique est requise` |
-| `Déclencher le stage Deploy sur toutes les branches push` | Un développeur pousse une branche brouillon feature/test-wip et écrase accidentellement l'environnement de Staging ou de Production avec du code non relu ! | `Verrouiller Deploy via when { branch "main" } ; ou rules: if $CI_COMMIT_TAG` |
+| `Cliquer 4 fois sur ; « Relancer le build »` | Espérer qu'un pipeline ROUGE devienne VERT par hasard gaspille les agents CI et dissimule un test non déterministe (flaky) ou une vraie régression. | `Ouvrir le 1er stage rouge, ; lire la trace exacte et reproduire en local` |
+| `pytest \|\| true ; ou continue-on-error: true` | Force le code de sortie à 0 même si 40 tests ou Trivy échouent : l'orchestrateur croit que tout est valide et pousse une image vulnérable ou cassée en production ! | `Ne JAMAIS étouffer exit != 0 ; ; réparer la cause ou faire git revert` |
+| `Mot de passe ou token écrit ; en dur dans Jenkinsfile / YAML` | Le secret est répliqué sur le disque (.git/objects/) de chaque personne qui clone le dépôt et reste lisible dans l'historique même après suppression. | `withCredentials(...) Jenkins ; ou injection dynamique HashiCorp Vault` |
+| `Créer ses jobs à la souris ; dans l’UI (« Freestyle »)` | Aucune trace de qui a changé quoi, aucune revue en Pull Request, et perte totale de la configuration si le serveur Jenkins crashe sans backup XML. | `100 % Pipeline-as-Code : ; Jenkinsfile versionné dans Git` |
+| `Oublier le nettoyage ; post { always { ... } }` | Si le smoke-test plante à mi-chemin, le conteneur de test reste vivant sur le port 18888 : tous les builds suivants échouent avec « Bind: address already in use » et le disque sature ! | `Bloc post { always { sh "docker rm -f ..." } } ; exécuté même en cas de crash` |
+| `Pipeline sans timeout global ; (commande interactive bloquée)` | Un script qui attend une confirmation clavier [y/N] (faute de -y / --quiet) gèle l'exécuteur Jenkins pendant toute la nuit et bloque toute la file d'attente de l'équipe. | `options { timeout(time: 10, unit: "MINUTES") } ; + drapeaux non-interactifs (-y)` |
+| `Ignorer le Shallow Clone ; (fetch-depth: 1 par défaut)` | Les orchestrateurs ne clonent souvent que le dernier commit pour aller vite : SonarQube (blame), git describe ou les comparaisons git diff main...HEAD échouent alors mystérieusement. | `Configurer fetch-depth: 0 ; quand l’analyse d’historique est requise` |
+| `Déclencher le stage Deploy ; sur toutes les branches push` | Un développeur pousse une branche brouillon feature/test-wip et écrase accidentellement l'environnement de Staging ou de Production avec du code non relu ! | `Verrouiller Deploy via when { branch "main" } ; ou rules: if $CI_COMMIT_TAG` |
 
-```bash
+**Squelette défensif anti-pièges pour Jenkinsfile & Validation syntaxique YAML avant commit :**
+
+```groovy
 # 1. Valider un fichier YAML localement en 0,1s AVANT tout git commit (détecte Tabs et erreurs d'indentation) :
 python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci-pipeline.yml')); print('YAML 100% valide')"
 
@@ -460,6 +478,8 @@ Exactement @sha256:4e91c8..."]
   end
 ```
 
+> *Promotion d’un artefact unique par son digest SHA-256 et boucle de réconciliation GitOps Pull protégeant la production contre les accès externes et la dérive (Drift).*
+
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
@@ -475,7 +495,9 @@ Exactement @sha256:4e91c8..."]
 | **Déploiement CI Push (Jenkins -> SSH / kubectl apply)** | L’orchestrateur CI se connecte activement aux serveurs cibles pour exécuter le déploiement une seule fois au moment du pipeline. | Simple et efficace sur un parc de VMs Ubuntu via Ansible, mais exige de blinder les secrets CI et de relancer Ansible pour corriger un Drift. |
 | **Déploiement GitOps Pull (ArgoCD / Flux en boucle)** | Un contrôleur interne à la production compare toutes les 3 minutes l’état réel à Git et répare automatiquement toute dérive (Drift). | Standard de sécurité souverain sur Kubernetes / k3s : zéro secret prod dans la CI, piste d’audit Git totale et rollback par simple git revert. |
 
-```bash
+**Pipeline Déclaratif (.gitlab-ci.yml) : Matrice Parallèle -> Build Unique -> Promotion du Digest SHA-256 vers GitOps :**
+
+```yaml
 stages:
   - test-matrix
   - build-once

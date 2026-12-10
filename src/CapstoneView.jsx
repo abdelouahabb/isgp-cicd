@@ -11,6 +11,7 @@ import {
   List,
 } from 'lucide-react';
 import { CAPSTONE_E2E_FR } from './capstoneDataFr.js';
+import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
 import { InlineCodeText } from './RichProse.jsx';
@@ -52,7 +53,8 @@ function CopyActionButton({ text, label = 'Copier' }) {
 export function CapstoneView({ onNavigate }) {
   const [donePhases, setDonePhases] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(CAPSTONE_STORAGE_KEY) || '{}') || {};
+      const parsed = JSON.parse(localStorage.getItem(CAPSTONE_STORAGE_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
       return {};
     }
@@ -370,7 +372,7 @@ export function CapstoneView({ onNavigate }) {
                   Prêt à tester vos réflexes d’astreinte et valider votre attestation 5 Jours ?
                 </div>
                 <div className="text-sm text-[var(--text-secondary)]">
-                  Passez maintenant dans la War Room SRE (12 incidents réels à diagnostiquer) et imprimez votre bilan certifiant.
+                  Passez maintenant dans la War Room SRE ({WAR_ROOM_INCIDENTS_FR.length} incidents réels à diagnostiquer) et imprimez votre bilan certifiant.
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">

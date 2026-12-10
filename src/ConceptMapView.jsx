@@ -497,6 +497,77 @@ const TIER_META = {
   },
 };
 
+const VALID_DEPLOY_FREQS = new Set(['on-demand', 'daily-weekly', 'weekly-monthly', 'less-monthly']);
+const VALID_TRAFFIC_MODES = new Set(['rps', 'rpd']);
+const VALID_CONSUMPTION_MODES = new Set(['downtime', 'failures']);
+
+function parseFiniteNumber(raw, fallback = 0) {
+  if (raw === '' || raw === null || raw === undefined || typeof raw === 'boolean') {
+    return fallback;
+  }
+  if (typeof raw === 'string' && raw.trim() === '') {
+    return fallback;
+  }
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function clampFinite(raw, min, max, fallback) {
+  const n = parseFiniteNumber(raw, fallback);
+  return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeNumericInputValue(raw, fallback) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : fallback;
+  }
+  if (typeof raw === 'string') {
+    if (raw.trim() === '') return '';
+    return Number.isFinite(Number(raw)) ? raw : fallback;
+  }
+  return fallback;
+}
+
+function sanitizeSavedCalcState(saved) {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+    return DEFAULT_CALC_STATE;
+  }
+  return {
+    deployFreq: VALID_DEPLOY_FREQS.has(saved.deployFreq)
+      ? saved.deployFreq
+      : DEFAULT_CALC_STATE.deployFreq,
+    leadTimeHours: sanitizeNumericInputValue(
+      saved.leadTimeHours,
+      DEFAULT_CALC_STATE.leadTimeHours
+    ),
+    changeFailureRate: sanitizeNumericInputValue(
+      saved.changeFailureRate,
+      DEFAULT_CALC_STATE.changeFailureRate
+    ),
+    mttrMinutes: sanitizeNumericInputValue(saved.mttrMinutes, DEFAULT_CALC_STATE.mttrMinutes),
+    sloTarget: sanitizeNumericInputValue(saved.sloTarget, DEFAULT_CALC_STATE.sloTarget),
+    trafficMode: VALID_TRAFFIC_MODES.has(saved.trafficMode)
+      ? saved.trafficMode
+      : DEFAULT_CALC_STATE.trafficMode,
+    trafficValue: sanitizeNumericInputValue(saved.trafficValue, DEFAULT_CALC_STATE.trafficValue),
+    consumptionMode: VALID_CONSUMPTION_MODES.has(saved.consumptionMode)
+      ? saved.consumptionMode
+      : DEFAULT_CALC_STATE.consumptionMode,
+    observedDowntimeMin: sanitizeNumericInputValue(
+      saved.observedDowntimeMin,
+      DEFAULT_CALC_STATE.observedDowntimeMin
+    ),
+    observedFailedReqs: sanitizeNumericInputValue(
+      saved.observedFailedReqs,
+      DEFAULT_CALC_STATE.observedFailedReqs
+    ),
+    instantErrorRatePct: sanitizeNumericInputValue(
+      saved.instantErrorRatePct,
+      DEFAULT_CALC_STATE.instantErrorRatePct
+    ),
+  };
+}
+
 function classifyDora({ deployFreq, leadTimeHours, changeFailureRate, mttrMinutes }) {
   const dfScore =
     deployFreq === 'on-demand'
@@ -507,13 +578,13 @@ function classifyDora({ deployFreq, leadTimeHours, changeFailureRate, mttrMinute
       ? 2
       : 1;
 
-  const lt = Math.max(0, Number(leadTimeHours) || 0);
+  const lt = clampFinite(leadTimeHours, 0, 87600, 0);
   const ltScore = lt <= 1 ? 4 : lt <= 168 ? 3 : lt <= 720 ? 2 : 1;
 
-  const cfr = Math.min(100, Math.max(0, Number(changeFailureRate) || 0));
+  const cfr = clampFinite(changeFailureRate, 0, 100, 0);
   const cfrScore = cfr <= 5 ? 4 : cfr <= 15 ? 3 : cfr <= 30 ? 2 : 1;
 
-  const mttr = Math.max(0, Number(mttrMinutes) || 0);
+  const mttr = clampFinite(mttrMinutes, 0, 525600, 0);
   const mttrScore = mttr < 60 ? 4 : mttr <= 1440 ? 3 : mttr <= 10080 ? 2 : 1;
 
   const avgScore = (dfScore + ltScore + cfrScore + mttrScore) / 4;
@@ -614,14 +685,22 @@ export function ConceptMapView({ onNavigate }) {
   const [calc, setCalc] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(DORA_SLO_STORAGE_KEY) || 'null');
-      if (saved && typeof saved === 'object') {
-        return { ...DEFAULT_CALC_STATE, ...saved };
-      }
+      return sanitizeSavedCalcState(saved);
     } catch {
-      // ignore storage errors
+      return DEFAULT_CALC_STATE;
     }
-    return DEFAULT_CALC_STATE;
   });
+
+  useEffect(() => {
+    const onOpenConcept = (e) => {
+      if (e.detail?.id?.startsWith('concept-')) {
+        setSelectedDomain('Tous');
+        setConceptSearch('');
+      }
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenConcept);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenConcept);
+  }, []);
 
   useEffect(() => {
     try {
@@ -653,8 +732,7 @@ export function ConceptMapView({ onNavigate }) {
   const doraResult = useMemo(() => classifyDora(calc), [calc]);
 
   const sloResult = useMemo(() => {
-    const rawSlo = Number(calc.sloTarget);
-    const sloPct = Number.isFinite(rawSlo) ? Math.min(99.999, Math.max(90, rawSlo)) : 99.9;
+    const sloPct = clampFinite(calc.sloTarget, 90, 99.999, DEFAULT_CALC_STATE.sloTarget);
     const errorFraction = (100 - sloPct) / 100;
 
     const window30dMinutes = 30 * 24 * 60; // 43 200 min
@@ -663,17 +741,17 @@ export function ConceptMapView({ onNavigate }) {
     const allowedMinMonth = window30dMinutes * errorFraction;
     const allowedMinYear = window365dMinutes * errorFraction;
 
-    const trafficVal = Math.max(0, Number(calc.trafficValue) || 0);
+    const trafficVal = clampFinite(calc.trafficValue, 0, 1e12, 0);
     const requestsPerDay = calc.trafficMode === 'rps' ? trafficVal * 86400 : trafficVal;
     const requestsPerMonth = requestsPerDay * 30;
     const allowedFailedReqsMonth = Math.floor(requestsPerMonth * errorFraction);
 
-    const obsMin = Math.max(0, Number(calc.observedDowntimeMin) || 0);
-    const obsReqs = Math.max(0, Number(calc.observedFailedReqs) || 0);
+    const obsMin = clampFinite(calc.observedDowntimeMin, 0, 1e9, 0);
+    const obsReqs = clampFinite(calc.observedFailedReqs, 0, 1e15, 0);
 
     let consumedPct = 0;
     if (calc.consumptionMode === 'downtime') {
-      consumedPct = allowedMinMonth > 0 ? (obsMin / allowedMinMonth) * 100 : 100;
+      consumedPct = allowedMinMonth > 0 ? (obsMin / allowedMinMonth) * 100 : obsMin > 0 ? 100 : 0;
     } else {
       consumedPct =
         allowedFailedReqsMonth > 0
@@ -688,13 +766,13 @@ export function ConceptMapView({ onNavigate }) {
     const remainingMinMonth = Math.max(0, allowedMinMonth - obsMin);
     const remainingReqsMonth = Math.max(0, allowedFailedReqsMonth - obsReqs);
 
-    const instantErrPct = Math.min(100, Math.max(0, Number(calc.instantErrorRatePct) || 0));
+    const instantErrPct = clampFinite(calc.instantErrorRatePct, 0, 100, 0);
     const burnRate = errorFraction > 0 ? instantErrPct / 100 / errorFraction : 0;
 
-    // At 1.0x burn rate, 100% of 30-day budget burns in 720 hours.
-    const hoursToExhaustFullBudget = burnRate > 0 ? 720 / burnRate : Infinity;
+    // At 1.0x burn rate, 100% of 30-day budget burns in 720 hours (null when 0 active errors).
+    const hoursToExhaustFullBudget = burnRate > 0 ? 720 / burnRate : null;
     const hoursToExhaustRemaining =
-      burnRate > 0 ? (remainingPct / 100) * (720 / burnRate) : Infinity;
+      burnRate > 0 ? (remainingPct / 100) * (720 / burnRate) : null;
 
     // Multi-window Burn-Rate projections (% of monthly budget burned in 1h, 6h, 24h, 72h)
     const burnWindows = [
@@ -1154,7 +1232,7 @@ export function ConceptMapView({ onNavigate }) {
                         type="button"
                         onClick={() => updateCalc('sloTarget', presetSlo)}
                         className={`btn text-xs font-mono ${
-                          Number(calc.sloTarget) === presetSlo
+                          String(calc.sloTarget).trim() !== '' && Number(calc.sloTarget) === presetSlo
                             ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]'
                             : ''
                         }`}
@@ -1364,7 +1442,8 @@ export function ConceptMapView({ onNavigate }) {
                       Burn-Rate Actuel : {sloResult.burnRate.toFixed(2)}x
                     </span>
                     <span className="text-[var(--text-secondary)]">
-                      {Number.isFinite(sloResult.hoursToExhaustRemaining)
+                      {sloResult.hoursToExhaustRemaining !== null &&
+                      Number.isFinite(sloResult.hoursToExhaustRemaining)
                         ? sloResult.remainingPct <= 0
                           ? 'Budget déjà à 0 %'
                           : `Épuisement du budget restant en ${formatMinutesHuman(

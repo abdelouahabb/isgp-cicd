@@ -62,7 +62,9 @@ function flattenChapter(ch) {
     ch.comparisonTable.forEach((r) => parts.push(r.methode, r.principe, r.quand));
   }
   if (ch.subTopics) {
-    ch.subTopics.forEach((s) => parts.push(s.subtitle, s.text));
+    ch.subTopics.forEach((s) =>
+      parts.push(s.subtitle, s.text, ...(Array.isArray(s.bullets) ? s.bullets : []))
+    );
   }
   if (ch.codeExample) parts.push(ch.codeExample);
   if (ch.secondaryCodeExample) parts.push(ch.secondaryCodeExample);

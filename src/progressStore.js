@@ -7,7 +7,8 @@ import { CAPSTONE_E2E_FR } from './capstoneDataFr.js';
 
 function safeJson(key) {
   try {
-    return JSON.parse(localStorage.getItem(key) || '{}') || {};
+    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -46,7 +47,8 @@ export function computeBootcampProgress() {
     const quizAnswered = qList.filter((q) => quizAnswers[q.id] !== undefined).length;
     const quizCorrect = qList.filter((q) => quizAnswers[q.id] === q.correctIndex).length;
     const quizTotal = qList.length;
-    const quizPassed = quizTotal > 0 && quizAnswered === quizTotal && quizCorrect >= quiz.passingScore;
+    const passingScore = quiz?.passingScore ?? (quizTotal > 0 ? Math.ceil(quizTotal * 0.8) : 10);
+    const quizPassed = quizTotal > 0 && quizAnswered === quizTotal && quizCorrect >= passingScore;
 
     totalLabDone += labDone;
     totalLabSteps += labTotal;
@@ -63,13 +65,13 @@ export function computeBootcampProgress() {
       quizAnswered,
       quizCorrect,
       quizTotal,
-      passingScore: quiz?.passingScore || 8,
+      passingScore,
       quizPassed,
       dayCertified: labTotal > 0 && labDone === labTotal && quizPassed,
     };
   });
 
-  // War Room SRE (10 two-stage incidents = 20 diagnostic/remediation points)
+  // War Room SRE (12 two-stage incidents = 24 diagnostic/remediation points)
   let warRoomAttempted = 0;
   let warRoomSolved = 0;
   let warRoomPoints = 0;
@@ -122,7 +124,7 @@ export function computeBootcampProgress() {
   const capstoneDone = CAPSTONE_E2E_FR.phases.filter((p) => Boolean(capstoneState[p.id])).length;
   const capstoneTotal = CAPSTONE_E2E_FR.phases.length;
 
-  // Core 5-Day Certification readiness: Labs (44) + Quizzes (52) + Capstone E2E (10) + War Room (20 pts) = 126 core points
+  // Core 5-Day Certification readiness: Labs (44) + Quizzes (60) + Capstone E2E (10) + War Room (24 pts) = 138 core points
   const coreEarned = totalLabDone + totalQuizCorrect + capstoneDone + warRoomPoints;
   const coreMax = totalLabSteps + totalQuizQuestions + capstoneTotal + warRoomMaxPoints;
   const corePct = coreMax > 0 ? Math.round((coreEarned / coreMax) * 100) : 0;

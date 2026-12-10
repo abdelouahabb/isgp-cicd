@@ -1,5 +1,7 @@
 import json
+
 from tornado.testing import AsyncHTTPTestCase
+
 from src.app import make_app
 
 

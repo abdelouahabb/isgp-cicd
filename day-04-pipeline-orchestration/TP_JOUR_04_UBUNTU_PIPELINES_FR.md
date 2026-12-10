@@ -206,7 +206,7 @@ jobs:
 
       - name: Vérification des règles de sécurité Dockerfile
         run: |
-          grep -qE '^FROM python:[0-9]+.[0-9]+' Dockerfile
+          grep -qE '^FROM python:[0-9]+\.[0-9]+' Dockerfile
           grep -qE '^USER appuser' Dockerfile
           grep -qE '^HEALTHCHECK' Dockerfile
 

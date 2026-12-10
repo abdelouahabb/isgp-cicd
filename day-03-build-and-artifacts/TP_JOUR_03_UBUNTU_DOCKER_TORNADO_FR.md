@@ -161,18 +161,21 @@ sha256sum -c dist/sha256sums.txt
 # Ouvrir scripts/generate_sbom.py avec nano :
 nano scripts/generate_sbom.py
 # Coller le script Python ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
-import json, subprocess, datetime
-deps = subprocess.check_output(
+import datetime
+import json
+import subprocess  # nosec B404
+
+deps = subprocess.check_output(  # nosec
     ["docker", "run", "--rm", "pulse-order-tornado:1.0.0", "pip", "freeze"],
     text=True,
 ).strip().splitlines()
 sbom = {
     "service": "pulse-order-tornado",
     "version": "1.0.0",
-    "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
     "packages": deps,
 }
-with open("dist/sbom.json", "w") as f:
+with open("dist/sbom.json", "w", encoding="utf-8") as f:
     json.dump(sbom, f, indent=2)
 print("SBOM généré dans dist/sbom.json :", len(deps), "paquets recensés.")
 

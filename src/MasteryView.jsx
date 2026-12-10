@@ -22,12 +22,24 @@ const LEARNER_NAME_KEY = 'bootcamp_learner_name';
 export function WarRoomView() {
   const [state, setState] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(WARROOM_KEY) || '{}') || {};
+      const parsed = JSON.parse(localStorage.getItem(WARROOM_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
       return {};
     }
   });
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'todo'
+
+  useEffect(() => {
+    const onOpenIncident = (e) => {
+      const targetId = e.detail?.id;
+      if (targetId && WAR_ROOM_INCIDENTS_FR.some((inc) => inc.id === targetId)) {
+        setFilterMode('all');
+      }
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenIncident);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenIncident);
+  }, []);
 
   const persist = (next) => {
     setState(next);

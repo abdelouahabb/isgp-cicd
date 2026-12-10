@@ -4,7 +4,7 @@
 import datetime
 import json
 import os
-import subprocess
+import subprocess  # nosec B404
 
 IMAGE_NAME = os.environ.get("IMAGE_NAME", "pulse-order-tornado:1.0.0")
 
@@ -13,7 +13,7 @@ def main() -> None:
     os.makedirs("dist", exist_ok=True)
     # Interroge la liste exacte des paquets Python figés dans l'image Docker
     deps = (
-        subprocess.check_output(
+        subprocess.check_output(  # nosec
             ["docker", "run", "--rm", IMAGE_NAME, "pip", "freeze"],
             text=True,
         )
@@ -23,7 +23,7 @@ def main() -> None:
     sbom = {
         "service": "pulse-order-tornado",
         "image": IMAGE_NAME,
-        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
         "packages": deps,
     }
     with open("dist/sbom.json", "w", encoding="utf-8") as fh:

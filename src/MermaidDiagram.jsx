@@ -1,11 +1,19 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 
 let mermaidPromise = null;
+let mermaidRenderQueue = Promise.resolve();
+
 function loadMermaid() {
   if (!mermaidPromise) {
     mermaidPromise = import('mermaid').then((m) => m.default);
   }
   return mermaidPromise;
+}
+
+function enqueueMermaidRender(task) {
+  const run = mermaidRenderQueue.then(task, task);
+  mermaidRenderQueue = run.catch(() => {});
+  return run;
 }
 
 function getThemeVariables(isDark) {
@@ -103,25 +111,29 @@ export function MermaidDiagram({ chart, caption }) {
 
     async function renderChart() {
       if (!chart) return;
+      renderCounterRef.current += 1;
+      const id = `mmd-${reactId}-${renderCounterRef.current}`;
       try {
-        const mermaid = await loadMermaid();
-        if (cancelled) return;
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: 'strict',
-          theme: 'base',
-          themeVariables: getThemeVariables(theme === 'dark'),
-          flowchart: { curve: 'basis', htmlLabels: false },
+        const renderedSvg = await enqueueMermaidRender(async () => {
+          const mermaid = await loadMermaid();
+          if (cancelled) return '';
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            theme: 'base',
+            themeVariables: getThemeVariables(theme === 'dark'),
+            flowchart: { curve: 'basis', htmlLabels: false },
+          });
+          const { svg: nextSvg } = await mermaid.render(id, chart.trim());
+          return nextSvg;
         });
-
-        renderCounterRef.current += 1;
-        const id = `mmd-${reactId}-${renderCounterRef.current}`;
-        const { svg: renderedSvg } = await mermaid.render(id, chart.trim());
-        if (!cancelled) {
+        if (!cancelled && renderedSvg) {
           setSvg(renderedSvg);
           setError(null);
         }
       } catch (err) {
+        document.getElementById(id)?.remove();
+        document.getElementById(`d${id}`)?.remove();
         if (!cancelled) {
           setError(err?.message || 'Erreur de rendu Mermaid');
         }

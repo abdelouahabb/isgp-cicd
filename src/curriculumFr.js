@@ -215,11 +215,11 @@ export const GIT_THEORY_CHAPTERS_FR = [
     ],
     mermaidDiagram: `flowchart TD
   ERR["Oups ! Je veux annuler ou corriger quelque chose"] --> Q1{"Où se trouve l'erreur ?"}
-  Q1 -->|"Fichier modifié dans l'éditeur\n(pas encore git add)"| R1["git restore <fichier>\n(Remet le fichier propre)"]
-  Q1 -->|"Mis dans le carton trop vite\n(git add fait, pas commité)"| R2["git restore --staged <fichier>\n(Sort du carton, garde votre code)"]
+  Q1 -->|"Fichier modifié dans l'éditeur\n(pas encore git add)"| R1["git restore mon_fichier\n(Remet le fichier propre)"]
+  Q1 -->|"Mis dans le carton trop vite\n(git add fait, pas commité)"| R2["git restore --staged mon_fichier\n(Sort du carton, garde votre code)"]
   Q1 -->|"Commité en local uniquement\n(PAS encore git push)"| R3["git commit --amend\nou git reset --soft HEAD~1"]
-  Q1 -->|"Déjà poussé sur main\ndevant toute l'équipe"| R4["git revert <sha> --no-edit\n(Crée un commit inverse 100% sûr)"]
-  Q1 -->|"Commit « disparu » après un\nreset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA\n-> git reset --hard <sha>"]`,
+  Q1 -->|"Déjà poussé sur main\ndevant toute l'équipe"| R4["git revert SHA_COMMIT --no-edit\n(Crée un commit inverse 100% sûr)"]
+  Q1 -->|"Commit « disparu » après un\nreset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA\n-> git reset --hard SHA_COMMIT"]`,
     mermaidCaption: 'Arbre de décision d’un ingénieur qui comprend Git : à chaque zone correspond une commande précise et sans danger.',
     callout: {
       title: 'Pourquoi de bons commits changent votre vie : git blame & git bisect',
@@ -661,6 +661,7 @@ Dockerfile text eol=lf
 *.pdf binary
 *.tar.gz binary
 
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # Marquer un script exécutable dans l'Index Git (fonctionne même depuis Windows !)
 git update-index --chmod=+x scripts/deploy-blue-green.sh`
   },
@@ -1606,7 +1607,7 @@ def test_promo_devops20_and_free_shipping():
 
 def test_empty_cart_raises_value_error():
     # Vérifier qu'une entrée invalide déclenche bien l'exception attendue
-    with pytest.raises(ValueError, match="vide"):
+    with pytest.raises(ValueError, match="au moins un article"):
         calculate_order_summary([])`,
     secondaryCodeLabel: 'Test d’Intégration HTTP réel Tornado (tests/test_api_integration.py)',
     secondaryCodeExample: `import json
@@ -3590,7 +3591,7 @@ sudo nginx -t && sudo systemctl reload nginx
   NGX -.->|"Copie asynchrone (0 impact client)"| SHAD["Shadow / Mirror (Test charge lecture)"]
   GREEN --> GOLD{"4 Golden Signals\nLatence p99 · Trafic · Erreurs 5xx · Saturation"}
   GOLD -->|"SLO respecté (0% 5xx, p99 < 150ms)"| FULL["Promotion Progressive : 10% -> 50% -> 100%"]
-  GOLD -->|"Pic 5xx ou Saturation -> Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]`,
+  GOLD -->|"Pic 5xx ou Saturation : Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]`,
     mermaidCaption: 'Architecture Progressive Delivery combinant routage Canary pondéré, Traffic Mirroring, surveillance des 4 Golden Signals et coupure instantanée préservant le MTTR DORA.',
     comparisonTable: [
       {

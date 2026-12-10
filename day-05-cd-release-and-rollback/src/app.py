@@ -1,8 +1,10 @@
-# src/app.py (Version Production Jour 5) — Sondes /healthz (CACHE_READY), APP_VERSION & /metrics Prometheus
+# src/app.py (Prod Jour 5) — Sondes /healthz (CACHE_READY), APP_VERSION & /metrics Prometheus
 import json
 import os
+
 import tornado.ioloop
 import tornado.web
+
 from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
@@ -52,7 +54,7 @@ class QuoteHandler(tornado.web.RequestHandler):
             METRICS["quotes_total"] += 1
             self.set_status(200)
             self.write({"ok": True, "version": APP_VERSION, "quote": summary})
-        except (ValueError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
 
@@ -89,7 +91,7 @@ def make_app():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8888"))
     app = make_app()
-    # 0.0.0.0 obligatoire dans Docker ; côté hôte Ubuntu, -p 127.0.0.1:8881:8888 isole derrière Nginx
-    app.listen(port, address="0.0.0.0")
+    # 0.0.0.0 requis dans Docker ; sur Ubuntu, -p 127.0.0.1:8881:8888 isole derrière Nginx
+    app.listen(port, address="0.0.0.0")  # nosec B104
     print(f"Tornado {SERVICE_NAME} v{APP_VERSION} sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()

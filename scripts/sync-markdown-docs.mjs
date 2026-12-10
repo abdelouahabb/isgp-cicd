@@ -33,6 +33,30 @@ import { CAPSTONE_E2E_FR } from '../src/capstoneDataFr.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const escMdCell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const escMdCodeCell = (v) =>
+  escMdCell(String(v ?? '').replace(/`/g, "'").replace(/\n/g, ' ; '));
+
+function inferCodeLang(label = '', code = '') {
+  const hint = `${label}\n${code.slice(0, 240)}`;
+  if (/Dockerfile|^FROM\s+\S+/m.test(hint)) return 'dockerfile';
+  if (/Jenkinsfile|^pipeline\s*\{/m.test(hint)) return 'groovy';
+  if (/\.py\b|\bPython\b|^from\s+\S+\s+import\b|^import\s+(?:os|json|pytest|tornado)\b|^def\s+\w+\(|^class\s+\w+\(/m.test(hint)) {
+    return 'python';
+  }
+  if (/nginx|\bproxy_pass\s+http/i.test(label) || /^\s*server\s*\{\s*\n\s*listen\s+/m.test(code)) {
+    return 'nginx';
+  }
+  if (/\.ya?ml\b|^apiVersion:\s|^services:\s|^stages:\s|^global:\s*\n\s*scrape_interval:/m.test(hint)) {
+    return 'yaml';
+  }
+  if (/\.toml\b|^\[tool\./m.test(hint)) return 'toml';
+  if (/\.hcl\b|^path\s+"[^"]+"\s*\{/m.test(hint)) return 'hcl';
+  if (/\.ini\b/i.test(label)) return 'ini';
+  if (/\.json\b/i.test(label) || (code.trim().startsWith('{') && code.trim().endsWith('}'))) {
+    return 'json';
+  }
+  return 'bash';
+}
 
 function renderChapterMd(ch) {
   const out = [`## ${ch.title}\n`];
@@ -40,29 +64,38 @@ function renderChapterMd(ch) {
     ch.paragraphs.forEach((p) => out.push(`${p}\n`));
   }
   if (ch.callout) {
-    out.push(`> **${ch.callout.title}**\n> ${ch.callout.body}\n`);
+    const body = String(ch.callout.body ?? '').replace(/\n/g, '\n> ');
+    out.push(`> **${ch.callout.title}**\n> ${body}\n`);
   }
-  if (ch.mermaidDiagram) {
-    out.push(`\`\`\`mermaid\n${ch.mermaidDiagram}\n\`\`\`\n`);
+  const diagram = ch.mermaidDiagram || ch.mermaid;
+  if (diagram) {
+    out.push(`\`\`\`mermaid\n${diagram}\n\`\`\`\n`);
+    if (ch.mermaidCaption) {
+      out.push(`> *${ch.mermaidCaption}*\n`);
+    }
   }
   if (ch.areasTable) {
     out.push('| Zone Git | Analogie | Rôle | Commandes |\n| :--- | :--- | :--- | :--- |');
     ch.areasTable.forEach((r) =>
-      out.push(`| **${r.zone}** | ${r.analogie} | ${r.explication} | \`${r.commandes}\` |`)
+      out.push(
+        `| **${escMdCell(r.zone)}** | ${escMdCell(r.analogie)} | ${escMdCell(r.explication)} | \`${escMdCodeCell(r.commandes)}\` |`
+      )
     );
     out.push('');
   }
   if (ch.vocabTable) {
     out.push('| Notion | Image simple | Rôle concret |\n| :--- | :--- | :--- |');
     ch.vocabTable.forEach((r) =>
-      out.push(`| **${r.terme}** | ${r.analogie} | ${r.role} |`)
+      out.push(`| **${escMdCell(r.terme)}** | ${escMdCell(r.analogie)} | ${escMdCell(r.role)} |`)
     );
     out.push('');
   }
   if (ch.pyramidTable) {
     out.push('| Niveau | Vitesse | Rôle | Fichier |\n| :--- | :--- | :--- | :--- |');
     ch.pyramidTable.forEach((r) =>
-      out.push(`| **${r.niveau}** | ${r.vitesse} | ${r.role} | \`${r.fichier}\` |`)
+      out.push(
+        `| **${escMdCell(r.niveau)}** | ${escMdCell(r.vitesse)} | ${escMdCell(r.role)} | \`${escMdCodeCell(r.fichier)}\` |`
+      )
     );
     out.push('');
   }
@@ -83,7 +116,7 @@ function renderChapterMd(ch) {
     );
     ch.blindTrapsTable.forEach((r) =>
       out.push(
-        `| \`${escMdCell(r.aveugle)}\` | ${escMdCell(r.danger)} | \`${escMdCell(r.ingenieur.replace(/\n/g, ' ; '))}\` |`
+        `| \`${escMdCodeCell(r.aveugle)}\` | ${escMdCell(r.danger)} | \`${escMdCodeCell(r.ingenieur)}\` |`
       )
     );
     out.push('');
@@ -92,7 +125,7 @@ function renderChapterMd(ch) {
     out.push('| Règle / Point clé | Risque / Pourquoi | Bonne pratique |\n| :--- | :--- | :--- |');
     ch.rulesTable.forEach((r) =>
       out.push(
-        `| **${r.regle.replace(/\n/g, ' ')}** | ${r.risque} | \`${r.bonnePratique.replace(/\n/g, ' ')}\` |`
+        `| **${escMdCell(r.regle)}** | ${escMdCell(r.risque)} | \`${escMdCodeCell(r.bonnePratique)}\` |`
       )
     );
     out.push('');
@@ -100,7 +133,7 @@ function renderChapterMd(ch) {
   if (ch.comparisonTable) {
     out.push('| Approche / Outil | Principe | Quand l’utiliser |\n| :--- | :--- | :--- |');
     ch.comparisonTable.forEach((r) =>
-      out.push(`| **${r.methode.replace(/\n/g, ' ')}** | ${r.principe} | ${r.quand} |`)
+      out.push(`| **${escMdCell(r.methode)}** | ${escMdCell(r.principe)} | ${escMdCell(r.quand)} |`)
     );
     out.push('');
   }
@@ -110,10 +143,14 @@ function renderChapterMd(ch) {
     });
   }
   if (ch.codeExample) {
-    out.push(`\`\`\`bash\n${ch.codeExample}\n\`\`\`\n`);
+    if (ch.codeLabel) out.push(`**${ch.codeLabel} :**\n`);
+    const lang = inferCodeLang(ch.codeLabel, ch.codeExample);
+    out.push(`\`\`\`${lang}\n${ch.codeExample}\n\`\`\`\n`);
   }
   if (ch.secondaryCodeExample) {
-    out.push(`\`\`\`bash\n${ch.secondaryCodeExample}\n\`\`\`\n`);
+    if (ch.secondaryCodeLabel) out.push(`**${ch.secondaryCodeLabel} :**\n`);
+    const lang = inferCodeLang(ch.secondaryCodeLabel, ch.secondaryCodeExample);
+    out.push(`\`\`\`${lang}\n${ch.secondaryCodeExample}\n\`\`\`\n`);
   }
   return out.join('\n');
 }
@@ -124,8 +161,10 @@ function renderCheatsheetMd(groups) {
     out.push(`### ${g.category}\n`);
     out.push('| Syntaxe | Rôle | Exemple concret & Sortie |\n| :--- | :--- | :--- |');
     for (const c of g.commands) {
-      const ex = c.example ? `\`${c.example}\`${c.output ? ` → *${c.output}*` : ''}` : '—';
-      out.push(`| \`${c.cmd}\` | ${c.description} | ${ex} |`);
+      const ex = c.example
+        ? `\`${escMdCodeCell(c.example)}\`${c.output ? ` → *${escMdCell(c.output)}*` : ''}`
+        : '—';
+      out.push(`| \`${escMdCodeCell(c.cmd)}\` | ${escMdCell(c.description)} | ${ex} |`);
     }
     out.push('');
     if (g.sessionCode) {
@@ -142,7 +181,9 @@ function renderDayGlossaryMd(dayId, dayNum) {
     `## Définitions, Fondations & Acronymes du Jour ${dayNum}\n`,
     '| Terme / Acronyme | Analogie | Définition |\n| :--- | :--- | :--- |',
   ];
-  items.forEach((i) => out.push(`| **${i.term}** | ${i.analogie} | ${i.def} |`));
+  items.forEach((i) =>
+    out.push(`| **${escMdCell(i.term)}** | ${escMdCell(i.analogie)} | ${escMdCell(i.def)} |`)
+  );
   out.push('');
   return out.join('\n');
 }
@@ -153,7 +194,9 @@ function renderDiagnosticsMd(rows) {
     '## Matrice de Diagnostic & Dépannage\n',
     '| Symptôme / Erreur | Cause probable | Action corrective |\n| :--- | :--- | :--- |',
   ];
-  rows.forEach((r) => out.push(`| \`${r.symptome}\` | ${r.cause} | ${r.action} |`));
+  rows.forEach((r) =>
+    out.push(`| \`${escMdCodeCell(r.symptome)}\` | ${escMdCell(r.cause)} | ${escMdCell(r.action)} |`)
+  );
   out.push('');
   return out.join('\n');
 }
@@ -199,13 +242,40 @@ const DAY_DOCS = [
     extraMd: () => {
       const c = GIT_CONFLICT_COURSE_FR;
       const out = [`## ${c.introTitle}\n`, ...c.introParagraphs.map((p) => `${p}\n`)];
+      if (c.markerExample) {
+        out.push(`### Comment lire les balises d’un conflit ligne par ligne\n\n\`\`\`text\n${c.markerExample}\n\`\`\`\n`);
+      }
+      if (c.markerLegend?.length) {
+        out.push('| Balise insérée par Git | Signification concrète |\n| :--- | :--- |');
+        c.markerLegend.forEach((m) =>
+          out.push(`| \`${escMdCodeCell(m.marker)}\` | ${escMdCell(m.meaning)} |`)
+        );
+        out.push('');
+      }
+      if (c.steps?.length) {
+        out.push('### La méthode en 5 étapes pour résoudre n’importe quel conflit\n');
+        c.steps.forEach((step, idx) => out.push(`${idx + 1}. ${step}`));
+        out.push('');
+      }
       if (c.catastrophes?.length) {
         out.push('## Dossier Noir : Les 8 Grandes Catastrophes Git & Playbooks de Sauvetage\n');
+        if (c.forcePushRescueDiagram) {
+          out.push(`\`\`\`mermaid\n${c.forcePushRescueDiagram}\n\`\`\`\n`);
+        }
         c.catastrophes.forEach((cat) => {
           out.push(
             `### ${cat.title} (${cat.severity})\n\n- **Scénario :** ${cat.story}\n- **Sous le capot :** ${cat.underTheHood}\n- **Prévention :** ${cat.prevention}\n\n\`\`\`bash\n${cat.rescueCommands}\n\`\`\`\n`
           );
         });
+      }
+      if (c.rescueMatrix?.length) {
+        out.push(
+          '## Matrice Rapide : « Comment réparer ma bêtise en 1 commande ? »\n\n| Situation rencontrée | Commande exacte à taper | Effet |\n| :--- | :--- | :--- |'
+        );
+        c.rescueMatrix.forEach((r) =>
+          out.push(`| ${escMdCell(r.panic)} | \`${escMdCodeCell(r.fix)}\` | ${escMdCell(r.note)} |`)
+        );
+        out.push('');
       }
       return out.join('\n');
     },
@@ -363,6 +433,7 @@ fs.writeFileSync(path.join(ROOT, 'addendum-companion-course/03_LINUX_RESEAU_SYST
 
 const capstoneMd = [
   `# ${CAPSTONE_E2E_FR.title}\n`,
+  CAPSTONE_E2E_FR.badge ? `> **${CAPSTONE_E2E_FR.badge}**\n` : '',
   `${CAPSTONE_E2E_FR.intro}\n`,
   `\`\`\`mermaid\n${CAPSTONE_E2E_FR.valueStreamMermaid}\n\`\`\`\n`,
   `> ${CAPSTONE_E2E_FR.valueStreamCaption}\n`,
@@ -370,12 +441,12 @@ const capstoneMd = [
   '| Phase | Module | Responsabilité DevOps | Outils | Verrou Bloquant (Gate) |\n| :--- | :--- | :--- | :--- | :--- |',
   ...CAPSTONE_E2E_FR.executiveMatrix.map(
     (r) =>
-      `| **${escMdCell(r.phase)}** | ${escMdCell(r.day)} | ${escMdCell(r.mission)} | \`${escMdCell(r.outil)}\` | ${escMdCell(r.gate)} |`
+      `| **${escMdCell(r.phase)}** | ${escMdCell(r.day)} | ${escMdCell(r.mission)} | \`${escMdCodeCell(r.outil)}\` | ${escMdCell(r.gate)} |`
   ),
   '',
   ...CAPSTONE_E2E_FR.phases.map(
     (p) =>
-      `## ${p.title}\n\n**Pourquoi un Ingénieur Senior procède ainsi** : ${p.whySenior}\n\n> **Verrou (Gate)** : ${p.gate}\n\n\`\`\`bash\n${p.commands}\n\`\`\`\n\n**Preuve attendue** : \`${p.expected}\`\n`
+      `## ${p.title}\n\n> **${p.dayBadge}**\n\n**Pourquoi un Ingénieur Senior procède ainsi** : ${p.whySenior}\n\n> **Verrou (Gate)** : ${p.gate}\n\n\`\`\`bash\n${p.commands}\n\`\`\`\n\n**Preuve attendue** : \`${String(p.expected ?? '').replace(/`/g, "'")}\`\n`
   ),
   '## Synthèse Finale : Amateur vs Ingénieur DevOps Professionnel\n',
   '| Domaine | Pratique Amateur | Standard Ingénieur DevOps Professionnel |\n| :--- | :--- | :--- |',

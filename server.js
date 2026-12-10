@@ -83,13 +83,29 @@ function listFilesRecursive(baseDir, currentRel = '') {
 }
 
 function resolveSafePath(rootDir, relFilePath) {
-  if (!relFilePath || typeof relFilePath !== 'string') {
-    throw new Error('Paramètre path manquant');
+  if (!relFilePath || typeof relFilePath !== 'string' || relFilePath.includes('\0')) {
+    throw new Error('Paramètre path invalide ou manquant');
+  }
+  let decodedPath = relFilePath;
+  try {
+    decodedPath = decodeURIComponent(relFilePath);
+  } catch {
+    throw new Error('Encodage du paramètre path invalide');
+  }
+  if (decodedPath.includes('\0')) {
+    throw new Error('Paramètre path invalide');
   }
   const resolvedRoot = path.resolve(rootDir);
-  const resolved = path.resolve(resolvedRoot, relFilePath);
-  if (resolved !== resolvedRoot && !resolved.startsWith(resolvedRoot + path.sep)) {
+  const resolved = path.resolve(resolvedRoot, decodedPath);
+  if (!resolved.startsWith(resolvedRoot + path.sep)) {
     throw new Error('Accès en dehors du dossier du jour interdit');
+  }
+  if (fs.existsSync(resolved)) {
+    const realRoot = fs.realpathSync(resolvedRoot);
+    const realTarget = fs.realpathSync(resolved);
+    if (!realTarget.startsWith(realRoot + path.sep)) {
+      throw new Error('Accès par lien symbolique externe interdit');
+    }
   }
   return resolved;
 }
@@ -125,10 +141,15 @@ app.get('/api/days/:dayId/file', (req, res) => {
   if (!day) return res.status(404).json({ error: 'Jour inconnu' });
 
   try {
-    const relPath = String(req.query.path || day.defaultFile);
+    const rawQueryPath = Array.isArray(req.query.path) ? req.query.path[0] : req.query.path;
+    const relPath = String(rawQueryPath || day.defaultFile || '');
     const resolved = resolveSafePath(path.join(__dirname, day.folder), relPath);
     if (!fs.existsSync(resolved)) {
       return res.status(404).json({ error: `Fichier introuvable : ${relPath}` });
+    }
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile()) {
+      return res.status(400).json({ error: 'Le chemin demandé doit désigner un fichier régulier' });
     }
     res.json({
       dayId: day.id,
@@ -164,6 +185,7 @@ app.get('/api/days/:dayId/bundle.tar.gz', (req, res) => {
     '--exclude=.venv',
     '--exclude=.pytest_cache',
     '--exclude=.ruff_cache',
+    '--exclude=node_modules',
     '--exclude=*.md',
     '-czf',
     '-',
@@ -172,11 +194,39 @@ app.get('/api/days/:dayId/bundle.tar.gz', (req, res) => {
     isFlat ? '.' : day.folder,
   ];
 
-  const tar = spawn('tar', tarArgs);
+  const tar = spawn('tar', tarArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
 
+  tar.stderr.resume();
+  tar.stdout.on('error', () => {
+    if (tar.exitCode === null && !tar.killed) tar.kill('SIGTERM');
+  });
   tar.stdout.pipe(res);
+
+  const cleanupTar = () => {
+    if (tar.exitCode === null && !tar.killed) {
+      tar.kill('SIGTERM');
+    }
+  };
+  res.on('close', cleanupTar);
+
   tar.on('error', () => {
-    if (!res.headersSent) res.status(500).json({ error: 'Échec de génération tar.gz' });
+    res.off('close', cleanupTar);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Échec de génération tar.gz' });
+    } else if (!res.writableEnded) {
+      res.destroy();
+    }
+  });
+
+  tar.on('close', (code) => {
+    res.off('close', cleanupTar);
+    if (code !== 0) {
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Échec de génération tar.gz' });
+      } else if (!res.writableEnded) {
+        res.destroy();
+      }
+    }
   });
 });
 
@@ -261,14 +311,47 @@ app.get('/api/system-check', async (_req, res) => {
   });
 });
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Route API introuvable' });
+});
+
+app.get('/favicon.ico', (_req, res) => {
+  res.status(204).end();
+});
+
 const distPath = path.join(__dirname, 'dist');
-if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/')) return next();
-    res.sendFile(path.join(distPath, 'index.html'));
-  });
-}
+app.use(
+  express.static(distPath, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    },
+  })
+);
+
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  const ext = path.extname(req.path).toLowerCase();
+  if (req.path.startsWith('/assets/') || (ext && ext !== '.html')) {
+    return res.status(404).type('text/plain').send('Ressource statique introuvable');
+  }
+  const indexFile = path.join(distPath, 'index.html');
+  if (!fs.existsSync(indexFile)) {
+    return res.status(503).type('text/plain').send('Build frontend absent (exécutez npm run build)');
+  }
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(indexFile);
+});
+
+app.use((err, _req, res, _next) => {
+  if (err instanceof URIError || err?.status === 400) {
+    return res.status(400).json({ error: 'Requête ou URL malformée' });
+  }
+  res.status(500).json({ error: 'Erreur interne du serveur' });
+});
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';

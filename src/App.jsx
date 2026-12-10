@@ -29,6 +29,7 @@ import {
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
 import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
+import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { CodePre } from './CodeBlock.jsx';
 import { computeBootcampProgress } from './progressStore.js';
 
@@ -115,6 +116,38 @@ const DAY_HEADERS_FR = {
   },
 };
 
+const VALID_TABS_BY_DAY = {
+  'day-01': ['theory', 'conflicts', 'practical', 'files', 'quiz'],
+  'day-02': ['theory', 'practical', 'files', 'quiz'],
+  'day-03': ['theory', 'practical', 'files', 'quiz'],
+  'day-04': ['theory', 'practical', 'files', 'quiz'],
+  'day-05': ['theory', 'practical', 'files', 'quiz'],
+  addendum: ['add-shell', 'add-k8s', 'add-jenkins', 'add-linux', 'add-onprem', 'add-glossary'],
+  capstone: ['e2e', 'concepts'],
+  mastery: ['war-room', 'certification'],
+};
+
+const DEFAULT_TAB_BY_DAY = {
+  'day-01': 'theory',
+  'day-02': 'theory',
+  'day-03': 'theory',
+  'day-04': 'theory',
+  'day-05': 'theory',
+  addendum: 'add-shell',
+  capstone: 'e2e',
+  mastery: 'war-room',
+};
+
+const VALID_ONPREM_SUBTABS = new Set(['overview', ...ONPREM_TUTORIALS_FR.map((t) => t.id)]);
+
+function normalizeRoute(d, t, sub) {
+  const dayId = Object.prototype.hasOwnProperty.call(VALID_TABS_BY_DAY, d) ? d : 'day-01';
+  const allowedTabs = VALID_TABS_BY_DAY[dayId];
+  const tab = t && allowedTabs.includes(t) ? t : DEFAULT_TAB_BY_DAY[dayId];
+  const subTab = sub && VALID_ONPREM_SUBTABS.has(sub) ? sub : 'overview';
+  return { dayId, tab, subTab };
+}
+
 export default function App() {
   const [theme, setTheme] = useState(() => {
     const attr = document.documentElement.getAttribute('data-theme');
@@ -125,36 +158,15 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
 
-  const parseInitialHash = () => {
+  const parseInitialHash = useCallback(() => {
     const raw = window.location.hash.replace(/^#/, '');
     if (!raw) return { dayId: 'day-01', tab: 'theory', subTab: 'overview' };
     const [d, t, sub] = raw.split('/');
-    const validDays = [
-      'day-01',
-      'day-02',
-      'day-03',
-      'day-04',
-      'day-05',
-      'addendum',
-      'capstone',
-      'mastery',
-    ];
-    const defaultTab =
-      d === 'addendum'
-        ? 'add-shell'
-        : d === 'capstone'
-        ? 'e2e'
-        : d === 'mastery'
-        ? 'war-room'
-        : 'theory';
-    return {
-      dayId: validDays.includes(d) ? d : 'day-01',
-      tab: t || defaultTab,
-      subTab: sub || 'overview',
-    };
-  };
+    return normalizeRoute(d, t, sub);
+  }, []);
 
-  const initialRoute = useMemo(parseInitialHash, []);
+  const initialRoute = useMemo(parseInitialHash, [parseInitialHash]);
+  const didSyncInitialHashRef = useRef(false);
 
   const [selectedDayId, setSelectedDayId] = useState(initialRoute.dayId);
   const [activeTab, setActiveTab] = useState(initialRoute.tab);
@@ -181,20 +193,29 @@ export default function App() {
       selectedDayId === 'addendum' && activeTab === 'add-onprem' ? `/${onPremSubTab}` : '';
     const nextHash = `#${selectedDayId}/${activeTab}${suffix}`;
     if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
+      if (!didSyncInitialHashRef.current) {
+        window.history.replaceState(null, '', nextHash);
+      } else {
+        window.history.pushState(null, '', nextHash);
+      }
     }
+    didSyncInitialHashRef.current = true;
   }, [selectedDayId, activeTab, onPremSubTab]);
 
   useEffect(() => {
-    const onHashChange = () => {
+    const onRouteSync = () => {
       const parsed = parseInitialHash();
       setSelectedDayId(parsed.dayId);
       setActiveTab(parsed.tab);
       setOnPremSubTab(parsed.subTab);
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    window.addEventListener('hashchange', onRouteSync);
+    window.addEventListener('popstate', onRouteSync);
+    return () => {
+      window.removeEventListener('hashchange', onRouteSync);
+      window.removeEventListener('popstate', onRouteSync);
+    };
+  }, [parseInitialHash]);
 
   // Barre de recherche instantanée (Ctrl+K)
   const [searchQuery, setSearchQuery] = useState('');
@@ -221,6 +242,7 @@ export default function App() {
       } else if (e.key === 'Escape') {
         setSearchOpen(false);
         setGlossaryDrawerOpen(false);
+        setStatusModalOpen(false);
         searchInputRef.current?.blur();
       }
     };
@@ -369,14 +391,15 @@ export default function App() {
 
   const navigateTo = useCallback(
     (dayId, tab, subTab, anchorId) => {
-      const target = curriculum?.days?.find((d) => d.id === dayId);
-      setSelectedDayId(dayId);
-      setActiveTab(tab);
-      if (subTab) setOnPremSubTab(subTab);
+      const normalized = normalizeRoute(dayId, tab, subTab);
+      const target = curriculum?.days?.find((d) => d.id === normalized.dayId);
+      setSelectedDayId(normalized.dayId);
+      setActiveTab(normalized.tab);
+      if (subTab !== undefined) setOnPremSubTab(normalized.subTab);
       if (target?.defaultFile) {
         loadDayFile(target.id, target.defaultFile);
       } else {
-        loadedFileDayRef.current = dayId;
+        loadedFileDayRef.current = normalized.dayId;
         setSelectedFilePath('');
         setFileContent('');
         setShowLeftSidebar(false);
@@ -414,16 +437,17 @@ export default function App() {
   };
 
   const handleSelectSearchResult = (result) => {
-    const targetDay = curriculum?.days?.find((d) => d.id === result.dayId);
-    setSelectedDayId(result.dayId);
-    setActiveTab(result.tab);
+    const normalized = normalizeRoute(result.dayId, result.tab, result.subTab);
+    const targetDay = curriculum?.days?.find((d) => d.id === normalized.dayId);
+    setSelectedDayId(normalized.dayId);
+    setActiveTab(normalized.tab);
     if (result.subTab) {
-      setOnPremSubTab(result.subTab);
+      setOnPremSubTab(normalized.subTab);
     }
     if (targetDay?.defaultFile) {
       loadDayFile(targetDay.id, targetDay.defaultFile);
     } else {
-      loadedFileDayRef.current = result.dayId;
+      loadedFileDayRef.current = normalized.dayId;
       setSelectedFilePath('');
       setFileContent('');
       setShowLeftSidebar(false);
@@ -747,7 +771,11 @@ export default function App() {
 
         <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg-canvas)]">
           {/* En-tête du Jour + Onglets */}
-          <div className="px-6 sm:px-10 pt-6 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
+          <div
+            className={`px-6 sm:px-10 pt-6 border-b border-[var(--border-default)] bg-[var(--bg-surface)] ${
+              isMastery && activeTab === 'certification' ? 'no-print' : ''
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <div className="text-[15px] text-[var(--text-secondary)]">
                 {isCapstone
@@ -786,11 +814,11 @@ export default function App() {
             </p>
 
             {isCapstone ? (
-              <div className="flex flex-wrap items-center gap-7 mt-5">
+              <div className="flex flex-wrap items-center gap-7 mt-5 no-print">
                 <button
                   onClick={() => setActiveTab('e2e')}
                   className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
-                    activeTab !== 'concepts'
+                    activeTab === 'e2e'
                       ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
@@ -809,7 +837,7 @@ export default function App() {
                 </button>
               </div>
             ) : isMastery ? (
-              <div className="flex flex-wrap items-center gap-7 mt-5">
+              <div className="flex flex-wrap items-center gap-7 mt-5 no-print">
                 <button
                   onClick={() => setActiveTab('war-room')}
                   className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
@@ -832,7 +860,7 @@ export default function App() {
                 </button>
               </div>
             ) : isAddendum ? (
-              <div className="flex flex-wrap items-center gap-7 mt-5">
+              <div className="flex flex-wrap items-center gap-7 mt-5 no-print">
                 <button
                   onClick={() => setActiveTab('add-shell')}
                   className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
@@ -895,7 +923,7 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-7 mt-5">
+              <div className="flex flex-wrap items-center gap-7 mt-5 no-print">
                 <button
                   onClick={() => setActiveTab('theory')}
                   className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
@@ -1006,35 +1034,15 @@ export default function App() {
             />
           ) : isAddendum && activeTab === 'add-glossary' ? (
             <AddendumGlossaryView />
-          ) : activeTab === 'theory' ? (
-            isDay1 ? (
-              <Day1TheoryView
-                onOpenConflictsTab={() => setActiveTab('conflicts')}
-                onOpenPracticalTab={() => setActiveTab('practical')}
-                onOpenGlossary={() => {
-                  setSelectedDayId('addendum');
-                  setActiveTab('add-glossary');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-              />
-            ) : (
-              <StandardDayTheoryView
-                dayId={currentDay.id}
-                onOpenPracticalTab={hasPracticalLab ? () => setActiveTab('practical') : undefined}
-                onOpenGlossary={() => {
-                  setSelectedDayId('addendum');
-                  setActiveTab('add-glossary');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-              />
-            )
+          ) : isAddendum ? (
+            <AddendumShellView />
           ) : activeTab === 'conflicts' && isDay1 ? (
             <Day1ConflictsView onOpenPracticalTab={() => setActiveTab('practical')} />
           ) : activeTab === 'practical' && hasPracticalLab ? (
             <PracticalLabView dayId={currentDay.id} />
           ) : activeTab === 'quiz' && hasQuiz ? (
             <DayQuizView key={currentDay.id} dayId={currentDay.id} />
-          ) : (
+          ) : activeTab === 'files' && hasCodeFiles ? (
             <div className="flex-1 flex flex-col min-h-[480px]">
               <div className="px-6 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
                 <code className="font-mono text-[15px] text-[var(--text-secondary)] truncate">
@@ -1133,6 +1141,26 @@ export default function App() {
                 </div>
               )}
             </div>
+          ) : isDay1 ? (
+            <Day1TheoryView
+              onOpenConflictsTab={() => setActiveTab('conflicts')}
+              onOpenPracticalTab={() => setActiveTab('practical')}
+              onOpenGlossary={() => {
+                setSelectedDayId('addendum');
+                setActiveTab('add-glossary');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          ) : (
+            <StandardDayTheoryView
+              dayId={currentDay.id}
+              onOpenPracticalTab={hasPracticalLab ? () => setActiveTab('practical') : undefined}
+              onOpenGlossary={() => {
+                setSelectedDayId('addendum');
+                setActiveTab('add-glossary');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
           )}
           </Suspense>
         </main>

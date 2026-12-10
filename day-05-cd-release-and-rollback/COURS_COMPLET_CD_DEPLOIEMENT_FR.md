@@ -107,8 +107,8 @@ curl -fsS http://127.0.0.1/healthz             # -> {"status":"ok","version":"1.
 
 | Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
-| `curl -fsS http://127.0.0.1/healthz` | Interroge la sonde Readiness de production derrière Nginx (200 OK = prêt ; 503 = isolé du trafic). | `curl -fsS http://127.0.0.1/healthz | jq .` → *{ "status": "ok", "version": "2.0.0", "slot": "green" }* |
-| `curl -fsS http://127.0.0.1:8881/metrics` | Lit les compteurs temps réel exposés au format Prometheus (requêtes totales, erreurs 5xx, latence). | `curl -fsS http://127.0.0.1:8881/metrics | grep pulse_` → *pulse_http_requests_total{status="200"} 142   pulse_errors_total 0* |
+| `curl -fsS http://127.0.0.1/healthz` | Interroge la sonde Readiness de production derrière Nginx (200 OK = prêt ; 503 = isolé du trafic). | `curl -fsS http://127.0.0.1/healthz \| jq .` → *{ "status": "ok", "version": "2.0.0", "slot": "green" }* |
+| `curl -fsS http://127.0.0.1:8881/metrics` | Lit les compteurs temps réel exposés au format Prometheus (requêtes totales, erreurs 5xx, latence). | `curl -fsS http://127.0.0.1:8881/metrics \| grep pulse_` → *pulse_http_requests_total{status="200"} 142   pulse_errors_total 0* |
 | `docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"` | Vue synthétique immédiate des deux slots Blue (:8881) et Green (:8882) sur le serveur. | `docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"` → *pulse-green  Up 4m (healthy)  127.0.0.1:8882->8888/tcp* |
 | `chmod 600 .env && ls -la .env` | Restreint la lecture du fichier de configuration sensible au seul propriétaire du service. | `chmod 600 .env && ls -la .env` → *-rw------- 1 ubuntu ubuntu 84 .env* |
 | `curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode "query=..."` | Interroge l’API PromQL de Prometheus pour évaluer automatiquement les Golden Signals (taux 5xx, centile p95) d’un Canary. | `curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=rate(pulse_errors_total[5m])'` → *{"status":"success","data":{"result":[{"value":[1733500200,"0"]}]}}* |
@@ -153,6 +153,8 @@ v2.0.0 (Candidate / Standby)"]
   GREEN --> DB
 ```
 
+> *Architecture type sur VM Ubuntu : Nginx gère le HTTPS et aiguille le trafic entre les slots applicatifs.*
+
 ### Pourquoi sudo systemctl reload nginx (et JAMAIS restart) en production ?
 
 systemctl restart nginx coupe brutalement le processus maître et interrompt toutes les connexions HTTP en cours (les utilisateurs voient une erreur réseau). Au contraire, sudo nginx -t && sudo systemctl reload nginx vérifie d'abord la syntaxe, lance de nouveaux workers avec la nouvelle configuration (ex: port 8882), et laisse les anciens workers finir proprement leurs requêtes en cours : 0 requête perdue !
@@ -177,6 +179,8 @@ flowchart LR
   PROBE -->|"HTTP 200 & 0% erreur"| PROMOTE["Bascule 100% sur v2.0.0"]
   PROBE -->|"HTTP 503 ou pic d'erreurs"| ROLLBACK["Auto-Rollback : 100% reste sur v1.1.0"]
 ```
+
+> *Déploiement progressif (Blue/Green & Canary) protégé par des sondes de santé et un retour arrière automatique.*
 
 | Approche / Outil | Principe | Quand l’utiliser |
 | :--- | :--- | :--- |
@@ -254,6 +258,8 @@ une fois v1.0 définitivement retirée"]
   end
 ```
 
+> *Pourquoi Blue/Green ne dispense jamais d’une stratégie SQL rétro-compatible (Expand & Contract) sur une base de données partagée.*
+
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
@@ -271,16 +277,18 @@ une fois v1.0 définitivement retirée"]
 
 | Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
 | :--- | :--- | :--- |
-| `sudo systemctl restart nginx en pleine journée` | Tue immédiatement les workers Nginx actifs et coupe au milieu les connexions HTTPS, paiements et téléchargements des clients présents. | `sudo nginx -t && ; sudo systemctl reload nginx` |
-| `docker stop app && docker run app:v2` | Crée un trou noir de 5 à 30 secondes à chaque livraison : tous les clients voient une erreur 502 Bad Gateway pendant que Python redémarre. | `Démarrer le slot inactif (:8882), ; tester /healthz, puis reload Nginx` |
-| `« docker ps affiche Up, donc la mise en prod est réussie ! »` | Un conteneur peut être « Up 10 minutes » dans docker ps alors que l'event-loop Tornado est gelée ou renvoie HTTP 500 sur chaque appel métier. | `curl -fsS http://127.0.0.1:8882/healthz ; + Smoke Test POST /api/quote` |
-| `Basculer Nginx sur Green ET détruire Blue à la même seconde` | Si un bug subtil n'apparaît que sous le trafic réel 3 minutes après la bascule, vous avez détruit votre canot de sauvetage : il faut reconstruire en panique ! | `Garder l’ancien slot Blue en veille ; (Warm Standby) pour un Rollback < 1s` |
-| `DROP COLUMN / RENAME COLUMN en même temps que le déploiement v2` | Casse instantanément les instances v1 encore actives et empêche tout retour arrière vers v1 car la colonne attendue par v1 n'existe plus ! | `Migration SQL Expand & Contract : ; ajouter d’abord, supprimer au sprint suivant` |
-| `Stocker une base SQLite ou des factures PDF dans le conteneur Blue` | À la bascule Blue -> Green, le conteneur Green repart d'un système de fichiers neuf : toutes les commandes enregistrées dans Blue semblent avoir disparu ! | `Applications Stateless + base externe ; ou Volume partagé hors conteneur` |
-| `proxy_pass Nginx sans en-têtes X-Forwarded-For / X-Real-IP` | Tornado croit que 100 % des visiteurs ont l'adresse IP 127.0.0.1 (celle de Nginx) : vos journaux d'audit sécurité et votre anti-brute-force deviennent aveugles. | `proxy_set_header Host $host; ; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` |
-| `Chercher « qui a cassé la prod » après un incident` | La culture de la peur pousse les ingénieurs à cacher les alertes et à ne plus oser déployer le vendredi ni le lundi (gel permanent). | `Post-Mortem sans blâme (Blameless) : ; ajouter le test/sonde qui manquait au pipeline` |
+| `sudo systemctl restart nginx ; en pleine journée` | Tue immédiatement les workers Nginx actifs et coupe au milieu les connexions HTTPS, paiements et téléchargements des clients présents. | `sudo nginx -t && ; sudo systemctl reload nginx` |
+| `docker stop app && ; docker run app:v2` | Crée un trou noir de 5 à 30 secondes à chaque livraison : tous les clients voient une erreur 502 Bad Gateway pendant que Python redémarre. | `Démarrer le slot inactif (:8882), ; tester /healthz, puis reload Nginx` |
+| `« docker ps affiche Up, ; donc la mise en prod est réussie ! »` | Un conteneur peut être « Up 10 minutes » dans docker ps alors que l'event-loop Tornado est gelée ou renvoie HTTP 500 sur chaque appel métier. | `curl -fsS http://127.0.0.1:8882/healthz ; + Smoke Test POST /api/quote` |
+| `Basculer Nginx sur Green ; ET détruire Blue à la même seconde` | Si un bug subtil n'apparaît que sous le trafic réel 3 minutes après la bascule, vous avez détruit votre canot de sauvetage : il faut reconstruire en panique ! | `Garder l’ancien slot Blue en veille ; (Warm Standby) pour un Rollback < 1s` |
+| `DROP COLUMN / RENAME COLUMN ; en même temps que le déploiement v2` | Casse instantanément les instances v1 encore actives et empêche tout retour arrière vers v1 car la colonne attendue par v1 n'existe plus ! | `Migration SQL Expand & Contract : ; ajouter d’abord, supprimer au sprint suivant` |
+| `Stocker une base SQLite ou ; des factures PDF dans le conteneur Blue` | À la bascule Blue -> Green, le conteneur Green repart d'un système de fichiers neuf : toutes les commandes enregistrées dans Blue semblent avoir disparu ! | `Applications Stateless + base externe ; ou Volume partagé hors conteneur` |
+| `proxy_pass Nginx sans en-têtes ; X-Forwarded-For / X-Real-IP` | Tornado croit que 100 % des visiteurs ont l'adresse IP 127.0.0.1 (celle de Nginx) : vos journaux d'audit sécurité et votre anti-brute-force deviennent aveugles. | `proxy_set_header Host $host; ; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` |
+| `Chercher « qui a cassé la prod » ; après un incident` | La culture de la peur pousse les ingénieurs à cacher les alertes et à ne plus oser déployer le vendredi ni le lundi (gel permanent). | `Post-Mortem sans blâme (Blameless) : ; ajouter le test/sonde qui manquait au pipeline` |
 
-```bash
+**Vérifications SRE avant et après bascule en production (Sonde + Syntaxe Nginx + Rollback < 1s) :**
+
+```nginx
 # 1. Tester le nouveau slot Vert en interne AVANT d'exposer le moindre client réel :
 curl -fsS http://127.0.0.1:8882/healthz && echo " -> Slot Vert SAIN"
 
@@ -324,8 +332,10 @@ flowchart LR
   GREEN --> GOLD{"4 Golden Signals
 Latence p99 · Trafic · Erreurs 5xx · Saturation"}
   GOLD -->|"SLO respecté (0% 5xx, p99 < 150ms)"| FULL["Promotion Progressive : 10% -> 50% -> 100%"]
-  GOLD -->|"Pic 5xx ou Saturation -> Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]
+  GOLD -->|"Pic 5xx ou Saturation : Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]
 ```
+
+> *Architecture Progressive Delivery combinant routage Canary pondéré, Traffic Mirroring, surveillance des 4 Golden Signals et coupure instantanée préservant le MTTR DORA.*
 
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
@@ -346,7 +356,9 @@ Latence p99 · Trafic · Erreurs 5xx · Saturation"}
 
 Une équipe de niveau Élite/Haute Performance atteint simultanément : (1) Deployment Frequency : à la demande (plusieurs déploiements par jour), (2) Lead Time for Changes : moins d'une journée (voire moins d'une heure du commit à la prod), (3) Change Failure Rate : inférieur à 5–15 %, et (4) Recovery Time (MTTR) : moins d'une heure (et moins d'une minute grâce à l'auto-rollback Blue/Green ou Canary).
 
-```bash
+**Configuration Nginx de Canary Pondéré (90 % Stable Blue :8881 / 10 % Canary Green :8882) avec Upstream Weights :**
+
+```nginx
 upstream pulse_order_canary_pool {
     # 90% des requêtes vont sur la version stable v1.1 (Slot Bleu)
     server 127.0.0.1:8881 weight=90 max_fails=2 fail_timeout=5s;
@@ -376,6 +388,8 @@ server {
     }
 }
 ```
+
+**Échantillonner la répartition Canary en ligne de commande & Couper le Canary en < 1 seconde :**
 
 ```bash
 # 1. Valider la configuration Nginx Canary et recharger les workers à chaud (0 coupure) :

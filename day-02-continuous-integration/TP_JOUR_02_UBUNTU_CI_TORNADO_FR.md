@@ -72,7 +72,7 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
     for item in items:
         price = item.get("price", -1)
         qty = item.get("quantity", 0)
-        if not isinstance(price, (int, float)) or price < 0 or qty <= 0:
+        if not isinstance(price, int | float) or price < 0 or qty <= 0:
             raise ValueError(f"Article invalide : {item.get('name', 'inconnu')}")
         subtotal += price * qty
 
@@ -105,8 +105,10 @@ nano src/app.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
+
 import tornado.ioloop
 import tornado.web
+
 from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
@@ -132,7 +134,7 @@ class QuoteHandler(tornado.web.RequestHandler):
             )
             self.set_status(200)
             self.write({"ok": True, "quote": summary})
-        except (ValueError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
             # Transforme une erreur de saisie client en HTTP 400 propre (et NON en crash HTTP 500 !)
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
@@ -154,7 +156,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8888"))
     app = make_app()
     # address="0.0.0.0" : obligatoire pour accepter le trafic dans un conteneur Docker (Jour 3)
-    app.listen(port, address="0.0.0.0")
+    app.listen(port, address="0.0.0.0")  # nosec B104
     print(f"Serveur Tornado {SERVICE_NAME} démarré sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
 ```
@@ -227,6 +229,7 @@ ruff check .
 nano tests/test_pricing.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import pytest
+
 from src.pricing import calculate_order_summary
 
 
@@ -276,7 +279,9 @@ pytest -v tests/test_pricing.py
 nano tests/test_api_integration.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
+
 from tornado.testing import AsyncHTTPTestCase
+
 from src.app import make_app
 
 
@@ -308,7 +313,7 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
         assert body["quote"]["total"] == 118.8
 
     def test_quote_endpoint_rejects_empty_items_with_400(self):
-        # Vérifie qu'une ValueError métier est bien convertie en HTTP 400 (et pas en crash HTTP 500 !)
+        # Vérifie qu'une ValueError métier est convertie en HTTP 400 propre (pas HTTP 500 !)
         response = self.fetch("/api/quote", method="POST", body=json.dumps({"items": []}))
         assert response.code == 400
         body = json.loads(response.body)

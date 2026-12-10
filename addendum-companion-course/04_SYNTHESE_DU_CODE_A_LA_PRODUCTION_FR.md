@@ -1,5 +1,7 @@
 # Du Code à la Production : Le Parcours Réel d’un Ingénieur DevOps de A à Z
 
+> **Synthèse Finale Fil Rouge · Python 3.12 + Tornado · 10 Phases Réelles Bout-en-Bout**
+
 Durant ces 5 jours, vous avez maîtrisé chaque brique séparément (Git, CI/Pytest, Docker/Trivy, Jenkins/Vault, Nginx Blue-Green/SRE). Dans la vraie vie d'une banque, d'un éditeur SaaS ou d'un opérateur critique, ces briques forment UNE SEULE chaîne continue ininterrompue. Cette page réunit toute l'essence du bootcamp à travers le parcours exact que suit un Ingénieur DevOps professionnel pour transformer une demande métier sur l'application Tornado PulseOrder en un service en production hautement disponible, sécurisé, observé et réversible en moins d'une seconde.
 
 ```mermaid
@@ -49,6 +51,8 @@ Prometheus · Auto-Stop 503 · Post-Mortem"]
 | **10. SRE & Rollback** | Jour 5 | Mesurer les signaux d’or en continu, bloquer les versions dégradées et revenir en < 1s. | `Prometheus (:9090) · Rollback Warm Standby` | Auto-abandon si /readyz = 503 ; Rollback < 1s vers le slot chaud + Post-Mortem sans blâme. |
 
 ## Phase 1 — Initialiser l’Espace Souverain, Verrouiller Git & Poser le Bouclier Pre-Commit
+
+> **Essence Jour 1 · Git & Gouvernance**
 
 **Pourquoi un Ingénieur Senior procède ainsi** : Un professionnel ne commence jamais par coder à la volée dans un dossier non versionné ni directement sur main. Avant d'écrire une seule ligne de Python, il fige les règles d'hygiène du dépôt (.gitignore, normalisation LF .gitattributes), relie un dépôt distant souverain (origin), active un hook pre-commit bloquant les fuites de secrets dès le poste du développeur, et ouvre une branche de travail isolée.
 
@@ -102,7 +106,7 @@ if grep -rnE '^(<<<<<<<|=======|>>>>>>>)' src/ tests/ 2>/dev/null; then
   echo "[PRE-COMMIT BLOQUÉ] Balises de conflit Git oubliées !"
   exit 1
 fi
-if grep -rnE '(API_SECRET|DB_PASSWORD|PRIVATE_KEY)\s*=\s*["\x27][^"\x27]+' src/ 2>/dev/null; then
+if grep -rnE "(API_SECRET|DB_PASSWORD|PRIVATE_KEY)[[:space:]]*=[[:space:]]*['\"][^'\"]+['\"]" src/ 2>/dev/null; then
   echo "[PRE-COMMIT BLOQUÉ] Secret codé en dur détecté dans src/ !"
   exit 1
 fi
@@ -122,6 +126,8 @@ git switch -c feature/tornado-prod
 **Preuve attendue** : `Switched to a new branch 'feature/tornado-prod' — socle propre poussé sur origin et protégé par le hook pre-commit.`
 
 ## Phase 2 — Développer l’Application Web Tornado Prête pour la Production (/livez, /readyz, /api/quote, /metrics)
+
+> **Essence Jours 2 & 5 · Architecture Tornado 12-Factor & SRE**
 
 **Pourquoi un Ingénieur Senior procède ainsi** : Voici la différence majeure entre un tutoriel débutant et une vraie API de production : (1) le calcul métier pur (src/pricing.py) est totalement découplé du serveur HTTP (src/app.py), (2) toute la configuration vient des variables d'environnement (12-Factor), (3) on sépare la sonde de vie (/livez : le processus Python répond-il ?) de la sonde de disponibilité (/readyz & /healthz : les dépendances critiques sont-elles prêtes à recevoir des clients ?), et (4) l'application expose nativement ses compteurs Prometheus sur /metrics !
 
@@ -172,18 +178,19 @@ from src.config import (
 def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
     if not isinstance(items, list) or len(items) == 0:
         raise ValueError("La commande doit contenir au moins un article.")
-    if not isinstance(tax_rate, (int, float)) or tax_rate < 0 or tax_rate > 0.5:
+    if not isinstance(tax_rate, int | float) or tax_rate < 0 or tax_rate > 0.5:
         raise ValueError("Le taux de TVA doit être compris entre 0 et 0.5.")
 
     subtotal = 0.0
     for item in items:
         price = item.get("price", -1)
         qty = item.get("quantity", 0)
-        if not isinstance(price, (int, float)) or price < 0 or not isinstance(qty, int) or qty <= 0:
+        if not isinstance(price, int | float) or price < 0 or not isinstance(qty, int) or qty <= 0:
             raise ValueError(f"Article invalide : {item.get('name', 'inconnu')}")
         subtotal += price * qty
 
-    normalized = promo_code.strip().upper() if isinstance(promo_code, str) and promo_code.strip() else None
+    clean_promo = promo_code.strip().upper() if isinstance(promo_code, str) else ""
+    normalized = clean_promo or None
     discount_rate = PROMO_CODES.get(normalized, 0.0) if normalized else 0.0
     discount_amount = round(subtotal * discount_rate, 2)
     discounted_subtotal = round(subtotal - discount_amount, 2)
@@ -209,9 +216,11 @@ nano src/app.py
 import json
 import os
 import signal
+
 import tornado.httpserver
 import tornado.ioloop
 import tornado.web
+
 from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
@@ -284,7 +293,7 @@ class QuoteHandler(tornado.web.RequestHandler):
             METRICS["quotes_ok_total"] += 1
             self.set_status(200)
             self.write({"ok": True, "version": state["version"], "quote": summary})
-        except (ValueError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
             METRICS["quotes_4xx_total"] += 1
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
@@ -326,7 +335,7 @@ def make_app():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8888"))
     server = tornado.httpserver.HTTPServer(make_app())
-    server.listen(port, address="0.0.0.0")
+    server.listen(port, address="0.0.0.0")  # nosec B104
 
     def graceful_shutdown(signum, _frame):
         print(f"Signal {signum} reçu : arrêt gracieux du serveur Tornado...")
@@ -345,9 +354,11 @@ if __name__ == "__main__":
 
 ## Phase 3 — Verrouiller le Portail CI Fail-Fast (Ruff + Bandit + Pytest Unitaires/Intégration >= 85 %)
 
+> **Essence Jour 2 · Qualité, Couverture de Branches & SAST**
+
 **Pourquoi un Ingénieur Senior procède ainsi** : Un ingénieur sérieux ne se fie jamais à un test manuel ni à un script Bash permissif. Nous écrivons à la fois les tests unitaires (cas nominaux + limites + erreurs attendues) et les tests d'intégration HTTP réels (y compris le cas dégradé HTTP 503 et l'exposition /metrics), puis nous assemblons un portail scripts/ci-gate.sh en mode strict (set -euo pipefail) qui mesure la vraie couverture de BRANCHES (--cov-branch).
 
-> **Verrou (Gate)** : ruff check = 0 erreur, bandit SAST = 0 faille, 8 tests Pytest VERTS et couverture de branches >= 85 %.
+> **Verrou (Gate)** : ruff check = 0 erreur, bandit SAST = 0 faille, 6 tests Pytest VERTS et couverture de branches >= 85 %.
 
 ```bash
 cd ~/bootcamp-e2e/pulse-prod
@@ -371,6 +382,7 @@ pythonpath = ["."]
 nano tests/test_pricing.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import pytest
+
 from src.pricing import calculate_order_summary
 
 
@@ -409,7 +421,9 @@ nano tests/test_api_integration.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
+
 from tornado.testing import AsyncHTTPTestCase
+
 from src.app import make_app
 
 
@@ -435,11 +449,11 @@ class TestTornadoProductionContract(AsyncHTTPTestCase):
         assert self.fetch("/api/quote", method="POST", body="{}").code == 503
 
     def test_quote_200_and_400_and_prometheus_metrics(self):
-        ok_resp = self.fetch(
-            "/api/quote",
-            method="POST",
-            body=json.dumps({"items": [{"name": "SSD", "price": 60, "quantity": 2}], "promo_code": "BOOTCAMP10"}),
-        )
+        ok_payload = {
+            "items": [{"name": "SSD", "price": 60, "quantity": 2}],
+            "promo_code": "BOOTCAMP10",
+        }
+        ok_resp = self.fetch("/api/quote", method="POST", body=json.dumps(ok_payload))
         assert ok_resp.code == 200
         assert json.loads(ok_resp.body)["quote"]["discounted_subtotal"] == 108.0
 
@@ -477,6 +491,8 @@ chmod +x scripts/ci-gate.sh
 
 ## Phase 4 — Auditer son Diff, Fusionner Proprement (--no-ff) et Sceller la Release v1.0.0
 
+> **Essence Jour 1 · Rituel Conscient, Revue & Release Tag**
+
 **Pourquoi un Ingénieur Senior procède ainsi** : Pas de git add . à l'aveugle : on vérifie la liste exacte des fichiers, on relit le diff dans l'Index, on crée un commit atomique conventionnel, on fusionne sur main avec un commit de fusion traçable (--no-ff, exactement comme une Pull Request approuvée sur Gitea/GitLab), puis on pose un Tag annoté immuable v1.0.0 qui déclenchera la construction de l'artefact.
 
 > **Verrou (Gate)** : Historique Git propre, branche feature nettoyée et Tag annoté v1.0.0 poussé sur origin.
@@ -505,6 +521,8 @@ git log --oneline --graph --decorate -n 5
 **Preuve attendue** : `Graphe Git lisible affichant la fusion sur main et l’ancre immuable (tag: v1.0.0).`
 
 ## Phase 5 — Construire l’Image Docker Durcie (Non-Root uid=10001, Cache Optimisé & PID 1 SIGTERM)
+
+> **Essence Jour 3 · Build Once, Deploy Anywhere**
 
 **Pourquoi un Ingénieur Senior procède ainsi** : Nous appliquons le principe Build Once, Deploy Anywhere : l'image pulse-order-tornado:1.0.0 est construite une seule fois dans un moule Debian slim (glibc rapide pour Python), nettoyée via .dockerignore (ni .git/, ni .venv/, ni tests/), exécutée sous l'utilisateur non-root uid=10001, équipée d'un HEALTHCHECK natif et lancée en forme JSON exec (PID 1 recevant proprement SIGTERM lors des déploiements).
 
@@ -576,6 +594,8 @@ git push origin main
 
 ## Phase 6 — Générer le SBOM, Scanner les CVE (Trivy), Publier au Registry Interne & Figer le Digest SHA-256
 
+> **Essence Jour 3 · Sécurité Supply-Chain & Registry Privé**
+
 **Pourquoi un Ingénieur Senior procède ainsi** : En entreprise réglementée, une image construite n'a pas le droit d'entrer en production tant qu'elle n'a pas son inventaire de composants (SBOM JSON en cas d'alerte type Log4Shell/OpenSSL), son rapport CVE Trivy, et son empreinte cryptographique SHA-256 publiée dans le Registry interne de l'entreprise (localhost:5000 / Harbor).
 
 > **Verrou (Gate)** : dist/sbom.json généré, scan CVE exécuté et Digest immuable sha256:... enregistré sur localhost:5000.
@@ -596,17 +616,17 @@ nano scripts/generate_sbom.py
 import datetime
 import json
 import os
-import subprocess
+import subprocess  # nosec B404
 
 image = os.environ.get("IMAGE_NAME", "pulse-order-tornado:1.0.0")
 os.makedirs("dist", exist_ok=True)
-pkgs = subprocess.check_output(
+pkgs = subprocess.check_output(  # nosec
     ["docker", "run", "--rm", image, "pip", "freeze"], text=True
 ).strip().splitlines()
 sbom = {
     "service": "pulse-order-prod",
     "image": image,
-    "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
     "python_packages": pkgs,
 }
 with open("dist/sbom.json", "w", encoding="utf-8") as fh:
@@ -632,6 +652,8 @@ curl -fsS http://127.0.0.1:5000/v2/_catalog && echo ""
 **Preuve attendue** : `SBOM écrit dans dist/sbom.json, image présente dans {"repositories":["pulse-order-tornado"]} avec son Digest sha256.`
 
 ## Phase 7 — Stocker les Secrets en Coffre-Fort Vault (:8200) avec Policy Moindre Privilège & AppRole
+
+> **Essence Jour 4 · Zero-Trust Secrets (HashiCorp Vault)**
 
 **Pourquoi un Ingénieur Senior procède ainsi** : Où vit la clé secrète API_SIGNING_KEY de production ? Jamais dans Git, jamais dans le Dockerfile, jamais en texte clair dans un script ! Nous la plaçons dans HashiCorp Vault KV v2, créons une politique HCL en lecture seule strictement limitée à pulse-order, et générons une identité machine AppRole (RoleID + SecretID) qui délivre un jeton éphémère de 15 minutes au moment du déploiement.
 
@@ -678,6 +700,8 @@ curl -fsS -H "X-Vault-Token: ${EPHEMERAL_TOKEN}" http://127.0.0.1:8200/v1/secret
 **Preuve attendue** : `{"API_SIGNING_KEY": "vault-hmac-prod-9f8e7d6c5b"} récupéré en mémoire vive via un jeton AppRole éphémère de 15 min.`
 
 ## Phase 8 — Assembler le Jenkinsfile Industriel Complet (Timeout, Portail CI, Smoke Test Loopback & Nettoyage Garanti)
+
+> **Essence Jour 4 · Pipeline-as-Code Défensif**
 
 **Pourquoi un Ingénieur Senior procède ainsi** : Nous codifions maintenant toute l'usine des Phases 3 à 6 dans un Jenkinsfile déclaratif versionné à la racine de Git. Remarquez les 4 signatures d'un ingénieur expérimenté : (1) timeout(10m) + disableConcurrentBuilds(), (2) réutilisation exacte de ./scripts/ci-gate.sh (zéro divergence entre le PC du dev et Jenkins !), (3) Smoke Test lié strictement à 127.0.0.1 sur un port dédié, et (4) bloc post { always } qui nettoie le conteneur temporaire quoi qu'il arrive.
 
@@ -762,6 +786,8 @@ echo "Dépôt prêt pour Jenkins LTS (:8090) -> file://$HOME/serveur-git/pulse-e
 
 ## Phase 9 — Déployer en Production derrière Nginx (Blue/Green :8881/:8882, Secret Vault & Zéro Coupure)
 
+> **Essence Jour 5 · Déploiement Blue/Green Zero-Downtime**
+
 **Pourquoi un Ingénieur Senior procède ainsi** : Le moment critique : mettre en ligne sans perdre une seule requête client ni exposer de port interne au réseau (contournement UFW évité grâce à -p 127.0.0.1:...). Le script deploy-blue-green.sh récupère la clé API en mémoire depuis Vault (si actif), démarre le nouveau slot, attend que /readyz ET un calcul métier POST /api/quote réussissent, vérifie nginx -t, puis exécute systemctl reload nginx tout en gardant l'ancien slot en Warm Standby !
 
 > **Verrou (Gate)** : Production v1.0.0 servie sur http://127.0.0.1 (port 80 Nginx), puis basculée sans coupure vers v1.1.0 avec vault_key_loaded: true.
@@ -811,7 +837,7 @@ VERSION="${1:?Usage: $0 <version> [cache_ready:true|false]}"
 CACHE_READY="${2:-true}"
 UPSTREAM_FILE="/etc/nginx/conf.d/pulse-upstream.inc"
 
-if grep -q "8881" "${UPSTREAM_FILE}"; then
+if grep -q "8881" "${UPSTREAM_FILE}" 2>/dev/null; then
   ACTIVE_SLOT="blue";  ACTIVE_PORT="8881"
   NEXT_SLOT="green";   NEXT_PORT="8882"
 else
@@ -869,6 +895,8 @@ ss -tulpn | grep -E '8881|8882'
 
 ## Phase 10 — Observer /metrics en Direct, Rejeter une Release Dégradée (503) & Exécuter un Rollback en < 1 Seconde
 
+> **Essence Jour 5 · Observabilité, Crise Simulée & Rollback < 1s**
+
 **Pourquoi un Ingénieur Senior procède ainsi** : Un déploiement n'est terminé que lorsque l'observabilité confirme la santé réelle et que le plan de retour arrière a été prouvé sous le feu. Nous générons du vrai trafic client, lisons les compteurs Prometheus exposés sur /metrics, testons le rejet automatique d'une v2.0.0 mal initialisée (0 client impacté), puis exécutons un Rollback manuel en moins d'une seconde vers le slot en Warm Standby !
 
 > **Verrou (Gate)** : Métriques Prometheus vérifiées, Auto-Stop 503 prouvé et Rollback < 1s validé en conditions réelles.
@@ -884,7 +912,7 @@ nano scripts/rollback-blue-green.sh
 set -euo pipefail
 
 UPSTREAM_FILE="/etc/nginx/conf.d/pulse-upstream.inc"
-if grep -q "8881" "${UPSTREAM_FILE}"; then
+if grep -q "8881" "${UPSTREAM_FILE}" 2>/dev/null; then
   STANDBY_SLOT="green"; STANDBY_PORT="8882"
 else
   STANDBY_SLOT="blue";  STANDBY_PORT="8881"

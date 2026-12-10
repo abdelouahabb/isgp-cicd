@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CheckCircle2, XCircle, RotateCcw, Award } from 'lucide-react';
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import { InlineCodeText } from './RichProse.jsx';
@@ -10,12 +10,25 @@ export function DayQuizView({ dayId }) {
 
   const [answers, setAnswers] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(storageKey) || '{}');
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
       return {};
     }
   });
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong'
+
+  useEffect(() => {
+    if (!quiz) return undefined;
+    const onOpenQuestion = (e) => {
+      const targetId = e.detail?.id;
+      if (targetId && quiz.questions.some((q) => q.id === targetId)) {
+        setFilterMode('all');
+      }
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenQuestion);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenQuestion);
+  }, [quiz]);
 
   if (!quiz) return null;
 

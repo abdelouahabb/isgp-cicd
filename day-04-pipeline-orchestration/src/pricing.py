@@ -17,7 +17,7 @@ def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
     for item in items:
         price = item.get("price", -1)
         qty = item.get("quantity", 0)
-        if not isinstance(price, (int, float)) or price < 0 or qty <= 0:
+        if not isinstance(price, int | float) or price < 0 or qty <= 0:
             raise ValueError(f"Article invalide : {item.get('name', 'inconnu')}")
         subtotal += price * qty
 

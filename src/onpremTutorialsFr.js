@@ -112,7 +112,7 @@ git push -u gitea feature/gitea-offline-pr`,
         title: 'Étape 5 — Relier Gitea à Jenkins via Webhook automatique',
         goal: 'Déclencher automatiquement votre pipeline Jenkins dès qu’un commit ou une Pull Request arrive dans Gitea.',
         commands: `# 1. Autoriser les webhooks locaux dans la config Gitea (anti-SSRF interne)
-docker exec gitea sh -c 'grep -q "ALLOWED_HOST_LIST" /data/gitea/conf/app.ini || printf "\n[webhook]\nALLOWED_HOST_LIST = *\n" >> /data/gitea/conf/app.ini'
+docker exec gitea sh -c 'grep -q "ALLOWED_HOST_LIST" /data/gitea/conf/app.ini || printf "\\n[webhook]\\nALLOWED_HOST_LIST = *\\n" >> /data/gitea/conf/app.ini'
 docker restart gitea
 
 # 2. Afficher l'IP locale de votre VM Ubuntu pour l'URL du Webhook vers Jenkins (:8090) :
@@ -616,7 +616,7 @@ CI_TOKEN=$(curl -fsS --request POST \\
 curl -fsS -H "X-Vault-Token: $CI_TOKEN" http://127.0.0.1:8200/v1/secret/data/pulse-order/prod | jq '.data.data'
 
 # 3. Prouver le Moindre Privilège (tenter de lire un autre projet -> HTTP 403) :
-curl -s -o /dev/null -w "Code HTTP autre projet : %{http_code}\n" -H "X-Vault-Token: $CI_TOKEN" http://127.0.0.1:8200/v1/secret/data/other-app/prod`,
+curl -s -o /dev/null -w "Code HTTP autre projet : %{http_code}\\n" -H "X-Vault-Token: $CI_TOKEN" http://127.0.0.1:8200/v1/secret/data/other-app/prod`,
         expected: 'Le secret pulse-order est lu avec succès, tandis que other-app renvoie strictement HTTP 403.'
       },
       {
@@ -785,9 +785,9 @@ nano deploy-pulse.yml
     - name: Déployer le conteneur PulseOrder Tornado v{{ app_version }}
       ansible.builtin.shell: |
         docker rm -f pulse-ansible 2>/dev/null || true
-        docker run -d --name pulse-ansible --restart unless-stopped \
-          -e APP_VERSION={{ app_version }} \
-          -p 127.0.0.1:{{ app_port }}:8888 \
+        docker run -d --name pulse-ansible --restart unless-stopped \\
+          -e APP_VERSION={{ app_version }} \\
+          -p 127.0.0.1:{{ app_port }}:8888 \\
           pulse-order-tornado:{{ app_version }}
 
     - name: Vérifier la sonde /healthz (HTTP 200 attendu)
@@ -1092,12 +1092,12 @@ class MetricsHandler(tornado.web.RequestHandler):
     def get(self):
         self.set_header("Content-Type", "text/plain; version=0.0.4")
         self.write(
-            "# HELP pulse_quotes_total Nombre total de devis calculés\n"
-            "# TYPE pulse_quotes_total counter\n"
-            f"pulse_quotes_total {METRICS['quotes_total']}\n"
-            "# HELP pulse_errors_5xx_total Nombre total d'erreurs serveur 5xx\n"
-            "# TYPE pulse_errors_5xx_total counter\n"
-            f"pulse_errors_5xx_total {METRICS['errors_5xx_total']}\n"
+            "# HELP pulse_quotes_total Nombre total de devis calculés\\n"
+            "# TYPE pulse_quotes_total counter\\n"
+            f"pulse_quotes_total {METRICS['quotes_total']}\\n"
+            "# HELP pulse_errors_5xx_total Nombre total d'erreurs serveur 5xx\\n"
+            "# TYPE pulse_errors_5xx_total counter\\n"
+            f"pulse_errors_5xx_total {METRICS['errors_5xx_total']}\\n"
         )`,
         expected: 'Prometheus peut désormais scraper directement votre API Tornado sur /metrics et alerter sur rate(pulse_errors_5xx_total[5m]) > 0 !'
       }

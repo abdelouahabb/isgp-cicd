@@ -5,7 +5,7 @@ VERSION="${1:?Usage: $0 <version> [cache_ready:true|false]}"
 CACHE_READY="${2:-true}"
 UPSTREAM_FILE="/etc/nginx/conf.d/pulse-upstream.inc"
 
-if grep -q "8881" "${UPSTREAM_FILE}"; then
+if grep -q "8881" "${UPSTREAM_FILE}" 2>/dev/null; then
   ACTIVE_SLOT="blue"; ACTIVE_PORT="8881"
   NEXT_SLOT="green";  NEXT_PORT="8882"
 else

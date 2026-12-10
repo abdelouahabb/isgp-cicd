@@ -38,8 +38,10 @@ nano src/app.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import json
 import os
+
 import tornado.ioloop
 import tornado.web
+
 from src.config import SERVICE_NAME
 from src.pricing import calculate_order_summary
 
@@ -79,7 +81,7 @@ class QuoteHandler(tornado.web.RequestHandler):
             )
             self.set_status(200)
             self.write({"ok": True, "version": APP_VERSION, "quote": summary})
-        except (ValueError, json.JSONDecodeError) as exc:
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
             self.set_status(400)
             self.write({"ok": False, "error": str(exc)})
 
@@ -96,7 +98,7 @@ def make_app():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8888"))
     app = make_app()
-    app.listen(port, address="0.0.0.0")
+    app.listen(port, address="0.0.0.0")  # nosec B104
     print(f"Tornado {SERVICE_NAME} v{APP_VERSION} sur http://0.0.0.0:{port}")
     tornado.ioloop.IOLoop.current().start()
 
@@ -263,7 +265,7 @@ curl -s http://127.0.0.1/healthz && echo ""
 
 ```bash
 # 1. Conteneur actif + Logs applicatifs Tornado + Logs d'accès Nginx
-docker ps --format "table {{.Names}}	{{.Status}}	{{.Ports}}"
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 docker logs --tail 20 "$(docker ps --filter 'name=pulse-' --format '{{.Names}}' | head -n 1)"
 sudo tail -n 15 /var/log/nginx/access.log
 

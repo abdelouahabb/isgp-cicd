@@ -47,9 +47,9 @@
 | :--- | :--- | :--- |
 | `python3 -m venv .venv && source .venv/bin/activate` | Crée un environnement Python isolé (obligatoire sur Ubuntu 24.04 PEP 668) et l’active dans le terminal. | `python3 -m venv .venv && source .venv/bin/activate && which python` → */home/ubuntu/bootcamp-cicd/pulse-order/.venv/bin/python* |
 | `pip install -r requirements.txt` | Installe exactement les versions figées (==) utilisées par l’équipe et le Runner CI. | `pip install -r requirements.txt` → *Successfully installed tornado-6.4.2 pytest-8.3.4 ruff-0.9.6* |
-| `pip download -r requirements.txt -d ./wheels` | Télécharge tous les paquets .whl vérifiés dans un dossier local pour travailler 100 % hors-ligne. | `pip download -r requirements.txt -d ./wheels && ls ./wheels | head -n 3` → *tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl* |
+| `pip download -r requirements.txt -d ./wheels` | Télécharge tous les paquets .whl vérifiés dans un dossier local pour travailler 100 % hors-ligne. | `pip download -r requirements.txt -d ./wheels && ls ./wheels \| head -n 3` → *tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl* |
 | `pip install --no-index --find-links=./wheels -r requirements.txt` | Installe toute la stack à 0 octet Internet depuis le cache local (ou miroir interne Nexus :8081). | `pip install --no-index --find-links=./wheels -r requirements.txt` → *Looking in links: ./wheels -> Installation hors-ligne réussie en 0,8s* |
-| `pip freeze > requirements.txt` | Exporte la liste exacte des paquets installés et leurs versions pour rendre la CI reproductible. | `pip freeze | grep -E "tornado|pytest|ruff"` → *pytest==8.3.4   ruff==0.9.6   tornado==6.4.2* |
+| `pip freeze > requirements.txt` | Exporte la liste exacte des paquets installés et leurs versions pour rendre la CI reproductible. | `pip freeze \| grep -E "tornado\|pytest\|ruff"` → *pytest==8.3.4   ruff==0.9.6   tornado==6.4.2* |
 
 **Scénario concret — Préparer une installation Python 100 % Air-Gapped (sans Internet) sur Ubuntu :**
 
@@ -136,6 +136,8 @@ flowchart LR
   S3 -.->|"exit 1 (Fail-Fast)"| FAIL
 ```
 
+> *Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.*
+
 ## 2. La Pyramide des Tests, Économie du Bug & Anti-Pattern du « Cône de Glace »
 
 Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde et coûtent presque zéro, d'autres nécessitent un navigateur complet et prennent 30 secondes. En ingénierie logicielle, la « Pyramide des Tests » (popularisée par Mike Cohn) définit l'équilibre idéal : ~70 % de tests unitaires rapides à la base, ~20 % de tests d'intégration API au milieu, et ~10 % de tests End-to-End (E2E) au sommet.
@@ -156,6 +158,8 @@ Fonctions pures isolées (< 5 ms)"]
   E2E --- INT
   INT --- UNIT
 ```
+
+> *Pyramide des Tests : une base large de tests unitaires rapides complétée par des tests d’intégration API.*
 
 | Niveau | Vitesse | Rôle | Fichier |
 | :--- | :--- | :--- | :--- |
@@ -187,7 +191,9 @@ L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure e
 
 Un bon test automatisé se lit comme une petite histoire en 3 temps (modèle AAA : Arrange, Act, Assert). Pensez toujours à tester à la fois le « chemin heureux » (données valides) ET les cas d'erreur (panier vide, quantité négative, JSON malformé) :
 
-```bash
+**Test Unitaire Pytest — Cas nominal + cas d’erreur (tests/test_pricing.py) :**
+
+```python
 import pytest
 from src.pricing import calculate_order_summary
 
@@ -205,11 +211,13 @@ def test_promo_devops20_and_free_shipping():
 
 def test_empty_cart_raises_value_error():
     # Vérifier qu'une entrée invalide déclenche bien l'exception attendue
-    with pytest.raises(ValueError, match="vide"):
+    with pytest.raises(ValueError, match="au moins un article"):
         calculate_order_summary([])
 ```
 
-```bash
+**Test d’Intégration HTTP réel Tornado (tests/test_api_integration.py) :**
+
+```python
 import json
 from tornado.testing import AsyncHTTPTestCase
 from src.app import make_app
@@ -242,7 +250,9 @@ Une fixture est une fonction réutilisable injectée par son nom en paramètre d
 
 Un test unitaire ne doit JAMAIS appeler la vraie API bancaire Stripe, envoyer un vrai email ou dépendre d'Internet ! Avec monkeypatch.setenv(...) ou unittest.mock.patch(...), on remplace temporairement une variable d'environnement ou un appel réseau par une réponse simulée instantanée et 100 % déterministe.
 
-```bash
+**Exemple complet : @pytest.fixture + @pytest.mark.parametrize + monkeypatch :**
+
+```python
 import pytest
 from src.pricing import calculate_order_summary
 
@@ -282,7 +292,9 @@ Un point théorique souvent ignoré des débutants concerne les dépendances tra
 | **2. SAST — Analyse Statique Sécurité (bandit -r src/)** | Inspecte l’arbre syntaxique de votre code Python pour repérer injections SQL, eval()/exec(), mots de passe en dur, hashlib.md5() faible ou subprocess(..., shell=True). | À chaque commit dans le portail CI (rapide : < 2 secondes). |
 | **3. Secret Scanning (gitleaks / pre-commit)** | Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant. | En local via .git/hooks/pre-commit ET côté serveur dans la CI. |
 
-```bash
+**Lancer les 2 scanners de sécurité Python directement sur votre VM Ubuntu :**
+
+```python
 # Dans votre environnement virtuel (.venv activé) :
 pip install pip-audit bandit
 
@@ -321,6 +333,8 @@ PR fusionnable !"]
   G4 -.->|"exit != 0"| RED
 ```
 
+> *Portail CI complet (Quality Gate) : les vérifications les plus rapides tournent en premier pour un retour immédiat.*
+
 ## 8. Idées Reçues & Erreurs Classiques de Débutant en CI, Tests, Mocks & Couverture
 
 En Intégration Continue, le piège le plus dangereux n'est pas un pipeline ROUGE (qui vous avertit honnêtement d'un problème), mais un pipeline « FAUX VERT » : tous les voyants sont verts alors que la logique métier, les dépendances ou la sécurité sont percées de toutes parts.
@@ -343,6 +357,8 @@ flowchart LR
   C3 --> FIX
 ```
 
+> *Les 3 causes majeures d’un pipeline « Faux Vert » en entreprise et la triple parade appliquée sur PulseOrder.*
+
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
@@ -360,14 +376,16 @@ flowchart LR
 
 | Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
 | :--- | :--- | :--- |
-| `pip install tornado (globalement hors .venv)` | Pollue le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes impossibles à reproduire sur l'agent CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
-| `requirements.txt sans == (ex: tornado au lieu de ==6.4.2)` | Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code ! | `Épingler toutes les versions : ; tornado==6.4.2 ; pytest==8.3.4` |
-| `Script Bash CI sans set -euo pipefail` | En Bash par défaut, seul le code retour de la DERNIÈRE ligne compte : si ruff échoue à la ligne 3 mais qu'un echo réussit à la ligne 10, le script renvoie exit 0 (FAUX VERT) ! | `#!/usr/bin/env bash ; set -euo pipefail` |
-| `Test sans assert ou avec try / except: pass` | Exécute la fonction (ce qui monte la couverture à 100 % !) mais avale les erreurs sans jamais faire échouer Pytest : un test fantôme qui ne protège rien. | `Assertions explicites (assert ...) ; + with pytest.raises(ValueError):` |
-| `Tests dépendant de l’ordre, de datetime.now() ou du Web` | Crée des tests « Flaky » (verts à 14h, rouges à minuit ou quand le Wi-Fi coupe). L'équipe finit par ne plus croire au rouge et clique sur Re-run à l'aveugle. | `Fixtures isolées (tmp_path), ; horloge/taux injectés en paramètres` |
-| `Commiter le dossier .venv/ ou __pycache__/ dans Git` | Envoie 4 000 fichiers binaires compilés pour votre chemin local (/home/alice/...) dans Git : alourdit le dépôt de 150 Mo et casse chez tous vos collègues. | `Mettre .venv/ et __pycache__/ ; dans .gitignore dès la minute 1` |
-| `Ajouter # noqa ou # nosec pour faire taire le linter` | Débrancher le détecteur de fumée n'éteint pas l'incendie : vous masquez une variable non initialisée ou un mot de passe en dur qui explosera en production. | `Lire la règle exacte (ruff rule F821) ; et corriger le vrai défaut` |
-| `Corriger un bug sans écrire de Test de Régression` | Vous réparez le bug à la main aujourd'hui ; trois semaines plus tard, un refactoring réintroduit exactement le même bug en production sans que la CI ne bronche. | `1) Écrire le test qui reproduit (ROUGE) ; 2) Corriger le code (VERT garanti à vie)` |
+| `pip install tornado ; (globalement hors .venv)` | Pollue le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes impossibles à reproduire sur l'agent CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
+| `requirements.txt sans == ; (ex: tornado au lieu de ==6.4.2)` | Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code ! | `Épingler toutes les versions : ; tornado==6.4.2 ; pytest==8.3.4` |
+| `Script Bash CI sans ; set -euo pipefail` | En Bash par défaut, seul le code retour de la DERNIÈRE ligne compte : si ruff échoue à la ligne 3 mais qu'un echo réussit à la ligne 10, le script renvoie exit 0 (FAUX VERT) ! | `#!/usr/bin/env bash ; set -euo pipefail` |
+| `Test sans assert ou avec ; try / except: pass` | Exécute la fonction (ce qui monte la couverture à 100 % !) mais avale les erreurs sans jamais faire échouer Pytest : un test fantôme qui ne protège rien. | `Assertions explicites (assert ...) ; + with pytest.raises(ValueError):` |
+| `Tests dépendant de l’ordre, ; de datetime.now() ou du Web` | Crée des tests « Flaky » (verts à 14h, rouges à minuit ou quand le Wi-Fi coupe). L'équipe finit par ne plus croire au rouge et clique sur Re-run à l'aveugle. | `Fixtures isolées (tmp_path), ; horloge/taux injectés en paramètres` |
+| `Commiter le dossier .venv/ ; ou __pycache__/ dans Git` | Envoie 4 000 fichiers binaires compilés pour votre chemin local (/home/alice/...) dans Git : alourdit le dépôt de 150 Mo et casse chez tous vos collègues. | `Mettre .venv/ et __pycache__/ ; dans .gitignore dès la minute 1` |
+| `Ajouter # noqa ou # nosec ; pour faire taire le linter` | Débrancher le détecteur de fumée n'éteint pas l'incendie : vous masquez une variable non initialisée ou un mot de passe en dur qui explosera en production. | `Lire la règle exacte (ruff rule F821) ; et corriger le vrai défaut` |
+| `Corriger un bug sans écrire ; de Test de Régression` | Vous réparez le bug à la main aujourd'hui ; trois semaines plus tard, un refactoring réintroduit exactement le même bug en production sans que la CI ne bronche. | `1) Écrire le test qui reproduit (ROUGE) ; 2) Corriger le code (VERT garanti à vie)` |
+
+**Vérifier qu’un portail CI ne laisse passer aucun « Faux Vert » (Branches + Sabotage + Dépendances) :**
 
 ```bash
 # 1. Mesurer la vraie couverture de BRANCHES (if/else) et afficher les lignes non testées :
@@ -419,6 +437,8 @@ Champs & Types requis"}
   end
 ```
 
+> *Alliance du Trophée des Tests et de la validation de Contrat d’API : toute rupture de schéma JSON ou dépendance horaire non déterministe est bloquée en CI.*
+
 ### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
@@ -435,7 +455,9 @@ Champs & Types requis"}
 | **4. Évolution d’API rétro-compatible (Additive Changes Only)** | Supprimer ou renommer brutalement un champ dans v1 oblige à déployer tous les microservices de l’entreprise à la même seconde (monolithe distribué). | `Ajouter le nouveau champ en gardant l’ancien (ou créer une route /api/v2/quote) avant dépréciation` |
 | **5. Ordre d’exécution indépendant (Zéro état global muté)** | Le test B ne réussit que parce que le test A a rempli un dictionnaire global en mémoire juste avant lui. | `Réinitialiser chaque état via @pytest.fixture et vérifier l’indépendance en ordre aléatoire` |
 
-```bash
+**Test Pytest 100 % déterministe : Horloge UTC injectée + Validation stricte de Contrat JSON API :**
+
+```python
 from datetime import datetime, timezone
 import pytest
 

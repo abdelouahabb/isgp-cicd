@@ -277,7 +277,7 @@ if grep -rnE '^(<<<<<<<|=======|>>>>>>>)' src/ 2>/dev/null; then
   echo "[BLOQUÉ] Marqueurs de conflit détectés dans src/ !"
   exit 1
 fi
-if grep -rnE '(API_SECRET|DB_PASSWORD)s*=' src/ 2>/dev/null; then
+if grep -rnE '(API_SECRET|DB_PASSWORD)\s*=' src/ 2>/dev/null; then
   echo "[BLOQUÉ] Secret codé en dur détecté dans src/ !"
   exit 1
 fi

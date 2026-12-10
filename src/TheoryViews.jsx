@@ -159,8 +159,8 @@ function ChapterBlock({ ch }) {
         </div>
       )}
 
-      {ch.mermaidDiagram && (
-        <MermaidDiagram chart={ch.mermaidDiagram} caption={ch.mermaidCaption} />
+      {(ch.mermaidDiagram || ch.mermaid) && (
+        <MermaidDiagram chart={ch.mermaidDiagram || ch.mermaid} caption={ch.mermaidCaption} />
       )}
 
       {ch.areasTable && (
@@ -627,6 +627,17 @@ function CollapsibleDayGlossary({ dayId, dayNumber, onOpenGlossary }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
 
+  useEffect(() => {
+    const onOpenTarget = (e) => {
+      if (e.detail?.id === `glossary-${dayId}`) {
+        setOpen(true);
+        setFilter('');
+      }
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenTarget);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenTarget);
+  }, [dayId]);
+
   const dayItems = DEVOPS_GLOSSARY_FR.filter((item) => item.days?.includes(dayId));
   if (dayItems.length === 0) return null;
 
@@ -1004,7 +1015,7 @@ const DAY_THEORY_CONFIG = {
     chapters: CI_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes CI (Python, .venv, Ruff, Pytest & Sécurité)',
     commandGroups: CI_COMMAND_GROUPS_FR,
-    diagnosticTitle: '11. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
+    diagnosticTitle: `${CI_THEORY_CHAPTERS_FR.length + 1}. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »`,
     diagnostics: CI_DIAGNOSTIC_MATRIX_FR,
   },
   'day-03': {
@@ -1012,7 +1023,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY3_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes Docker, Registry & SHA-256',
     commandGroups: DAY3_COMMAND_GROUPS_FR,
-    diagnosticTitle: '9. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
+    diagnosticTitle: `${DAY3_THEORY_CHAPTERS_FR.length + 1}. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256`,
     diagnostics: DAY3_DIAGNOSTIC_MATRIX_FR,
   },
   'day-04': {
@@ -1020,7 +1031,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY4_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence : Jenkins LTS, Pipelines YAML, GitHub CLI & Runner',
     commandGroups: DAY4_COMMAND_GROUPS_FR,
-    diagnosticTitle: '10. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
+    diagnosticTitle: `${DAY4_THEORY_CHAPTERS_FR.length + 1}. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)`,
     diagnostics: DAY4_DIAGNOSTIC_MATRIX_FR,
   },
   'day-05': {
@@ -1028,7 +1039,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY5_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence Production : Nginx, Blue/Green, Rollback & Observabilité',
     commandGroups: DAY5_COMMAND_GROUPS_FR,
-    diagnosticTitle: '9. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
+    diagnosticTitle: `${DAY5_THEORY_CHAPTERS_FR.length + 1}. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback`,
     diagnostics: DAY5_DIAGNOSTIC_MATRIX_FR,
   },
 };
@@ -1085,7 +1096,8 @@ export function PracticalLabView({ dayId }) {
   const lab = PRACTICAL_LABS_FR[dayId];
   const [doneSteps, setDoneSteps] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('cicd-ubuntu-tp-steps') || '{}');
+      const parsed = JSON.parse(localStorage.getItem('cicd-ubuntu-tp-steps') || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
       return {};
     }

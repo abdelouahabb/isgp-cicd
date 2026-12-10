@@ -224,14 +224,17 @@ export function AddendumShellView() {
   );
 }
 
+function readStoredObject(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export function AddendumKubernetesView() {
-  const [doneSteps, setDoneSteps] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('cicd-k8s-tp-steps') || '{}');
-    } catch {
-      return {};
-    }
-  });
+  const [doneSteps, setDoneSteps] = useState(() => readStoredObject('cicd-k8s-tp-steps'));
 
   const toggleStep = (id) => {
     setDoneSteps((prev) => {
@@ -484,13 +487,7 @@ export function AddendumKubernetesView() {
 }
 
 export function AddendumJenkinsView() {
-  const [doneSteps, setDoneSteps] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('cicd-jenkins-tp-steps') || '{}');
-    } catch {
-      return {};
-    }
-  });
+  const [doneSteps, setDoneSteps] = useState(() => readStoredObject('cicd-jenkins-tp-steps'));
 
   const toggleStep = (id) => {
     setDoneSteps((prev) => {
@@ -782,14 +779,7 @@ export function AddendumLinuxView() {
 
 function OnPremToolTutorial({ tutorial }) {
   const storageKey = `bootcamp_onprem_${tutorial.id}_done`;
-  const [completed, setCompleted] = useState(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [completed, setCompleted] = useState(() => readStoredObject(storageKey));
 
   const toggleStep = (id) => {
     setCompleted((prev) => {
@@ -1065,7 +1055,7 @@ export function AddendumOnPremStackView({ activeSubTab = 'overview', onSelectSub
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      {/* Sub-navigation bar for Overview + 5 dedicated on-premise tool tutorials */}
+      {/* Sub-navigation bar for Overview + 6 dedicated on-premise tool tutorials */}
       <div className="px-6 sm:px-10 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)] flex flex-wrap items-center gap-2 shrink-0">
         <button
           onClick={() => setSubTab('overview')}
