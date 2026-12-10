@@ -2,6 +2,13 @@
 
 Plateforme interactive de formation en français (**Mode Jour / Mode Nuit**, schémas vectoriels **Mermaid**, recherche plein texte instantanée **`Ctrl+K`**, tiroir **Glossaire Express `Alt+G`**, fiches de TP copiables orientées **`nano`**, **60 questions de certification (12/jour)**, **Cartographie des 24 Concepts & Simulateur SRE DORA / SLO**, et **War Room SRE de 12 incidents de production**) conçue pour **VMware Workstation + Ubuntu 24.04 LTS** autour du projet fil rouge **Python 3.12 + Tornado (`PulseOrder`)**.
 
+## Démo Live (GitHub Pages)
+
+La plateforme complète est accessible directement en ligne (mode double : portail statique GitHub Pages avec bundles JSON/archives `.tar.gz` pré-générés, ou serveur Express local avec sonde TCP/CLI en direct) :
+
+- **Plateforme Interactive, Cours, TP, Explorateur de Fichiers & Archives `.tar.gz`** : [https://abdelouahabb.github.io/isgp-cicd/](https://abdelouahabb.github.io/isgp-cicd/)
+- **Diaporama Théorique Plein Écran (58 Slides, Mode Jour/Nuit & Export PDF)** : [https://abdelouahabb.github.io/isgp-cicd/slides.html](https://abdelouahabb.github.io/isgp-cicd/slides.html)
+
 ## Philosophie : Offline-First & Souveraineté Entreprise
 
 Pensé pour les environnements bancaires, industriels et réseaux privés où dépendre d'un cloud tiers est interdit :

@@ -6,7 +6,7 @@
   "scripts": {
     "dev:client": "vite",
     "sync:docs": "node scripts/sync-markdown-docs.mjs",
-    "build": "node scripts/sync-markdown-docs.mjs && vite build",
+    "build": "node scripts/sync-markdown-docs.mjs && vite build && node scripts/generate-static-api.mjs",
     "start": "node server.js"
   },
   "dependencies": {

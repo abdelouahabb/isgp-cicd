@@ -157,6 +157,16 @@ export default function App() {
   const [curriculum, setCurriculum] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [isStaticHosting, setIsStaticHosting] = useState(
+    () => typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')
+  );
+  const isStaticHostingRef = useRef(isStaticHosting);
+  const staticDayCacheRef = useRef({});
+
+  const enableStaticHosting = useCallback(() => {
+    isStaticHostingRef.current = true;
+    setIsStaticHosting(true);
+  }, []);
 
   const parseInitialHash = useCallback(() => {
     const raw = window.location.hash.replace(/^#/, '');
@@ -277,36 +287,89 @@ export default function App() {
   };
 
   const fetchCurriculum = useCallback(async () => {
+    setLoading(true);
     try {
-      const res = await fetch('/api/curriculum');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setCurriculum(data);
+      if (!isStaticHostingRef.current) {
+        try {
+          const res = await fetch('./api/curriculum');
+          if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+            const data = await res.json();
+            if (data?.staticMode) {
+              enableStaticHosting();
+            }
+            setCurriculum(data);
+            setLoadError(null);
+            return data;
+          }
+        } catch {
+          // Bascule transparente vers le bundle statique pré-généré
+        }
+      }
+
+      const staticRes = await fetch('./static-api/curriculum.json');
+      if (!staticRes.ok) throw new Error(`HTTP ${staticRes.status}`);
+      const staticData = await staticRes.json();
+      enableStaticHosting();
+      setCurriculum(staticData);
       setLoadError(null);
-      return data;
+      return staticData;
     } catch (err) {
       setLoadError(err.message);
       return null;
     } finally {
       setLoading(false);
     }
+  }, [enableStaticHosting]);
+
+  const loadFromStaticBundle = useCallback(async (dayId, relPath) => {
+    let bundle = staticDayCacheRef.current[dayId];
+    if (!bundle) {
+      const res = await fetch(`./static-api/days/${encodeURIComponent(dayId)}.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      bundle = await res.json();
+      staticDayCacheRef.current[dayId] = bundle;
+    }
+    const content = bundle?.files?.[relPath];
+    if (typeof content !== 'string') {
+      throw new Error(`Fichier introuvable : ${relPath}`);
+    }
+    setSelectedFilePath(relPath);
+    setFileContent(content);
   }, []);
 
-  const loadDayFile = useCallback(async (dayId, relPath) => {
-    loadedFileDayRef.current = dayId;
-    setFileLoading(true);
-    try {
-      const res = await fetch(`/api/days/${dayId}/file?path=${encodeURIComponent(relPath)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      setSelectedFilePath(data.path);
-      setFileContent(data.content);
-    } catch (err) {
-      setFileContent(`Impossible de charger le fichier : ${err.message}`);
-    } finally {
-      setFileLoading(false);
-    }
-  }, []);
+  const loadDayFile = useCallback(
+    async (dayId, relPath) => {
+      loadedFileDayRef.current = dayId;
+      setFileLoading(true);
+      try {
+        if (!isStaticHostingRef.current) {
+          let apiData = null;
+          try {
+            const res = await fetch(
+              `./api/days/${encodeURIComponent(dayId)}/file?path=${encodeURIComponent(relPath)}`
+            );
+            if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+              apiData = await res.json();
+            }
+          } catch {
+            // Bascule transparente vers le bundle statique pré-généré
+          }
+          if (apiData && typeof apiData.content === 'string') {
+            setSelectedFilePath(apiData.path || relPath);
+            setFileContent(apiData.content);
+            return;
+          }
+          enableStaticHosting();
+        }
+        await loadFromStaticBundle(dayId, relPath);
+      } catch (err) {
+        setFileContent(`Impossible de charger le fichier : ${err.message}`);
+      } finally {
+        setFileLoading(false);
+      }
+    },
+    [enableStaticHosting, loadFromStaticBundle]
+  );
 
   useEffect(() => {
     fetchCurriculum();
@@ -610,7 +673,7 @@ export default function App() {
             </button>
 
             <a
-              href={`/slides.html?day=${slidesDeckTarget}`}
+              href={`./slides.html?day=${slidesDeckTarget}`}
               title="Ouvrir la présentation HTML plein écran (Slides)"
               className="btn"
             >
@@ -788,7 +851,7 @@ export default function App() {
                 · <code className="font-mono text-sm">{currentDay.folder}/</code>
               </div>
               <a
-                href={`/slides.html?day=${slidesDeckTarget}`}
+                href={`./slides.html?day=${slidesDeckTarget}`}
                 className="btn btn-primary"
                 title="Ouvrir le diaporama HTML plein écran de cette journée avant de plonger dans le cours"
               >
@@ -1077,7 +1140,11 @@ export default function App() {
                     )}
                   </button>
                   <a
-                    href={`/api/days/${currentDay.id}/bundle.tar.gz`}
+                    href={
+                      isStaticHosting
+                        ? `./static-api/bundles/${currentDay.folder}.tar.gz`
+                        : `./api/days/${currentDay.id}/bundle.tar.gz`
+                    }
                     download={`${currentDay.folder}.tar.gz`}
                     className="btn text-xs"
                     title="Télécharger l'archive .tar.gz complète du code de ce jour (100 % hors-ligne)"
@@ -1088,7 +1155,11 @@ export default function App() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const cmd = `mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order && curl -fsSL ${window.location.origin}/api/days/${currentDay.id}/bundle.tar.gz?flat=1 | tar -xz`;
+                      const baseUrl = new URL('.', window.location.href).href;
+                      const bundleUrl = isStaticHosting
+                        ? `${baseUrl}static-api/bundles/${currentDay.id}-flat.tar.gz`
+                        : `${baseUrl}api/days/${currentDay.id}/bundle.tar.gz?flat=1`;
+                      const cmd = `mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order && curl -fsSL ${bundleUrl} | tar -xz`;
                       try {
                         await navigator.clipboard.writeText(cmd);
                         setCopiedCurl(true);
@@ -1098,7 +1169,7 @@ export default function App() {
                       }
                     }}
                     className="btn text-xs"
-                    title="Copier la commande curl | tar -xz pour récupérer ce dossier en 1 seconde sur votre VM Ubuntu via le réseau local"
+                    title="Copier la commande curl | tar -xz pour récupérer ce dossier en 1 seconde sur votre VM Ubuntu"
                   >
                     {copiedCurl ? (
                       <>

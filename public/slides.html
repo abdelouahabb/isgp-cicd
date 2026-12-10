@@ -521,7 +521,7 @@
             </svg>
             <span id="fsLabel">Plein écran (F)</span>
           </button>
-          <a href="/#day-01/theory" class="btn btn-primary" id="btnOpenCourse">
+          <a href="./#day-01/theory" class="btn btn-primary" id="btnOpenCourse">
             <span>Passer au Cours &amp; TP</span>
             <svg class="icon" viewBox="0 0 24 24">
               <line x1="7" y1="17" x2="17" y2="7" />
@@ -1587,7 +1587,7 @@
         slideCounterEl.textContent = `Slide ${String(currentIndex + 1).padStart(2, '0')} / ${SLIDES.length} · ${deckObj.label}`;
         progressFillEl.style.width = `${((currentIndex + 1) / SLIDES.length) * 100}%`;
 
-        btnOpenCourseEl.href = `/${s.targetHash || deckObj.courseHash}`;
+        btnOpenCourseEl.href = `./${s.targetHash || deckObj.courseHash}`;
         btnOpenCourseEl.querySelector('span').textContent =
           s.deck === 'intro'
             ? 'Passer au Bootcamp'
