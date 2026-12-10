@@ -8,24 +8,33 @@
 | **Adresse IP & Port Réseau** | Adresse d’immeuble + numéro d’appartement | L’adresse IP désigne une machine sur le réseau (ex : 192.168.1.40) ; le Port (0 à 65535) désigne le logiciel précis qui écoute dessus (80 = HTTP, 443 = HTTPS, 3000 = Gitea, 8090 = Jenkins). |
 | **API (Application Programming Interface)** | Menu contractuel entre deux logiciels | Contrat d’interface standardisé permettant à deux logiciels de communiquer (ex : requêtes HTTP JSON sur /api/quote). |
 | **APM (Application Performance Monitoring)** | Stéthoscope applicatif | Surveillance fine des performances d’une application en production (temps de réponse par route, requêtes lentes, taux d’erreur). |
+| **Backoff Exponentiel & Jitter** | Espacer ses rappels avec un léger décalage aléatoire | Stratégie de nouvelle tentative doublant le délai d’attente à chaque échec (1s, 2s, 4s, 8s) en y ajoutant une variation aléatoire (Jitter) pour éviter qu’une flotte de clients ne sature simultanément un service fragile (Retry Storm). |
 | **Blue / Green & Warm Standby** | 2 pistes parallèles avec retour instantané | Stratégie de déploiement avec deux environnements parallèles permettant une bascule instantanée et un rollback en < 1 seconde grâce à l’ancien slot gardé chaud en veille. |
+| **Burn Rate (Vitesse de Consommation SLO)** | Vitesse à laquelle votre quota de panne fond | Indicateur SRE mesurant à quelle vitesse le Budget d’Erreur est consommé par rapport au rythme soutenable sur 30 jours (un Burn Rate élevé épuise le budget mensuel en quelques heures et déclenche une alerte critique). |
 | **CaC (Configuration as Code)** | Réglages OS reproductibles par code | Gestion automatisée et versionnée dans Git de la configuration interne des systèmes et logiciels (ex : playbooks Ansible). |
-| **Canary Release** | Tester l’eau avec 5 % du trafic | Envoi progressif d’une petite fraction du trafic réel (ex : 1 % puis 5 %) sur la nouvelle version pour valider sa stabilité avant généralisation. |
+| **Canary Release** | Tester l’eau avec 5 % du trafic | Envoi progressif d’une petite fraction du trafic réel (Canary Deployment : ex. 1 % puis 5 % puis 25 %) sur la nouvelle version pour valider sa stabilité et ses SLO avant généralisation. |
 | **CD (Continuous Delivery / Deployment)** | Prêt au clic vs livraison 100 % auto | Livraison Continue (prêt à déployer au clic à tout moment) ou Déploiement Continu (chaque changement validé par la CI part automatiquement en production). |
 | **CDN (Content Delivery Network)** | Entrepôts caches près de chaque ville | Réseau mondial de serveurs caches rapprochant les contenus statiques des utilisateurs finaux pour réduire la latence et absorber la charge. |
+| **Chaos Engineering** | Exercice incendie contrôlé en conditions réelles | Discipline consistant à injecter volontairement des pannes maîtrisées (latence réseau, arrêt d’un Pod, perte d’un nœud) lors de Game Days pour vérifier scientifiquement que l’auto-guérison et les alertes fonctionnent avant un vrai sinistre. |
+| **Circuit Breaker (Disjoncteur)** | Disjoncteur électrique coupant un circuit en court-circuit | Patron de résilience qui ouvre le circuit et échoue immédiatement (Fail-Fast ou réponse dégradée) dès qu’une dépendance aval dépasse un seuil d’erreurs ou de timeouts, évitant l’épuisement en cascade du serveur appelant. |
 | **Clé Publique vs Clé Privée (Asymétrique)** | Cadenas ouvert distribué + clé secrète unique | Vous partagez librement votre clé publique (id_ed25519.pub ou certificat TLS) avec les serveurs, tandis que votre clé privée reste secrète sur votre machine (chmod 600). Base absolue de SSH et HTTPS. |
-| **Configuration Drift (Dérive)** | Serveurs « flocons de neige » uniques | Divergence progressive entre des serveurs censés être identiques, causée par des modifications manuelles non tracées en SSH. |
+| **Configuration Drift (Dérive)** | Serveurs « flocons de neige » uniques | Dérive de configuration (Drift) : divergence progressive entre l’état réel des serveurs et la vérité déclarée dans Git, causée par des modifications manuelles non tracées en SSH (« serveurs flocons de neige »). |
+| **Correlation ID (X-Request-ID)** | Numéro de suivi unique traversant tous les entrepôts | Identifiant unique (UUID) généré dès l’entrée d’une requête HTTP (Nginx) et propagé dans les en-têtes et journaux JSON des services aval, permettant de reconstituer instantanément la trace complète d’une erreur client. |
 | **CRD (Custom Resource Definition)** | Extension métier dans Kubernetes | Extension permettant d’ajouter de nouveaux types d’objets métier dans Kubernetes (utilisée par ArgoCD, Prometheus Operator, etc.). |
 | **DNS (Domain Name System)** | Annuaire téléphonique mondial | Annuaire distribué traduisant un nom de domaine lisible par l’humain (ex : api.banque.fr) en adresse IP réseau. |
 | **DRP / PRA (Plan de Reprise d’Activité)** | Plan de secours testé sur site miroir | Disaster Recovery Plan : procédures techniques testées permettant de redémarrer le système sur un site de secours après un sinistre majeur. |
+| **Ephemeral Container (kubectl debug)** | Valise de diagnostic branchée temporairement sur un moteur scellé | Conteneur de débogage temporaire attaché à chaud par Kubernetes (kubectl debug -it) aux namespaces d’un Pod Distroless actif, permettant d’inspecter un incident sans jamais embarquer de shell dans l’image de production. |
 | **Error Budget (Budget d’Erreur)** | Quota de panne tolérée avant gel | Marge d’indisponibilité tolérée découlant du SLO (ex : 0,1 % = 43 min/mois pour un SLO à 99,9 %). Une fois épuisé, l’équipe gèle les nouveautés pour stabiliser. |
 | **Expand & Contract** | Pont temporaire avant démolition | Patron de migration SQL sans coupure en 3 temps (ajouter, migrer en double écriture, puis nettoyer) garantissant la compatibilité N / N-1 lors d’un Blue/Green. |
+| **Feature Flag (Feature Toggle)** | Interrupteur permettant d’installer une lampe sans encore l’allumer | Condition dynamique dans le code permettant de fusionner sur main et déployer en production une fonctionnalité inachevée en la gardant inactive, découplant ainsi le déploiement technique de la mise en service métier (Release). |
 | **FinOps (Financial Operations)** | Contrôle budgétaire de l’infrastructure | Pratique collaborant entre ingénierie et finance pour rendre visibles, maîtriser et optimiser les coûts d’infrastructure. |
 | **GitOps** | Git pilote automatiquement la production | Modèle opérationnel où Git est l’unique source de vérité de l’infrastructure : un agent (ex : ArgoCD) réconcilie automatiquement la production avec Git. |
+| **Golden Signals (Les 4 Signaux d’Or SRE)** | Les 4 constantes vitales sur le moniteur cardiaque de la prod | Les quatre métriques fondamentales définies par le SRE pour superviser tout service en production : Latence (temps de réponse p95/p99), Trafic (requêtes/seconde), Erreurs (taux d’échec HTTP 5xx) et Saturation (remplissage CPU, RAM, connexions). |
 | **HPA (Horizontal Pod Autoscaler)** | Ouverture automatique de nouvelles caisses | Mécanisme Kubernetes qui multiplie ou réduit automatiquement le nombre de Pods d’un service selon la charge CPU, mémoire ou requêtes. |
 | **HTTP (GET / POST) & Codes Statut** | Langage du Web & météo numérique | GET lit une ressource, POST envoie des données. Codes : 200 = OK ; 400 = requête invalide ; 401/403 = non authentifié / interdit ; 404 = introuvable ; 500 = bug serveur ; 502/503 = passerelle / service indisponible. |
 | **Idempotence** | Appuyer 10 fois sur le bouton d’ascenseur | Propriété d’une opération (ex : Ansible, kubectl apply) pouvant être exécutée 1 fois ou 10 fois en produisant exactement le même état final sans effet secondaire. |
 | **Ingress (Kubernetes)** | Aiguilleur HTTPS à l’entrée du cluster | Objet Kubernetes définissant les règles de routage HTTP/HTTPS (noms de domaine, chemins, certificats TLS) vers les services internes du cluster. |
+| **Internal Developer Platform (IDP)** | Guichet libre-service fournissant des rails homologués (Golden Paths) | Plateforme interne conçue par l’équipe Platform Engineering offrant aux développeurs des gabarits standardisés (dépôt Git, pipeline CI/CD, secrets Vault, monitoring Prometheus) en libre-service, alliant autonomie et conformité sécurité. |
 | **K8s (Kubernetes)** | Chef d’orchestre de conteneurs | Orchestrateur open-source de référence (8 lettres entre K et s) automatisant le déploiement, la montée en charge et l’auto-réparation des conteneurs. |
 | **LB (Load Balancer)** | Aiguilleur vers les guichets ouverts | Répartiteur de charge distribuant les requêtes entrantes entre plusieurs instances saines et écartant automatiquement celles en panne. |
 | **Liveness / Readiness Probe** | Pouls vital vs panneau « Ouvert » | Sondes HTTP (/healthz) indiquant si un conteneur est vivant (Liveness -> redémarrer sinon) et prêt à recevoir du trafic client (Readiness). |
@@ -34,20 +43,26 @@
 | **mTLS (Mutual TLS)** | Double contrôle d’identité par certificat | Chiffrement HTTPS où le serveur ET le client présentent chacun un certificat valide pour prouver mutuellement leur identité (pilier du Zero Trust). |
 | **MTTD (Mean Time To Detect)** | Temps pour voir qu’il y a une panne | Temps moyen nécessaire entre l’apparition réelle d’une panne et le déclenchement de l’alerte par le système d’observabilité. |
 | **MTTR (Mean Time To Recover)** | Temps pour rétablir le service | Temps moyen nécessaire pour rétablir un service après un incident (un rollback Blue/Green fait chuter le MTTR à quelques secondes). |
+| **NetworkPolicy Kubernetes** | Pare-feu interne filtrant quel Pod a le droit de parler à quel Pod | Objet déclaratif Kubernetes appliquant le modèle Zero Trust dans le cluster (où tout Pod peut parler à tout Pod par défaut) en restreignant explicitement les flux réseau entrants (Ingress) et sortants (Egress) par labels. |
 | **OTel (OpenTelemetry)** | Prise universelle de télémétrie | Standard open-source CNCF unifiant la collecte et l’export des 3 piliers de l’observabilité : Métriques, Logs et Traces. |
 | **PKI (Public Key Infrastructure)** | Préfecture interne des certificats HTTPS | Infrastructure de gestion des certificats numériques (Autorité de Certification) permettant d’émettre et révoquer des certificats HTTPS internes ou publics. |
 | **Pod (Kubernetes)** | Cosse réseau contenant 1+ conteneur | Plus petite unité déployable dans Kubernetes, encapsulant un ou plusieurs conteneurs partageant la même IP réseau locale. |
+| **PodDisruptionBudget (PDB)** | Garde-fou interdisant de fermer tous les guichets pendant les travaux | Règle de haute disponibilité Kubernetes (minAvailable ou maxUnavailable) garantissant qu’un quota minimal de Pods reste actif lors des maintenances volontaires (drain d’un nœud, mise à jour du noyau hôte). |
 | **Processus, PID & Démon (systemd)** | Programme vivant + numéro d’immatriculation | Un programme en cours d’exécution est un processus portant un numéro PID unique. Un démon (service géré par systemd comme Nginx ou Jenkins) tourne en arrière-plan et redémarre automatiquement. |
 | **PVC (Persistent Volume Claim)** | Disque dur durable attaché au Pod | Demande de stockage disque persistant dans Kubernetes permettant de conserver des données (base SQL, uploads) au-delà de la vie d’un Pod. |
 | **RCA (Root Cause Analysis)** | Enquête aérienne sans blâme | Analyse structurée de la cause racine d’un incident en production, documentée dans un Post-Mortem sans blâme pour éviter toute récidive. |
 | **REST (Representational State Transfer)** | Standard universel des API HTTP | Style d’architecture d’API web s’appuyant sur les verbes HTTP (GET, POST, PUT, DELETE), des statuts standards (200, 400, 503) et JSON. |
 | **Reverse Proxy (Nginx)** | Hôtesse d’accueil & aiguilleur HTTPS | Serveur frontal recevant les requêtes HTTPS des clients, gérant TLS et les relayant vers les ports internes des applications. |
 | **Rollback** | Marche arrière d’urgence < 1s | Retour immédiat à la dernière version stable connue lorsqu’un déploiement échoue ou dégrade les indicateurs clients. |
+| **Rolling Update (Déploiement Progressif)** | Remplacer les wagons d’un train en marche un par un | Stratégie native de Kubernetes remplaçant graduellement les anciens Pods par les nouveaux (pilotée par maxSurge et maxUnavailable) en attendant que la readinessProbe de chaque nouveau Pod soit verte avant de poursuivre. |
 | **RPO (Recovery Point Objective)** | Perte maximale de données tolérée | Âge maximal de la dernière sauvegarde utilisable après un crash (ex : RPO = 5 min impose des sauvegardes ou réplications toutes les 5 minutes). |
 | **RTO (Recovery Time Objective)** | Durée maximale de coupure tolérée | Durée maximale d’indisponibilité tolérée avant que le service ne doive impérativement être rétabli après un incident majeur. |
+| **Runbook vs Playbook** | Fiche réflexe de dépannage précis vs plan global de gestion de crise | Un Runbook est une procédure technique pas-à-pas (souvent automatisable) pour traiter une alerte précise (ex : disque saturé, rollback Nginx) ; un Playbook coordonne la réponse globale d’équipe lors d’un incident majeur. |
+| **Shadow Traffic (Dark Launch / Traffic Mirroring)** | Doublure testée en coulisses sur les vraies requêtes sans impacter la salle | Technique consistant à dupliquer silencieusement en arrière-plan une copie du trafic réel vers une nouvelle version candidate : ses réponses sont comparées (erreurs, latence) mais ignorées côté client, offrant un test grandeur nature sans risque. |
 | **SLI / SLO / SLA** | Mesure réelle, objectif interne & contrat | Indicateur mesuré réel (SLI), objectif interne de fiabilité visé (SLO, ex : 99,9 %) et engagement contractuel client (SLA). |
 | **SRE (Site Reliability Engineering)** | Exploitation pilotée par le code | Approche d’ingénierie de la fiabilité traitant les opérations de production comme un problème logiciel (automatisation, SLO, Error Budget). |
 | **TLS (Transport Layer Security)** | Enveloppe HTTPS scellée | Protocole cryptographique assurant le chiffrement et l’authenticité des connexions HTTPS modernes (remplaçant l’ancien SSL). |
+| **Toil (Travail Répétitif SRE)** | Corvée manuelle mécanique qui croît avec le trafic sans créer de valeur | Travail d’exploitation manuel, répétitif, automatisable et sans valeur durable (déploiements SSH manuels, purges de logs à la main). Le SRE plafonne le Toil sous 50 % du temps pour consacrer le reste à l’ingénierie d’automatisation. |
 | **WAF (Web Application Firewall)** | Détecteur d’attaques HTTP à l’entrée | Pare-feu applicatif filtrant en temps réel le trafic HTTP/HTTPS entrant pour bloquer injections SQL, XSS et robots malveillants. |
 | **Zero-Downtime** | Changement de moteur en plein vol | Mise à jour en production réalisée sans aucune coupure perceptible ni perte de requête pour les utilisateurs connectés. |
 
@@ -96,6 +111,8 @@ curl -fsS http://127.0.0.1/healthz             # -> {"status":"ok","version":"1.
 | `curl -fsS http://127.0.0.1:8881/metrics` | Lit les compteurs temps réel exposés au format Prometheus (requêtes totales, erreurs 5xx, latence). | `curl -fsS http://127.0.0.1:8881/metrics | grep pulse_` → *pulse_http_requests_total{status="200"} 142   pulse_errors_total 0* |
 | `docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"` | Vue synthétique immédiate des deux slots Blue (:8881) et Green (:8882) sur le serveur. | `docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"` → *pulse-green  Up 4m (healthy)  127.0.0.1:8882->8888/tcp* |
 | `chmod 600 .env && ls -la .env` | Restreint la lecture du fichier de configuration sensible au seul propriétaire du service. | `chmod 600 .env && ls -la .env` → *-rw------- 1 ubuntu ubuntu 84 .env* |
+| `curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode "query=..."` | Interroge l’API PromQL de Prometheus pour évaluer automatiquement les Golden Signals (taux 5xx, centile p95) d’un Canary. | `curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=rate(pulse_errors_total[5m])'` → *{"status":"success","data":{"result":[{"value":[1733500200,"0"]}]}}* |
+| `sudo tc qdisc add dev lo root netem delay 250ms && sudo tc qdisc del dev lo root` | Injecte puis retire proprement 250 ms de latence réseau lors d’un Game Day Chaos Engineering en Staging pour tester vos timeouts. | `sudo tc qdisc show dev lo` → *qdisc netem 8001: root refcnt 2 limit 1000 delay 250ms (puis retour normal après del)* |
 
 **Scénario concret — Interroger Prometheus (:9090) en ligne de commande (PromQL) pour vérifier le taux d’erreur :**
 
@@ -286,6 +303,90 @@ Votre script Bash deploy-blue-green.sh fonctionne parfaitement sur 1 serveur Ubu
 
 > **Bouquet Final du TP Jour 5 & Ateliers Dédiés**
 > Les Étapes 6 et 7 du TP Jour 5 couronnent le bootcamp en lançant votre supervision Prometheus + Grafana (:9090 / :3001) et votre premier déploiement Ansible. Retrouvez les sessions complètes 4h00 dans Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD et 6. Prometheus & Grafana.
+
+## 8. Progressive Delivery (Blue/Green, Canary, Rolling, Shadow), les 4 Métriques DORA, Golden Signals & Chaos Engineering
+
+Comment les plateformes critiques livrent-elles plusieurs fois par jour tout en réduisant leur nombre de pannes ? Elles pratiquent le Progressive Delivery (livraison progressive pilotée par les métriques) en choisissant la stratégie adaptée au rayon d'impact (Blast Radius) acceptable : le Rolling Update remplace les instances une par une à coût matériel constant ; le Blue/Green double temporairement la capacité pour une bascule atomique et un rollback en moins d'une seconde ; le Canary pondéré expose d'abord la nouvelle version à 5 % puis 25 % et 100 % du trafic réel sous surveillance automatique ; et le Shadow Traffic (Traffic Mirroring / Dark Launch) duplique silencieusement en arrière-plan une copie du trafic réel de v1 vers v2 sans jamais renvoyer la réponse de v2 au client — idéal pour mesurer la tenue en charge d'un nouveau moteur de calcul PulseOrder avec zéro risque client !
+
+Pour mesurer objectivement la performance d'une organisation DevOps sans tomber dans des indicateurs vaniteux (comme le nombre de lignes de code), le programme de recherche DORA (DevOps Research and Assessment) a établi les 4 métriques scientifiques de référence mondiale : deux métriques de vélocité — (1) Deployment Frequency (fréquence de mise en production) et (2) Lead Time for Changes (délai entre un commit et son exécution en production) — équilibrées par deux métriques de stabilité — (3) Change Failure Rate (CFR : pourcentage de déploiements causant un incident ou rollback) et (4) Mean Time To Restore / Failed Deployment Recovery Time (MTTR : temps moyen pour restaurer le service). En parallèle, en exploitation temps réel, l'ingénierie SRE Google surveille chaque service à travers les 4 Signaux d'Or (Golden Signals) : Latency (temps de réponse p95/p99 en séparant succès et erreurs !), Traffic (requêtes/seconde), Errors (taux HTTP 5xx ou réponses métier invalides) et Saturation (taux de remplissage RAM, CPU, pool de connexions SQL ou file d'attente Tornado).
+
+Enfin, un système distribué robuste ne suppose jamais que le réseau est parfait : si un service partenaire ralentit pendant un Canary et que chaque worker Tornado réessaie 5 fois immédiatement à 0 ms d'intervalle, vous déclenchez vous-même une Tempête de Retries (Retry Storm / Thundering Herd) qui achève tout le système ! On protège donc chaque appel externe par trois mécanismes : un Timeout strict, un Backoff Exponentiel avec Jitter aléatoire (étaler les réessais : 200ms + aléa, 400ms + aléa, 800ms + aléa) et un Circuit Breaker (Disjoncteur qui s'ouvre immédiatement en échec rapide Fail-Fast dès que l'aval dépasse un seuil d'erreur, puis teste sa guérison en Half-Open). Et pour vérifier que ces protections fonctionnent AVANT une vraie crise, le Chaos Engineering organise des Game Days encadrés (en Staging d'abord, avec hypothèse d'état stable et bouton d'arrêt immédiat) où l'on injecte volontairement 250 ms de latence ou la perte d'un conteneur.
+
+> **Gouvernance par le Budget d’Erreur SLO : quand accélérer vs quand geler les nouvelles fonctionnalités**
+> Si votre objectif SLO est de 99,9 % de requêtes réussies sur 30 jours (43 200 minutes), votre équipe dispose d'un « Budget d'Erreur » mensuel de 0,1 % (soit l'équivalent de 43,2 minutes d'indisponibilité). Tant que le budget est positif, l'équipe déploie fréquemment en Canary. Si deux incidents consomment 100 % du budget avant la fin du mois, la règle SRE est mathématique et sans dispute : gel temporaire des nouvelles fonctionnalités (hors sécurité) jusqu'à ce que les tests de contrat, le Circuit Breaker et l'auto-rollback soient renforcés !
+
+```mermaid
+flowchart LR
+  TRAF["Trafic Clients (100%)"] --> NGX["Nginx Canary (split_clients / weight)"]
+  NGX -->|"90% Stable"| BLUE["PulseOrder v1.1 (Bleu :8881)"]
+  NGX -->|"10% Canary"| GREEN["PulseOrder v2.0 (Vert :8882)"]
+  NGX -.->|"Copie asynchrone (0 impact client)"| SHAD["Shadow / Mirror (Test charge lecture)"]
+  GREEN --> GOLD{"4 Golden Signals
+Latence p99 · Trafic · Erreurs 5xx · Saturation"}
+  GOLD -->|"SLO respecté (0% 5xx, p99 < 150ms)"| FULL["Promotion Progressive : 10% -> 50% -> 100%"]
+  GOLD -->|"Pic 5xx ou Saturation -> Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Pour baisser notre taux d’échec (Change Failure Rate DORA), il suffit de déployer moins souvent (une fois par mois) »** | Les données DORA sur des milliers d’équipes prouvent l’exact opposé : retenir 1 mois de changements crée un déploiement géant à très haut risque qui explose le Change Failure Rate ET allonge le MTTR car on ne sait plus quel commit parmi 300 est coupable ! | Livrez de petits lots quotidiens en Canary : un petit changement isolé est trivial à diagnostiquer et à annuler en < 1 seconde. |
+| **« Ajouter 5 réessais immédiats (retries sans délai) rend automatiquement un appel HTTP plus fiable »** | Si le service aval est saturé (CPU 100 %), 5 retries synchrones immédiats multiplient instantanément sa charge entrante par 5 (Retry Storm) : vous empêchez le service de récupérer et saturez vos propres workers Tornado ! | Associez toujours : Timeout court + max 2 ou 3 retries avec Backoff Exponentiel + Jitter aléatoire + Circuit Breaker. |
+| **« Le Chaos Engineering consiste à éteindre des serveurs au hasard le vendredi en production sans prévenir »** | Tuer des machines à l’aveugle sans observabilité ni filet d’arrêt n’est pas de l’ingénierie, c’est du sabotage ! Le Chaos Engineering suit une méthode scientifique stricte : hypothèse mesurable, rayon d’impact minimal (Staging d’abord) et arrêt automatique. | Commencez vos Game Days en Staging avec des métriques Prometheus sous les yeux et une commande d’annulation immédiate prête. |
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **Rolling Update (Remplacement Nœud par Nœud)** | Remplace progressivement les réplicas v1 par v2 (ex: maxUnavailable=0, maxSurge=1 sur Kubernetes) sans doubler tout le parc. | Mises à jour courantes rétro-compatibles sur cluster Kubernetes, mais rollback plus lent qu’un switch Blue/Green. |
+| **Blue / Green (Double Environnement Actif/Veille)** | Démarre 100 % de la capacité v2 à côté de v1, valide les Smoke Tests en privé, puis bascule tout le routeur d’un coup. | Quand on exige zéro coexistence prolongée v1/v2 pour les clients et un retour arrière garanti en moins d’une seconde. |
+| **Canary Release Pondéré (1% -> 10% -> 50% -> 100%)** | Expose uniquement une petite fraction du trafic réel à v2 et compare ses Golden Signals (p99, 5xx) à la ligne de base v1. | Changements à fort enjeu sur API à haut trafic : limite le Blast Radius d’une régression imprévue à quelques pourcents. |
+| **Shadow / Traffic Mirroring (Duplication silencieuse)** | Le proxy envoie une copie asynchrone des requêtes réelles vers v2 et ignore la réponse de v2 côté client. | Idéal pour valider la performance réelle d’un nouvel algorithme en lecture (attention : désactiver écritures/paiements réels en Shadow !). |
+
+### Les 4 Repères DORA Niveau Élite / Haute Performance à retenir
+
+Une équipe de niveau Élite/Haute Performance atteint simultanément : (1) Deployment Frequency : à la demande (plusieurs déploiements par jour), (2) Lead Time for Changes : moins d'une journée (voire moins d'une heure du commit à la prod), (3) Change Failure Rate : inférieur à 5–15 %, et (4) Recovery Time (MTTR) : moins d'une heure (et moins d'une minute grâce à l'auto-rollback Blue/Green ou Canary).
+
+```bash
+upstream pulse_order_canary_pool {
+    # 90% des requêtes vont sur la version stable v1.1 (Slot Bleu)
+    server 127.0.0.1:8881 weight=90 max_fails=2 fail_timeout=5s;
+    # 10% des requêtes testent la candidate v2.0 (Slot Vert) + éjection auto si 2 échecs !
+    server 127.0.0.1:8882 weight=10 max_fails=2 fail_timeout=5s;
+    keepalive 32;
+}
+
+# Alternative déterministe par client/requête avec split_clients (même utilisateur = même version) :
+split_clients "${remote_addr}${http_x_user_session}" $pulse_target_slot {
+    10%     127.0.0.1:8882;
+    *       127.0.0.1:8881;
+}
+
+server {
+    listen 80;
+    server_name pulse.interne;
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 5s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_pass http://pulse_order_canary_pool;
+    }
+}
+```
+
+```bash
+# 1. Valider la configuration Nginx Canary et recharger les workers à chaud (0 coupure) :
+sudo nginx -t && sudo systemctl reload nginx
+
+# 2. Envoyer 20 requêtes sur /healthz et compter la répartition réelle Blue (v1.1.0) vs Green (v2.0.0) :
+for i in $(seq 1 20); do curl -fsS http://127.0.0.1/healthz; echo ""; done | sort | uniq -c
+
+# 3. Coupure d'urgence Canary (< 1s) si le Golden Signal d'erreurs 5xx dépasse le seuil SLO :
+./scripts/rollback-blue-green.sh
+```
 
 ## Matrice de Diagnostic & Dépannage
 

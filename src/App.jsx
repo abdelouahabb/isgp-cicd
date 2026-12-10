@@ -28,6 +28,7 @@ import {
 } from './TheoryViews.jsx';
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import { PRACTICAL_LABS_FR } from './practicalDataFr.js';
+import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
 import { CodePre } from './CodeBlock.jsx';
 import { computeBootcampProgress } from './progressStore.js';
 
@@ -67,6 +68,9 @@ const GlossaryDrawer = lazy(() =>
 const CapstoneView = lazy(() =>
   import('./CapstoneView.jsx').then((m) => ({ default: m.CapstoneView }))
 );
+const ConceptMapView = lazy(() =>
+  import('./ConceptMapView.jsx').then((m) => ({ default: m.ConceptMapView }))
+);
 
 const DAY_HEADERS_FR = {
   'day-01': {
@@ -101,13 +105,13 @@ const DAY_HEADERS_FR = {
   },
   capstone: {
     tabLabel: 'Du Code à la Prod',
-    title: 'Du Code à la Production : Synthèse Réelle Bout-en-Bout (Python 3.12 + Tornado)',
-    subtitle: 'Le parcours complet d’un Ingénieur DevOps professionnel en 10 phases : de la première branche Git jusqu’au déploiement Nginx Blue/Green Zero-Downtime supervisé avec Rollback < 1s.',
+    title: 'Du Code à la Production : Synthèse Bout-en-Bout (Tornado), Cartographie & Simulateur DORA / SLO',
+    subtitle: 'Le parcours complet d’un Ingénieur DevOps en 10 phases (du 1er commit Git jusqu’au Blue/Green Zero-Downtime & Rollback < 1s), la cartographie des 24 concepts clés et le calculateur SRE DORA / Budget d’Erreur SLO.',
   },
   mastery: {
     tabLabel: 'War Room SRE & Certification',
-    title: 'War Room SRE (10 Incidents Production) & Bilan Certifiant 5 Jours',
-    subtitle: 'Mettez vos connaissances à l’épreuve sur 10 vraies pannes d’entreprise (diagnostic forensique + remédiation sûre) et éditez votre attestation de parcours.',
+    title: `War Room SRE (${WAR_ROOM_INCIDENTS_FR.length} Incidents Production) & Bilan Certifiant 5 Jours`,
+    subtitle: `Mettez vos connaissances à l’épreuve sur ${WAR_ROOM_INCIDENTS_FR.length} vraies pannes d’entreprise (diagnostic forensique + remédiation sûre) et éditez votre attestation de parcours.`,
   },
 };
 
@@ -338,8 +342,33 @@ export default function App() {
       ? 'intro'
       : currentDay?.id || 'day-01';
 
+  const scrollToAnchor = useCallback((anchorId) => {
+    if (!anchorId) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    let attempts = 0;
+    const tryScrollToAnchor = () => {
+      attempts += 1;
+      window.dispatchEvent(
+        new CustomEvent('bootcamp:open-chapter', { detail: { id: anchorId } })
+      );
+      requestAnimationFrame(() => {
+        const el = document.getElementById(anchorId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (attempts < 20) {
+          setTimeout(tryScrollToAnchor, 40);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    };
+    setTimeout(tryScrollToAnchor, 40);
+  }, []);
+
   const navigateTo = useCallback(
-    (dayId, tab, subTab) => {
+    (dayId, tab, subTab, anchorId) => {
       const target = curriculum?.days?.find((d) => d.id === dayId);
       setSelectedDayId(dayId);
       setActiveTab(tab);
@@ -352,9 +381,9 @@ export default function App() {
         setFileContent('');
         setShowLeftSidebar(false);
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToAnchor(anchorId);
     },
-    [curriculum, loadDayFile]
+    [curriculum, loadDayFile, scrollToAnchor]
   );
 
   const handleSelectDay = (day) => {
@@ -401,28 +430,7 @@ export default function App() {
     }
     setSearchOpen(false);
     setSearchQuery('');
-    if (result.anchorId) {
-      let attempts = 0;
-      const tryScrollToAnchor = () => {
-        attempts += 1;
-        window.dispatchEvent(
-          new CustomEvent('bootcamp:open-chapter', { detail: { id: result.anchorId } })
-        );
-        requestAnimationFrame(() => {
-          const el = document.getElementById(result.anchorId);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else if (attempts < 20) {
-            setTimeout(tryScrollToAnchor, 40);
-          } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
-        });
-      };
-      setTimeout(tryScrollToAnchor, 40);
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    scrollToAnchor(result.anchorId);
   };
 
   if (loading) {
@@ -557,7 +565,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTo('mastery', 'war-room')}
-              title="Ouvrir la War Room SRE (10 incidents réels) & le Bilan Certifiant 5 Jours"
+              title={`Ouvrir la War Room SRE (${WAR_ROOM_INCIDENTS_FR.length} incidents réels) & le Bilan Certifiant 5 Jours`}
               className="btn"
             >
               <ShieldAlert className="w-4 h-4 text-[var(--accent-fg)]" />
@@ -781,9 +789,23 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-7 mt-5">
                 <button
                   onClick={() => setActiveTab('e2e')}
-                  className="pb-3 text-[15px] border-b-2 border-[var(--accent-fg)] font-semibold text-[var(--text-primary)] cursor-pointer"
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab !== 'concepts'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
-                  Parcours Complet en 10 Phases : Du 1er Commit Tornado jusqu’au Blue/Green &amp; Rollback &lt; 1s ({progress.capstoneDone}/{progress.capstoneTotal})
+                  1. Fil Rouge Tornado (10 Phases) ({progress.capstoneDone}/{progress.capstoneTotal})
+                </button>
+                <button
+                  onClick={() => setActiveTab('concepts')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'concepts'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  2. Cartographie Concepts &amp; Simulateur DORA / SLO
                 </button>
               </div>
             ) : isMastery ? (
@@ -796,7 +818,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  1. War Room SRE — 10 Incidents Production ({progress.warRoomSolved}/{progress.warRoomTotal})
+                  1. War Room SRE — {WAR_ROOM_INCIDENTS_FR.length} Incidents Production ({progress.warRoomSolved}/{progress.warRoomTotal})
                 </button>
                 <button
                   onClick={() => setActiveTab('certification')}
@@ -945,8 +967,8 @@ export default function App() {
                     }`}
                   >
                     {isDay1
-                      ? `5. Quiz & Certification (${DAY_QUIZZES_FR[currentDay.id]?.questions?.length || 10} Q)`
-                      : `4. Quiz & Certification (${DAY_QUIZZES_FR[currentDay.id]?.questions?.length || 10} Q)`}
+                      ? `5. Quiz & Certification (${DAY_QUIZZES_FR[currentDay.id]?.questions?.length || 12} Q)`
+                      : `4. Quiz & Certification (${DAY_QUIZZES_FR[currentDay.id]?.questions?.length || 12} Q)`}
                   </button>
                 )}
               </div>
@@ -961,7 +983,9 @@ export default function App() {
               </div>
             }
           >
-          {isCapstone ? (
+          {isCapstone && activeTab === 'concepts' ? (
+            <ConceptMapView onNavigate={navigateTo} />
+          ) : isCapstone ? (
             <CapstoneView onNavigate={navigateTo} />
           ) : isMastery && activeTab === 'certification' ? (
             <CertificationDashboardView onNavigate={navigateTo} />

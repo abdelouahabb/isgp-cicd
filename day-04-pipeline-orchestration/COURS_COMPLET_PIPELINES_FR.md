@@ -4,13 +4,17 @@
 
 | Terme / Acronyme | Analogie | Définition |
 | :--- | :--- | :--- |
+| **Backoff Exponentiel & Jitter** | Espacer ses rappels avec un léger décalage aléatoire | Stratégie de nouvelle tentative doublant le délai d’attente à chaque échec (1s, 2s, 4s, 8s) en y ajoutant une variation aléatoire (Jitter) pour éviter qu’une flotte de clients ne sature simultanément un service fragile (Retry Storm). |
 | **CaC (Configuration as Code)** | Réglages OS reproductibles par code | Gestion automatisée et versionnée dans Git de la configuration interne des systèmes et logiciels (ex : playbooks Ansible). |
 | **CALMS** | Les 5 piliers humains et techniques DevOps | Culture, Automation (Automatisation), Lean, Measurement (Mesure) et Sharing (Partage) : cadre de référence d’une organisation DevOps mature. |
+| **Correlation ID (X-Request-ID)** | Numéro de suivi unique traversant tous les entrepôts | Identifiant unique (UUID) généré dès l’entrée d’une requête HTTP (Nginx) et propagé dans les en-têtes et journaux JSON des services aval, permettant de reconstituer instantanément la trace complète d’une erreur client. |
+| **Cosign (Signature Cryptographique OCI)** | Cachet cryptographique infalsifiable sur le digest d’une image | Outil standard CNCF / Sigstore permettant de signer cryptographiquement le digest SHA-256 d’une image de conteneur en sortie de CI (cosign sign) et d’en vérifier l’authenticité avant déploiement (cosign verify), même en réseau hors-ligne. |
 | **DAG (Directed Acyclic Graph)** | Plan de chantier sans boucle infinie | Graphe d’étapes ordonnées avec dépendances (needs:) garantissant l’ordre d’exécution d’un pipeline sans aucune boucle. |
 | **DevSecOps** | Sécurité intégrée dès la chaîne de montage | Intégration native et automatisée de la sécurité à chaque étape du cycle DevOps (du premier commit jusqu’à la surveillance en production). |
-| **DORA Metrics** | Tableau de bord scientifique DevOps | Les 4 indicateurs scientifiques de référence : fréquence de déploiement, délai commit-to-prod (Lead Time), taux d’échec (Change Failure Rate) et temps de restauration (MTTR). |
+| **DORA Metrics** | Tableau de bord scientifique DevOps | Les 4 métriques scientifiques de performance DevOps : fréquence de déploiement, délai commit-to-prod (Lead Time), taux d’échec des changements (Change Failure Rate) et temps moyen de restauration (MTTR). |
 | **IaC (Infrastructure as Code)** | Plan d’architecte exécutable des serveurs | Provisionnement déclaratif des serveurs, réseaux, pare-feux et bases de données via des fichiers versionnés dans Git (ex : Terraform / OpenTofu). |
 | **IAM (Identity & Access Management)** | Annuaire central des identités et accès | Système centralisant la gestion des identités humaines ou machines et leurs autorisations d’accès aux ressources. |
+| **Internal Developer Platform (IDP)** | Guichet libre-service fournissant des rails homologués (Golden Paths) | Plateforme interne conçue par l’équipe Platform Engineering offrant aux développeurs des gabarits standardisés (dépôt Git, pipeline CI/CD, secrets Vault, monitoring Prometheus) en libre-service, alliant autonomie et conformité sécurité. |
 | **JSON vs YAML** | Format machines strict vs fiche structurée par espaces | JSON ({ "cle": "valeur" }) est le format universel des API web. YAML utilise strictement l’indentation par espaces (jamais de tabulation) pour les pipelines CI/CD, Ansible et Kubernetes. |
 | **JWT (JSON Web Token)** | Visa cryptographique signé auto-porteur | Jeton compact signé cryptographiquement transportant des informations d’identité et de droits entre un client et une API sans session serveur. |
 | **Matrice CI (strategy.matrix)** | Tester 4 combinaisons en parallèle | Mécanisme d’un pipeline permettant d’exécuter automatiquement un même job de test sur plusieurs versions (ex : Python 3.11 et 3.12) sans dupliquer le code du pipeline. |
@@ -19,11 +23,14 @@
 | **PaC (Policy as Code)** | Règlement sécurité vérifié par robot | Expression des règles de sécurité et conformité sous forme de code vérifié automatiquement dans les pipelines (ex : Open Policy Agent). |
 | **Pipeline as Code** | Recette CI/CD versionnée dans Git | Écrire la définition complète de la chaîne CI/CD dans un fichier texte versionné dans Git (Jenkinsfile, .gitlab-ci.yml, ci.yml). |
 | **Processus, PID & Démon (systemd)** | Programme vivant + numéro d’immatriculation | Un programme en cours d’exécution est un processus portant un numéro PID unique. Un démon (service géré par systemd comme Nginx ou Jenkins) tourne en arrière-plan et redémarre automatiquement. |
+| **Promotion d’Artefact Immuable** | Faire avancer exactement le même flacon scellé du labo à la pharmacie | Discipline consistant à construire l’image OCI une seule fois en CI et à promouvoir exactement le même digest SHA-256 signé à travers Dev, Staging puis Production — en interdisant tout docker build spécifique par environnement. |
 | **RBAC (Role-Based Access Control)** | Droits attachés au métier, pas au prénom | Contrôle d’accès basé sur les rôles : on accorde des permissions à un rôle métier (ex : lecteur, déployeur) plutôt qu’à des comptes isolés. |
 | **Runner / Agent CI** | Un ordinateur Linux vierge prêté pour 2 minutes | Machine ouvrière neutre (agent Jenkins Linux/Docker ou runner auto-hébergé) qui clone le dépôt, installe les dépendances et exécute les tests sans aucun réglage caché. |
+| **SLSA (Supply-chain Levels for Software Artifacts)** | Traçabilité certifiée AOC du code source jusqu’au conteneur déployé | Cadre de sécurité gradué (niveaux 1 à 3+) garantissant l’intégrité de la chaîne logistique logicielle : build automatisé sur runner éphémère isolé, attestation de provenance signée et vérification cryptographique avant mise en production. |
 | **Smoke Test** | Coup de démarreur éclair | Vérification rapide (ex : curl /healthz) juste après le démarrage d’un conteneur ou d’un déploiement pour prouver que le service répond sans erreur. |
 | **SSO (Single Sign-On)** | Passeport unique multi-outils | Authentification unique permettant à un ingénieur d’accéder à Gitea, Jenkins, Vault et Grafana avec une seule identité centrale sécurisée. |
 | **stdout, stderr & Exit Code ($?)** | Réponse normale, canal d’erreur & feu vert/rouge | Tout programme Linux émet une sortie normale (stdout), une sortie d’erreur (stderr) et un code numérique final : 0 = SUCCÈS, 1..255 = ÉCHEC (c’est ce qui pilote tous les pipelines CI/CD). |
+| **Toil (Travail Répétitif SRE)** | Corvée manuelle mécanique qui croît avec le trafic sans créer de valeur | Travail d’exploitation manuel, répétitif, automatisable et sans valeur durable (déploiements SSH manuels, purges de logs à la main). Le SRE plafonne le Toil sous 50 % du temps pour consacrer le reste à l’ingénierie d’automatisation. |
 | **Variable d’Environnement & PATH** | Post-it de configuration en mémoire | Paire CLE=VALEUR lue par les programmes au démarrage (ex : PORT=8888, VAULT_ADDR=...). PATH liste les dossiers (/usr/bin, .venv/bin) où Linux cherche vos commandes. |
 | **Webhook vs Polling** | Sonnette instantanée vs rondes inutiles | Un Webhook envoie une notification HTTP immédiate de Gitea vers Jenkins dès qu’un git push arrive ; le Polling interroge périodiquement le serveur même sans nouveauté. |
 | **Zero Trust** | Vérifier le badge à chaque porte | Architecture de sécurité (« ne jamais faire confiance, toujours vérifier ») authentifiant et autorisant chaque requête même à l’intérieur du réseau privé. |
@@ -73,6 +80,8 @@ PAYMENT_TOKEN="$(vault kv get -field=PAYMENT_TOKEN secret/pulse-order)" pytest -
 | `python3 -c "import yaml; yaml.safe_load(open('...'))"` | Vérifie avec Python que la structure du pipeline YAML se charge sans erreur. | `python3 -c "import yaml; print(list(yaml.safe_load(open('.github/workflows/ci-pipeline.yml'))['jobs']))"` → *['lint-and-security', 'unit-and-integration-tests', 'build-docker']* |
 | `gh run list --limit 5 / gh run view --log-failed` | (Option GitHub Cloud) Liste les exécutions distantes et affiche directement les lignes d’erreur. | `gh run list --limit 3` → *completed  success  feat: promo codes  ci-pipeline.yml  38s* |
 | `sudo ./svc.sh status` | (Option Runner Hybride) Vérifie le démon systemd d’un Self-Hosted Runner installé sur la VM Ubuntu. | `sudo ./svc.sh status` → *active (running) — Listening for Jobs* |
+| `docker inspect --format "{{index .RepoDigests 0}}" <image>` | Extrait l’identifiant immuable complet (@sha256:...) de l’artefact unique afin de le promouvoir sans rebuild vers Staging et Prod. | `docker inspect --format "{{index .RepoDigests 0}}" 127.0.0.1:5000/pulse-order:1.2.0` → *127.0.0.1:5000/pulse-order@sha256:4e91c8b2a7d0f1e3...* |
+| `argocd app diff <app> && argocd app sync <app>` | Détecte toute dérive manuelle (Configuration Drift) entre la production et Git, puis déclenche la réconciliation GitOps Pull. | `argocd app diff pulse-order-prod && argocd app sync pulse-order-prod` → *Phase: Succeeded -> Synced & Healthy sur le digest exact commité dans Git* |
 
 **Scénario concret — Contrôler localement un fichier pipeline YAML avant de le commiter :**
 
@@ -415,6 +424,102 @@ python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci-pipeline.yml'
 
 # 2. Vérifier qu'aucun secret ni '|| true' dangereux ne s'est glissé dans vos fichiers de pipeline :
 grep -rnE "(\|\| true|continue-on-error:\s*true|PASSWORD\s*=)" Jenkinsfile .gitlab-ci.yml .github/ || echo "Aucun anti-pattern détecté"
+```
+
+## 9. Du Pipeline Push au GitOps Pull, Matrices Parallèles & Promotion d’Artefact Unique (Dev -> Staging -> Prod)
+
+L'anti-pattern le plus répandu dans les pipelines d'entreprise consiste à relancer un nouveau docker build sur chaque branche d'environnement : un build pour dev, un deuxième build trois jours plus tard pour staging, puis un troisième build le vendredi pour prod. Pourquoi est-ce dangereux ? Parce qu'entre lundi et vendredi, un paquet système apt, une sous-dépendance transitive non figée ou une couche de base a pu changer : le binaire qui atterrit en production le vendredi n'est PLUS bit pour bit celui que votre équipe QA a certifié en Staging toute la semaine !
+
+La règle d'architecture moderne est la Promotion d'Artefact Immuable Unique : le pipeline CI (après avoir exécuté ses Matrices Parallèles sur Python 3.11 / 3.12 et ses lots de tests découpés en shards) construit l'image OCI UNE SEULE FOIS, calcule son empreinte cryptographique immuable (pulse-order@sha256:4e91c8b2...), la signe avec Cosign, puis promeut exactement ce MÊME digest SHA-256 de Dev vers Staging puis vers Prod. Seules les variables d'environnement externes et les baux dynamiques HashiCorp Vault changent d'un environnement à l'autre.
+
+Reste une question décisive de sécurité réseau : QUI applique ce nouveau digest sur les serveurs de production ? Dans le modèle historique CI Push, c'est l'agent Jenkins ou GitLab qui détient les clés SSH root ou le kubeconfig administrateur de la production et pousse la mise à jour de l'extérieur — ce qui signifie qu'une compromission de la CI compromet instantanément toute la production, et qu'une modification manuelle faite en SSH sur la prod (Configuration Drift) passe totalement inaperçue. Le modèle GitOps Pull (ArgoCD, Flux) inverse le flux : la CI n'a AUCUN accès réseau ni secret vers la production ; elle ouvre simplement un commit mettant à jour le digest @sha256 dans un dépôt Git d'infrastructure (pulse-order-gitops). À l'intérieur du cluster de production, l'agent GitOps tire (Pull) cet état désiré en boucle continue, l'applique, et annule automatiquement toute dérive manuelle non autorisée (Self-Heal) !
+
+> **Séparer le dépôt Code Applicatif (pulse-order) et le dépôt État GitOps (pulse-order-gitops)**
+> Ne commitez jamais la mise à jour du digest d'image dans le même dépôt Git que votre code Python : sinon, ce commit déclencherait un nouveau pipeline CI qui construirait un nouveau digest dans une boucle infinie ! Séparez toujours le dépôt applicatif (code source + tests + Dockerfile) et le dépôt déclaratif d'environnement (manifests Kubernetes / inventaires Ansible versionnant quel digest SHA-256 tourne en Staging et en Prod).
+
+```mermaid
+flowchart LR
+  subgraph CI["1. Usine CI (Matrices Parallèles & Build Unique)"]
+    MAT["Matrice Parallèle
+(Py 3.11 + Py 3.12 + SAST)"] --> ONCE["Build OCI Unique
++ Signature Cosign"]
+    ONCE --> REG["Registry Privé Interne
+pulse-order@sha256:4e91c8..."]
+  end
+  subgraph PROMO["2. Promotion du Même Digest SHA-256 (Zéro Rebuild)"]
+    REG --> STG["Env Staging
+Même @sha256 + Config Staging"]
+    STG -->|"Smoke & Contrat OK"| GITOPS["Dépôt GitOps (main)
+Met à jour le digest Prod"]
+  end
+  subgraph PULL["3. Boucle de Réconciliation GitOps Pull (Prod Isolée)"]
+    AGENT["Agent ArgoCD en Prod
+(0 port entrant · 0 clé en CI)"] -->|"Pull Git + Pull Image"| GITOPS
+    AGENT -->|"Corrige tout Drift manuel"| LIVE["Production Réconciliée
+Exactement @sha256:4e91c8..."]
+  end
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Promouvoir le tag pulse-order:staging vers pulse-order:prod nécessite de reconstruire l’image avec ENV=prod »** | Graver ENV=prod dans le Dockerfile viole la règle 12-Factor ! Un simple retag (ou mieux, référencer le même digest @sha256:...) réutilise 100 % des couches existantes en 0,1 seconde ; ENV=prod est passé au démarrage du conteneur. | Construisez une image agnostique de l’environnement une seule fois, puis injectez APP_ENV et les secrets Vault au runtime. |
+| **« Avec GitOps (ArgoCD), un ingénieur peut toujours dépanner vite en faisant kubectl edit en direct sur la prod »** | En mode Self-Heal actif, la boucle de réconciliation ArgoCD détecte en quelques secondes que le cluster a divergé de Git (OutOfSync) et écrase immédiatement la modification manuelle pour restaurer la vérité Git ! | En GitOps, Git est l’unique source de vérité : toute modification urgente passe par un commit / git revert dans le dépôt GitOps. |
+| **« Une matrice CI de 4 versions Python x 3 OS ralentit le pipeline par 12 »** | Les 12 jobs d’une strategy.matrix sont indépendants dans le DAG : si votre ferme d’agents dispose d’exécuteurs suffisants, ils tournent en simultané et se terminent dans le temps d’un seul job ! | Utilisez les matrices pour valider les versions supportées en parallèle, tout en gardant fail-fast: true sur les Pull Requests. |
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **Anti-Pattern : Rebuild par Env (docker build dev / stg / prod)** | Recompile une nouvelle image à chaque étape du cycle de livraison ; les couches et sous-dépendances dérivent dans le temps. | À bannir en production : brise la garantie « ce qui est déployé en Prod est exactement ce qui a été testé en Staging ». |
+| **Promotion d’Artefact Unique (Digest @sha256 immuable)** | Un seul build signé traverse Dev -> Staging -> Prod par référence SHA-256 ; la configuration 12-Factor est injectée au runtime. | Règle universelle en entreprise (Docker, archives signées, wheels Python), que le déploiement soit piloté par Ansible ou Kubernetes. |
+| **Déploiement CI Push (Jenkins -> SSH / kubectl apply)** | L’orchestrateur CI se connecte activement aux serveurs cibles pour exécuter le déploiement une seule fois au moment du pipeline. | Simple et efficace sur un parc de VMs Ubuntu via Ansible, mais exige de blinder les secrets CI et de relancer Ansible pour corriger un Drift. |
+| **Déploiement GitOps Pull (ArgoCD / Flux en boucle)** | Un contrôleur interne à la production compare toutes les 3 minutes l’état réel à Git et répare automatiquement toute dérive (Drift). | Standard de sécurité souverain sur Kubernetes / k3s : zéro secret prod dans la CI, piste d’audit Git totale et rollback par simple git revert. |
+
+```bash
+stages:
+  - test-matrix
+  - build-once
+  - promote-staging
+  - promote-prod-gitops
+
+pytest-matrix:
+  stage: test-matrix
+  parallel:
+    matrix:
+      - PYTHON_IMG: ["python:3.11-slim", "python:3.12.8-slim"]
+  image: $PYTHON_IMG
+  script:
+    - pip install -r requirements.txt
+    - ruff check .
+    - pytest -v --cov=src --cov-fail-under=80
+
+build-and-sign-once:
+  stage: build-once
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - docker build -t 127.0.0.1:5000/pulse-order:$CI_COMMIT_SHORT_SHA .
+    - docker push 127.0.0.1:5000/pulse-order:$CI_COMMIT_SHORT_SHA
+    - DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' 127.0.0.1:5000/pulse-order:$CI_COMMIT_SHORT_SHA)
+    - COSIGN_PASSWORD="" cosign sign --key "$COSIGN_PRIVATE_KEY" "$DIGEST"
+    - printf "IMAGE_DIGEST=%s\n" "$DIGEST" > build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+
+deploy-staging-same-digest:
+  stage: promote-staging
+  needs: [build-and-sign-once]
+  script:
+    - cosign verify --key cosign.pub "$IMAGE_DIGEST"
+    - ./scripts/deploy-staging.sh "$IMAGE_DIGEST"
+
+promote-prod-via-gitops-pull:
+  stage: promote-prod-gitops
+  needs: [deploy-staging-same-digest]
+  when: manual
+  script:
+    - echo "Promotion GitOps Pull sans aucun rebuild : mise à jour de k8s/prod/deployment.yaml vers $IMAGE_DIGEST"
 ```
 
 ## Matrice de Diagnostic & Dépannage

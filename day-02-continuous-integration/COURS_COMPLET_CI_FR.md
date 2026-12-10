@@ -10,14 +10,17 @@
 | **AST (Abstract Syntax Tree)** | Radiographie grammaticale du code | Représentation en arbre de votre code source utilisée par les linters (Ruff, Bandit) pour détecter bugs et failles sans exécuter le programme. |
 | **BDD (Behavior-Driven Development)** | Scénario métier en langage naturel | Méthode de conception décrivant les comportements attendus d’un logiciel sous forme de scénarios lisibles par tous (Étant donné / Quand / Alors). |
 | **CI (Continuous Integration)** | Banc d’essai automatique à chaque commit | Intégration Continue : pratique consistant à fusionner fréquemment le code en lançant automatiquement lint, sécurité et tests dans un environnement vierge. |
+| **Contract Testing (Tests de Contrat API)** | Gabarit officiel garantissant que prise et fiche s’emboîtent | Vérification automatisée en CI qu’un producteur d’API (ex : PulseOrder) et ses consommateurs respectent strictement le même schéma JSON / OpenAPI (types, champs requis, codes HTTP), empêchant les ruptures silencieuses masquées par les Mocks. |
 | **Couverture de Code (Coverage)** | Le surligneur des lignes réellement testées | Pourcentage des lignes et embranchements logiques (if / else) de votre code source effectivement parcourus pendant l’exécution des tests (notre seuil CI exige >= 80 %). |
 | **CVE / CVSS** | Numéro de faille + note de gravité 0 à 10 | Identifiant mondial officiel d’une faille de sécurité publique (Common Vulnerabilities and Exposures) accompagné d’une note de gravité de 0 à 10 (CVSS). |
 | **DAST (Dynamic Application Security Testing)** | Tester les serrures en conditions réelles | Audit sécurité boîte noire testant l’application en train de tourner (requêtes HTTP réelles) pour débusquer failles d’authentification ou injections. |
+| **Dependency Confusion & Typosquatting** | Faux paquet piégé au nom quasi identique sur un dépôt public | Attaques Supply-Chain où un attaquant publie sur PyPI ou npm un paquet malveillant imitant une faute de frappe (typosquatting) ou portant le nom d’une bibliothèque interne avec un numéro de version supérieur (dependency confusion). |
 | **Dette Technique** | Intérêts cachés sur des raccourcis de code | Coût de maintenance accumulé lorsqu’on choisit des solutions rapides non testées ou dupliquées, mesuré en jours-homme par SonarQube. |
 | **DevSecOps** | Sécurité intégrée dès la chaîne de montage | Intégration native et automatisée de la sécurité à chaque étape du cycle DevOps (du premier commit jusqu’à la surveillance en production). |
 | **E2E (End-to-End Testing)** | Essai routier complet de la voiture | Tests de bout en bout validant un parcours utilisateur complet à travers toute la chaîne (interface, API, base de données). |
 | **Fail-Fast** | Arrêt d’urgence sur une chaîne d’usine | Arrêter immédiatement un pipeline dès la première erreur (code de sortie != 0) pour alerter vite et économiser des ressources. |
 | **Fixture (@pytest.fixture)** | Le plateau d’ingrédients neuf avant chaque recette | Fonction réutilisable qui prépare un jeu de données propre (ex : un panier client) avant chaque test afin qu’aucun test ne pollue le suivant. |
+| **GitHub Flow** | Une seule branche main sacrée + petites branches courtes | Flux Git léger centré sur une unique branche main toujours déployable : toute évolution naît dans une branche courte (< 24-48h), passe la CI automatisée et une Pull Request relue, puis est fusionnée et déployée aussitôt. |
 | **HTTP (GET / POST) & Codes Statut** | Langage du Web & météo numérique | GET lit une ressource, POST envoie des données. Codes : 200 = OK ; 400 = requête invalide ; 401/403 = non authentifié / interdit ; 404 = introuvable ; 500 = bug serveur ; 502/503 = passerelle / service indisponible. |
 | **JSON vs YAML** | Format machines strict vs fiche structurée par espaces | JSON ({ "cle": "valeur" }) est le format universel des API web. YAML utilise strictement l’indentation par espaces (jamais de tabulation) pour les pipelines CI/CD, Ansible et Kubernetes. |
 | **Linter & Formateur (ex : Ruff)** | Correcteur grammatical & mise en page auto | Le Linter relit le code sans le lancer pour détecter fautes de syntaxe, imports morts ou variables inconnues ; le Formateur aligne automatiquement le style pour éviter les débats en revue. |
@@ -30,7 +33,8 @@
 | **stdout, stderr & Exit Code ($?)** | Réponse normale, canal d’erreur & feu vert/rouge | Tout programme Linux émet une sortie normale (stdout), une sortie d’erreur (stderr) et un code numérique final : 0 = SUCCÈS, 1..255 = ÉCHEC (c’est ce qui pilote tous les pipelines CI/CD). |
 | **TDD (Test-Driven Development)** | Écrire le contrôle avant le code | Développement piloté par les tests en boucle Rouge -> Vert -> Refactor : on écrit d’abord le test qui échoue, puis le code minimal pour le faire passer. |
 | **Terminal & Shell (Bash)** | La ligne directe avec Linux | Fenêtre texte permettant d’envoyer des commandes précises au système d’exploitation ; Bash est l’interpréteur de commandes par défaut d’Ubuntu. |
-| **Test Flaky (Instable)** | Une ampoule qui clignote au hasard | Test qui réussit parfois et échoue parfois sans aucune modification du code (souvent lié à l’heure système, à l’aléatoire ou au réseau). À éliminer en priorité absolue. |
+| **Test Flaky (Instable)** | Une ampoule qui clignote au hasard | Test non-déterministe qui réussit parfois et échoue parfois sans aucune modification du code (souvent lié à l’horloge système, à un sleep fixe, à l’aléatoire ou au réseau). À isoler et éradiquer en priorité absolue. |
+| **Trophée des Tests (Testing Trophy)** | Concentrer l’effort sur l’intégration réelle plutôt que sur les Mocks | Modèle moderne complétant la Pyramide des Tests pour les services web : socle d’analyse statique (Ruff), tests unitaires sur les calculs purs, large cœur de tests d’intégration HTTP/contrats réels, et sommet ciblé de tests E2E. |
 | **Trunk-Based Development** | Petites fusions quotidiennes sur main | Pratique consistant à fusionner de petites Pull Requests fréquentes sur la branche principale main chaque jour plutôt que de laisser diverger des branches longues. |
 | **UAT (User Acceptance Testing)** | Validation finale par le client métier | Phase de recette métier où les utilisateurs finaux valident que la fonctionnalité répond bien au besoin exprimé avant la mise en ligne. |
 | **Variable d’Environnement & PATH** | Post-it de configuration en mémoire | Paire CLE=VALEUR lue par les programmes au démarrage (ex : PORT=8888, VAULT_ADDR=...). PATH liste les dossiers (/usr/bin, .venv/bin) où Linux cherche vos commandes. |
@@ -80,6 +84,8 @@ ruff format src/ && ruff check .   # -> All checks passed!
 | `pytest -k "<mot>" -v` | Exécute uniquement les tests dont le nom contient le mot-clé indiqué (gain de temps en développement). | `pytest -k "promo" -v` → *2 passed, 6 deselected in 0.04s* |
 | `pytest -x --lf` | S’arrête dès la 1re erreur (-x) et ne relance au tour suivant que les tests échoués (--lf = last failed). | `pytest -x --lf` → *run-last-failure: rerun previous 1 failure first* |
 | `pytest -v tests/test_api_integration.py` | Démarre le vrai serveur Tornado en mémoire (AsyncHTTPTestCase) et teste /healthz et /api/quote. | `pytest -v tests/test_api_integration.py` → *test_healthz_returns_200 PASSED  /  test_quote_valid PASSED* |
+| `pytest --durations=5 -v` | Chronomètre chaque test et affiche les 5 plus lents pour repérer les time.sleep() ou accès lents qui dégradent la CI. | `pytest --durations=5 -v tests/` → *0.04s call tests/test_api_integration.py::TestPulseOrderApi::test_quote_valid* |
+| `pytest --strict-markers -m "not flaky"` | Interdit tout marqueur @pytest.mark mal orthographié et exclut temporairement du portail rapide les tests placés en quarantaine. | `pytest --strict-markers -m "not flaky" -v` → *14 passed, 1 deselected in 0.16s (exit code 0)* |
 
 **Scénario concret — Cycle TDD / Régression : isoler et réparer un test précis en 5 secondes :**
 
@@ -385,6 +391,88 @@ Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions
 
 > **Pratique immédiate & Ateliers Dédiés (3h30)**
 > L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer le rapport coverage.xml pour SonarQube. Retrouvez les sessions complètes dans Addendum -> 5. Stack On-Premise -> 2. Nexus & Harbor et 3. SonarQube & Trivy.
+
+## 10. Contrats d’API (OpenAPI / Schema), Éradication des Tests Flaky & Pyramide vs Trophée de Tests
+
+Lorsque PulseOrder grandit en entreprise, deux fléaux silencieux menacent la crédibilité de votre pipeline CI même avec 90 % de couverture : les Tests Flaky (instables) et les Ruptures de Contrat d'API. Un test « Flaky » est un test qui passe au vert 9 fois sur 10 et échoue au rouge 1 fois sur 10 sur exactement le même commit Git — presque toujours à cause d'une source non déterministe cachée dans le code : lecture directe de l'horloge système (datetime.now() qui échoue le dimanche ou à 23h59), génération aléatoire (uuid4, random), attente arbitraire (time.sleep(0.5) trop courte quand l'agent CI est chargé) ou état global partagé entre deux tests.
+
+Pourquoi un seul test flaky à 2 % d'échec est-il mortel ? Sur une suite de 100 tests, la probabilité qu'au moins un test plante au hasard dépasse vite 80 % : les développeurs cessent de faire confiance au signal rouge et cliquent machinalement sur « Re-run » jusqu'à ce qu'un vrai bug passe en production ! La parade d'ingénierie s'appelle l'Injection de Dépendances Déterministe : au lieu d'appeler datetime.now() en dur au fond d'une fonction métier, on passe une fonction d'horloge (clock=...) en paramètre afin d'injecter une date UTC figée pendant Pytest.
+
+Le second angle mort survient entre microservices : vos tests unitaires de PulseOrder sont 100 % verts, ceux du service Facturation (qui a mocké la réponse de PulseOrder) sont 100 % verts aussi... mais un développeur a renommé le champ JSON "total" en "total_ttc" dans POST /api/quote ! En production, Facturation plante immédiatement avec KeyError: 'total'. Les Tests de Contrat d'API (validation stricte OpenAPI / JSON Schema côté producteur et Consumer-Driven Contracts type Pact) verrouillent la structure exacte, les types et les champs obligatoires échangés sur le réseau. C'est d'ailleurs le cœur du « Trophée des Tests » (popularisé par Kent C. Dodds en complément de la Pyramide de Mike Cohn) : s'appuyer sur un socle d'analyse statique (Ruff/typage) et donner la part belle aux tests d'intégration et de contrat HTTP réels en mémoire (AsyncHTTPTestCase Tornado) qui vérifient le vrai câblage JSON sans la lenteur d'un navigateur E2E.
+
+> **Politique « Tolérance Zéro Flaky » : Quarantaine immédiate & SLA de réparation sous 48h**
+> Ne cliquez jamais sur « Relancer le job » pour faire passer une Pull Request en espérant un coup de chance ! Si un test échoue de façon intermittente : (1) isolez-le immédiatement en quarantaine explicite (@pytest.mark.flaky) avec un ticket prioritaire, (2) remplacez tout time.sleep() ou datetime.now() par une horloge injectée ou une boucle d'attente bornée (polling), et (3) prouvez sa stabilité en l'exécutant 50 fois d'affilée avant de le réintégrer au Quality Gate bloquant.
+
+```mermaid
+flowchart LR
+  subgraph PYR["Pyramide vs Trophée des Tests sur PulseOrder"]
+    ST["Socle Statique : Ruff AST + Schémas JSON (< 0.2s)"] --> UT["Tests Unitaires Purs : Formules pricing.py + Horloge injectée (< 5ms)"]
+    UT --> CT["Cœur du Trophée : Intégration Tornado AsyncHTTPTestCase + Contrat OpenAPI (~40ms)"]
+    CT --> E2E["Sommet E2E : Parcours critique complet (Pré-prod)"]
+  end
+  subgraph CONTRACT["Garde-Fou Contrat API (POST /api/quote)"]
+    PROD["Producteur PulseOrder
+Réponse JSON réelle"] --> VAL{"Validation Schéma
+Champs & Types requis"}
+    VAL -->|"total: number présent"| PASS["Contrat Honoré : Consommateurs protégés"]
+    VAL -->|"total renommé en total_ttc"| BLOCK["CI ROUGE : Breaking Change bloqué avant Merge"]
+  end
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Si le pipeline redevient VERT au 2e clic sur Re-run, c’était juste un caprice réseau sans gravité »** | Un échec intermittent révèle soit un test mal isolé (horloge, concurrence, ordre), soit une vraie Race Condition applicative qui frappera vos clients sous fort trafic en production ! | Traitez chaque échec intermittent comme un bug de première classe : reproduisez-le en boucle locale et éliminez la source non déterministe. |
+| **« Puisque le service A et le service B ont chacun 100 % de tests unitaires mockés au vert, leur intégration fonctionnera »** | Un Mock côté service B ne reflète que ce que le développeur B CROYAIT que le service A renvoyait il y a 6 mois. Si A a changé son format JSON sans test de contrat partagé, les deux CI restent vertes et la production crashe. | Verrouillez chaque frontière HTTP par un schéma JSON / OpenAPI vérifié automatiquement sur la vraie réponse Tornado. |
+| **« Le Trophée des Tests remplace et supprime complètement les tests unitaires »** | Faux : le Trophée critique uniquement les tests unitaires sur-mockés de plomberie triviale, mais conserve des tests unitaires purs ultra-rapides pour toute l’algorithmique métier (remises, TVA, arrondis dans pricing.py). | Testez les calculs complexes en unitaire pur (< 5 ms) et les contrats d’API en intégration Tornado réelle (~40 ms). |
+
+| Règle / Point clé | Risque / Pourquoi | Bonne pratique |
+| :--- | :--- | :--- |
+| **1. Bannir datetime.now() en dur dans la logique métier** | Une promo « Happy Hour » ou d’expiration échoue aléatoirement selon l’heure ou le fuseau horaire (UTC vs Europe/Paris) du Runner CI. | `Injecter clock=lambda: datetime.now(timezone.utc) et passer une date fixe dans Pytest` |
+| **2. Zéro time.sleep() arbitraire dans les suites de tests** | sleep(0.2) réussit sur un PC rapide mais échoue 1 fois sur 4 sur un Agent Jenkins mutualisé sous forte charge CPU. | `Utiliser AsyncHTTPTestCase en mémoire ou une boucle de polling à timeout court (ex: pas de 20ms max 2s)` |
+| **3. Valider le Contrat JSON / OpenAPI sur les vraies routes HTTP** | Renommer une clé JSON ou renvoyer "129.6" (str) au lieu de 129.6 (float) casse tous les clients mobiles et services aval malgré des mocks verts. | `Valider json.loads(response.body) contre le JSON Schema contractuel dans test_api_integration.py` |
+| **4. Évolution d’API rétro-compatible (Additive Changes Only)** | Supprimer ou renommer brutalement un champ dans v1 oblige à déployer tous les microservices de l’entreprise à la même seconde (monolithe distribué). | `Ajouter le nouveau champ en gardant l’ancien (ou créer une route /api/v2/quote) avant dépréciation` |
+| **5. Ordre d’exécution indépendant (Zéro état global muté)** | Le test B ne réussit que parce que le test A a rempli un dictionnaire global en mémoire juste avant lui. | `Réinitialiser chaque état via @pytest.fixture et vérifier l’indépendance en ordre aléatoire` |
+
+```bash
+from datetime import datetime, timezone
+import pytest
+
+# 1. Fonction métier pure avec injection d'horloge (0 appel caché au système -> 0 test flaky !)
+def is_flash_promo_active(now_fn=lambda: datetime.now(timezone.utc)) -> bool:
+    current = now_fn()
+    return current.weekday() < 5 and 8 <= current.hour < 20
+
+# 2. Validateur léger de Contrat d'API (garantit types + champs obligatoires pour les clients aval)
+QUOTE_CONTRACT_REQUIRED = {
+    "subtotal": (int, float),
+    "discounted_subtotal": (int, float),
+    "shipping": (int, float),
+    "total": (int, float),
+}
+
+def assert_quote_contract(payload: dict) -> None:
+    for field, expected_types in QUOTE_CONTRACT_REQUIRED.items():
+        assert field in payload, f"Rupture de contrat API : champ obligatoire '{field}' supprimé !"
+        assert isinstance(payload[field], expected_types) and not isinstance(payload[field], bool), (
+            f"Rupture de contrat API : '{field}' doit être numérique, reçu {type(payload[field]).__name__}"
+        )
+
+def test_flash_promo_deterministic_at_midnight_sunday():
+    # Même lancé un mardi à 14h, ce test fige dimanche 23h59 UTC de façon 100 % reproductible :
+    fixed_sunday_night = lambda: datetime(2026, 5, 17, 23, 59, tzinfo=timezone.utc)
+    assert is_flash_promo_active(now_fn=fixed_sunday_night) is False
+
+def test_quote_contract_blocks_breaking_rename():
+    valid_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total": 86.4}
+    assert_quote_contract(valid_response)
+
+    # Si un développeur renomme "total" en "total_ttc", le contrat rougit immédiatement en CI :
+    broken_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total_ttc": 86.4}
+    with pytest.raises(AssertionError, match="Rupture de contrat API"):
+        assert_quote_contract(broken_response)
+```
 
 ## Matrice de Diagnostic & Dépannage
 

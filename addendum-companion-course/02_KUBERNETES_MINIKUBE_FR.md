@@ -354,7 +354,10 @@ Le trafic passe instantanément de 1.0.0-blue à 2.0.0-green, puis revient à 1.
 | `kubectl scale deployment/pulse-order --replicas=3` | Ajuster instantanément le nombre de copies (Pods). |
 | `kubectl rollout status deployment/pulse-order` | Suivre en direct la progression d’une mise à jour Rolling Update. |
 | `kubectl rollout history deployment/pulse-order` | Afficher l’historique des révisions d’un Deployment avant un rollback. |
-| `kubectl rollout undo deployment/pulse-order` | Rollback natif Kubernetes vers la révision précédente (ou --to-revision=N). |
+| `kubectl rollout history deployment/pulse-order --revision=2` | Inspecter le détail exact du manifeste d’une révision précise avant retour arrière. |
+| `kubectl rollout undo deployment/pulse-order` | Rollback natif Kubernetes vers la révision immédiatement précédente. |
+| `kubectl rollout undo deployment/pulse-order --to-revision=1` | Rollback ciblé vers un numéro de révision stable précis de l’historique. |
+| `kubectl get pdb,hpa` | Vérifier les budgets d’interruption (PodDisruptionBudget) et l’autoscaling horizontal (HPA). |
 | `kubectl patch service pulse-bg-svc -p '{"spec":{"selector":{"app":"pulse-bg","slot":"blue"}}}'` | Bascule ou Rollback Blue/Green instantané (< 1s) en changeant le sélecteur du Service. |
 | `minikube dashboard` | Ouvrir l’interface web officielle de supervision Kubernetes. |
 | `minikube stop` | Mettre en pause le cluster pour libérer la RAM sur votre VM Ubuntu. |

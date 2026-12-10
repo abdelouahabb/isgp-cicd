@@ -1,4 +1,4 @@
-// 10 Realistic 2-Stage Enterprise Incident Investigations (War Room SRE)
+// 12 Realistic 2-Stage Enterprise Incident Investigations (War Room SRE — 24 Decision Points)
 export const WAR_ROOM_INCIDENTS_FR = [
   {
     "id": "inc-01-git-force-main",
@@ -249,5 +249,55 @@ export const WAR_ROOM_INCIDENTS_FR = [
     ],
     "correctAction": 0,
     "postMortem": "RCA & Verrou Préventif : Grand classique des entretiens et astreintes SRE Linux ! Ne supprimez jamais un gros fichier de log ouvert avec rm : videz-le à chaud avec truncate -s 0 <fichier> et configurez systématiquement la rotation des journaux (logrotate + options logging max-size dans docker-compose.yml)."
+  },
+  {
+    "id": "inc-11-supply-chain-drift",
+    "dayLabel": "Jour 3 & 4 · Supply-Chain & Drift",
+    "severity": "CRITIQUE - SÉCURITÉ",
+    "title": "Incident #11 — Échec de vérification Cosign au scale-out et dérive secrète (docker exec) sur le conteneur de production !",
+    "context": "À 23h10, un ingénieur a corrigé un bug urgent directement en SSH sur le serveur de production via docker exec dans le conteneur actif, puis a reconstruit une image locale non signée depuis son poste portable et écrasé le tag registry.local:5000/pulse-order:1.2.0. À 08h30 lors du pic matinal, le déploiement automatisé d'une seconde instance échoue net en alerte de sécurité Supply-Chain !",
+    "terminalLog": "$ docker diff pulse-order-blue\nC /app/src\nC /app/src/pricing.py\nA /app/src/hotfix_debug.py\n\n$ cosign verify --key /etc/cicd/cosign.pub registry.local:5000/pulse-order:1.2.0\nError: no matching signatures:\nmanifest digest sha256:9f4e2a8c11b0... does not match signed provenance digest sha256:3c81d704e5a2...\n[GATEKEEPER] Refus de démarrage du slot scale-out : artefact non signé ou altéré !",
+    "rootCauseQuestion": "Étape 1 (Diagnostic) — Quelles deux violations d’architecture DevSecOps ont brisé l’intégrité de la production ?",
+    "rootCauseOptions": [
+      "La clé publique /etc/cicd/cosign.pub expire automatiquement toutes les 12 heures sur Ubuntu 24.04 LTS.",
+      "La commande docker diff a corrompu les couches OverlayFS du Registry privé.",
+      "Docker refuse de démarrer deux conteneurs portant la même version mineure 1.2.0 sur le même hôte.",
+      "1) Configuration Drift par mutation manuelle à chaud (docker exec modifiant la couche éphémère du conteneur actif hors Git) ; 2) Réécriture d’un tag mutable (:1.2.0) avec une image construite hors CI, changeant son digest SHA-256 et invalidant légitimement la signature cryptographique Cosign."
+    ],
+    "correctRootCause": 3,
+    "actionQuestion": "Étape 2 (Remédiation forensique & Gouvernance) — Quelle séquence rétablit une production saine, vérifiable et verrouillée ?",
+    "actionOptions": [
+      "Désactiver définitivement cosign verify dans le script de déploiement pour permettre le scale-out immédiat de l’image non signée.",
+      "1) Capturer la preuve forensique (docker diff / logs), redéployer immédiatement le digest signé officiel @sha256:3c81d704e5a2... ; 2) Porter le vrai correctif via Pull Request + pipeline CI signant v1.2.1 ; 3) Activer l’immuabilité des tags Registry, read-only rootfs (--read-only) et la réconciliation GitOps.",
+      "Exécuter docker commit pulse-order-blue pulse-order:1.2.0 sur la prod et partager la clé privée cosign.key sur tous les postes développeurs.",
+      "Redémarrer le démon Docker avec sudo systemctl restart docker pour effacer l’alerte de signature."
+    ],
+    "correctAction": 1,
+    "postMortem": "RCA & Verrou Préventif : Un conteneur de production est strictement immuable (jamais de docker exec ni de docker commit en prod : lancez vos conteneurs avec --read-only). Verrouillez l'immuabilité des tags sur le Registry, déployez par digest @sha256:... vérifié par cosign verify, et laissez le pipeline CI/GitOps être l'unique chemin d'écriture vers la production."
+  },
+  {
+    "id": "inc-12-canary-retry-storm",
+    "dayLabel": "Jour 5 · Canary & Résilience SRE",
+    "severity": "MAJEUR - P1",
+    "title": "Incident #12 — Un Canary à seulement 10 % du trafic déclenche une tempête de Retries et sature tout le service de stock !",
+    "context": "L'équipe expose la version Canary v1.5.0 de PulseOrder (:8882) à seulement 10 % du trafic dans Nginx (weight=1 contre weight=9 sur la stable :8881). Cette v1.5.0 ajoute une boucle de 5 tentatives synchrones immédiates (0 ms d'attente, sans timeout borné ni Jitter) vers l'API interne de stock. Suite à une micro-latence réseau de 800 ms, la latence P99 globale bondit à 14 secondes et même les 90 % de clients sur la version stable commencent à échouer !",
+    "terminalLog": "# /etc/nginx/conf.d/pulse-upstream.conf\nupstream pulse_backend {\n    server 127.0.0.1:8881 weight=9; # Stable v1.4.2\n    server 127.0.0.1:8882 weight=1; # Canary v1.5.0\n}\n\n# Extrait Prometheus & logs Tornado Canary (:8882) :\n[WARN] stock_client.py: retry 5/5 (delay=0ms, timeout=None) -> upstream stock-api\nstock_api_incoming_rps: 420 req/s -> 2 350 req/s (x5.6 amplification !)\nhttp_request_duration_seconds_p99{slot=\"canary\"} 14.2s  [SLO BREACH > 0.5s]",
+    "rootCauseQuestion": "Étape 1 (Diagnostic) — Comment un Canary limité à 10 % du trafic a-t-il pu dégrader l’ensemble de la production ?",
+    "rootCauseOptions": [
+      "Tempête de Retries (Retry Storm / facteur d’amplification x5) : sans timeout court, sans Backoff Exponentiel ni Jitter aléatoire, les 10 % de requêtes Canary martèlent de façon synchrone le service de stock partagé déjà ralenti, saturant ses workers et bloquant aussi la version stable !",
+      "La directive weight=1 dans Nginx envoie en réalité 100 % du trafic sur le port 8882 tant que weight=9 est présent.",
+      "Tornado Python 3.12 ne supporte pas l’exécution de deux conteneurs sur la même boucle locale 127.0.0.1.",
+      "Prometheus a saturé la bande passante réseau en interrogeant /metrics toutes les 15 secondes."
+    ],
+    "correctRootCause": 0,
+    "actionQuestion": "Étape 2 (Mitigation < 1s & Correction d’Architecture) — Quelle réponse SRE stoppe l’hémorragie puis corrige le code client HTTP ?",
+    "actionOptions": [
+      "Passer immédiatement le Canary à 100 % du trafic (weight=10) pour uniformiser le comportement des retries.",
+      "Augmenter le nombre de retries de 5 à 25 dans stock_client.py et relancer un build Jenkins complet pendant que les clients attendent.",
+      "1) Couper le Canary en moins d’une seconde en remettant le poids Canary à 0 % (server 127.0.0.1:8882 down) dans Nginx suivi de sudo nginx -t && sudo systemctl reload nginx ; 2) Implémenter un timeout strict (ex : 1.5s), un Backoff Exponentiel avec Jitter aléatoire (max 2 retries sur erreurs transitoires idempotentes) et un Circuit Breaker qui échoue vite (Fail-Fast) quand l’amont sature.",
+      "Exécuter sudo systemctl restart postgresql && sudo systemctl restart nginx toutes les minutes via cron."
+    ],
+    "correctAction": 2,
+    "postMortem": "RCA & Verrou Préventif : En architecture distribuée, un retry immédiat sans délai ni hasard transforme un léger ralentissement en déni de service auto-infligé (Thundering Herd). Combinez toujours : 1) Canary Nginx prêt à être coupé par simple reload (< 1 s), 2) Timeouts bornés, 3) Backoff Exponentiel + Full Jitter uniquement sur requêtes idempotentes, et 4) Circuit Breaker."
   }
 ];

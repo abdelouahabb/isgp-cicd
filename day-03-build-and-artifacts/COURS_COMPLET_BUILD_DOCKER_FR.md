@@ -10,8 +10,12 @@
 | **cgroups (Control Groups)** | Compteur électrique CPU / RAM | Mécanisme du noyau Linux utilisé par Docker et Kubernetes pour plafonner strictement le CPU et la mémoire RAM qu’un conteneur a le droit de consommer. |
 | **CNCF (Cloud Native Computing Foundation)** | Organisme gardien des standards modernes | Fondation open-source fédérant les grands standards Cloud-Native modernes : Kubernetes, Prometheus, ArgoCD, Harbor, OpenTelemetry. |
 | **Conteneur (Docker / OCI)** | Appartement isolé dans un même immeuble | Processus Linux isolé (Namespaces + cgroups) embarquant l’application et son runtime exact tout en partageant le noyau de l’hôte. |
+| **Cosign (Signature Cryptographique OCI)** | Cachet cryptographique infalsifiable sur le digest d’une image | Outil standard CNCF / Sigstore permettant de signer cryptographiquement le digest SHA-256 d’une image de conteneur en sortie de CI (cosign sign) et d’en vérifier l’authenticité avant déploiement (cosign verify), même en réseau hors-ligne. |
 | **CVE / CVSS** | Numéro de faille + note de gravité 0 à 10 | Identifiant mondial officiel d’une faille de sécurité publique (Common Vulnerabilities and Exposures) accompagné d’une note de gravité de 0 à 10 (CVSS). |
+| **Dependency Confusion & Typosquatting** | Faux paquet piégé au nom quasi identique sur un dépôt public | Attaques Supply-Chain où un attaquant publie sur PyPI ou npm un paquet malveillant imitant une faute de frappe (typosquatting) ou portant le nom d’une bibliothèque interne avec un numéro de version supérieur (dependency confusion). |
+| **Distroless (Image Minimale Sans Shell)** | Fourgon blindé sans poignée ni boîte à outils pour un intrus | Image de conteneur ultra-minimale ne contenant que l’exécutable et ses bibliothèques vitales — sans shell (/bin/sh), sans gestionnaire de paquets (apt/apk) ni utilitaires système — réduisant drastiquement les CVE et l’impact d’une intrusion. |
 | **Dockerfile & Image en Couches** | La recette écrite & les calques figés en cache | Le Dockerfile est la recette texte versionnée dans Git (FROM, COPY, RUN, USER, CMD) ; l’Image Docker est le paquet immuable en couches lecture seule généré à partir de cette recette. |
+| **Ephemeral Container (kubectl debug)** | Valise de diagnostic branchée temporairement sur un moteur scellé | Conteneur de débogage temporaire attaché à chaud par Kubernetes (kubectl debug -it) aux namespaces d’un Pod Distroless actif, permettant d’inspecter un incident sans jamais embarquer de shell dans l’image de production. |
 | **FaaS / Serverless** | Taxi à la course sans posséder la voiture | Function as a Service : exécution de fonctions à la demande facturées à la durée réelle sans administrer de serveur sous-jacent. |
 | **IaaS / PaaS / SaaS** | Louer une cuisine vs un restaurant | Les 3 niveaux de service Cloud : Infrastructure (VMs et réseau nus), Platform (runtime géré sans OS à administrer) et Software (logiciel clé en main). |
 | **Immutable Infrastructure** | Remplacer l’ampoule plutôt que la réparer | Principe consistant à ne jamais modifier un serveur en place : à chaque mise à jour, on déploie une nouvelle image propre et on détruit l’ancienne. |
@@ -23,8 +27,10 @@
 | **Permissions Linux (chmod r/w/x)** | Lire, modifier ou exécuter un fichier | Chaque fichier définit Propriétaire / Groupe / Autres : r (4) = lecture, w (2) = écriture, x (1) = exécution. Exemple : chmod 600 .env (privé propriétaire) ; chmod +x script.sh (exécutable). |
 | **Pets vs Cattle** | Animal unique vs troupeau standardisé | Métaphore DevOps : abandonner les serveurs artisanaux irremplaçables (Pets) au profit de serveurs standardisés et remplaçables en quelques secondes (Cattle). |
 | **Processus, PID & Démon (systemd)** | Programme vivant + numéro d’immatriculation | Un programme en cours d’exécution est un processus portant un numéro PID unique. Un démon (service géré par systemd comme Nginx ou Jenkins) tourne en arrière-plan et redémarre automatiquement. |
+| **Promotion d’Artefact Immuable** | Faire avancer exactement le même flacon scellé du labo à la pharmacie | Discipline consistant à construire l’image OCI une seule fois en CI et à promouvoir exactement le même digest SHA-256 signé à travers Dev, Staging puis Production — en interdisant tout docker build spécifique par environnement. |
 | **SBOM (Software Bill of Materials)** | Liste des ingrédients sur un emballage | Inventaire complet et normalisé (CycloneDX / SPDX) de tous les paquets et versions embarqués dans un livrable logiciel. |
 | **SHA-256 / SHA-1** | Empreinte digitale à sens unique | Empreinte cryptographique unique prouvant qu’un fichier, un commit ou une image n’a subi aucune altération même d’un seul octet. |
+| **SLSA (Supply-chain Levels for Software Artifacts)** | Traçabilité certifiée AOC du code source jusqu’au conteneur déployé | Cadre de sécurité gradué (niveaux 1 à 3+) garantissant l’intégrité de la chaîne logistique logicielle : build automatisé sur runner éphémère isolé, attestation de provenance signée et vérification cryptographique avant mise en production. |
 | **Utilisateur standard vs root & sudo** | Locataire vs passe-partout du gardien | Un compte utilisateur normal ne peut pas casser le système. root est le super-administrateur absolu ; sudo prête temporairement ses privilèges pour une commande précise. |
 | **Variable d’Environnement & PATH** | Post-it de configuration en mémoire | Paire CLE=VALEUR lue par les programmes au démarrage (ex : PORT=8888, VAULT_ADDR=...). PATH liste les dossiers (/usr/bin, .venv/bin) où Linux cherche vos commandes. |
 | **Volume Docker (-v)** | Un disque dur externe branché au conteneur | Espace de stockage monté depuis l’hôte Ubuntu permettant de conserver durablement les données (dépôts Gitea, base PostgreSQL, métriques Prometheus) quand un conteneur est remplacé. |
@@ -77,6 +83,8 @@ docker rm -f smoke-test
 | `docker tag <src> localhost:5000/<img:tag> && docker push ...` | Publie l’image validée dans votre Registry Docker privé interne (:5000 ou Harbor) sans passer par Internet. | `docker tag pulse-order-tornado:1.0.0 127.0.0.1:5000/pulse-order:1.0.0 && docker push 127.0.0.1:5000/pulse-order:1.0.0` → *1.0.0: digest: sha256:4e91c8b2... size: 948* |
 | `docker save <image> -o <archive.tar> && docker load -i <archive.tar>` | Exporte une image complète en fichier .tar scellé pour la transférer vers une zone haute sécurité. | `docker save pulse-order-tornado:1.0.0 -o dist/pulse-1.0.0.tar && sha256sum dist/pulse-1.0.0.tar` → *7f83b165...  dist/pulse-1.0.0.tar* |
 | `docker rm -f <nom> && docker system prune -f` | Supprime un conteneur de test et nettoie les couches orphelines pour garder le disque propre. | `docker rm -f pulse-api && docker image prune -f` → *Total reclaimed space: 64.2MB* |
+| `cosign generate-key-pair && cosign sign --key cosign.key <img@sha256>` | Génère une paire de clés hors-ligne et signe cryptographiquement le digest SHA-256 immuable dans votre Registry privé. | `COSIGN_PASSWORD="" cosign sign --key cosign.key 127.0.0.1:5000/pulse-order@sha256:4e91c8b2...` → *Pushing signature to: 127.0.0.1:5000/pulse-order:sha256-4e91c8b2.sig* |
+| `cosign verify --key cosign.pub <img@sha256>` | Vérifie avec la clé publique que l’image correspond bit pour bit à l’artefact signé par la CI avant tout lancement en production. | `cosign verify --key cosign.pub 127.0.0.1:5000/pulse-order@sha256:4e91c8b2...` → *The cosign claims were validated -> Signature authentique (exit code 0)* |
 
 **Scénario concret — Publier et vérifier son image sur le Registry Privé local (:5000) :**
 
@@ -265,6 +273,70 @@ Construire une image Docker sécurisée ne suffit pas : avant de la déployer en
 
 > **Pratique immédiate & Ateliers Dédiés**
 > L'Étape 7 du TP Jour 3 déploie votre Registry Docker privé (localhost:5000) et scanne votre image Tornado avec Trivy. Pour les sessions approfondies (Harbor, Nexus, SonarQube + Trivy dans Jenkins), ouvrez Addendum -> 5. Stack On-Premise.
+
+## 8. Sécurité Supply-Chain Conteneurs : Images Distroless, Multi-Architecture, Signatures Cryptographiques (Cosign) & Niveaux SLSA
+
+Depuis les grandes attaques mondiales sur la chaîne logistique logicielle (SolarWinds, Codecov, paquets piégés sur PyPI/npm), les attaquants ne cherchent plus seulement à pirater votre pare-feu de production : ils cherchent à empoisonner une brique en amont de votre build ! Trois menaces ciblent directement un pipeline Python/Docker : le Typosquatting (installer par faute de frappe un paquet malveillant reqeusts au lieu de requests), la Dependency Confusion (un attaquant publie sur PyPI public un paquet portant le même nom que votre librairie interne avec un numéro de version supérieur 99.0.0 pour tromper pip), et la Mutation de Tag Registry (remplacer silencieusement l'image pulse-order:1.2.0 dans un Registry mal protégé par une image piégée).
+
+Pour réduire drastiquement la surface d'attaque à l'exécution, les architectures modernes vont encore plus loin que python:3.12.8-slim grâce aux images Minimales / Distroless (popularisées par Google Distroless et Chainguard Wolfi). Dans un Multi-Stage Build, l'étape 1 compile les dépendances, puis l'image finale Distroless n'embarque QUE l'interpréteur Python, vos fichiers src/ et les certificats TLS — sans gestionnaire de paquets apt/apk, sans curl/wget, et surtout SANS aucun shell (/bin/sh ni /bin/bash) ! Si un attaquant découvre une faille d'exécution de code à distance (RCE) dans une route web et tente de lancer un reverse-shell /bin/sh, l'appel système échoue instantanément (No such file or directory) et Trivy remonte quasi zéro CVE système.
+
+Enfin, comment garantir mathématiquement au serveur de production que l'image qu'il s'apprête à démarrer a bien été construite par VOTRE pipeline officiel et n'a subi aucune modification d'un seul bit ? On associe l'adressage par Digest immuable (@sha256:...), la signature cryptographique asymétrique avec Sigstore Cosign (utilisable 100 % hors-ligne par paire de clés cosign.key / cosign.pub en réseau bancaire souverain), le build Multi-Architecture (docker buildx pour servir nativement linux/amd64 et linux/arm64 sous un même manifeste OCI) et le référentiel international SLSA (Supply-chain Levels for Software Artifacts, niveaux 1 à 3) qui normalise l'attestation de provenance infalsifiable de chaque artefact.
+
+> **Comment déboguer un conteneur Distroless en production s’il n’a pas de /bin/sh ?**
+> L'absence de /bin/sh est une protection voulue en production : on ne débogue jamais en bricolant dans un conteneur vivant ! En cas d'incident, appuyez-vous d'abord sur les logs JSON stdout (docker logs) et les métriques /metrics. Et si une inspection système bas niveau est indispensable en pré-production, attachez un conteneur éphémère de diagnostic partageant l'espace de processus (docker run --rm -it --pid=container:pulse-api --net=container:pulse-api busybox) ou kubectl debug sur Kubernetes !
+
+```mermaid
+flowchart LR
+  SRC["Code Git Audité
++ Dépendances Nexus"] --> BLD["Build Multi-Stage Isolé
+(SLSA Niveau 2 / 3)"]
+  BLD --> IMG["Image Distroless Non-Root
+(Zéro /bin/sh · Zéro apt)"]
+  IMG --> DIG["Digest Immuable OCI
+pulse-order@sha256:4e91c8..."]
+  DIG --> SIGN["Signature Cosign + SBOM
+(Clé privée CI cosign.key)"]
+  SIGN --> VER{"Portail Admission Prod
+cosign verify (cosign.pub)"}
+  VER -->|"Signature & Digest Valides"| RUN["Déploiement Autorisé"]
+  VER -->|"Tag muté ou non signé"| REJECT["REJET IMMÉDIAT (Alerte Sécurité)"]
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Un scan Trivy à 0 CVE garantit que l’image vient bien de notre équipe et n’a pas de backdoor »** | Trivy compare les versions des bibliothèques connues contre la base publique des CVE : si un attaquant injecte son propre script malveillant inédit dans votre image et écrase le tag :1.2.0, Trivy affichera 0 CVE connue ! | Complétez toujours le scan CVE (Trivy) par la vérification de signature cryptographique (cosign verify) sur le digest @sha256. |
+| **« Configurer --extra-index-url vers notre Nexus privé protège contre les paquets PyPI malveillants »** | Piège majeur de Dependency Confusion : avec --extra-index-url, pip interroge à la fois Nexus ET PyPI public, puis installe le numéro de version le plus élevé ! Un paquet pirate v99.0.0 sur PyPI public écrasera votre paquet interne v1.2.0. | En réseau d’entreprise, utilisez exclusivement --index-url pointant vers votre groupe proxy Nexus interne (ou --no-index en Air-Gap). |
+| **« Construire une image Docker sur mon PC Intel/AMD64 garantit qu’elle tournera sur un serveur ARM64 »** | Les instructions machine compilées dans une image linux/amd64 ne s’exécutent pas nativement sur un processeur ARM64 (Graviton, Apple Silicon, Raspberry) : le conteneur échoue avec « exec format error ». | Publiez un manifeste multi-architecture propre avec docker buildx build --platform linux/amd64,linux/arm64. |
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **Debian Standard (python:3.12.8)** | Image complète (~1 Go) embarquant compilateurs C, utilitaires réseau, shell bash, apt et des centaines de librairies système. | Uniquement comme étape temporaire de compilation (AS builder) ; à proscrire en image finale de production (trop lourde, trop de CVE). |
+| **Alpine Linux (python:3.12.8-alpine)** | Très légère (~50 Mo) basée sur musl libc et BusyBox (/bin/sh inclus), mais incompatible avec les roues Python binaires manylinux (glibc). | Excellente pour des binaires statiques Go/Rust ou outils réseau, mais ralentit souvent les builds Python utilisant cryptography/numpy. |
+| **Debian-Slim (python:3.12.8-slim)** | Debian épurée (~130 Mo décompressé) conservant la vraie glibc officielle pour les wheels Python tout en retirant les compilateurs lourds. | Standard polyvalent en entreprise pour Python 3.12 + Tornado (excellent compromis compatibilité, légèreté et simplicité). |
+| **Distroless / Wolfi Minimal (Sans shell ni gestionnaire)** | Contient strictement le runtime applicatif, glibc, tzdata et certificats CA : aucun /bin/sh, aucun apt/apk, surface CVE minimale. | Environnements critiques haute sécurité (banque, santé, paiement, SLSA 3) exigeant une neutralisation maximale des attaques post-exploitation. |
+
+### Comprendre les 3 premiers niveaux SLSA (Supply-chain Levels for Software Artifacts) sans jargon
+
+SLSA est une échelle progressive de maturité sécurité : au Niveau 1, le build est 100 % scripté et génère automatiquement une fiche de provenance + SBOM (plus aucun build manuel sur le laptop d'un dev). Au Niveau 2, le build tourne sur un orchestrateur CI dédié qui signe cryptographiquement la provenance. Au Niveau 3, les agents de build sont éphémères, isolés entre chaque exécution, et la clé privée de signature est protégée hors de portée des scripts utilisateurs.
+
+```bash
+# 1. Générer une paire de clés cryptographiques locale (cosign.key privée en Vault CI / cosign.pub publique sur les serveurs Prod) :
+COSIGN_PASSWORD="" cosign generate-key-pair
+
+# 2. Pousser l'image dans le Registry privé local (:5000) et récupérer son Digest SHA-256 immuable :
+docker push 127.0.0.1:5000/pulse-order:1.2.0
+DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' 127.0.0.1:5000/pulse-order:1.2.0)
+echo "Artefact scellé : $DIGEST"
+
+# 3. Signer mathématiquement le Digest immuable (et JAMAIS un simple tag mutable !) :
+COSIGN_PASSWORD="" cosign sign --key cosign.key "$DIGEST"
+
+# 4. Côté Production : bloquer tout déploiement si la signature cryptographique est absente ou invalide (set -e) :
+cosign verify --key cosign.pub "$DIGEST"
+docker run -d --name pulse-verified -p 127.0.0.1:8881:8888 "$DIGEST"
+```
 
 ## Matrice de Diagnostic & Dépannage
 

@@ -676,6 +676,90 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
       title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
       body: "À l'Étape 11 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
     }
+  },
+  {
+    id: 'ch11-branching',
+    title: '14. Stratégies de Branches en Entreprise : Trunk-Based Development vs GitFlow vs GitHub Flow & Feature Flags',
+    paragraphs: [
+      "Savoir créer une branche avec git switch -c ne suffit pas en entreprise : encore faut-il décider COMBIEN de temps cette branche a le droit de vivre avant d'être fusionnée dans main. Lorsqu'une équipe laisse 6 développeurs coder chacun dans leur coin pendant trois semaines sur de longues branches isolées, elle fabrique une bombe à retardement appelée le « Merge Hell » (l'enfer de la fusion) : le vendredi de la livraison, des centaines de fichiers ont divergé, des conflits sémantiques invisibles cassent la logique métier de PulseOrder, et personne ne peut relire sérieusement une Pull Request de 3 500 lignes.",
+      "Historiquement, trois grandes stratégies s'affrontent selon la nature du logiciel livré : GitFlow (conçu en 2010 pour les logiciels en boîte livrés tous les trimestres avec branches develop, release/* et hotfix/*), GitHub Flow (une seule branche main toujours déployable + branches courtes fusionnées par Pull Request), et le Trunk-Based Development (TBD), plébiscité par les études DORA, où toute l'équipe intègre son code dans le tronc commun main au moins une fois par jour via des branches de moins de 24 heures (< 200 lignes).",
+      "Mais comment fusionner du code sur main tous les jours si une fonctionnalité métier complexe (par exemple un nouveau moteur de frais de port dynamiques dans PulseOrder) demande 8 jours de développement ? La réponse tient en un patron d'architecture fondamental : découpler le Déploiement technique (livrer le binaire en production) de la Mise en Service métier (Release commerciale) grâce aux Feature Flags (interrupteurs de fonctionnalités). Le nouveau code est fusionné, testé et déployé chaque jour en production, mais reste inactif derrière un drapeau booléen (FEATURE_DYNAMIC_SHIPPING=false) jusqu'au jour exact où le métier décide de l'ouvrir !"
+    ],
+    callout: {
+      title: 'Déploiement != Release : le secret des équipes qui livrent 10 fois par jour sans stress',
+      body: "Un Déploiement est un acte purement technique (poser la nouvelle image de PulseOrder en production, avec zéro changement visible si le Feature Flag est à false). Une Release est une décision métier (activer le Feature Flag pour 10 % puis 100 % des clients). En séparant les deux, vous supprimez à la fois les longues branches conflictuelles ET les nuits blanches de mise en production."
+    },
+    mermaidDiagram: `flowchart LR
+  subgraph GF["Anti-Pattern SaaS : Branche longue (3 semaines hors de main)"]
+    M_OLD["main (Semaine 1)"] --> LONG["feature/refonte-panier (42 commits isolés)"]
+    M_OLD --> M_NEW["main avancé (+85 commits équipe)"]
+    LONG --> HELL["Merge Hell : 38 conflits + PR illisible de 3 500 lignes"]
+    M_NEW --> HELL
+  end
+  subgraph TBD["Standard DORA : Trunk-Based (< 24h) + Feature Flag"]
+    T1["main (Toujours VERT)"] --> B1["Branche courte #1 (< 24h) : Code sous Flag OFF"]
+    B1 -->|"PR rapide (< 150 lignes)"| T2["main déployé en Prod (Flag = false)"]
+    T2 --> B2["Branche courte #2 (< 24h) : Tests + Activation Flag"]
+    B2 -->|"Activation sans Merge Hell"| T3["main en Prod (Flag = true -> Release Métier)"]
+  end`,
+    mermaidCaption: 'Comparaison entre une branche longue génératrice de Merge Hell et l’intégration quotidienne Trunk-Based protégée par Feature Flag.',
+    comparisonTable: [
+      {
+        methode: 'GitFlow\n(main + develop + release/*)',
+        principe: 'Double tronc permanent (main et develop) entouré de branches feature/*, release/* et hotfix/* durant parfois plusieurs semaines.',
+        quand: 'Logiciels embarqués, progiciels installés chez le client ou applications mobiles devant maintenir simultanément v1.4, v1.5 et v2.0.'
+      },
+      {
+        methode: 'GitHub Flow\n(main + PR courtes)',
+        principe: 'Une seule branche de référence main toujours prête pour la production ; chaque changement passe par une branche courte et une Pull Request.',
+        quand: 'Excellent point de départ pour les équipes web et API souhaitant un flux simple, lisible et protégé par revue de code.'
+      },
+      {
+        methode: 'Trunk-Based Development\n(Branches < 24h sur main)',
+        principe: 'Tous les développeurs fusionnent sur main au moins une fois par jour par petits lots atomiques (< 200 lignes), validés en < 5 min par la CI.',
+        quand: 'Standard haute performance (élite DORA) pour les APIs et microservices en Intégration et Livraison Continues.'
+      },
+      {
+        methode: 'Feature Flags\n(Interrupteurs dynamiques)',
+        principe: 'Condition if is_enabled("dynamic_shipping"): évaluée au runtime via variable d’environnement ou service de configuration sans recompiler.',
+        quand: 'Indispensable en Trunk-Based pour livrer du code inachevé en toute sécurité, tester en interne et couper une fonction en 1 seconde (Kill Switch).'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Trunk-Based Development veut dire pousser directement sur main sans revue ni test ! »',
+        realite: 'En entreprise, Trunk-Based utilise des branches ultra-courtes (quelques heures, < 200 lignes) qui passent par une Pull Request rapide et l’intégralité du portail CI automatique avant un Squash & Merge dans main protégé.',
+        reflexe: 'Gardez main verrouillée (Branch Protection), mais exigez des PR petites fusionnées en moins de 24 heures.'
+      },
+      {
+        croyance: '« Tant que git merge n’affiche pas CONFLICT, ma branche de 3 semaines s’intègre sans bug »',
+        realite: 'Git ne détecte que les collisions textuelles sur la même ligne ! Si un collègue a changé l’unité de tax_rate (0.20 -> 20.0) dans config.py pendant que votre vieille branche multiplie encore par 0.20 dans pricing.py, git merge réussit à 100 % mais la facturation explose (conflit sémantique).',
+        reflexe: 'Fusionnez quotidiennement avec main pour que la suite Pytest détecte tout conflit sémantique dans l’heure.'
+      },
+      {
+        croyance: '« Les Feature Flags peuvent rester éternellement dans le code Python une fois la fonction lancée »',
+        realite: 'Accumuler 80 vieux if FEATURE_X: jamais nettoyés multiplie exponentiellement les chemins d’exécution à tester (dette technique mortelle : célèbre panne Knight Capital causée par un ancien flag réutilisé !).',
+        reflexe: 'Associez chaque Feature Flag temporaire à une date d’expiration : dès que la fonction est stable à 100 % depuis 2 semaines, supprimez le if dans une PR dédiée.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Hygiène d’un Feature Flag dans PulseOrder : Valeur par défaut sûre (Fail-Safe OFF) & Kill Switch',
+        text: "Un bon Feature Flag applicatif est toujours désactivé par défaut (os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true') afin qu'un oubli de configuration n'expose jamais un chantier inachevé. En cas d'anomalie métier détectée en production, il agit aussi comme un disjoncteur d'urgence (Kill Switch) : repasser le flag à false désactive la nouveauté instantanément sans même revenir sur un commit Git."
+      }
+    ],
+    codeLabel: 'Cycle Trunk-Based (< 24h) + Vérification d’un Feature Flag Python dans PulseOrder',
+    codeExample: `# 1. Créer une branche courte ciblée (< 24h) à partir d'un main frais :
+git switch main && git pull origin main
+git switch -c feat/flag-vip-tier2
+
+# 2. Vérifier en ligne de commande Python le comportement OFF (défaut sûr) puis ON du Feature Flag :
+FEATURE_VIP_TIER2=false python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
+FEATURE_VIP_TIER2=true python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
+
+# 3. Fusionner proprement en Squash sur main puis supprimer immédiatement la branche courte terminée :
+# git switch main && git merge --squash feat/flag-vip-tier2 && git commit -m "feat(pricing): code VIP Tier-2 sous Feature Flag (OFF par défaut)"
+# git branch -d feat/flag-vip-tier2`
   }
 ];
 
@@ -949,6 +1033,18 @@ git show --stat HEAD               # -> Affiche bien src/pricing.py ET tests/tes
         description: 'Supprime proprement une branche locale déjà fusionnée (bloque par sécurité si elle contient du code non fusionné).',
         example: 'git branch -d feature/promo-codes',
         output: 'Deleted branch feature/promo-codes (was 8f2c1a4).'
+      },
+      {
+        cmd: 'git merge --squash <branche>',
+        description: 'Condense tous les petits commits intermédiaires d’une branche courte (< 24h) en un seul changement atomique prêt à commiter sur main.',
+        example: 'git switch main && git merge --squash feat/flag-vip && git commit -m "feat(flags): ajout FEATURE_VIP_TIER2"',
+        output: 'Squash commit -- not updating HEAD -> [main 6c8a1f2] feat(flags): ajout FEATURE_VIP_TIER2'
+      },
+      {
+        cmd: 'git branch --merged main',
+        description: 'Liste les branches locales dont le travail est déjà intégré dans main afin de purger sereinement les branches courtes terminées.',
+        example: 'git branch --merged main',
+        output: '  feat/flag-vip   feature/promo-codes   * main'
       }
     ],
     sessionTitle: 'Urgence en prod : récupérer UN seul correctif (cherry-pick) sans embarquer toute une branche en chantier',
@@ -1755,6 +1851,112 @@ bandit -r src/ -ll && pip-audit -r requirements.txt`
       title: 'Pratique immédiate & Ateliers Dédiés (3h30)',
       body: "L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer le rapport coverage.xml pour SonarQube. Retrouvez les sessions complètes dans Addendum -> 5. Stack On-Premise -> 2. Nexus & Harbor et 3. SonarQube & Trivy."
     }
+  },
+  {
+    id: 'ci-ch9-contracts-flaky',
+    title: '10. Contrats d’API (OpenAPI / Schema), Éradication des Tests Flaky & Pyramide vs Trophée de Tests',
+    paragraphs: [
+      "Lorsque PulseOrder grandit en entreprise, deux fléaux silencieux menacent la crédibilité de votre pipeline CI même avec 90 % de couverture : les Tests Flaky (instables) et les Ruptures de Contrat d'API. Un test « Flaky » est un test qui passe au vert 9 fois sur 10 et échoue au rouge 1 fois sur 10 sur exactement le même commit Git — presque toujours à cause d'une source non déterministe cachée dans le code : lecture directe de l'horloge système (datetime.now() qui échoue le dimanche ou à 23h59), génération aléatoire (uuid4, random), attente arbitraire (time.sleep(0.5) trop courte quand l'agent CI est chargé) ou état global partagé entre deux tests.",
+      "Pourquoi un seul test flaky à 2 % d'échec est-il mortel ? Sur une suite de 100 tests, la probabilité qu'au moins un test plante au hasard dépasse vite 80 % : les développeurs cessent de faire confiance au signal rouge et cliquent machinalement sur « Re-run » jusqu'à ce qu'un vrai bug passe en production ! La parade d'ingénierie s'appelle l'Injection de Dépendances Déterministe : au lieu d'appeler datetime.now() en dur au fond d'une fonction métier, on passe une fonction d'horloge (clock=...) en paramètre afin d'injecter une date UTC figée pendant Pytest.",
+      "Le second angle mort survient entre microservices : vos tests unitaires de PulseOrder sont 100 % verts, ceux du service Facturation (qui a mocké la réponse de PulseOrder) sont 100 % verts aussi... mais un développeur a renommé le champ JSON \"total\" en \"total_ttc\" dans POST /api/quote ! En production, Facturation plante immédiatement avec KeyError: 'total'. Les Tests de Contrat d'API (validation stricte OpenAPI / JSON Schema côté producteur et Consumer-Driven Contracts type Pact) verrouillent la structure exacte, les types et les champs obligatoires échangés sur le réseau. C'est d'ailleurs le cœur du « Trophée des Tests » (popularisé par Kent C. Dodds en complément de la Pyramide de Mike Cohn) : s'appuyer sur un socle d'analyse statique (Ruff/typage) et donner la part belle aux tests d'intégration et de contrat HTTP réels en mémoire (AsyncHTTPTestCase Tornado) qui vérifient le vrai câblage JSON sans la lenteur d'un navigateur E2E."
+    ],
+    callout: {
+      title: 'Politique « Tolérance Zéro Flaky » : Quarantaine immédiate & SLA de réparation sous 48h',
+      body: "Ne cliquez jamais sur « Relancer le job » pour faire passer une Pull Request en espérant un coup de chance ! Si un test échoue de façon intermittente : (1) isolez-le immédiatement en quarantaine explicite (@pytest.mark.flaky) avec un ticket prioritaire, (2) remplacez tout time.sleep() ou datetime.now() par une horloge injectée ou une boucle d'attente bornée (polling), et (3) prouvez sa stabilité en l'exécutant 50 fois d'affilée avant de le réintégrer au Quality Gate bloquant."
+    },
+    mermaidDiagram: `flowchart LR
+  subgraph PYR["Pyramide vs Trophée des Tests sur PulseOrder"]
+    ST["Socle Statique : Ruff AST + Schémas JSON (< 0.2s)"] --> UT["Tests Unitaires Purs : Formules pricing.py + Horloge injectée (< 5ms)"]
+    UT --> CT["Cœur du Trophée : Intégration Tornado AsyncHTTPTestCase + Contrat OpenAPI (~40ms)"]
+    CT --> E2E["Sommet E2E : Parcours critique complet (Pré-prod)"]
+  end
+  subgraph CONTRACT["Garde-Fou Contrat API (POST /api/quote)"]
+    PROD["Producteur PulseOrder\nRéponse JSON réelle"] --> VAL{"Validation Schéma\nChamps & Types requis"}
+    VAL -->|"total: number présent"| PASS["Contrat Honoré : Consommateurs protégés"]
+    VAL -->|"total renommé en total_ttc"| BLOCK["CI ROUGE : Breaking Change bloqué avant Merge"]
+  end`,
+    mermaidCaption: 'Alliance du Trophée des Tests et de la validation de Contrat d’API : toute rupture de schéma JSON ou dépendance horaire non déterministe est bloquée en CI.',
+    rulesTable: [
+      {
+        regle: '1. Bannir datetime.now() en dur\ndans la logique métier',
+        risque: 'Une promo « Happy Hour » ou d’expiration échoue aléatoirement selon l’heure ou le fuseau horaire (UTC vs Europe/Paris) du Runner CI.',
+        bonnePratique: 'Injecter clock=lambda: datetime.now(timezone.utc) et passer une date fixe dans Pytest'
+      },
+      {
+        regle: '2. Zéro time.sleep() arbitraire\ndans les suites de tests',
+        risque: 'sleep(0.2) réussit sur un PC rapide mais échoue 1 fois sur 4 sur un Agent Jenkins mutualisé sous forte charge CPU.',
+        bonnePratique: 'Utiliser AsyncHTTPTestCase en mémoire ou une boucle de polling à timeout court (ex: pas de 20ms max 2s)'
+      },
+      {
+        regle: '3. Valider le Contrat JSON / OpenAPI\nsur les vraies routes HTTP',
+        risque: 'Renommer une clé JSON ou renvoyer "129.6" (str) au lieu de 129.6 (float) casse tous les clients mobiles et services aval malgré des mocks verts.',
+        bonnePratique: 'Valider json.loads(response.body) contre le JSON Schema contractuel dans test_api_integration.py'
+      },
+      {
+        regle: '4. Évolution d’API rétro-compatible\n(Additive Changes Only)',
+        risque: 'Supprimer ou renommer brutalement un champ dans v1 oblige à déployer tous les microservices de l’entreprise à la même seconde (monolithe distribué).',
+        bonnePratique: 'Ajouter le nouveau champ en gardant l’ancien (ou créer une route /api/v2/quote) avant dépréciation'
+      },
+      {
+        regle: '5. Ordre d’exécution indépendant\n(Zéro état global muté)',
+        risque: 'Le test B ne réussit que parce que le test A a rempli un dictionnaire global en mémoire juste avant lui.',
+        bonnePratique: 'Réinitialiser chaque état via @pytest.fixture et vérifier l’indépendance en ordre aléatoire'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Si le pipeline redevient VERT au 2e clic sur Re-run, c’était juste un caprice réseau sans gravité »',
+        realite: 'Un échec intermittent révèle soit un test mal isolé (horloge, concurrence, ordre), soit une vraie Race Condition applicative qui frappera vos clients sous fort trafic en production !',
+        reflexe: 'Traitez chaque échec intermittent comme un bug de première classe : reproduisez-le en boucle locale et éliminez la source non déterministe.'
+      },
+      {
+        croyance: '« Puisque le service A et le service B ont chacun 100 % de tests unitaires mockés au vert, leur intégration fonctionnera »',
+        realite: 'Un Mock côté service B ne reflète que ce que le développeur B CROYAIT que le service A renvoyait il y a 6 mois. Si A a changé son format JSON sans test de contrat partagé, les deux CI restent vertes et la production crashe.',
+        reflexe: 'Verrouillez chaque frontière HTTP par un schéma JSON / OpenAPI vérifié automatiquement sur la vraie réponse Tornado.'
+      },
+      {
+        croyance: '« Le Trophée des Tests remplace et supprime complètement les tests unitaires »',
+        realite: 'Faux : le Trophée critique uniquement les tests unitaires sur-mockés de plomberie triviale, mais conserve des tests unitaires purs ultra-rapides pour toute l’algorithmique métier (remises, TVA, arrondis dans pricing.py).',
+        reflexe: 'Testez les calculs complexes en unitaire pur (< 5 ms) et les contrats d’API en intégration Tornado réelle (~40 ms).'
+      }
+    ],
+    codeLabel: 'Test Pytest 100 % déterministe : Horloge UTC injectée + Validation stricte de Contrat JSON API',
+    codeExample: `from datetime import datetime, timezone
+import pytest
+
+# 1. Fonction métier pure avec injection d'horloge (0 appel caché au système -> 0 test flaky !)
+def is_flash_promo_active(now_fn=lambda: datetime.now(timezone.utc)) -> bool:
+    current = now_fn()
+    return current.weekday() < 5 and 8 <= current.hour < 20
+
+# 2. Validateur léger de Contrat d'API (garantit types + champs obligatoires pour les clients aval)
+QUOTE_CONTRACT_REQUIRED = {
+    "subtotal": (int, float),
+    "discounted_subtotal": (int, float),
+    "shipping": (int, float),
+    "total": (int, float),
+}
+
+def assert_quote_contract(payload: dict) -> None:
+    for field, expected_types in QUOTE_CONTRACT_REQUIRED.items():
+        assert field in payload, f"Rupture de contrat API : champ obligatoire '{field}' supprimé !"
+        assert isinstance(payload[field], expected_types) and not isinstance(payload[field], bool), (
+            f"Rupture de contrat API : '{field}' doit être numérique, reçu {type(payload[field]).__name__}"
+        )
+
+def test_flash_promo_deterministic_at_midnight_sunday():
+    # Même lancé un mardi à 14h, ce test fige dimanche 23h59 UTC de façon 100 % reproductible :
+    fixed_sunday_night = lambda: datetime(2026, 5, 17, 23, 59, tzinfo=timezone.utc)
+    assert is_flash_promo_active(now_fn=fixed_sunday_night) is False
+
+def test_quote_contract_blocks_breaking_rename():
+    valid_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total": 86.4}
+    assert_quote_contract(valid_response)
+
+    # Si un développeur renomme "total" en "total_ttc", le contrat rougit immédiatement en CI :
+    broken_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total_ttc": 86.4}
+    with pytest.raises(AssertionError, match="Rupture de contrat API"):
+        assert_quote_contract(broken_response)`
   }
 ];
 
@@ -1852,6 +2054,18 @@ ruff format src/ && ruff check .   # -> All checks passed!`
         description: 'Démarre le vrai serveur Tornado en mémoire (AsyncHTTPTestCase) et teste /healthz et /api/quote.',
         example: 'pytest -v tests/test_api_integration.py',
         output: 'test_healthz_returns_200 PASSED  /  test_quote_valid PASSED'
+      },
+      {
+        cmd: 'pytest --durations=5 -v',
+        description: 'Chronomètre chaque test et affiche les 5 plus lents pour repérer les time.sleep() ou accès lents qui dégradent la CI.',
+        example: 'pytest --durations=5 -v tests/',
+        output: '0.04s call tests/test_api_integration.py::TestPulseOrderApi::test_quote_valid'
+      },
+      {
+        cmd: 'pytest --strict-markers -m "not flaky"',
+        description: 'Interdit tout marqueur @pytest.mark mal orthographié et exclut temporairement du portail rapide les tests placés en quarantaine.',
+        example: 'pytest --strict-markers -m "not flaky" -v',
+        output: '14 passed, 1 deselected in 0.16s (exit code 0)'
       }
     ],
     sessionTitle: 'Cycle TDD / Régression : isoler et réparer un test précis en 5 secondes',
@@ -2196,6 +2410,88 @@ ss -tulpn | grep 8881`
       title: 'Pratique immédiate & Ateliers Dédiés',
       body: "L'Étape 7 du TP Jour 3 déploie votre Registry Docker privé (localhost:5000) et scanne votre image Tornado avec Trivy. Pour les sessions approfondies (Harbor, Nexus, SonarQube + Trivy dans Jenkins), ouvrez Addendum -> 5. Stack On-Premise."
     }
+  },
+  {
+    id: 'd3-ch7-supply-chain',
+    title: '8. Sécurité Supply-Chain Conteneurs : Images Distroless, Multi-Architecture, Signatures Cryptographiques (Cosign) & Niveaux SLSA',
+    paragraphs: [
+      "Depuis les grandes attaques mondiales sur la chaîne logistique logicielle (SolarWinds, Codecov, paquets piégés sur PyPI/npm), les attaquants ne cherchent plus seulement à pirater votre pare-feu de production : ils cherchent à empoisonner une brique en amont de votre build ! Trois menaces ciblent directement un pipeline Python/Docker : le Typosquatting (installer par faute de frappe un paquet malveillant reqeusts au lieu de requests), la Dependency Confusion (un attaquant publie sur PyPI public un paquet portant le même nom que votre librairie interne avec un numéro de version supérieur 99.0.0 pour tromper pip), et la Mutation de Tag Registry (remplacer silencieusement l'image pulse-order:1.2.0 dans un Registry mal protégé par une image piégée).",
+      "Pour réduire drastiquement la surface d'attaque à l'exécution, les architectures modernes vont encore plus loin que python:3.12.8-slim grâce aux images Minimales / Distroless (popularisées par Google Distroless et Chainguard Wolfi). Dans un Multi-Stage Build, l'étape 1 compile les dépendances, puis l'image finale Distroless n'embarque QUE l'interpréteur Python, vos fichiers src/ et les certificats TLS — sans gestionnaire de paquets apt/apk, sans curl/wget, et surtout SANS aucun shell (/bin/sh ni /bin/bash) ! Si un attaquant découvre une faille d'exécution de code à distance (RCE) dans une route web et tente de lancer un reverse-shell /bin/sh, l'appel système échoue instantanément (No such file or directory) et Trivy remonte quasi zéro CVE système.",
+      "Enfin, comment garantir mathématiquement au serveur de production que l'image qu'il s'apprête à démarrer a bien été construite par VOTRE pipeline officiel et n'a subi aucune modification d'un seul bit ? On associe l'adressage par Digest immuable (@sha256:...), la signature cryptographique asymétrique avec Sigstore Cosign (utilisable 100 % hors-ligne par paire de clés cosign.key / cosign.pub en réseau bancaire souverain), le build Multi-Architecture (docker buildx pour servir nativement linux/amd64 et linux/arm64 sous un même manifeste OCI) et le référentiel international SLSA (Supply-chain Levels for Software Artifacts, niveaux 1 à 3) qui normalise l'attestation de provenance infalsifiable de chaque artefact."
+    ],
+    callout: {
+      title: 'Comment déboguer un conteneur Distroless en production s’il n’a pas de /bin/sh ?',
+      body: "L'absence de /bin/sh est une protection voulue en production : on ne débogue jamais en bricolant dans un conteneur vivant ! En cas d'incident, appuyez-vous d'abord sur les logs JSON stdout (docker logs) et les métriques /metrics. Et si une inspection système bas niveau est indispensable en pré-production, attachez un conteneur éphémère de diagnostic partageant l'espace de processus (docker run --rm -it --pid=container:pulse-api --net=container:pulse-api busybox) ou kubectl debug sur Kubernetes !"
+    },
+    mermaidDiagram: `flowchart LR
+  SRC["Code Git Audité\n+ Dépendances Nexus"] --> BLD["Build Multi-Stage Isolé\n(SLSA Niveau 2 / 3)"]
+  BLD --> IMG["Image Distroless Non-Root\n(Zéro /bin/sh · Zéro apt)"]
+  IMG --> DIG["Digest Immuable OCI\npulse-order@sha256:4e91c8..."]
+  DIG --> SIGN["Signature Cosign + SBOM\n(Clé privée CI cosign.key)"]
+  SIGN --> VER{"Portail Admission Prod\ncosign verify (cosign.pub)"}
+  VER -->|"Signature & Digest Valides"| RUN["Déploiement Autorisé"]
+  VER -->|"Tag muté ou non signé"| REJECT["REJET IMMÉDIAT (Alerte Sécurité)"]`,
+    mermaidCaption: 'Chaîne d’intégrité Supply-Chain de bout en bout : construction multi-stage Distroless, scellement par digest SHA-256, signature Cosign et vérification avant exécution.',
+    comparisonTable: [
+      {
+        methode: 'Debian Standard\n(python:3.12.8)',
+        principe: 'Image complète (~1 Go) embarquant compilateurs C, utilitaires réseau, shell bash, apt et des centaines de librairies système.',
+        quand: 'Uniquement comme étape temporaire de compilation (AS builder) ; à proscrire en image finale de production (trop lourde, trop de CVE).'
+      },
+      {
+        methode: 'Alpine Linux\n(python:3.12.8-alpine)',
+        principe: 'Très légère (~50 Mo) basée sur musl libc et BusyBox (/bin/sh inclus), mais incompatible avec les roues Python binaires manylinux (glibc).',
+        quand: 'Excellente pour des binaires statiques Go/Rust ou outils réseau, mais ralentit souvent les builds Python utilisant cryptography/numpy.'
+      },
+      {
+        methode: 'Debian-Slim\n(python:3.12.8-slim)',
+        principe: 'Debian épurée (~130 Mo décompressé) conservant la vraie glibc officielle pour les wheels Python tout en retirant les compilateurs lourds.',
+        quand: 'Standard polyvalent en entreprise pour Python 3.12 + Tornado (excellent compromis compatibilité, légèreté et simplicité).'
+      },
+      {
+        methode: 'Distroless / Wolfi Minimal\n(Sans shell ni gestionnaire)',
+        principe: 'Contient strictement le runtime applicatif, glibc, tzdata et certificats CA : aucun /bin/sh, aucun apt/apk, surface CVE minimale.',
+        quand: 'Environnements critiques haute sécurité (banque, santé, paiement, SLSA 3) exigeant une neutralisation maximale des attaques post-exploitation.'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Un scan Trivy à 0 CVE garantit que l’image vient bien de notre équipe et n’a pas de backdoor »',
+        realite: 'Trivy compare les versions des bibliothèques connues contre la base publique des CVE : si un attaquant injecte son propre script malveillant inédit dans votre image et écrase le tag :1.2.0, Trivy affichera 0 CVE connue !',
+        reflexe: 'Complétez toujours le scan CVE (Trivy) par la vérification de signature cryptographique (cosign verify) sur le digest @sha256.'
+      },
+      {
+        croyance: '« Configurer --extra-index-url vers notre Nexus privé protège contre les paquets PyPI malveillants »',
+        realite: 'Piège majeur de Dependency Confusion : avec --extra-index-url, pip interroge à la fois Nexus ET PyPI public, puis installe le numéro de version le plus élevé ! Un paquet pirate v99.0.0 sur PyPI public écrasera votre paquet interne v1.2.0.',
+        reflexe: 'En réseau d’entreprise, utilisez exclusivement --index-url pointant vers votre groupe proxy Nexus interne (ou --no-index en Air-Gap).'
+      },
+      {
+        croyance: '« Construire une image Docker sur mon PC Intel/AMD64 garantit qu’elle tournera sur un serveur ARM64 »',
+        realite: 'Les instructions machine compilées dans une image linux/amd64 ne s’exécutent pas nativement sur un processeur ARM64 (Graviton, Apple Silicon, Raspberry) : le conteneur échoue avec « exec format error ».',
+        reflexe: 'Publiez un manifeste multi-architecture propre avec docker buildx build --platform linux/amd64,linux/arm64.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Comprendre les 3 premiers niveaux SLSA (Supply-chain Levels for Software Artifacts) sans jargon',
+        text: "SLSA est une échelle progressive de maturité sécurité : au Niveau 1, le build est 100 % scripté et génère automatiquement une fiche de provenance + SBOM (plus aucun build manuel sur le laptop d'un dev). Au Niveau 2, le build tourne sur un orchestrateur CI dédié qui signe cryptographiquement la provenance. Au Niveau 3, les agents de build sont éphémères, isolés entre chaque exécution, et la clé privée de signature est protégée hors de portée des scripts utilisateurs."
+      }
+    ],
+    codeLabel: 'Signature & Vérification Cryptographique 100 % Offline d’une Image par Digest avec Cosign',
+    codeExample: `# 1. Générer une paire de clés cryptographiques locale (cosign.key privée en Vault CI / cosign.pub publique sur les serveurs Prod) :
+COSIGN_PASSWORD="" cosign generate-key-pair
+
+# 2. Pousser l'image dans le Registry privé local (:5000) et récupérer son Digest SHA-256 immuable :
+docker push 127.0.0.1:5000/pulse-order:1.2.0
+DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' 127.0.0.1:5000/pulse-order:1.2.0)
+echo "Artefact scellé : $DIGEST"
+
+# 3. Signer mathématiquement le Digest immuable (et JAMAIS un simple tag mutable !) :
+COSIGN_PASSWORD="" cosign sign --key cosign.key "$DIGEST"
+
+# 4. Côté Production : bloquer tout déploiement si la signature cryptographique est absente ou invalide (set -e) :
+cosign verify --key cosign.pub "$DIGEST"
+docker run -d --name pulse-verified -p 127.0.0.1:8881:8888 "$DIGEST"`
   }
 ];
 
@@ -2311,6 +2607,18 @@ docker rm -f smoke-test`
         description: 'Supprime un conteneur de test et nettoie les couches orphelines pour garder le disque propre.',
         example: 'docker rm -f pulse-api && docker image prune -f',
         output: 'Total reclaimed space: 64.2MB'
+      },
+      {
+        cmd: 'cosign generate-key-pair && cosign sign --key cosign.key <img@sha256>',
+        description: 'Génère une paire de clés hors-ligne et signe cryptographiquement le digest SHA-256 immuable dans votre Registry privé.',
+        example: 'COSIGN_PASSWORD="" cosign sign --key cosign.key 127.0.0.1:5000/pulse-order@sha256:4e91c8b2...',
+        output: 'Pushing signature to: 127.0.0.1:5000/pulse-order:sha256-4e91c8b2.sig'
+      },
+      {
+        cmd: 'cosign verify --key cosign.pub <img@sha256>',
+        description: 'Vérifie avec la clé publique que l’image correspond bit pour bit à l’artefact signé par la CI avant tout lancement en production.',
+        example: 'cosign verify --key cosign.pub 127.0.0.1:5000/pulse-order@sha256:4e91c8b2...',
+        output: 'The cosign claims were validated -> Signature authentique (exit code 0)'
       }
     ],
     sessionTitle: 'Publier et vérifier son image sur le Registry Privé local (:5000)',
@@ -2741,6 +3049,117 @@ python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci-pipeline.yml'
 
 # 2. Vérifier qu'aucun secret ni '|| true' dangereux ne s'est glissé dans vos fichiers de pipeline :
 grep -rnE "(\\|\\| true|continue-on-error:\\s*true|PASSWORD\\s*=)" Jenkinsfile .gitlab-ci.yml .github/ || echo "Aucun anti-pattern détecté"`
+  },
+  {
+    id: 'd4-ch7-gitops-promotion',
+    title: '9. Du Pipeline Push au GitOps Pull, Matrices Parallèles & Promotion d’Artefact Unique (Dev -> Staging -> Prod)',
+    paragraphs: [
+      "L'anti-pattern le plus répandu dans les pipelines d'entreprise consiste à relancer un nouveau docker build sur chaque branche d'environnement : un build pour dev, un deuxième build trois jours plus tard pour staging, puis un troisième build le vendredi pour prod. Pourquoi est-ce dangereux ? Parce qu'entre lundi et vendredi, un paquet système apt, une sous-dépendance transitive non figée ou une couche de base a pu changer : le binaire qui atterrit en production le vendredi n'est PLUS bit pour bit celui que votre équipe QA a certifié en Staging toute la semaine !",
+      "La règle d'architecture moderne est la Promotion d'Artefact Immuable Unique : le pipeline CI (après avoir exécuté ses Matrices Parallèles sur Python 3.11 / 3.12 et ses lots de tests découpés en shards) construit l'image OCI UNE SEULE FOIS, calcule son empreinte cryptographique immuable (pulse-order@sha256:4e91c8b2...), la signe avec Cosign, puis promeut exactement ce MÊME digest SHA-256 de Dev vers Staging puis vers Prod. Seules les variables d'environnement externes et les baux dynamiques HashiCorp Vault changent d'un environnement à l'autre.",
+      "Reste une question décisive de sécurité réseau : QUI applique ce nouveau digest sur les serveurs de production ? Dans le modèle historique CI Push, c'est l'agent Jenkins ou GitLab qui détient les clés SSH root ou le kubeconfig administrateur de la production et pousse la mise à jour de l'extérieur — ce qui signifie qu'une compromission de la CI compromet instantanément toute la production, et qu'une modification manuelle faite en SSH sur la prod (Configuration Drift) passe totalement inaperçue. Le modèle GitOps Pull (ArgoCD, Flux) inverse le flux : la CI n'a AUCUN accès réseau ni secret vers la production ; elle ouvre simplement un commit mettant à jour le digest @sha256 dans un dépôt Git d'infrastructure (pulse-order-gitops). À l'intérieur du cluster de production, l'agent GitOps tire (Pull) cet état désiré en boucle continue, l'applique, et annule automatiquement toute dérive manuelle non autorisée (Self-Heal) !"
+    ],
+    callout: {
+      title: 'Séparer le dépôt Code Applicatif (pulse-order) et le dépôt État GitOps (pulse-order-gitops)',
+      body: "Ne commitez jamais la mise à jour du digest d'image dans le même dépôt Git que votre code Python : sinon, ce commit déclencherait un nouveau pipeline CI qui construirait un nouveau digest dans une boucle infinie ! Séparez toujours le dépôt applicatif (code source + tests + Dockerfile) et le dépôt déclaratif d'environnement (manifests Kubernetes / inventaires Ansible versionnant quel digest SHA-256 tourne en Staging et en Prod)."
+    },
+    mermaidDiagram: `flowchart LR
+  subgraph CI["1. Usine CI (Matrices Parallèles & Build Unique)"]
+    MAT["Matrice Parallèle\n(Py 3.11 + Py 3.12 + SAST)"] --> ONCE["Build OCI Unique\n+ Signature Cosign"]
+    ONCE --> REG["Registry Privé Interne\npulse-order@sha256:4e91c8..."]
+  end
+  subgraph PROMO["2. Promotion du Même Digest SHA-256 (Zéro Rebuild)"]
+    REG --> STG["Env Staging\nMême @sha256 + Config Staging"]
+    STG -->|"Smoke & Contrat OK"| GITOPS["Dépôt GitOps (main)\nMet à jour le digest Prod"]
+  end
+  subgraph PULL["3. Boucle de Réconciliation GitOps Pull (Prod Isolée)"]
+    AGENT["Agent ArgoCD en Prod\n(0 port entrant · 0 clé en CI)"] -->|"Pull Git + Pull Image"| GITOPS
+    AGENT -->|"Corrige tout Drift manuel"| LIVE["Production Réconciliée\nExactement @sha256:4e91c8..."]
+  end`,
+    mermaidCaption: 'Promotion d’un artefact unique par son digest SHA-256 et boucle de réconciliation GitOps Pull protégeant la production contre les accès externes et la dérive (Drift).',
+    comparisonTable: [
+      {
+        methode: 'Anti-Pattern : Rebuild par Env\n(docker build dev / stg / prod)',
+        principe: 'Recompile une nouvelle image à chaque étape du cycle de livraison ; les couches et sous-dépendances dérivent dans le temps.',
+        quand: 'À bannir en production : brise la garantie « ce qui est déployé en Prod est exactement ce qui a été testé en Staging ».'
+      },
+      {
+        methode: 'Promotion d’Artefact Unique\n(Digest @sha256 immuable)',
+        principe: 'Un seul build signé traverse Dev -> Staging -> Prod par référence SHA-256 ; la configuration 12-Factor est injectée au runtime.',
+        quand: 'Règle universelle en entreprise (Docker, archives signées, wheels Python), que le déploiement soit piloté par Ansible ou Kubernetes.'
+      },
+      {
+        methode: 'Déploiement CI Push\n(Jenkins -> SSH / kubectl apply)',
+        principe: 'L’orchestrateur CI se connecte activement aux serveurs cibles pour exécuter le déploiement une seule fois au moment du pipeline.',
+        quand: 'Simple et efficace sur un parc de VMs Ubuntu via Ansible, mais exige de blinder les secrets CI et de relancer Ansible pour corriger un Drift.'
+      },
+      {
+        methode: 'Déploiement GitOps Pull\n(ArgoCD / Flux en boucle)',
+        principe: 'Un contrôleur interne à la production compare toutes les 3 minutes l’état réel à Git et répare automatiquement toute dérive (Drift).',
+        quand: 'Standard de sécurité souverain sur Kubernetes / k3s : zéro secret prod dans la CI, piste d’audit Git totale et rollback par simple git revert.'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Promouvoir le tag pulse-order:staging vers pulse-order:prod nécessite de reconstruire l’image avec ENV=prod »',
+        realite: 'Graver ENV=prod dans le Dockerfile viole la règle 12-Factor ! Un simple retag (ou mieux, référencer le même digest @sha256:...) réutilise 100 % des couches existantes en 0,1 seconde ; ENV=prod est passé au démarrage du conteneur.',
+        reflexe: 'Construisez une image agnostique de l’environnement une seule fois, puis injectez APP_ENV et les secrets Vault au runtime.'
+      },
+      {
+        croyance: '« Avec GitOps (ArgoCD), un ingénieur peut toujours dépanner vite en faisant kubectl edit en direct sur la prod »',
+        realite: 'En mode Self-Heal actif, la boucle de réconciliation ArgoCD détecte en quelques secondes que le cluster a divergé de Git (OutOfSync) et écrase immédiatement la modification manuelle pour restaurer la vérité Git !',
+        reflexe: 'En GitOps, Git est l’unique source de vérité : toute modification urgente passe par un commit / git revert dans le dépôt GitOps.'
+      },
+      {
+        croyance: '« Une matrice CI de 4 versions Python x 3 OS ralentit le pipeline par 12 »',
+        realite: 'Les 12 jobs d’une strategy.matrix sont indépendants dans le DAG : si votre ferme d’agents dispose d’exécuteurs suffisants, ils tournent en simultané et se terminent dans le temps d’un seul job !',
+        reflexe: 'Utilisez les matrices pour valider les versions supportées en parallèle, tout en gardant fail-fast: true sur les Pull Requests.'
+      }
+    ],
+    codeLabel: 'Pipeline Déclaratif (.gitlab-ci.yml) : Matrice Parallèle -> Build Unique -> Promotion du Digest SHA-256 vers GitOps',
+    codeExample: `stages:
+  - test-matrix
+  - build-once
+  - promote-staging
+  - promote-prod-gitops
+
+pytest-matrix:
+  stage: test-matrix
+  parallel:
+    matrix:
+      - PYTHON_IMG: ["python:3.11-slim", "python:3.12.8-slim"]
+  image: $PYTHON_IMG
+  script:
+    - pip install -r requirements.txt
+    - ruff check .
+    - pytest -v --cov=src --cov-fail-under=80
+
+build-and-sign-once:
+  stage: build-once
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - docker build -t 127.0.0.1:5000/pulse-order:$CI_COMMIT_SHORT_SHA .
+    - docker push 127.0.0.1:5000/pulse-order:$CI_COMMIT_SHORT_SHA
+    - DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' 127.0.0.1:5000/pulse-order:$CI_COMMIT_SHORT_SHA)
+    - COSIGN_PASSWORD="" cosign sign --key "$COSIGN_PRIVATE_KEY" "$DIGEST"
+    - printf "IMAGE_DIGEST=%s\\n" "$DIGEST" > build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+
+deploy-staging-same-digest:
+  stage: promote-staging
+  needs: [build-and-sign-once]
+  script:
+    - cosign verify --key cosign.pub "$IMAGE_DIGEST"
+    - ./scripts/deploy-staging.sh "$IMAGE_DIGEST"
+
+promote-prod-via-gitops-pull:
+  stage: promote-prod-gitops
+  needs: [deploy-staging-same-digest]
+  when: manual
+  script:
+    - echo "Promotion GitOps Pull sans aucun rebuild : mise à jour de k8s/prod/deployment.yaml vers $IMAGE_DIGEST"`
   }
 ];
 
@@ -2838,6 +3257,18 @@ PAYMENT_TOKEN="$(vault kv get -field=PAYMENT_TOKEN secret/pulse-order)" pytest -
         description: '(Option Runner Hybride) Vérifie le démon systemd d’un Self-Hosted Runner installé sur la VM Ubuntu.',
         example: 'sudo ./svc.sh status',
         output: 'active (running) — Listening for Jobs'
+      },
+      {
+        cmd: 'docker inspect --format "{{index .RepoDigests 0}}" <image>',
+        description: 'Extrait l’identifiant immuable complet (@sha256:...) de l’artefact unique afin de le promouvoir sans rebuild vers Staging et Prod.',
+        example: 'docker inspect --format "{{index .RepoDigests 0}}" 127.0.0.1:5000/pulse-order:1.2.0',
+        output: '127.0.0.1:5000/pulse-order@sha256:4e91c8b2a7d0f1e3...'
+      },
+      {
+        cmd: 'argocd app diff <app> && argocd app sync <app>',
+        description: 'Détecte toute dérive manuelle (Configuration Drift) entre la production et Git, puis déclenche la réconciliation GitOps Pull.',
+        example: 'argocd app diff pulse-order-prod && argocd app sync pulse-order-prod',
+        output: 'Phase: Succeeded -> Synced & Healthy sur le digest exact commité dans Git'
       }
     ],
     sessionTitle: 'Contrôler localement un fichier pipeline YAML avant de le commiter',
@@ -3139,6 +3570,111 @@ sudo nginx -t && sudo systemctl reload nginx
       title: 'Bouquet Final du TP Jour 5 & Ateliers Dédiés',
       body: "Les Étapes 6 et 7 du TP Jour 5 couronnent le bootcamp en lançant votre supervision Prometheus + Grafana (:9090 / :3001) et votre premier déploiement Ansible. Retrouvez les sessions complètes 4h00 dans Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD et 6. Prometheus & Grafana."
     }
+  },
+  {
+    id: 'd5-ch7-progressive-dora',
+    title: '8. Progressive Delivery (Blue/Green, Canary, Rolling, Shadow), les 4 Métriques DORA, Golden Signals & Chaos Engineering',
+    paragraphs: [
+      "Comment les plateformes critiques livrent-elles plusieurs fois par jour tout en réduisant leur nombre de pannes ? Elles pratiquent le Progressive Delivery (livraison progressive pilotée par les métriques) en choisissant la stratégie adaptée au rayon d'impact (Blast Radius) acceptable : le Rolling Update remplace les instances une par une à coût matériel constant ; le Blue/Green double temporairement la capacité pour une bascule atomique et un rollback en moins d'une seconde ; le Canary pondéré expose d'abord la nouvelle version à 5 % puis 25 % et 100 % du trafic réel sous surveillance automatique ; et le Shadow Traffic (Traffic Mirroring / Dark Launch) duplique silencieusement en arrière-plan une copie du trafic réel de v1 vers v2 sans jamais renvoyer la réponse de v2 au client — idéal pour mesurer la tenue en charge d'un nouveau moteur de calcul PulseOrder avec zéro risque client !",
+      "Pour mesurer objectivement la performance d'une organisation DevOps sans tomber dans des indicateurs vaniteux (comme le nombre de lignes de code), le programme de recherche DORA (DevOps Research and Assessment) a établi les 4 métriques scientifiques de référence mondiale : deux métriques de vélocité — (1) Deployment Frequency (fréquence de mise en production) et (2) Lead Time for Changes (délai entre un commit et son exécution en production) — équilibrées par deux métriques de stabilité — (3) Change Failure Rate (CFR : pourcentage de déploiements causant un incident ou rollback) et (4) Mean Time To Restore / Failed Deployment Recovery Time (MTTR : temps moyen pour restaurer le service). En parallèle, en exploitation temps réel, l'ingénierie SRE Google surveille chaque service à travers les 4 Signaux d'Or (Golden Signals) : Latency (temps de réponse p95/p99 en séparant succès et erreurs !), Traffic (requêtes/seconde), Errors (taux HTTP 5xx ou réponses métier invalides) et Saturation (taux de remplissage RAM, CPU, pool de connexions SQL ou file d'attente Tornado).",
+      "Enfin, un système distribué robuste ne suppose jamais que le réseau est parfait : si un service partenaire ralentit pendant un Canary et que chaque worker Tornado réessaie 5 fois immédiatement à 0 ms d'intervalle, vous déclenchez vous-même une Tempête de Retries (Retry Storm / Thundering Herd) qui achève tout le système ! On protège donc chaque appel externe par trois mécanismes : un Timeout strict, un Backoff Exponentiel avec Jitter aléatoire (étaler les réessais : 200ms + aléa, 400ms + aléa, 800ms + aléa) et un Circuit Breaker (Disjoncteur qui s'ouvre immédiatement en échec rapide Fail-Fast dès que l'aval dépasse un seuil d'erreur, puis teste sa guérison en Half-Open). Et pour vérifier que ces protections fonctionnent AVANT une vraie crise, le Chaos Engineering organise des Game Days encadrés (en Staging d'abord, avec hypothèse d'état stable et bouton d'arrêt immédiat) où l'on injecte volontairement 250 ms de latence ou la perte d'un conteneur."
+    ],
+    callout: {
+      title: 'Gouvernance par le Budget d’Erreur SLO : quand accélérer vs quand geler les nouvelles fonctionnalités',
+      body: "Si votre objectif SLO est de 99,9 % de requêtes réussies sur 30 jours (43 200 minutes), votre équipe dispose d'un « Budget d'Erreur » mensuel de 0,1 % (soit l'équivalent de 43,2 minutes d'indisponibilité). Tant que le budget est positif, l'équipe déploie fréquemment en Canary. Si deux incidents consomment 100 % du budget avant la fin du mois, la règle SRE est mathématique et sans dispute : gel temporaire des nouvelles fonctionnalités (hors sécurité) jusqu'à ce que les tests de contrat, le Circuit Breaker et l'auto-rollback soient renforcés !"
+    },
+    mermaidDiagram: `flowchart LR
+  TRAF["Trafic Clients (100%)"] --> NGX["Nginx Canary (split_clients / weight)"]
+  NGX -->|"90% Stable"| BLUE["PulseOrder v1.1 (Bleu :8881)"]
+  NGX -->|"10% Canary"| GREEN["PulseOrder v2.0 (Vert :8882)"]
+  NGX -.->|"Copie asynchrone (0 impact client)"| SHAD["Shadow / Mirror (Test charge lecture)"]
+  GREEN --> GOLD{"4 Golden Signals\nLatence p99 · Trafic · Erreurs 5xx · Saturation"}
+  GOLD -->|"SLO respecté (0% 5xx, p99 < 150ms)"| FULL["Promotion Progressive : 10% -> 50% -> 100%"]
+  GOLD -->|"Pic 5xx ou Saturation -> Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]`,
+    mermaidCaption: 'Architecture Progressive Delivery combinant routage Canary pondéré, Traffic Mirroring, surveillance des 4 Golden Signals et coupure instantanée préservant le MTTR DORA.',
+    comparisonTable: [
+      {
+        methode: 'Rolling Update\n(Remplacement Nœud par Nœud)',
+        principe: 'Remplace progressivement les réplicas v1 par v2 (ex: maxUnavailable=0, maxSurge=1 sur Kubernetes) sans doubler tout le parc.',
+        quand: 'Mises à jour courantes rétro-compatibles sur cluster Kubernetes, mais rollback plus lent qu’un switch Blue/Green.'
+      },
+      {
+        methode: 'Blue / Green\n(Double Environnement Actif/Veille)',
+        principe: 'Démarre 100 % de la capacité v2 à côté de v1, valide les Smoke Tests en privé, puis bascule tout le routeur d’un coup.',
+        quand: 'Quand on exige zéro coexistence prolongée v1/v2 pour les clients et un retour arrière garanti en moins d’une seconde.'
+      },
+      {
+        methode: 'Canary Release Pondéré\n(1% -> 10% -> 50% -> 100%)',
+        principe: 'Expose uniquement une petite fraction du trafic réel à v2 et compare ses Golden Signals (p99, 5xx) à la ligne de base v1.',
+        quand: 'Changements à fort enjeu sur API à haut trafic : limite le Blast Radius d’une régression imprévue à quelques pourcents.'
+      },
+      {
+        methode: 'Shadow / Traffic Mirroring\n(Duplication silencieuse)',
+        principe: 'Le proxy envoie une copie asynchrone des requêtes réelles vers v2 et ignore la réponse de v2 côté client.',
+        quand: 'Idéal pour valider la performance réelle d’un nouvel algorithme en lecture (attention : désactiver écritures/paiements réels en Shadow !).'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Pour baisser notre taux d’échec (Change Failure Rate DORA), il suffit de déployer moins souvent (une fois par mois) »',
+        realite: 'Les données DORA sur des milliers d’équipes prouvent l’exact opposé : retenir 1 mois de changements crée un déploiement géant à très haut risque qui explose le Change Failure Rate ET allonge le MTTR car on ne sait plus quel commit parmi 300 est coupable !',
+        reflexe: 'Livrez de petits lots quotidiens en Canary : un petit changement isolé est trivial à diagnostiquer et à annuler en < 1 seconde.'
+      },
+      {
+        croyance: '« Ajouter 5 réessais immédiats (retries sans délai) rend automatiquement un appel HTTP plus fiable »',
+        realite: 'Si le service aval est saturé (CPU 100 %), 5 retries synchrones immédiats multiplient instantanément sa charge entrante par 5 (Retry Storm) : vous empêchez le service de récupérer et saturez vos propres workers Tornado !',
+        reflexe: 'Associez toujours : Timeout court + max 2 ou 3 retries avec Backoff Exponentiel + Jitter aléatoire + Circuit Breaker.'
+      },
+      {
+        croyance: '« Le Chaos Engineering consiste à éteindre des serveurs au hasard le vendredi en production sans prévenir »',
+        realite: 'Tuer des machines à l’aveugle sans observabilité ni filet d’arrêt n’est pas de l’ingénierie, c’est du sabotage ! Le Chaos Engineering suit une méthode scientifique stricte : hypothèse mesurable, rayon d’impact minimal (Staging d’abord) et arrêt automatique.',
+        reflexe: 'Commencez vos Game Days en Staging avec des métriques Prometheus sous les yeux et une commande d’annulation immédiate prête.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Les 4 Repères DORA Niveau Élite / Haute Performance à retenir',
+        text: "Une équipe de niveau Élite/Haute Performance atteint simultanément : (1) Deployment Frequency : à la demande (plusieurs déploiements par jour), (2) Lead Time for Changes : moins d'une journée (voire moins d'une heure du commit à la prod), (3) Change Failure Rate : inférieur à 5–15 %, et (4) Recovery Time (MTTR) : moins d'une heure (et moins d'une minute grâce à l'auto-rollback Blue/Green ou Canary)."
+      }
+    ],
+    codeLabel: 'Configuration Nginx de Canary Pondéré (90 % Stable Blue :8881 / 10 % Canary Green :8882) avec Upstream Weights',
+    codeExample: `upstream pulse_order_canary_pool {
+    # 90% des requêtes vont sur la version stable v1.1 (Slot Bleu)
+    server 127.0.0.1:8881 weight=90 max_fails=2 fail_timeout=5s;
+    # 10% des requêtes testent la candidate v2.0 (Slot Vert) + éjection auto si 2 échecs !
+    server 127.0.0.1:8882 weight=10 max_fails=2 fail_timeout=5s;
+    keepalive 32;
+}
+
+# Alternative déterministe par client/requête avec split_clients (même utilisateur = même version) :
+split_clients "\${remote_addr}\${http_x_user_session}" $pulse_target_slot {
+    10%     127.0.0.1:8882;
+    *       127.0.0.1:8881;
+}
+
+server {
+    listen 80;
+    server_name pulse.interne;
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 5s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_pass http://pulse_order_canary_pool;
+    }
+}`,
+    secondaryCodeLabel: 'Échantillonner la répartition Canary en ligne de commande & Couper le Canary en < 1 seconde',
+    secondaryCodeExample: `# 1. Valider la configuration Nginx Canary et recharger les workers à chaud (0 coupure) :
+sudo nginx -t && sudo systemctl reload nginx
+
+# 2. Envoyer 20 requêtes sur /healthz et compter la répartition réelle Blue (v1.1.0) vs Green (v2.0.0) :
+for i in $(seq 1 20); do curl -fsS http://127.0.0.1/healthz; echo ""; done | sort | uniq -c
+
+# 3. Coupure d'urgence Canary (< 1s) si le Golden Signal d'erreurs 5xx dépasse le seuil SLO :
+./scripts/rollback-blue-green.sh`
   }
 ];
 
@@ -3236,6 +3772,18 @@ curl -fsS http://127.0.0.1/healthz             # -> {"status":"ok","version":"1.
         description: 'Restreint la lecture du fichier de configuration sensible au seul propriétaire du service.',
         example: 'chmod 600 .env && ls -la .env',
         output: '-rw------- 1 ubuntu ubuntu 84 .env'
+      },
+      {
+        cmd: 'curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode "query=..."',
+        description: 'Interroge l’API PromQL de Prometheus pour évaluer automatiquement les Golden Signals (taux 5xx, centile p95) d’un Canary.',
+        example: 'curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode \'query=rate(pulse_errors_total[5m])\'',
+        output: '{"status":"success","data":{"result":[{"value":[1733500200,"0"]}]}}'
+      },
+      {
+        cmd: 'sudo tc qdisc add dev lo root netem delay 250ms && sudo tc qdisc del dev lo root',
+        description: 'Injecte puis retire proprement 250 ms de latence réseau lors d’un Game Day Chaos Engineering en Staging pour tester vos timeouts.',
+        example: 'sudo tc qdisc show dev lo',
+        output: 'qdisc netem 8001: root refcnt 2 limit 1000 delay 250ms (puis retour normal après del)'
       }
     ],
     sessionTitle: 'Interroger Prometheus (:9090) en ligne de commande (PromQL) pour vérifier le taux d’erreur',

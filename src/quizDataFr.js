@@ -1,4 +1,4 @@
-// 52 Scenario-Based Certification Quiz Questions across Days 1–5 (Balanced A/B/C/D options)
+// 60 Scenario-Based Certification Quiz Questions across Days 1–5 (12 per day, exact [15, 15, 15, 15] A/B/C/D balance)
 export const DAY_QUIZZES_FR = {
   "day-01": {
     "title": "Quiz de Validation Jour 1 — Git, git config, Catastrophes, Internals & Forge Gitea",
@@ -152,7 +152,7 @@ export const DAY_QUIZZES_FR = {
   },
   "day-02": {
     "title": "Quiz de Validation Jour 2 — CI, Ruff, Pytest, SonarQube & Proxy Nexus",
-    "passingScore": 8,
+    "passingScore": 10,
     "questions": [
       {
         "id": "q2-1",
@@ -273,12 +273,36 @@ export const DAY_QUIZZES_FR = {
         ],
         "correctIndex": 0,
         "explanation": "Une branche main cassée bloque les correctifs urgents et habitue l’équipe à ignorer le rouge : on répare ou on revert en quelques minutes."
+      },
+      {
+        "id": "q2-11",
+        "question": "Sur le pipeline CI de PulseOrder, un test de tarification promotionnelle échoue aléatoirement 1 fois sur 8 (notamment autour de minuit ou lorsque l’agent Jenkins est chargé) parce qu’il appelle datetime.now() et time.sleep(0.2). Quelle est la bonne pratique d’ingénierie face à ce Test Flaky ?",
+        "options": [
+          "Relancer automatiquement pytest jusqu’à 5 fois dans scripts/ci-gate.sh tant que le job finit par passer au vert.",
+          "Isoler immédiatement le test instable en quarantaine documentée s’il bloque main, puis éliminer tout time.sleep() et injecter une horloge déterministe figée dans le code métier (ex : clock_fn ou fixture Pytest) afin que chaque exécution soit 100 % reproductible.",
+          "Augmenter time.sleep(0.2) à time.sleep(10) dans tous les tests unitaires pour absorber la charge CPU de Jenkins.",
+          "Désactiver définitivement l’exécution des tests unitaires la nuit et le week-end dans le Jenkinsfile."
+        ],
+        "correctIndex": 1,
+        "explanation": "Un test Flaky détruit la confiance de l’équipe dans le signal CI (« c’est sûrement encore le test instable, on relance »). Masquer le symptôme par des retries ou des sleep() plus longs ralentit la CI sans corriger la condition de course : un test unitaire doit injecter le temps, les UUID et le hasard de façon déterministe."
+      },
+      {
+        "id": "q2-12",
+        "question": "L’équipe PulseOrder renomme le champ JSON \"total_cents\" en \"amount_cents\" dans la réponse de POST /api/orders et met à jour ses mocks unitaires : Pytest affiche 100 % de réussite, mais l’application mobile et le service de facturation plantent dès la mise en production. Quel type de test manquait dans la chaîne CI ?",
+        "options": [
+          "Un scan d’analyse statique Ruff supplémentaire sur l’indentation PEP8 des fichiers src/*.py.",
+          "Un audit de vulnérabilités CVE sur requirements.txt avec pip-audit --strict.",
+          "Un Test de Contrat d’API (Contract Testing / validation stricte du schéma OpenAPI ou JSON Schema) vérifiant que la réponse réelle de Tornado respecte toujours les champs, types et versions attendus par les consommateurs aval.",
+          "Une augmentation du seuil pytest-cov de 80 % à 100 % uniquement sur les fonctions internes mockées."
+        ],
+        "correctIndex": 2,
+        "explanation": "Lorsque producteur et consommateur testent chacun contre leurs propres mocks, une rupture de contrat JSON passe à 100 % au vert en unitaire ! Valider les réponses HTTP réelles d’AsyncHTTPTestCase contre un schéma OpenAPI / JSON Schema versionné détecte toute suppression ou renommage cassant dès la Pull Request."
       }
     ]
   },
   "day-03": {
     "title": "Quiz de Validation Jour 3 — Docker, Noyau Linux, Registry Privé, Trivy & SBOM",
-    "passingScore": 8,
+    "passingScore": 10,
     "questions": [
       {
         "id": "q3-1",
@@ -399,12 +423,36 @@ export const DAY_QUIZZES_FR = {
         ],
         "correctIndex": 1,
         "explanation": "La couche d’écriture d’un conteneur est éphémère par conception : toute donnée persistante doit vivre dans un Volume Docker géré sur l’hôte."
+      },
+      {
+        "id": "q3-11",
+        "question": "En construisant l’image finale de PulseOrder en multi-stage sur une base minimale Distroless (sans /bin/sh, sans apt, sans curl ni utilitaires système), quel avantage de sécurité majeur obtenez-vous et comment diagnostique-t-on un incident proprement en production ?",
+        "options": [
+          "Réduction drastique de la surface d’attaque post-exploitation : même face à une faille applicative RCE, l’attaquant ne dispose ni de shell (/bin/sh) ni de gestionnaire de paquets pour pivoter, tandis que le diagnostic s’effectue via les logs structurés stdout, /metrics et au besoin un conteneur éphémère de debug (kubectl debug / partage de namespace PID).",
+          "L’image Distroless chiffre automatiquement le code source Python en mémoire et oblige à installer un serveur SSH dans chaque conteneur pour le débogage.",
+          "Elle autorise le conteneur à tourner en root (UID 0) sans aucun risque puisque le binaire /bin/bash a été retiré.",
+          "Elle supprime le besoin de scanner les bibliothèques Python applicatives avec Trivy ou pip-audit."
+        ],
+        "correctIndex": 0,
+        "explanation": "Retirer le shell, curl et apt neutralise 90 % des charges d’exploitation automatisées (« living off the land ») et élimine des dizaines de CVE système inutiles à Tornado. Attention toutefois : Distroless ne protège pas les vulnérabilités de vos bibliothèques Python embarquées et exige toujours un utilisateur non-root ainsi qu’une observabilité externe propre."
+      },
+      {
+        "id": "q3-12",
+        "question": "Un attaquant ayant compromis un compte d’écriture sur le Registry interne écrase discrètement le tag existant registry.local:5000/pulse-order:1.2.0 par une image piégée portant exactement le même tag. Quelle combinaison DevSecOps (inspirée du référentiel SLSA) bloque mathématiquement le déploiement de cette image falsifiée ?",
+        "options": [
+          "Utiliser imagePullPolicy: Always avec le tag :latest pour forcer le serveur à retélécharger l’image à chaque redémarrage.",
+          "Vérifier uniquement que la taille en mégaoctets de l’image Docker n’a pas varié de plus de 5 %.",
+          "Renommer le dépôt privé avec un port non standard et masquer le Dockerfile aux développeurs.",
+          "Activer l’immuabilité des tags sur le Registry, déployer exclusivement par empreinte cryptographique immuable (@sha256:...) et exiger cosign verify avec la clé publique officielle CI avant tout démarrage en production."
+        ],
+        "correctIndex": 3,
+        "explanation": "Dans Docker/OCI, un tag texte (:1.2.0 ou :latest) n’est qu’un pointeur mutable pouvant être réassigné à une tout autre image. Seul le digest @sha256:... identifie le contenu binaire exact au bit près, et cosign verify prouve cryptographiquement que cet artefact précis a bien été construit et signé par votre pipeline CI officiel."
       }
     ]
   },
   "day-04": {
     "title": "Quiz de Validation Jour 4 — Jenkins LTS, Pipeline-as-Code, Vault & YAML",
-    "passingScore": 8,
+    "passingScore": 10,
     "questions": [
       {
         "id": "q4-1",
@@ -525,12 +573,36 @@ export const DAY_QUIZZES_FR = {
         ],
         "correctIndex": 3,
         "explanation": "Chaque conteneur possède sa propre interface loopback 127.0.0.1 isolée (Namespace NET) : pour joindre un autre service sur l’hôte, on utilise l’IP de la VM ou le DNS interne Docker Compose."
+      },
+      {
+        "id": "q4-11",
+        "question": "Un pipeline Jenkins exécute un premier docker build pour déployer en Recette (staging), puis relance un second docker build trois jours plus tard à partir de la branche main pour livrer en Production. Pourquoi s’agit-il d’un anti-patron critique en CI/CD ?",
+        "options": [
+          "Parce que la licence Docker Engine interdit d’exécuter plus d’un docker build par semaine sur la même branche Git.",
+          "Parce que reconstruire par environnement brise la garantie d’identité : une sous-dépendance non épinglée ou une couche système mise à jour entre-temps produit un binaire différent de celui validé en Recette ; il faut construire l’image UNE SEULE FOIS et promouvoir le même digest @sha256:... de dev vers staging puis prod en n’injectant que la configuration au runtime.",
+          "Parce qu’un second docker build désactive automatiquement les variables d’environnement HashiCorp Vault sur le serveur cible.",
+          "Parce que Python 3.12 recompile Tornado en mode debug dès que le nom du job Jenkins contient le mot prod."
+        ],
+        "correctIndex": 1,
+        "explanation": "Règle d’or « Build Once, Deploy Anywhere » : si vous reconstruisez avant la mise en production, vous déployez un artefact qui n’a jamais subi vos tests de Recette ! On promeut exactement la même image signée (@sha256:...) d’un environnement à l’autre, tandis que les URLs et secrets propres à chaque environnement viennent de Vault ou des variables d’exécution."
+      },
+      {
+        "id": "q4-12",
+        "question": "Quelle est la différence fondamentale d’architecture et de sécurité entre un déploiement traditionnel en mode CI Push (Jenkins exécute ssh / kubectl apply vers la production) et un modèle GitOps en mode Pull (type ArgoCD ou Flux) ?",
+        "options": [
+          "Le mode GitOps Pull supprime totalement le besoin de tests unitaires Pytest et d’analyse statique Ruff en amont.",
+          "Le mode CI Push ne peut déployer que des conteneurs Python alors que GitOps ne fonctionne qu’en langage Go.",
+          "En CI Push, Jenkins détient des identifiants privilégiés vers la production et n’agit qu’au moment du build (aveugle aux modifications manuelles ultérieures), tandis qu’en GitOps Pull un agent interne à la prod lit l’état désiré dans Git et réconcilie en continu toute dérive de configuration (Configuration Drift) sans exposer les clés admin de prod au serveur CI.",
+          "En GitOps Pull, les développeurs modifient directement les serveurs de production en SSH et l’agent pousse automatiquement leurs retouches vers la branche main."
+        ],
+        "correctIndex": 2,
+        "explanation": "Attention au contresens fréquent (option D) : le flux GitOps va toujours de Git vers la Production, jamais l’inverse ! Le serveur CI se contente de bâtir, tester, signer l’image et commiter le nouveau digest dans le dépôt de configuration ; l’agent GitOps en production tire ce changement et annule toute dérive manuelle."
       }
     ]
   },
   "day-05": {
     "title": "Quiz de Validation Jour 5 — Blue/Green Nginx, Rollback, Ansible, ArgoCD & Prometheus/Grafana",
-    "passingScore": 8,
+    "passingScore": 10,
     "questions": [
       {
         "id": "q5-1",
@@ -651,6 +723,30 @@ export const DAY_QUIZZES_FR = {
         ],
         "correctIndex": 1,
         "explanation": "Punir un humain incite à cacher les erreurs ; renforcer le système automatisé (tests, Quality Gates, sondes, rollback) élève durablement la fiabilité de toute l’équipe."
+      },
+      {
+        "id": "q5-11",
+        "question": "Vous livrez un nouvel algorithme de calcul de frais de port dans PulseOrder. Les tests CI et le Smoke Test passent, mais vous voulez limiter le rayon d’impact (Blast Radius) sur le chiffre d’affaires réel en n’exposant d’abord que 5 % du trafic client pendant 15 minutes sous surveillance SLO avant de monter à 25 % puis 100 %. Quelle stratégie de Progressive Delivery combinez-vous idéalement ?",
+        "options": [
+          "Un déploiement Canary pondéré dans Nginx (ex : upstream 95 % stable / 5 % canary) couplé à l’observation des taux d’erreur HTTP 5xx et de la latence P95 dans Prometheus, éventuellement complété par un Feature Flag applicatif pour désactiver instantanément le nouvel algorithme par segment métier sans redéployer.",
+          "Une stratégie Recreate consistant à couper toute la production pendant 15 minutes afin de tester tranquillement l’algorithme avec curl.",
+          "Une bascule Blue/Green sèche à 100 % du trafic dès la première seconde en supprimant immédiatement l’ancien conteneur Bleu pour économiser la mémoire.",
+          "Un Rolling Update sans readinessProbe afin que tous les nœuds soient remplacés le plus vite possible sans vérification HTTP intermédiaire."
+        ],
+        "correctIndex": 0,
+        "explanation": "Chaque stratégie répond à un profil de risque précis : Blue/Green offre une bascule atomique et un rollback < 1 s en Warm Standby (mais expose 100 % du trafic d’un coup), Rolling Update remplace les instances progressivement sans doubler l’empreinte RAM, le Canary maîtrise le Blast Radius sur un faible pourcentage de trafic réel, et le Feature Flag découple totalement le déploiement technique de l’activation métier."
+      },
+      {
+        "id": "q5-12",
+        "question": "L’API PulseOrder s’est engagée sur un SLO de disponibilité mensuel de 99,9 % (soit un Budget d’Erreur de 43,2 minutes d’indisponibilité sur 30 jours). Après deux mises en production bâclées, votre Change Failure Rate (métrique DORA) explose et vous avez déjà consommé 100 % de ce budget d’erreur au 12 du mois. Quelle règle de gouvernance SRE s’applique ?",
+        "options": [
+          "Abaisser discrètement le SLO à 95 % dans Grafana jusqu’à la fin du mois afin que le tableau de bord repasse au vert pour la direction.",
+          "Accélérer encore les livraisons de nouvelles fonctionnalités commerciales en désactivant les Quality Gates CI pour rattraper le temps perdu.",
+          "Supprimer les alertes Prometheus sur les erreurs HTTP 500 pour réduire artificiellement le MTTR dans le rapport mensuel.",
+          "Geler temporairement les mises en production de nouvelles fonctionnalités non critiques (hors correctifs de sécurité et de stabilité) et réallouer l’effort d’ingénierie à la remédiation durable : tests de contrat, durcissement Canary, réduction du Change Failure Rate et du MTTR jusqu’à reconstitution du budget d’erreur."
+        ],
+        "correctIndex": 3,
+        "explanation": "Les 4 métriques DORA équilibrent vélocité (Deployment Frequency, Lead Time for Changes) et stabilité (Change Failure Rate, Mean Time To Restore / MTTR). Le Budget d’Erreur SLO (100 % - SLO) transforme l’arbitrage Produit vs Ops en contrat objectif : tant qu’il reste du budget, on innove vite ; dès qu’il est épuisé, la fiabilité devient la fonctionnalité prioritaire."
       }
     ]
   }

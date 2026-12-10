@@ -475,7 +475,7 @@ function buildSearchIndex() {
     });
   });
 
-  // Certification Quizzes (50 scenario questions across Days 1-5)
+  // Certification Quizzes (60 scenario questions across Days 1-5)
   Object.entries(DAY_QUIZZES_FR).forEach(([dayId, qz]) => {
     const dayNum = dayId.replace('day-0', '');
     qz.questions.forEach((q, qi) => {
@@ -550,7 +550,7 @@ function buildSearchIndex() {
     });
   });
 
-  // War Room SRE — 10 Incidents de Production Réels
+  // War Room SRE — 12 Incidents de Production Réels
   WAR_ROOM_INCIDENTS_FR.forEach((inc) => {
     addDoc({
       id: `warroom-${inc.id}`,
@@ -592,6 +592,26 @@ function buildSearchIndex() {
     location: 'Du Code à la Prod · Synthèse',
     title: 'Synthèse Finale : Amateur vs Ingénieur DevOps Professionnel (Les 10 Différences)',
     body: CAPSTONE_E2E_FR.amateurVsProTable.map((r) => `${r.domaine} ${r.amateur} ${r.pro}`).join(' '),
+  });
+
+  // Cartographie des 24 Concepts DevOps & Calculateur SRE (DORA / SLO / Burn-Rate)
+  addDoc({
+    id: 'capstone-concepts-architecture',
+    dayId: 'capstone',
+    tab: 'concepts',
+    anchorId: 'concepts-architecture',
+    location: 'Du Code à la Prod · Cartographie Concepts',
+    title: 'Cartographie Globale & Matrice d’Architecture des 24 Concepts DevOps (Jours 1 à 5)',
+    body: 'Trunk-Based Development Feature Flags DAG Git objects reflog force-with-lease Gitea Contract Testing OpenAPI JSON Schema Tests Flaky AST Ruff couverture de branches SAST Bandit SCA pip-audit SonarQube Nexus Distroless Cosign SLSA Multi-Stage Non-Root Namespaces cgroups OverlayFS Digest SHA-256 SBOM Trivy CI Push GitOps Pull ArgoCD Promotion Artefact Jenkinsfile HashiCorp Vault AppRole Bash strict Backoff Jitter Progressive Delivery Canary Blue/Green Rollback Sondes livez readyz Expand Contract SQL Golden Signals SLI SLO Ansible PDB',
+  });
+  addDoc({
+    id: 'capstone-dora-slo-calculator',
+    dayId: 'capstone',
+    tab: 'concepts',
+    anchorId: 'dora-slo-calculator',
+    location: 'Du Code à la Prod · Simulateur DORA & SLO',
+    title: 'Calculateur d’Ingénierie SRE : Niveau DORA, Budget d’Erreur SLO & Fenêtre de Burn-Rate',
+    body: 'Simulateur mathématique déterministe des 4 métriques DORA (Deployment Frequency, Lead Time for Changes, Change Failure Rate CFR, Mean Time To Restore MTTR, niveaux Élite Haute Moyenne Basse) et calculateur de Budget d’Erreur SLO (99.0% 99.5% 99.9% 99.95% 99.99% sur 30 jours 43 200 min et 365 jours, indisponibilité tolérée, requêtes 5xx autorisées, Burn-Rate multi-fenêtres Google SRE 14.4x 6x et gouvernance gel des features vs livraisons autorisées).',
   });
 
   return docs;

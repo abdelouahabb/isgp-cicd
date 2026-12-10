@@ -104,6 +104,43 @@ echo "[ROTATION] Sauvegardes conservées :"
 ls -lh "${BACKUP_DIR}"/pulse-order-*.tar.gz
 ```
 
+### Script Pratique 3 — Client HTTP résilient avec Backoff Exponentiel, Jitter & Correlation ID (resilient-probe.sh)
+
+Interroge une API Tornado en propagant un en-tête de corrélation X-Request-ID et espace exponentiellement les tentatives avec un Jitter aléatoire (évite les Retry Storms lors d’un redémarrage ou Canary).
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+URL="${1:-http://127.0.0.1:8888/healthz}"
+MAX_ATTEMPTS="${2:-5}"
+BASE_DELAY=1
+# Identifiant de corrélation unique (UUID du noyau Linux) propagé jusqu'aux logs Nginx et Tornado
+REQ_ID="$(cat /proc/sys/kernel/random/uuid)"
+
+for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
+  if curl -fsS --connect-timeout 2 --max-time 4 \
+       -H "X-Request-ID: ${REQ_ID}" \
+       -H "Accept: application/json" \
+       "${URL}" >/dev/null; then
+    echo "[OK] Réponse valide sur ${URL} (tentative ${attempt}/${MAX_ATTEMPTS}, X-Request-ID=${REQ_ID})"
+    exit 0
+  fi
+
+  if [ "${attempt}" -lt "${MAX_ATTEMPTS}" ]; then
+    # Backoff exponentiel (1s, 2s, 4s, 8s...) + Jitter aléatoire (0..999 ms) contre l'effet troupeau
+    EXP_SEC=$(( BASE_DELAY * (2 ** (attempt - 1)) ))
+    JITTER_MS=$(( RANDOM % 1000 ))
+    SLEEP_TIME="$(printf '%d.%03d' "${EXP_SEC}" "${JITTER_MS}")"
+    echo "[RETRY] Tentative ${attempt}/${MAX_ATTEMPTS} échouée (X-Request-ID=${REQ_ID}) -> attente ${SLEEP_TIME}s..." >&2
+    sleep "${SLEEP_TIME}"
+  fi
+done
+
+echo "[ERREUR] Service injoignable sur ${URL} après ${MAX_ATTEMPTS} tentatives (X-Request-ID=${REQ_ID})." >&2
+exit 1
+```
+
 ## 6. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)
 
 | Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |

@@ -370,7 +370,7 @@ export function CapstoneView({ onNavigate }) {
                   Prêt à tester vos réflexes d’astreinte et valider votre attestation 5 Jours ?
                 </div>
                 <div className="text-sm text-[var(--text-secondary)]">
-                  Passez maintenant dans la War Room SRE (10 incidents réels à diagnostiquer) et imprimez votre bilan certifiant.
+                  Passez maintenant dans la War Room SRE (12 incidents réels à diagnostiquer) et imprimez votre bilan certifiant.
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">

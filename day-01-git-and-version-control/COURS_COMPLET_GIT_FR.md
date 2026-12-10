@@ -7,7 +7,10 @@
 | **Adresse IP & Port Réseau** | Adresse d’immeuble + numéro d’appartement | L’adresse IP désigne une machine sur le réseau (ex : 192.168.1.40) ; le Port (0 à 65535) désigne le logiciel précis qui écoute dessus (80 = HTTP, 443 = HTTPS, 3000 = Gitea, 8090 = Jenkins). |
 | **Clé Publique vs Clé Privée (Asymétrique)** | Cadenas ouvert distribué + clé secrète unique | Vous partagez librement votre clé publique (id_ed25519.pub ou certificat TLS) avec les serveurs, tandis que votre clé privée reste secrète sur votre machine (chmod 600). Base absolue de SSH et HTTPS. |
 | **DVCS (Distributed Version Control System)** | Historique intégral chez chaque développeur | Système de contrôle de version distribué (comme Git) où chaque poste possède une copie intégrale de tout l’historique, fonctionnant hors-ligne. |
+| **Feature Flag (Feature Toggle)** | Interrupteur permettant d’installer une lampe sans encore l’allumer | Condition dynamique dans le code permettant de fusionner sur main et déployer en production une fonctionnalité inachevée en la gardant inactive, découplant ainsi le déploiement technique de la mise en service métier (Release). |
 | **Git LFS (Large File Storage)** | Ticket de vestiaire de 130 octets | Extension Git qui stocke un minuscule pointeur de 130 octets dans .git/ et déporte les gros fichiers binaires (.zip, .onnx, .mp4) sur un stockage externe. |
+| **GitFlow** | Autoroute multi-voies stricte pour versions planifiées | Modèle historique de branches longues séparant develop, feature/*, release/*, hotfix/* et main. Adapté aux progiciels livrés par versions trimestrielles, mais source de lourdeur et de conflits (Merge Hell) en déploiement continu. |
+| **GitHub Flow** | Une seule branche main sacrée + petites branches courtes | Flux Git léger centré sur une unique branche main toujours déployable : toute évolution naît dans une branche courte (< 24-48h), passe la CI automatisée et une Pull Request relue, puis est fusionnée et déployée aussitôt. |
 | **HEAD & Detached HEAD** | Le marque-page « Vous êtes ici » | Pointeur indiquant la version ouverte sur votre établi. Normalement posé sur une branche (main) ; posé directement sur un ancien SHA ou tag, on parle de HEAD détaché. |
 | **HTTP (GET / POST) & Codes Statut** | Langage du Web & météo numérique | GET lit une ressource, POST envoie des données. Codes : 200 = OK ; 400 = requête invalide ; 401/403 = non authentifié / interdit ; 404 = introuvable ; 500 = bug serveur ; 502/503 = passerelle / service indisponible. |
 | **JSON vs YAML** | Format machines strict vs fiche structurée par espaces | JSON ({ "cle": "valeur" }) est le format universel des API web. YAML utilise strictement l’indentation par espaces (jamais de tabulation) pour les pipelines CI/CD, Ansible et Kubernetes. |
@@ -127,6 +130,8 @@ git show --stat HEAD               # -> Affiche bien src/pricing.py ET tests/tes
 | `git rebase --abort` | Siège éjectable : annule immédiatement un rebase bloqué en plein conflit et restaure l’état exact d’avant. | `git rebase --abort` → *Revient instantanément sur ORIG_HEAD (avant le début du rebase)* |
 | `git cherry-pick <sha>` | Picore et copie UNIQUEMENT un commit précis d’une autre branche vers votre branche active (idéal pour un hotfix). | `git switch main && git cherry-pick 9d3e12a` → *[main 71c04f8] fix(api): correction urgente crash /healthz* |
 | `git branch -d <branche>` | Supprime proprement une branche locale déjà fusionnée (bloque par sécurité si elle contient du code non fusionné). | `git branch -d feature/promo-codes` → *Deleted branch feature/promo-codes (was 8f2c1a4).* |
+| `git merge --squash <branche>` | Condense tous les petits commits intermédiaires d’une branche courte (< 24h) en un seul changement atomique prêt à commiter sur main. | `git switch main && git merge --squash feat/flag-vip && git commit -m "feat(flags): ajout FEATURE_VIP_TIER2"` → *Squash commit -- not updating HEAD -> [main 6c8a1f2] feat(flags): ajout FEATURE_VIP_TIER2* |
+| `git branch --merged main` | Liste les branches locales dont le travail est déjà intégré dans main afin de purger sereinement les branches courtes terminées. | `git branch --merged main` → *  feat/flag-vip   feature/promo-codes   * main* |
 
 **Scénario concret — Urgence en prod : récupérer UN seul correctif (cherry-pick) sans embarquer toute une branche en chantier :**
 
@@ -700,6 +705,66 @@ Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pul
 
 > **Continuité du Bootcamp & Atelier Dédié (3h00)**
 > À l'Étape 11 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea.
+
+## 14. Stratégies de Branches en Entreprise : Trunk-Based Development vs GitFlow vs GitHub Flow & Feature Flags
+
+Savoir créer une branche avec git switch -c ne suffit pas en entreprise : encore faut-il décider COMBIEN de temps cette branche a le droit de vivre avant d'être fusionnée dans main. Lorsqu'une équipe laisse 6 développeurs coder chacun dans leur coin pendant trois semaines sur de longues branches isolées, elle fabrique une bombe à retardement appelée le « Merge Hell » (l'enfer de la fusion) : le vendredi de la livraison, des centaines de fichiers ont divergé, des conflits sémantiques invisibles cassent la logique métier de PulseOrder, et personne ne peut relire sérieusement une Pull Request de 3 500 lignes.
+
+Historiquement, trois grandes stratégies s'affrontent selon la nature du logiciel livré : GitFlow (conçu en 2010 pour les logiciels en boîte livrés tous les trimestres avec branches develop, release/* et hotfix/*), GitHub Flow (une seule branche main toujours déployable + branches courtes fusionnées par Pull Request), et le Trunk-Based Development (TBD), plébiscité par les études DORA, où toute l'équipe intègre son code dans le tronc commun main au moins une fois par jour via des branches de moins de 24 heures (< 200 lignes).
+
+Mais comment fusionner du code sur main tous les jours si une fonctionnalité métier complexe (par exemple un nouveau moteur de frais de port dynamiques dans PulseOrder) demande 8 jours de développement ? La réponse tient en un patron d'architecture fondamental : découpler le Déploiement technique (livrer le binaire en production) de la Mise en Service métier (Release commerciale) grâce aux Feature Flags (interrupteurs de fonctionnalités). Le nouveau code est fusionné, testé et déployé chaque jour en production, mais reste inactif derrière un drapeau booléen (FEATURE_DYNAMIC_SHIPPING=false) jusqu'au jour exact où le métier décide de l'ouvrir !
+
+> **Déploiement != Release : le secret des équipes qui livrent 10 fois par jour sans stress**
+> Un Déploiement est un acte purement technique (poser la nouvelle image de PulseOrder en production, avec zéro changement visible si le Feature Flag est à false). Une Release est une décision métier (activer le Feature Flag pour 10 % puis 100 % des clients). En séparant les deux, vous supprimez à la fois les longues branches conflictuelles ET les nuits blanches de mise en production.
+
+```mermaid
+flowchart LR
+  subgraph GF["Anti-Pattern SaaS : Branche longue (3 semaines hors de main)"]
+    M_OLD["main (Semaine 1)"] --> LONG["feature/refonte-panier (42 commits isolés)"]
+    M_OLD --> M_NEW["main avancé (+85 commits équipe)"]
+    LONG --> HELL["Merge Hell : 38 conflits + PR illisible de 3 500 lignes"]
+    M_NEW --> HELL
+  end
+  subgraph TBD["Standard DORA : Trunk-Based (< 24h) + Feature Flag"]
+    T1["main (Toujours VERT)"] --> B1["Branche courte #1 (< 24h) : Code sous Flag OFF"]
+    B1 -->|"PR rapide (< 150 lignes)"| T2["main déployé en Prod (Flag = false)"]
+    T2 --> B2["Branche courte #2 (< 24h) : Tests + Activation Flag"]
+    B2 -->|"Activation sans Merge Hell"| T3["main en Prod (Flag = true -> Release Métier)"]
+  end
+```
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Trunk-Based Development veut dire pousser directement sur main sans revue ni test ! »** | En entreprise, Trunk-Based utilise des branches ultra-courtes (quelques heures, < 200 lignes) qui passent par une Pull Request rapide et l’intégralité du portail CI automatique avant un Squash & Merge dans main protégé. | Gardez main verrouillée (Branch Protection), mais exigez des PR petites fusionnées en moins de 24 heures. |
+| **« Tant que git merge n’affiche pas CONFLICT, ma branche de 3 semaines s’intègre sans bug »** | Git ne détecte que les collisions textuelles sur la même ligne ! Si un collègue a changé l’unité de tax_rate (0.20 -> 20.0) dans config.py pendant que votre vieille branche multiplie encore par 0.20 dans pricing.py, git merge réussit à 100 % mais la facturation explose (conflit sémantique). | Fusionnez quotidiennement avec main pour que la suite Pytest détecte tout conflit sémantique dans l’heure. |
+| **« Les Feature Flags peuvent rester éternellement dans le code Python une fois la fonction lancée »** | Accumuler 80 vieux if FEATURE_X: jamais nettoyés multiplie exponentiellement les chemins d’exécution à tester (dette technique mortelle : célèbre panne Knight Capital causée par un ancien flag réutilisé !). | Associez chaque Feature Flag temporaire à une date d’expiration : dès que la fonction est stable à 100 % depuis 2 semaines, supprimez le if dans une PR dédiée. |
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **GitFlow (main + develop + release/*)** | Double tronc permanent (main et develop) entouré de branches feature/*, release/* et hotfix/* durant parfois plusieurs semaines. | Logiciels embarqués, progiciels installés chez le client ou applications mobiles devant maintenir simultanément v1.4, v1.5 et v2.0. |
+| **GitHub Flow (main + PR courtes)** | Une seule branche de référence main toujours prête pour la production ; chaque changement passe par une branche courte et une Pull Request. | Excellent point de départ pour les équipes web et API souhaitant un flux simple, lisible et protégé par revue de code. |
+| **Trunk-Based Development (Branches < 24h sur main)** | Tous les développeurs fusionnent sur main au moins une fois par jour par petits lots atomiques (< 200 lignes), validés en < 5 min par la CI. | Standard haute performance (élite DORA) pour les APIs et microservices en Intégration et Livraison Continues. |
+| **Feature Flags (Interrupteurs dynamiques)** | Condition if is_enabled("dynamic_shipping"): évaluée au runtime via variable d’environnement ou service de configuration sans recompiler. | Indispensable en Trunk-Based pour livrer du code inachevé en toute sécurité, tester en interne et couper une fonction en 1 seconde (Kill Switch). |
+
+### Hygiène d’un Feature Flag dans PulseOrder : Valeur par défaut sûre (Fail-Safe OFF) & Kill Switch
+
+Un bon Feature Flag applicatif est toujours désactivé par défaut (os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true') afin qu'un oubli de configuration n'expose jamais un chantier inachevé. En cas d'anomalie métier détectée en production, il agit aussi comme un disjoncteur d'urgence (Kill Switch) : repasser le flag à false désactive la nouveauté instantanément sans même revenir sur un commit Git.
+
+```bash
+# 1. Créer une branche courte ciblée (< 24h) à partir d'un main frais :
+git switch main && git pull origin main
+git switch -c feat/flag-vip-tier2
+
+# 2. Vérifier en ligne de commande Python le comportement OFF (défaut sûr) puis ON du Feature Flag :
+FEATURE_VIP_TIER2=false python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
+FEATURE_VIP_TIER2=true python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
+
+# 3. Fusionner proprement en Squash sur main puis supprimer immédiatement la branche courte terminée :
+# git switch main && git merge --squash feat/flag-vip-tier2 && git commit -m "feat(pricing): code VIP Tier-2 sous Feature Flag (OFF par défaut)"
+# git branch -d feat/flag-vip-tier2
+```
 
 ## Comprendre les Conflits Git sans stress : ce n'est PAS une erreur !
 

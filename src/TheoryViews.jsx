@@ -1004,7 +1004,7 @@ const DAY_THEORY_CONFIG = {
     chapters: CI_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes CI (Python, .venv, Ruff, Pytest & Sécurité)',
     commandGroups: CI_COMMAND_GROUPS_FR,
-    diagnosticTitle: '10. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
+    diagnosticTitle: '11. Guide de Diagnostic : « Mon pipeline CI est ROUGE, comment lire l’erreur ? »',
     diagnostics: CI_DIAGNOSTIC_MATRIX_FR,
   },
   'day-03': {
@@ -1012,7 +1012,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY3_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence des Commandes Docker, Registry & SHA-256',
     commandGroups: DAY3_COMMAND_GROUPS_FR,
-    diagnosticTitle: '8. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
+    diagnosticTitle: '9. Guide de Diagnostic : Erreurs d’Audit Docker & Intégrité SHA-256',
     diagnostics: DAY3_DIAGNOSTIC_MATRIX_FR,
   },
   'day-04': {
@@ -1020,7 +1020,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY4_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence : Jenkins LTS, Pipelines YAML, GitHub CLI & Runner',
     commandGroups: DAY4_COMMAND_GROUPS_FR,
-    diagnosticTitle: '9. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
+    diagnosticTitle: '10. Guide de Diagnostic : Erreurs fréquentes dans un Pipeline (YAML & Jenkins)',
     diagnostics: DAY4_DIAGNOSTIC_MATRIX_FR,
   },
   'day-05': {
@@ -1028,7 +1028,7 @@ const DAY_THEORY_CONFIG = {
     chapters: DAY5_THEORY_CHAPTERS_FR,
     cheatsheetTitle: 'Aide-Mémoire & Référence Production : Nginx, Blue/Green, Rollback & Observabilité',
     commandGroups: DAY5_COMMAND_GROUPS_FR,
-    diagnosticTitle: '8. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
+    diagnosticTitle: '9. Guide de Diagnostic en Production : Sondes, Nginx, SQL & Rollback',
     diagnostics: DAY5_DIAGNOSTIC_MATRIX_FR,
   },
 };

@@ -97,7 +97,7 @@ export function WarRoomView() {
             <div className="space-y-1">
               <div className="font-mono text-xs text-[var(--accent-fg)] font-semibold flex items-center gap-1.5">
                 <ShieldAlert className="w-4 h-4" />
-                <span>Mise en Situation d’Astreinte SRE · 10 Incidents Réels (Diagnostic + Remédiation)</span>
+                <span>Mise en Situation d’Astreinte SRE · {WAR_ROOM_INCIDENTS_FR.length} Incidents Réels (Diagnostic + Remédiation)</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                 War Room SRE — Investigation d’Incidents &amp; Post-Mortems Sans Blâme
@@ -328,7 +328,7 @@ export function WarRoomView() {
 
           {visibleIncidents.length === 0 && (
             <div className="p-8 text-center border border-[var(--border-default)] rounded-md bg-[var(--bg-surface)] text-[var(--text-primary)]">
-              <strong>Félicitations !</strong> Les 10 incidents de production de la War Room SRE sont intégralement maîtrisés (10/10).
+              <strong>Félicitations !</strong> Les {WAR_ROOM_INCIDENTS_FR.length} incidents de production de la War Room SRE sont intégralement maîtrisés ({WAR_ROOM_INCIDENTS_FR.length}/{WAR_ROOM_INCIDENTS_FR.length}).
             </div>
           )}
         </div>
@@ -571,14 +571,24 @@ export function CertificationDashboardView({ onNavigate }) {
                 10 phases professionnelles : gouvernance Git, code 12-Factor (/livez, /readyz, /metrics), portail CI, Tag annoté, image Docker non-root + SBOM, Vault AppRole, pipeline déclaratif, bascule Nginx Blue/Green et rejet automatique HTTP 503.
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('capstone', 'e2e')}
-              className="btn text-xs shrink-0"
-            >
-              <span>Ouvrir Du Code à la Prod</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('capstone', 'e2e')}
+                className="btn text-xs"
+              >
+                <span>Fil Rouge (10 Phases)</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('capstone', 'concepts')}
+                className="btn text-xs"
+              >
+                <span>Cartographie &amp; DORA / SLO</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </section>
 
