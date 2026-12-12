@@ -54,11 +54,17 @@ const AddendumLinuxView = lazy(() =>
 const AddendumOnPremStackView = lazy(() =>
   import('./AddendumView.jsx').then((m) => ({ default: m.AddendumOnPremStackView }))
 );
+const AddendumIacSqlView = lazy(() =>
+  import('./IacSqlView.jsx').then((m) => ({ default: m.AddendumIacSqlView }))
+);
 const AddendumGlossaryView = lazy(() =>
   import('./AddendumView.jsx').then((m) => ({ default: m.AddendumGlossaryView }))
 );
 const WarRoomView = lazy(() =>
   import('./MasteryView.jsx').then((m) => ({ default: m.WarRoomView }))
+);
+const OralTrainerView = lazy(() =>
+  import('./OralTrainerView.jsx').then((m) => ({ default: m.OralTrainerView }))
 );
 const CertificationDashboardView = lazy(() =>
   import('./MasteryView.jsx').then((m) => ({ default: m.CertificationDashboardView }))
@@ -71,6 +77,12 @@ const CapstoneView = lazy(() =>
 );
 const ConceptMapView = lazy(() =>
   import('./ConceptMapView.jsx').then((m) => ({ default: m.ConceptMapView }))
+);
+const ConfigAuditorView = lazy(() =>
+  import('./ConfigAuditorView.jsx').then((m) => ({ default: m.ConfigAuditorView }))
+);
+const DecisionTreesView = lazy(() =>
+  import('./DecisionTreesView.jsx').then((m) => ({ default: m.DecisionTreesView }))
 );
 
 const DAY_HEADERS_FR = {
@@ -101,18 +113,18 @@ const DAY_HEADERS_FR = {
   },
   addendum: {
     tabLabel: 'Addendum : Ateliers & K8s',
-    title: 'Addendum : Ateliers Dédiés & Cours Compagnon (Bash, Kubernetes, Jenkins, Stack On-Premise & Glossaire)',
-    subtitle: 'Ateliers demi-journée autonomes pour approfondir chaque outil souverain (Gitea, Nexus, SonarQube, Vault, Ansible, Grafana) + Bash & Minikube.',
+    title: 'Addendum : Ateliers Dédiés & Cours Compagnon (Bash, Kubernetes, Jenkins, On-Premise, OpenTofu/SQL & Glossaire)',
+    subtitle: 'Ateliers autonomes pour approfondir la stack souveraine (Gitea, Nexus, SonarQube, Vault, Ansible, Grafana), OpenTofu (IaC), les migrations SQL Expand & Contract, Bash, Minikube et le Glossaire A–Z.',
   },
   capstone: {
     tabLabel: 'Du Code à la Prod',
-    title: 'Du Code à la Production : Synthèse Bout-en-Bout (Tornado), Cartographie & Simulateur DORA / SLO',
-    subtitle: 'Le parcours complet d’un Ingénieur DevOps en 10 phases (du 1er commit Git jusqu’au Blue/Green Zero-Downtime & Rollback < 1s), la cartographie des 24 concepts clés et le calculateur SRE DORA / Budget d’Erreur SLO.',
+    title: 'Du Code à la Production : Fil Rouge Tornado, Cartographie DORA / SLO, Auditeur DevSecOps & Arbres de Décision',
+    subtitle: 'Parcours complet en 10 phases (de git init au Blue/Green Zero-Downtime & Rollback < 1s), cartographie des 24 concepts + simulateur DORA / SLO, auditeur statique 28 règles et 6 arbres de décision.',
   },
   mastery: {
     tabLabel: 'War Room SRE & Certification',
-    title: `War Room SRE (${WAR_ROOM_INCIDENTS_FR.length} Incidents Production) & Bilan Certifiant 5 Jours`,
-    subtitle: `Mettez vos connaissances à l’épreuve sur ${WAR_ROOM_INCIDENTS_FR.length} vraies pannes d’entreprise (diagnostic forensique + remédiation sûre) et éditez votre attestation de parcours.`,
+    title: `War Room SRE (${WAR_ROOM_INCIDENTS_FR.length} Incidents), Oral Senior (25 Cas) & Bilan Certifiant 5 Jours`,
+    subtitle: `Diagnostiquez ${WAR_ROOM_INCIDENTS_FR.length} pannes réelles de production, entraînez-vous sur 25 mises en situation d’oral technique Senior (avec Guide Formateur 35h) et éditez votre attestation PDF.`,
   },
 };
 
@@ -122,9 +134,9 @@ const VALID_TABS_BY_DAY = {
   'day-03': ['theory', 'practical', 'files', 'quiz'],
   'day-04': ['theory', 'practical', 'files', 'quiz'],
   'day-05': ['theory', 'practical', 'files', 'quiz'],
-  addendum: ['add-shell', 'add-k8s', 'add-jenkins', 'add-linux', 'add-onprem', 'add-glossary'],
-  capstone: ['e2e', 'concepts'],
-  mastery: ['war-room', 'certification'],
+  addendum: ['add-shell', 'add-k8s', 'add-jenkins', 'add-linux', 'add-onprem', 'add-iac-sql', 'add-glossary'],
+  capstone: ['e2e', 'concepts', 'auditor', 'decisions'],
+  mastery: ['war-room', 'oral-trainer', 'certification'],
 };
 
 const DEFAULT_TAB_BY_DAY = {
@@ -421,6 +433,8 @@ export default function App() {
   const slidesDeckTarget =
     isAddendum && activeTab === 'add-glossary'
       ? 'acronyms'
+      : isAddendum && activeTab === 'add-iac-sql'
+      ? 'addendum'
       : isCapstone
       ? 'capstone'
       : isMastery
@@ -863,6 +877,8 @@ export default function App() {
                     ? 'Slides Fondements DevOps (Plein Écran)'
                     : isAddendum && activeTab === 'add-glossary'
                     ? 'Slides Acronymes DevOps (Plein Écran)'
+                    : isAddendum && activeTab === 'add-iac-sql'
+                    ? 'Slides OpenTofu & SQL (Plein Écran)'
                     : isAddendum
                     ? 'Slides Stack On-Premise (Plein Écran)'
                     : `Slides Jour ${currentDay.dayNumber} — Présentation (Plein Écran)`}
@@ -896,7 +912,27 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  2. Cartographie Concepts &amp; Simulateur DORA / SLO
+                  2. Cartographie &amp; Simulateur DORA / SLO
+                </button>
+                <button
+                  onClick={() => setActiveTab('auditor')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'auditor'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  3. Auditeur DevSecOps (28 Règles)
+                </button>
+                <button
+                  onClick={() => setActiveTab('decisions')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'decisions'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  4. Arbres de Décision (6 Choix Clés)
                 </button>
               </div>
             ) : isMastery ? (
@@ -909,7 +945,17 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  1. War Room SRE — {WAR_ROOM_INCIDENTS_FR.length} Incidents Production ({progress.warRoomSolved}/{progress.warRoomTotal})
+                  1. War Room SRE ({WAR_ROOM_INCIDENTS_FR.length} Incidents) ({progress.warRoomSolved}/{progress.warRoomTotal})
+                </button>
+                <button
+                  onClick={() => setActiveTab('oral-trainer')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'oral-trainer'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  2. Oral Senior (25 Cas) &amp; Guide Formateur
                 </button>
                 <button
                   onClick={() => setActiveTab('certification')}
@@ -919,7 +965,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  2. Tableau de Bord &amp; Attestation Certifiante ({progress.corePct} %)
+                  3. Bilan &amp; Attestation PDF ({progress.corePct} %)
                 </button>
               </div>
             ) : isAddendum ? (
@@ -932,7 +978,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  1. Scripting Shell & Bash
+                  1. Scripting Shell &amp; Bash
                 </button>
                 <button
                   onClick={() => setActiveTab('add-k8s')}
@@ -962,7 +1008,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  4. Linux, Réseau & Docker Compose
+                  4. Linux, Réseau &amp; Docker Compose
                 </button>
                 <button
                   onClick={() => setActiveTab('add-onprem')}
@@ -975,6 +1021,16 @@ export default function App() {
                   5. Stack On-Premise (Offline)
                 </button>
                 <button
+                  onClick={() => setActiveTab('add-iac-sql')}
+                  className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
+                    activeTab === 'add-iac-sql'
+                      ? 'border-[var(--accent-fg)] font-semibold text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  6. OpenTofu (IaC) &amp; Migrations SQL
+                </button>
+                <button
                   onClick={() => setActiveTab('add-glossary')}
                   className={`pb-3 text-[15px] border-b-2 cursor-pointer ${
                     activeTab === 'add-glossary'
@@ -982,7 +1038,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  6. Glossaire DevOps A–Z
+                  7. Glossaire DevOps
                 </button>
               </div>
             ) : (
@@ -1076,12 +1132,18 @@ export default function App() {
           >
           {isCapstone && activeTab === 'concepts' ? (
             <ConceptMapView onNavigate={navigateTo} />
+          ) : isCapstone && activeTab === 'auditor' ? (
+            <ConfigAuditorView onNavigate={navigateTo} />
+          ) : isCapstone && activeTab === 'decisions' ? (
+            <DecisionTreesView onNavigate={navigateTo} />
           ) : isCapstone ? (
             <CapstoneView onNavigate={navigateTo} />
+          ) : isMastery && activeTab === 'oral-trainer' ? (
+            <OralTrainerView onNavigate={navigateTo} />
           ) : isMastery && activeTab === 'certification' ? (
             <CertificationDashboardView onNavigate={navigateTo} />
           ) : isMastery ? (
-            <WarRoomView />
+            <WarRoomView onNavigate={navigateTo} />
           ) : isAddendum && activeTab === 'add-shell' ? (
             <AddendumShellView />
           ) : isAddendum && activeTab === 'add-k8s' ? (
@@ -1095,6 +1157,8 @@ export default function App() {
               activeSubTab={onPremSubTab}
               onSelectSubTab={setOnPremSubTab}
             />
+          ) : isAddendum && activeTab === 'add-iac-sql' ? (
+            <AddendumIacSqlView />
           ) : isAddendum && activeTab === 'add-glossary' ? (
             <AddendumGlossaryView />
           ) : isAddendum ? (

@@ -30,6 +30,7 @@ import {
   DEVOPS_GLOSSARY_FR,
 } from '../src/addendumDataFr.js';
 import { CAPSTONE_E2E_FR } from '../src/capstoneDataFr.js';
+import { IAC_SQL_WORKSHOP_FR } from '../src/iacSqlDataFr.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const escMdCell = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -461,4 +462,58 @@ fs.writeFileSync(
   'utf8'
 );
 
-console.log('Synced 14 Markdown course, lab & capstone files across day-01..day-05 and addendum-companion-course.');
+const iacSqlMd = [
+  `# ${IAC_SQL_WORKSHOP_FR.title}\n`,
+  `> **${IAC_SQL_WORKSHOP_FR.subtitle}**\n`,
+  `${IAC_SQL_WORKSHOP_FR.intro}\n`,
+  '## 1. Infrastructure as Code (OpenTofu / Terraform) vs Ansible (CaC) vs ArgoCD (GitOps)\n',
+  '| Critère | OpenTofu / Terraform (IaC à état `.tfstate`) | Ansible (CaC sans fichier d’état) | ArgoCD (GitOps Kubernetes) |\n| :--- | :--- | :--- | :--- |',
+  ...IAC_SQL_WORKSHOP_FR.iacVsCacTable.map(
+    (r) =>
+      `| **${escMdCell(r.critere)}** | ${escMdCell(r.iac)} | ${escMdCell(r.cac)} | ${escMdCell(r.complement)} |`
+  ),
+  '',
+  `\`\`\`mermaid\n${IAC_SQL_WORKSHOP_FR.iacMermaid}\n\`\`\`\n`,
+  `> ${IAC_SQL_WORKSHOP_FR.iacMermaidCaption}\n`,
+  '### TP Pratique OpenTofu sur VM Ubuntu 24.04 (Provider Docker Local, Zéro Heredoc — édition nano)\n',
+  ...IAC_SQL_WORKSHOP_FR.tofuSteps.map((st) =>
+    [
+      `#### ${st.title}\n`,
+      `**Objectif** : ${st.goal}\n`,
+      `\`\`\`bash\n${st.commands}\n\`\`\`\n`,
+      st.note ? `> **Note d’ingénierie** : ${st.note}\n` : '',
+      `**Résultat attendu** : \`${String(st.expected ?? '').replace(/`/g, "'")}\`\n`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  ),
+  '## 2. Migrations SQL Zero-Downtime : Protocole Expand, Dual-Write & Contract\n',
+  `${IAC_SQL_WORKSHOP_FR.sqlIntro}\n`,
+  `\`\`\`mermaid\n${IAC_SQL_WORKSHOP_FR.sqlMermaid}\n\`\`\`\n`,
+  `> ${IAC_SQL_WORKSHOP_FR.sqlMermaidCaption}\n`,
+  '### TP Pratique Python 3.12 + SQLite (100 % Hors-Ligne, Zéro Heredoc — édition nano)\n',
+  ...IAC_SQL_WORKSHOP_FR.sqlSteps.map((st) =>
+    [
+      `#### ${st.title}\n`,
+      `**Objectif** : ${st.goal}\n`,
+      `\`\`\`bash\n${st.commands}\n\`\`\`\n`,
+      st.note ? `> **Note d’ingénierie** : ${st.note}\n` : '',
+      `**Résultat attendu** : \`${String(st.expected ?? '').replace(/`/g, "'")}\`\n`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  ),
+  '## 3. Idées Reçues & Pièges Critiques en IaC (`.tfstate`) et Migrations SQL (Vrai / Faux)\n',
+  '| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |\n| :--- | :--- | :--- |',
+  ...(IAC_SQL_WORKSHOP_FR.misconceptionsTable || []).map(
+    (r) => `| **${escMdCell(r.croyance)}** | ${escMdCell(r.realite)} | ${escMdCell(r.reflexe)} |`
+  ),
+  '',
+].join('\n');
+fs.writeFileSync(
+  path.join(ROOT, 'addendum-companion-course/05_IAC_OPENTOFU_ET_MIGRATIONS_SQL_FR.md'),
+  iacSqlMd,
+  'utf8'
+);
+
+console.log('Synced 15 Markdown course, lab & capstone files across day-01..day-05 and addendum-companion-course.');

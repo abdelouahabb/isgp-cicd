@@ -28,12 +28,22 @@ import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { DAY_QUIZZES_FR } from './quizDataFr.js';
 import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
 import { CAPSTONE_E2E_FR } from './capstoneDataFr.js';
+import { IAC_SQL_WORKSHOP_FR } from './iacSqlDataFr.js';
+import { ORAL_SCENARIOS_FR, TRAINER_RUNBOOK_FR } from './oralTrainerDataFr.js';
 
 export function normalizeText(str) {
   return String(str || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+}
+
+function flattenValue(val) {
+  if (val == null || typeof val === 'boolean') return '';
+  if (typeof val === 'string' || typeof val === 'number') return String(val);
+  if (Array.isArray(val)) return val.map(flattenValue).filter(Boolean).join(' ');
+  if (typeof val === 'object') return Object.values(val).map(flattenValue).filter(Boolean).join(' ');
+  return '';
 }
 
 function flattenChapter(ch) {
@@ -614,6 +624,182 @@ function buildSearchIndex() {
     location: 'Du Code à la Prod · Simulateur DORA & SLO',
     title: 'Calculateur d’Ingénierie SRE : Niveau DORA, Budget d’Erreur SLO & Fenêtre de Burn-Rate',
     body: 'Simulateur mathématique déterministe des 4 métriques DORA (Deployment Frequency, Lead Time for Changes, Change Failure Rate CFR, Mean Time To Restore MTTR, niveaux Élite Haute Moyenne Basse) et calculateur de Budget d’Erreur SLO (99.0% 99.5% 99.9% 99.95% 99.99% sur 30 jours 43 200 min et 365 jours, indisponibilité tolérée, requêtes 5xx autorisées, Burn-Rate multi-fenêtres Google SRE 14.4x 6x et gouvernance gel des features vs livraisons autorisées).',
+  });
+
+  // Auditeur & Durcisseur Statique DevSecOps (28 Règles)
+  addDoc({
+    id: 'capstone-config-auditor-studio',
+    dayId: 'capstone',
+    tab: 'auditor',
+    anchorId: 'config-auditor-studio',
+    location: 'Du Code à la Prod · Auditeur DevSecOps',
+    title: 'Auditeur & Durcisseur Statique DevSecOps (Dockerfile, Pipeline CI/CD, Nginx, Kubernetes)',
+    body: 'Analyseur statique déterministe ligne par ligne des configurations de production : Dockerfile (image taggée digest SHA-256 sans latest, USER non-root, fuite de secret ENV ARG, COPY vs ADD, cache de couches requirements.txt, HEALTHCHECK, pip --no-cache-dir, apt-get --no-install-recommends), Pipeline Jenkinsfile GitLab GitHub YAML (timeout, port loopback 127.0.0.1, secrets Vault credentials, set -euo pipefail, post always cleanup, promotion artefact immuable sans rebuild en prod, pytest ruff bandit trivy), Nginx Reverse-Proxy Blue/Green (upstream 127.0.0.1:8881 8882, proxy_connect_timeout proxy_read_timeout, proxy_next_upstream, X-Request-ID X-Forwarded-For, server_tokens off, TLSv1.2 TLSv1.3) et Kubernetes Deployment (readinessProbe /readyz distincte de livenessProbe /livez, resources requests limits, securityContext runAsNonRoot allowPrivilegeEscalation false, replicas >= 2).',
+  });
+  addDoc({
+    id: 'capstone-config-auditor-rules',
+    dayId: 'capstone',
+    tab: 'auditor',
+    anchorId: 'config-auditor-rules',
+    location: 'Du Code à la Prod · Catalogue 28 Règles',
+    title: 'Catalogue des 28 Règles de Durcissement DevSecOps (DOCKER-001..008, PIPE-001..007, NGINX-001..006, K8S-001..007)',
+    body: 'DOCKER-001 DOCKER-002 DOCKER-003 DOCKER-004 DOCKER-005 DOCKER-006 DOCKER-007 DOCKER-008 PIPE-001 PIPE-002 PIPE-003 PIPE-004 PIPE-005 PIPE-006 PIPE-007 NGINX-001 NGINX-002 NGINX-003 NGINX-004 NGINX-005 NGINX-006 K8S-001 K8S-002 K8S-003 K8S-004 K8S-005 K8S-006 K8S-007 référentiel complet des règles critiques hautes et moyennes pour auditer et durcir un artefact PulseOrder à 100/100.',
+  });
+
+  // 6 Arbres de Décision Interactifs d'Ingénierie DevOps & SRE
+  addDoc({
+    id: 'capstone-decision-trees-hub',
+    dayId: 'capstone',
+    tab: 'decisions',
+    anchorId: 'decision-trees-hub',
+    location: 'Du Code à la Prod · Arbres de Décision',
+    title: '6 Arbres de Décision Interactifs d’Architecture DevOps & SRE (Du Commit Git à la Production Stateful)',
+    body: 'Diagnostics guidés pas à pas pour trancher les 6 grands arbitrages d’ingénierie : annulation et sauvetage Git, stratégie de livraison (Blue/Green, Canary, Rolling Update, Shadow, Feature Flag), sondes Kubernetes (Startup, Readiness, Liveness), stockage des secrets (12-Factor, Vault KV AppRole, Dynamic DB Credentials, PKI mTLS), évolution de schéma SQL zero-downtime (Expand Dual-Write Backfill Contract) et choix de l’outil d’automatisation (OpenTofu IaC, Ansible CaC, CI Push, GitOps Pull ArgoCD).',
+  });
+  [
+    {
+      id: 'tree-git-undo',
+      title: 'Arbre de Décision 1 : Annuler, Corriger ou Sauver dans Git sans Casser l’Équipe',
+      body: 'git restore git restore --staged git commit --amend git reset --soft --mixed --hard git revert commit public partagé git reflog HEAD détaché branche supprimée git filter-repo fuite de secret rotation immédiate Vault --force-with-lease.',
+    },
+    {
+      id: 'tree-delivery-strategy',
+      title: 'Arbre de Décision 2 : Choisir sa Stratégie de Mise en Production (Blue/Green, Canary, Rolling, Shadow, Feature Flag)',
+      body: 'Blue/Green Nginx bascule atomique rollback < 1s Canary pondéré 5% 25% 100% split_clients Ingress Rolling Update Kubernetes maxUnavailable maxSurge Shadow Traffic Mirroring trafic dupliqué Feature Flag découpler déploiement technique et activation métier.',
+    },
+    {
+      id: 'tree-k8s-probes',
+      title: 'Arbre de Décision 3 : Configurer les Sondes HTTP & Kubernetes (Startup vs Readiness vs Liveness)',
+      body: 'startupProbe démarrage lent cold start readinessProbe /readyz retrait temporaire des Endpoints Service sans tuer le Pod quand PostgreSQL ou Vault ralentit livenessProbe /livez détection de deadlock boucle d’événements bloquée éviter tempête de redémarrages CrashLoopBackOff.',
+    },
+    {
+      id: 'tree-secrets-storage',
+      title: 'Arbre de Décision 4 : Où Stocker une Configuration ou un Secret ? (ConfigMap vs Vault KV vs Dynamic Secrets vs PKI mTLS)',
+      body: '12-Factor variables d’environnement ConfigMap configuration non sensible HashiCorp Vault KV v2 AppRole SecretID bail court TTL Dynamic Database Credentials identifiants SQL éphémères auto-révoqués PKI interne certificats X.509 mTLS Zero-Trust.',
+    },
+    {
+      id: 'tree-db-migration',
+      title: 'Arbre de Décision 5 : Faire Évoluer un Schéma SQL sans Interruption de Service (Expand & Contract)',
+      body: 'ALTER TABLE ADD COLUMN nullable sans verrou table protocole Expand Dual-Write Backfill idempotent par lots Cutover lecture v2 Contract suppression différée après fenêtre de rollback CREATE INDEX CONCURRENTLY éviter verrou exclusif ACCESS EXCLUSIVE.',
+    },
+    {
+      id: 'tree-ci-vs-gitops',
+      title: 'Arbre de Décision 6 : Quel Outil d’Automatisation Choisir ? (OpenTofu/Terraform vs Ansible vs Pipeline CI Push vs GitOps ArgoCD)',
+      body: 'OpenTofu Terraform Infrastructure as Code IaC déclaratif graphe d’état .tfstate drift detection Ansible Configuration as Code CaC playbooks SSH idempotents OS systemd Nginx Pipeline CI Jenkinsfile GitLab GitHub build test scan signature GitOps Pull ArgoCD réconciliation continue Kubernetes.',
+    },
+  ].forEach((tree) => {
+    addDoc({
+      id: `capstone-${tree.id}`,
+      dayId: 'capstone',
+      tab: 'decisions',
+      anchorId: tree.id,
+      location: 'Du Code à la Prod · Arbre de Décision',
+      title: tree.title,
+      body: tree.body,
+    });
+  });
+
+  // Addendum 6 — OpenTofu (IaC) & Migrations SQL Zero-Downtime (Expand & Contract)
+  addDoc({
+    id: 'add-iac-tofu-intro',
+    dayId: 'addendum',
+    tab: 'add-iac-sql',
+    anchorId: 'add-iac-tofu',
+    location: 'Addendum · OpenTofu (IaC)',
+    title: IAC_SQL_WORKSHOP_FR.title || 'Infrastructure as Code (OpenTofu / Terraform) & État .tfstate',
+    body: [
+      IAC_SQL_WORKSHOP_FR.subtitle,
+      IAC_SQL_WORKSHOP_FR.intro,
+      flattenValue(IAC_SQL_WORKSHOP_FR.iacVsCacTable),
+      IAC_SQL_WORKSHOP_FR.iacMermaidCaption,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  });
+  (IAC_SQL_WORKSHOP_FR.tofuSteps || []).forEach((step) => {
+    addDoc({
+      id: `add-iac-${step.id}`,
+      dayId: 'addendum',
+      tab: 'add-iac-sql',
+      anchorId: step.id,
+      location: 'Addendum · TP OpenTofu (IaC)',
+      title: step.title,
+      body: `${step.goal} ${step.commands} ${step.note || ''} ${step.expected || ''}`,
+    });
+  });
+  addDoc({
+    id: 'add-sql-expand-contract-intro',
+    dayId: 'addendum',
+    tab: 'add-iac-sql',
+    anchorId: 'add-sql-expand-contract',
+    location: 'Addendum · Migrations SQL Zero-Downtime',
+    title: 'Migrations SQL Zero-Downtime : Protocole Expand, Dual-Write, Backfill & Contract',
+    body: [IAC_SQL_WORKSHOP_FR.sqlIntro, IAC_SQL_WORKSHOP_FR.sqlMermaidCaption]
+      .filter(Boolean)
+      .join(' '),
+  });
+  (IAC_SQL_WORKSHOP_FR.sqlSteps || []).forEach((step) => {
+    addDoc({
+      id: `add-sql-${step.id}`,
+      dayId: 'addendum',
+      tab: 'add-iac-sql',
+      anchorId: step.id,
+      location: 'Addendum · TP Migrations SQL',
+      title: step.title,
+      body: `${step.goal} ${step.commands} ${step.note || ''} ${step.expected || ''}`,
+    });
+  });
+  (IAC_SQL_WORKSHOP_FR.misconceptionsTable || []).forEach((r, idx) => {
+    addDoc({
+      id: `add-iac-sql-misconceptions-${idx}`,
+      dayId: 'addendum',
+      tab: 'add-iac-sql',
+      anchorId: 'add-iac-sql-misconceptions',
+      location: 'Addendum · Idées Reçues IaC & SQL',
+      title: r.croyance,
+      body: `${r.realite} ${r.reflexe}`,
+    });
+  });
+
+  // Oral Senior (25 Mises en Situation d'Entretien / Jury) & Guide Formateur 35h
+  addDoc({
+    id: 'mastery-oral-scenarios-overview',
+    dayId: 'mastery',
+    tab: 'oral-trainer',
+    anchorId: 'oral-scenarios',
+    location: 'Oral Senior & Jury · 25 Scénarios',
+    title: 'Préparation aux Entretiens Techniques DevOps / SRE Senior (25 Mises en Situation Jury, Drapeaux Rouges & Réponses d’Architecte)',
+    body: 'Entraînement oral technique DevOps SRE Staff Architecte sur 25 cas réels Jours 1 à 5 : drapeau rouge éliminatoire débutant, explication mécanique sous le capot, commandes de diagnostic et question de relance du jury.',
+  });
+  (ORAL_SCENARIOS_FR || []).forEach((sc) => {
+    addDoc({
+      id: `mastery-${sc.id}`,
+      dayId: 'mastery',
+      tab: 'oral-trainer',
+      anchorId: sc.id,
+      location: `Oral Senior (${sc.difficulty}) · ${sc.dayLabel}`,
+      title: `${sc.topic} — ${sc.question}`,
+      body: [
+        sc.topic,
+        sc.difficulty,
+        sc.dayLabel,
+        sc.question,
+        sc.redFlag,
+        sc.seniorAnswer,
+        flattenValue(sc.followUp),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    });
+  });
+  addDoc({
+    id: 'mastery-trainer-runbook',
+    dayId: 'mastery',
+    tab: 'oral-trainer',
+    anchorId: 'trainer-runbook',
+    location: 'Guide Formateur 35h & Grille Jury',
+    title: 'Guide d’Animation Formateur (35h / 5 Jours), Dépannage Express VM Étudiants & Grille d’Évaluation Jury (/20)',
+    body: flattenValue(TRAINER_RUNBOOK_FR),
   });
 
   return docs;

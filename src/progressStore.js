@@ -4,6 +4,7 @@ import { K8S_COURSE_FR, JENKINS_COURSE_FR } from './addendumDataFr.js';
 import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
 import { CAPSTONE_E2E_FR } from './capstoneDataFr.js';
+import { IAC_SQL_WORKSHOP_FR } from './iacSqlDataFr.js';
 
 function safeJson(key) {
   try {
@@ -26,6 +27,7 @@ export function computeBootcampProgress() {
   const capstoneState = safeJson('bootcamp_capstone_e2e_v1');
   const k8sSteps = safeJson('cicd-k8s-tp-steps');
   const jenkinsSteps = safeJson('cicd-jenkins-tp-steps');
+  const iacSqlSteps = safeJson('cicd-iac-sql-tp-steps');
 
   const dayIds = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05'];
   let totalLabDone = 0;
@@ -89,7 +91,11 @@ export function computeBootcampProgress() {
     if (rcOk && acOk) warRoomSolved += 1;
   }
 
-  // Addendum Workshops (Minikube + Jenkins + 6 On-Premise Tutorials)
+  // Addendum Workshops (Minikube + Jenkins + OpenTofu/SQL + 6 On-Premise Tutorials)
+  const allIacSqlSteps = [
+    ...(IAC_SQL_WORKSHOP_FR.tofuSteps || []),
+    ...(IAC_SQL_WORKSHOP_FR.sqlSteps || []),
+  ];
   const addendumLabs = [
     {
       id: 'add-k8s',
@@ -104,6 +110,13 @@ export function computeBootcampProgress() {
       tab: 'add-jenkins',
       done: JENKINS_COURSE_FR.steps.filter((s) => Boolean(jenkinsSteps[s.id])).length,
       total: JENKINS_COURSE_FR.steps.length,
+    },
+    {
+      id: 'add-iac-sql',
+      label: 'OpenTofu (IaC) & Migrations SQL Zero-Downtime',
+      tab: 'add-iac-sql',
+      done: allIacSqlSteps.filter((s) => Boolean(iacSqlSteps[s.id])).length,
+      total: allIacSqlSteps.length,
     },
     ...ONPREM_TUTORIALS_FR.map((tut) => {
       const doneMap = safeJson(`bootcamp_onprem_${tut.id}_done`);

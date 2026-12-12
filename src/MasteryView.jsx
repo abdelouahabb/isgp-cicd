@@ -19,7 +19,7 @@ import { InlineCodeText } from './RichProse.jsx';
 const WARROOM_KEY = 'bootcamp_warroom_v1';
 const LEARNER_NAME_KEY = 'bootcamp_learner_name';
 
-export function WarRoomView() {
+export function WarRoomView({ onNavigate }) {
   const [state, setState] = useState(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem(WARROOM_KEY) || '{}');
@@ -148,25 +148,37 @@ export function WarRoomView() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setFilterMode('all')}
-              className={`btn text-xs ${
-                filterMode === 'all' ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
-              }`}
-            >
-              Tous les incidents ({WAR_ROOM_INCIDENTS_FR.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMode('todo')}
-              className={`btn text-xs ${
-                filterMode === 'todo' ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
-              }`}
-            >
-              À résoudre / À revoir ({WAR_ROOM_INCIDENTS_FR.length - solvedCount})
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFilterMode('all')}
+                className={`btn text-xs ${
+                  filterMode === 'all' ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
+                }`}
+              >
+                Tous les incidents ({WAR_ROOM_INCIDENTS_FR.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterMode('todo')}
+                className={`btn text-xs ${
+                  filterMode === 'todo' ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
+                }`}
+              >
+                À résoudre / À revoir ({WAR_ROOM_INCIDENTS_FR.length - solvedCount})
+              </button>
+            </div>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('mastery', 'oral-trainer')}
+                className="btn text-xs"
+              >
+                <span>Oral Senior (25 Cas) &amp; Guide Formateur</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </section>
 
@@ -426,6 +438,14 @@ export function CertificationDashboardView({ onNavigate }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate('mastery', 'oral-trainer')}
+                className="btn text-xs"
+              >
+                <span>Oral Senior (25 Cas)</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
               <button type="button" onClick={exportProgressJson} className="btn text-xs">
                 <Download className="w-3.5 h-3.5" />
                 <span>Exporter JSON</span>
@@ -600,6 +620,22 @@ export function CertificationDashboardView({ onNavigate }) {
                 <span>Cartographie &amp; DORA / SLO</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('capstone', 'auditor')}
+                className="btn text-xs"
+              >
+                <span>Auditeur DevSecOps (28 Règles)</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('capstone', 'decisions')}
+                className="btn text-xs"
+              >
+                <span>Arbres de Décision (6 Choix)</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </section>
@@ -709,7 +745,7 @@ export function CertificationDashboardView({ onNavigate }) {
           </div>
 
           <div className="text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--border-muted)] leading-relaxed">
-            Compétences couvertes : Contrôle de version Git distribué &amp; sauvetage forensique · Intégration Continue Python (Ruff, Bandit, pip-audit, Pytest, couverture de branches) · Conteneurisation Docker durcie, Registry privé &amp; Trivy Air-Gap · Orchestration Jenkins LTS (Jenkinsfile), Pipelines YAML &amp; HashiCorp Vault · Mise en production Nginx Blue/Green Zero-Downtime, migrations SQL Expand &amp; Contract, Rollback &lt; 1s, Ansible, Kubernetes/ArgoCD &amp; Observabilité Prometheus/Grafana.
+            Compétences couvertes : Contrôle de version Git distribué &amp; sauvetage forensique · Intégration Continue Python (Ruff, Bandit, pip-audit, Pytest, couverture de branches) · Conteneurisation Docker durcie, Registry privé &amp; Trivy Air-Gap · Orchestration Jenkins LTS (Jenkinsfile), Pipelines YAML, Infrastructure as Code OpenTofu &amp; HashiCorp Vault · Mise en production Nginx Blue/Green Zero-Downtime, migrations SQL Expand &amp; Contract, Rollback &lt; 1s, Ansible, Kubernetes/ArgoCD &amp; Observabilité Prometheus/Grafana.
           </div>
         </section>
       </div>
