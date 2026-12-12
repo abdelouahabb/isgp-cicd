@@ -83,6 +83,10 @@ function CopyBtn({ text, label = 'Copier' }) {
 }
 
 export function AddendumShellView() {
+  const vars = SHELL_COURSE_FR.variablesDeepDive;
+  const conds = SHELL_COURSE_FR.conditionsDeepDive;
+  const loops = SHELL_COURSE_FR.loopsAndFunctionsDeepDive;
+
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
@@ -93,12 +97,18 @@ export function AddendumShellView() {
           <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
             {SHELL_COURSE_FR.intro}
           </p>
+          {SHELL_COURSE_FR.evaluationMermaid && (
+            <MermaidDiagram
+              chart={SHELL_COURSE_FR.evaluationMermaid}
+              caption={SHELL_COURSE_FR.evaluationCaption}
+            />
+          )}
           {SHELL_COURSE_FR.fundamentals && <SubTopicList items={SHELL_COURSE_FR.fundamentals} />}
         </section>
 
         <section className="space-y-4">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            2. En-tête de Production : Shebang & Mode Strict (set -euo pipefail)
+            2. En-tête de Production : Shebang &amp; Mode Strict (set -euo pipefail)
           </h2>
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
             <table className="w-full text-left border-collapse">
@@ -126,9 +136,210 @@ export function AddendumShellView() {
           </div>
         </section>
 
+        {vars && (
+          <section id="add-shell-variables" className="space-y-4 scroll-mt-6">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+              3. Les Variables, Tableaux &amp; Expansions Sûres ({'${...}'})
+            </h2>
+            <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">{vars.intro}</p>
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-80">Syntaxe Bash</th>
+                    <th className="px-4 py-3 font-semibold w-64">Ce que ça fait</th>
+                    <th className="px-4 py-3 font-semibold">Explication &amp; Cas concret</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {vars.expansionsTable.map((row) => (
+                    <tr key={row.syntax} className="hover:bg-[var(--bg-surface)]">
+                      <td className="px-4 py-3.5 font-mono text-[14.5px] font-semibold text-[var(--accent-fg)] align-top">
+                        {row.syntax}
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)] align-top">
+                        {row.meaning}
+                      </td>
+                      <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                        <InlineCodeText text={row.example} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+              <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
+                <span className="font-mono font-medium">{vars.codeLabel}</span>
+                <CopyBtn text={vars.codeExample} label="Copier le script" />
+              </div>
+              <CodePre
+                code={vars.codeExample}
+                className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+              />
+            </div>
+          </section>
+        )}
+
+        {SHELL_COURSE_FR.dollarReferenceTable && (
+          <section id="add-shell-dollars" className="space-y-4 scroll-mt-6">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+              4. Tous les « Dollars » ($) en Bash Démystifiés de A à Z
+            </h2>
+            <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">
+              En Bash, le caractère <code className="font-mono text-[var(--accent-fg)]">$</code> ne sert pas uniquement à lire une variable : il donne accès aux arguments reçus, aux codes de retour, aux identifiants de processus (PID), à la capture de commandes et au calcul arithmétique.
+            </p>
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-56">Expression en $</th>
+                    <th className="px-4 py-3 font-semibold w-64">Nom exact</th>
+                    <th className="px-4 py-3 font-semibold">Fonctionnement sous le capot &amp; Bon réflexe</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {SHELL_COURSE_FR.dollarReferenceTable.map((row) => (
+                    <tr key={row.symbol} className="hover:bg-[var(--bg-surface)]">
+                      <td className="px-4 py-3.5 font-mono text-[15px] font-semibold text-[var(--accent-fg)] align-top">
+                        {row.symbol}
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)] align-top">
+                        {row.name}
+                      </td>
+                      <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                        <InlineCodeText text={row.behavior} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {conds && (
+          <section id="add-shell-conditions" className="space-y-4 scroll-mt-6">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+              5. Les Conditions (if / elif / else, [[ ]] vs (( )) vs [ ] &amp; case / esac)
+            </h2>
+            <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">{conds.intro}</p>
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-72">Syntaxe de test</th>
+                    <th className="px-4 py-3 font-semibold w-60">Nature technique</th>
+                    <th className="px-4 py-3 font-semibold">Quand l’utiliser</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {conds.bracketsTable.map((row) => (
+                    <tr key={row.construct} className="hover:bg-[var(--bg-surface)]">
+                      <td className="px-4 py-3.5 font-mono text-[14.5px] font-semibold text-[var(--accent-fg)] align-top">
+                        {row.construct}
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)] align-top">
+                        {row.nature}
+                      </td>
+                      <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                        <InlineCodeText text={row.when} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-52">Famille de test</th>
+                    <th className="px-4 py-3 font-semibold">Opérateurs clés</th>
+                    <th className="px-4 py-3 font-semibold">Exemple idiomatique</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {conds.operatorsTable.map((row) => (
+                    <tr key={row.family} className="hover:bg-[var(--bg-surface)]">
+                      <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)] align-top">
+                        {row.family}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--text-primary)] leading-relaxed align-top">
+                        {row.operators}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-[14px] text-[var(--text-secondary)] leading-relaxed align-top">
+                        {row.example}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+              <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
+                <span className="font-mono font-medium">{conds.codeLabel}</span>
+                <CopyBtn text={conds.codeExample} label="Copier le script" />
+              </div>
+              <CodePre
+                code={conds.codeExample}
+                className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+              />
+            </div>
+          </section>
+        )}
+
+        {loops && (
+          <section id="add-shell-loops" className="space-y-4 scroll-mt-6">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
+              6. Les Boucles (for, while IFS= read -r, until) &amp; Fonctions Modulaires (local)
+            </h2>
+            <p className="text-[17px] text-[var(--text-primary)] leading-[1.75]">{loops.intro}</p>
+            <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-[var(--bg-surface)] border-b border-[var(--border-default)] text-[var(--text-secondary)] text-[15px]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-64">Structure de boucle</th>
+                    <th className="px-4 py-3 font-semibold w-64">Cas d’usage</th>
+                    <th className="px-4 py-3 font-semibold">Piège à éviter &amp; Bonne pratique</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-muted)]">
+                  {loops.loopsTable.map((row) => (
+                    <tr key={row.loopType} className="hover:bg-[var(--bg-surface)]">
+                      <td className="px-4 py-3.5 font-mono text-[14.5px] font-semibold text-[var(--accent-fg)] align-top">
+                        {row.loopType}
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-[var(--text-primary)] align-top">
+                        {row.purpose}
+                      </td>
+                      <td className="px-4 py-3.5 text-[var(--text-secondary)] leading-relaxed align-top">
+                        <InlineCodeText text={row.pitfall} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="border border-[var(--border-default)] rounded-md overflow-hidden">
+              <div className="px-4 py-2.5 bg-[var(--bg-surface)] border-b border-[var(--border-muted)] flex items-center justify-between text-sm text-[var(--text-secondary)]">
+                <span className="font-mono font-medium">{loops.codeLabel}</span>
+                <CopyBtn text={loops.codeExample} label="Copier le script" />
+              </div>
+              <CodePre
+                code={loops.codeExample}
+                className="p-5 bg-[var(--log-bg)] text-[var(--log-fg)] font-mono text-[15px] overflow-x-auto leading-7 m-0"
+              />
+            </div>
+          </section>
+        )}
+
         <section className="space-y-4">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            3. Syntaxe Essentielle Bash (Variables, Arguments, Tests & Redirections)
+            7. Aide-Mémoire Syntaxe Rapide (Flux UNIX, Codes de Sortie &amp; bash -n)
           </h2>
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
             <table className="w-full text-left border-collapse">
@@ -160,7 +371,7 @@ export function AddendumShellView() {
 
         <section className="space-y-4">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            4. Les 6 Outils CLI DevOps à Connaître (grep, sed, awk, jq, curl, cron)
+            8. Les 6 Outils CLI DevOps à Connaître (grep, sed, awk, jq, curl, cron)
           </h2>
           <div className="border border-[var(--border-default)] rounded-md overflow-x-auto text-base">
             <table className="w-full text-left border-collapse">
@@ -189,7 +400,7 @@ export function AddendumShellView() {
 
         <section className="space-y-6">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] pb-2.5 border-b border-[var(--border-default)]">
-            5. Scripts DevOps Prêts à Tester sur votre VM Ubuntu
+            9. Scripts DevOps Prêts à Tester sur votre VM Ubuntu
           </h2>
           {SHELL_COURSE_FR.practicalScripts.map((sc, idx) => (
             <div
@@ -216,7 +427,7 @@ export function AddendumShellView() {
 
         <AddendumMisconceptionsSection
           id="add-shell-misconceptions"
-          title="6. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)"
+          title="10. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)"
           rows={SHELL_COURSE_FR.misconceptionsTable}
         />
       </div>

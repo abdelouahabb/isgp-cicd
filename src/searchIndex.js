@@ -254,6 +254,73 @@ function buildSearchIndex() {
       ...SHELL_COURSE_FR.syntaxReference.map((r) => `${r.concept} ${r.syntax} ${r.note}`),
     ].join(' '),
   });
+  if (SHELL_COURSE_FR.variablesDeepDive) {
+    addDoc({
+      id: 'add-shell-variables',
+      dayId: 'addendum',
+      tab: 'add-shell',
+      anchorId: 'add-shell-variables',
+      location: 'Addendum · Shell & Bash',
+      title: 'Variables Bash, Tableaux & Expansions Sûres (${VAR:-defaut}, ${VAR:?erreur}, readonly)',
+      body: [
+        SHELL_COURSE_FR.variablesDeepDive.intro,
+        ...SHELL_COURSE_FR.variablesDeepDive.expansionsTable.map(
+          (r) => `${r.syntax} ${r.meaning} ${r.example}`
+        ),
+        SHELL_COURSE_FR.variablesDeepDive.codeExample,
+      ].join(' '),
+    });
+  }
+  if (SHELL_COURSE_FR.dollarReferenceTable) {
+    addDoc({
+      id: 'add-shell-dollars',
+      dayId: 'addendum',
+      tab: 'add-shell',
+      anchorId: 'add-shell-dollars',
+      location: 'Addendum · Shell & Bash',
+      title: 'Tous les « Dollars » ($) en Bash Démystifiés ($0, $1, $#, "$@", $?, $$, $!, $(cmd), $((math)))',
+      body: SHELL_COURSE_FR.dollarReferenceTable
+        .map((r) => `${r.symbol} ${r.name} ${r.behavior}`)
+        .join(' '),
+    });
+  }
+  if (SHELL_COURSE_FR.conditionsDeepDive) {
+    addDoc({
+      id: 'add-shell-conditions',
+      dayId: 'addendum',
+      tab: 'add-shell',
+      anchorId: 'add-shell-conditions',
+      location: 'Addendum · Shell & Bash',
+      title: 'Conditions Bash : if / elif / else, [[ ]] vs (( )) vs [ ] et case / esac',
+      body: [
+        SHELL_COURSE_FR.conditionsDeepDive.intro,
+        ...SHELL_COURSE_FR.conditionsDeepDive.bracketsTable.map(
+          (r) => `${r.construct} ${r.nature} ${r.when}`
+        ),
+        ...SHELL_COURSE_FR.conditionsDeepDive.operatorsTable.map(
+          (r) => `${r.family} ${r.operators} ${r.example}`
+        ),
+        SHELL_COURSE_FR.conditionsDeepDive.codeExample,
+      ].join(' '),
+    });
+  }
+  if (SHELL_COURSE_FR.loopsAndFunctionsDeepDive) {
+    addDoc({
+      id: 'add-shell-loops',
+      dayId: 'addendum',
+      tab: 'add-shell',
+      anchorId: 'add-shell-loops',
+      location: 'Addendum · Shell & Bash',
+      title: 'Boucles Bash (for, while IFS= read -r, until, break/continue) & Fonctions Modulaires (local)',
+      body: [
+        SHELL_COURSE_FR.loopsAndFunctionsDeepDive.intro,
+        ...SHELL_COURSE_FR.loopsAndFunctionsDeepDive.loopsTable.map(
+          (r) => `${r.loopType} ${r.purpose} ${r.pitfall}`
+        ),
+        SHELL_COURSE_FR.loopsAndFunctionsDeepDive.codeExample,
+      ].join(' '),
+    });
+  }
   SHELL_COURSE_FR.devopsToolsTable.forEach((t, idx) => {
     addDoc({
       id: `add-shell-tool-${idx}`,

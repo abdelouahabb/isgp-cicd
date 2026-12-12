@@ -347,25 +347,82 @@ for (const d of DAY_DOCS) {
 const shellMd = [
   '# Addendum 1 — Scripting Shell (Bash) Robuste pour CI/CD\n',
   `${SHELL_COURSE_FR.intro}\n`,
+  ...(SHELL_COURSE_FR.evaluationMermaid
+    ? [
+        `\`\`\`mermaid\n${SHELL_COURSE_FR.evaluationMermaid}\n\`\`\`\n`,
+        `> ${SHELL_COURSE_FR.evaluationCaption}\n`,
+      ]
+    : []),
   '## 1. Fondamentaux Bash\n',
   ...SHELL_COURSE_FR.fundamentals.map((f) => `### ${f.subtitle}\n\n${f.text}\n`),
   '## 2. Mode Strict (`set -euo pipefail`)\n',
   '| Option | Rôle | Pourquoi est-ce vital en CI/CD ? |\n| :--- | :--- | :--- |',
   ...SHELL_COURSE_FR.strictModeTable.map((r) => `| \`${escMdCell(r.option)}\` | ${escMdCell(r.role)} | ${escMdCell(r.why)} |`),
   '',
-  '## 3. Syntaxe Essentielle\n',
+  ...(SHELL_COURSE_FR.variablesDeepDive
+    ? [
+        '## 3. Les Variables, Tableaux & Expansions Sûres (`${...}`)\n',
+        `${SHELL_COURSE_FR.variablesDeepDive.intro}\n`,
+        '| Syntaxe Bash | Ce que ça fait | Explication & Cas concret |\n| :--- | :--- | :--- |',
+        ...SHELL_COURSE_FR.variablesDeepDive.expansionsTable.map(
+          (r) => `| \`${escMdCodeCell(r.syntax)}\` | **${escMdCell(r.meaning)}** | ${escMdCell(r.example)} |`
+        ),
+        '',
+        `### ${SHELL_COURSE_FR.variablesDeepDive.codeLabel}\n\n\`\`\`bash\n${SHELL_COURSE_FR.variablesDeepDive.codeExample}\n\`\`\`\n`,
+      ]
+    : []),
+  ...(SHELL_COURSE_FR.dollarReferenceTable
+    ? [
+        '## 4. Tous les « Dollars » (`$`) en Bash Démystifiés de A à Z\n',
+        '| Expression en `$` | Nom exact | Fonctionnement sous le capot & Bon réflexe |\n| :--- | :--- | :--- |',
+        ...SHELL_COURSE_FR.dollarReferenceTable.map(
+          (r) => `| \`${escMdCodeCell(r.symbol)}\` | **${escMdCell(r.name)}** | ${escMdCell(r.behavior)} |`
+        ),
+        '',
+      ]
+    : []),
+  ...(SHELL_COURSE_FR.conditionsDeepDive
+    ? [
+        '## 5. Les Conditions (`if / elif / else`, `[[ ]]` vs `(( ))` vs `[ ]` & `case / esac`)\n',
+        `${SHELL_COURSE_FR.conditionsDeepDive.intro}\n`,
+        '| Syntaxe de test | Nature technique | Quand l’utiliser |\n| :--- | :--- | :--- |',
+        ...SHELL_COURSE_FR.conditionsDeepDive.bracketsTable.map(
+          (r) => `| \`${escMdCodeCell(r.construct)}\` | **${escMdCell(r.nature)}** | ${escMdCell(r.when)} |`
+        ),
+        '',
+        '| Famille de test | Opérateurs clés | Exemple idiomatique |\n| :--- | :--- | :--- |',
+        ...SHELL_COURSE_FR.conditionsDeepDive.operatorsTable.map(
+          (r) => `| **${escMdCell(r.family)}** | \`${escMdCodeCell(r.operators)}\` | \`${escMdCodeCell(r.example)}\` |`
+        ),
+        '',
+        `### ${SHELL_COURSE_FR.conditionsDeepDive.codeLabel}\n\n\`\`\`bash\n${SHELL_COURSE_FR.conditionsDeepDive.codeExample}\n\`\`\`\n`,
+      ]
+    : []),
+  ...(SHELL_COURSE_FR.loopsAndFunctionsDeepDive
+    ? [
+        '## 6. Les Boucles (`for`, `while IFS= read -r`, `until`) & Fonctions Modulaires (`local`)\n',
+        `${SHELL_COURSE_FR.loopsAndFunctionsDeepDive.intro}\n`,
+        '| Structure de boucle | Cas d’usage | Piège à éviter & Bonne pratique |\n| :--- | :--- | :--- |',
+        ...SHELL_COURSE_FR.loopsAndFunctionsDeepDive.loopsTable.map(
+          (r) => `| \`${escMdCodeCell(r.loopType)}\` | **${escMdCell(r.purpose)}** | ${escMdCell(r.pitfall)} |`
+        ),
+        '',
+        `### ${SHELL_COURSE_FR.loopsAndFunctionsDeepDive.codeLabel}\n\n\`\`\`bash\n${SHELL_COURSE_FR.loopsAndFunctionsDeepDive.codeExample}\n\`\`\`\n`,
+      ]
+    : []),
+  '## 7. Aide-Mémoire Syntaxe Rapide\n',
   '| Concept | Syntaxe | Note |\n| :--- | :--- | :--- |',
   ...SHELL_COURSE_FR.syntaxReference.map((r) => `| **${escMdCell(r.concept)}** | \`${escMdCell(r.syntax)}\` | ${escMdCell(r.note)} |`),
   '',
-  '## 4. Outils CLI Indispensables en Pipeline\n',
+  '## 8. Outils CLI Indispensables en Pipeline\n',
   '| Outil | Usage DevOps |\n| :--- | :--- |',
   ...SHELL_COURSE_FR.devopsToolsTable.map((r) => `| \`${escMdCell(r.tool)}\` | ${escMdCell(r.use)} |`),
   '',
-  '## 5. Scripts Pratiques Prêts pour la Production\n',
+  '## 9. Scripts Pratiques Prêts pour la Production\n',
   ...SHELL_COURSE_FR.practicalScripts.map(
     (s) => `### ${s.title}\n\n${s.description}\n\n\`\`\`bash\n${s.code}\n\`\`\`\n`
   ),
-  '## 6. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)\n',
+  '## 10. Idées Reçues & Erreurs Classiques en Scripting Shell (Vrai / Faux)\n',
   '| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |\n| :--- | :--- | :--- |',
   ...(SHELL_COURSE_FR.misconceptionsTable || []).map(
     (r) => `| **${escMdCell(r.croyance)}** | ${escMdCell(r.realite)} | ${escMdCell(r.reflexe)} |`
