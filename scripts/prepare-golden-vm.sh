@@ -126,9 +126,10 @@ echo "deb [signed-by=/etc/apt/keyrings/opentofu.gpg,/etc/apt/keyrings/opentofu-r
 
 # Jenkins LTS (pré-installé mais laissé arrêté jusqu'au Jour 4 pour économiser ~600 Mo de RAM aux Jours 1-3)
 sudo rm -f /usr/share/keyrings/jenkins-keyring.asc
-sudo wget -qO /etc/apt/keyrings/jenkins-keyring.asc https://jenkins.io
+sudo wget -qO /etc/apt/keyrings/jenkins-keyring.asc "https://jenkins.io"
 sudo chmod a+r /etc/apt/keyrings/jenkins-keyring.asc
 echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://jenkins.io binary/" | sudo tee /etc/apt/sources.list.d/jenkins.list >/dev/null
+
 
 # GitHub CLI (gh — option Cloud)
 curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
