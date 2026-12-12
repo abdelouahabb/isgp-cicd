@@ -19,6 +19,7 @@ export const PRACTICAL_LABS_FR = {
         title: 'Étape 0 — Mettre à jour Ubuntu 24.04 LTS et installer Git, Git LFS, git-filter-repo, gh (GitHub CLI) & Python 3',
         goal: 'Installer sur une VM Ubuntu vierge l’intégralité des binaires du Jour 1 : git (moteur universel), ses extensions professionnelles (git-lfs pour gros binaires, git-filter-repo pour purger un secret de l’historique), gh (client API spécifique à GitHub.com, distinct de git !), Python 3.12 et open-vm-tools-desktop.',
         commands: `# 1. Rafraîchir l'index APT officiel Ubuntu 24.04 LTS et appliquer les correctifs sécurité :
+#    (-y = --yes : répond automatiquement "Oui" aux demandes de confirmation d'APT)
 sudo apt update && sudo apt upgrade -y
 
 # 2. Installer la boîte à outils complète du Jour 1 :
@@ -30,6 +31,9 @@ sudo apt update && sudo apt upgrade -y
 sudo apt install -y git git-lfs git-filter-repo python3 python3-venv python3-pip curl wget jq gnupg ca-certificates tree nano open-vm-tools-desktop
 
 # 3. Installer gh (GitHub CLI officiel) — binaire SÉPARÉ de git (pilote uniquement l'API web de GitHub.com) :
+#    - mkdir -p -m 755 : crée le dossier (-p = parents inclus, sans erreur s'il existe) avec permissions rwxr-xr-x (-m 755)
+#    - curl -fsSL      : -f (échoue si erreur HTTP 404/500), -sS (silencieux sauf erreur), -L (suit les redirections HTTPS)
+#    - dpkg --print-architecture : détecte automatiquement l'architecture CPU (amd64 ou arm64)
 if ! command -v gh >/dev/null 2>&1; then
   sudo mkdir -p -m 755 /etc/apt/keyrings
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
@@ -38,7 +42,7 @@ if ! command -v gh >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y gh
 fi
 
-# 4. Vérifier chaque binaire installé (notez bien : "git" != "gh", et "hg" serait Mercurial !) :
+# 4. Vérifier chaque binaire installé (head -n 1 affiche uniquement la 1re ligne ; notez bien : "git" != "gh", et "hg" = Mercurial !) :
 git --version && git lfs version && git filter-repo --version && gh --version | head -n 1 && python3 --version`,
         note: '3 réflexes vitaux de survie terminal pour tout le TP : (1) Si une commande Git affiche ":" ou "(END)" tout en bas de l’écran (liseuse less), le terminal n’est PAS bloqué : appuyez simplement sur la touche q pour quitter ! (2) Dans l’éditeur nano : Ctrl+O puis Entrée pour enregistrer, Ctrl+X pour quitter. (3) Ne tapez jamais les chevrons < > autour d’un exemple (<branche> devient feature/promo).',
         expected: 'git version 2.43.x, git-lfs/3.x, git-filter-repo, gh version 2.x et Python 3.12.x. Si le copier-coller VMware ne s’active pas immédiatement, redémarrez une fois la VM (sudo reboot).'
@@ -68,6 +72,10 @@ cat ~/.gitconfig
 
 # --- OPTIONNEL (pour les Étapes 12–13 sur GitHub ou une forge GitLab/Gitea distante) ---
 # MÉTHODE A : CLÉ SSH Ed25519 (recommandée, port 22)
+#   -t ed25519 : algorithme moderne Ed25519  |  -C "..." : commentaire au bout de la clé .pub
+#   -f <chemin>: fichier clé à créer         |  -N ""    : passphrase vide en TP (mettre une phrase en prod !)
+#   chmod 600  : lecture/écriture propriétaire seul (rw-------), exigé par OpenSSH
+#   ssh-agent -s : génère les variables shell de l'agent mémoire évaluées par eval
 ssh-keygen -t ed25519 -C "votre.email@exemple.com" -f ~/.ssh/id_ed25519 -N ""
 chmod 600 ~/.ssh/id_ed25519
 eval "$(ssh-agent -s)"
@@ -83,6 +91,8 @@ git config --global credential.helper 'cache --timeout=3600'`,
         title: 'Étape 2 — Initialiser PulseOrder (git init -b main), tester --local/--unset, pratiquer add -p / mv / --amend et ouvrir .git/objects/',
         goal: 'Prouver la priorité --local > --global, manipuler les 4 Zones en mode ingénieur conscient (status -s, diff, add -p, diff --staged, mv, commit --amend, show) et inspecter les vrais objets internes Commit -> Tree -> Blob + Packfiles (cat-file, count-objects, gc).',
         commands: `# 1. Initialiser le dépôt explicitement sur la branche "main" :
+#    - mkdir -p       : crée toute l'arborescence de dossiers parents d'un coup
+#    - git init -b    : -b (--initial-branch) nomme immédiatement la branche initiale "main"
 mkdir -p ~/bootcamp-cicd/pulse-order/src
 cd ~/bootcamp-cicd/pulse-order
 git init -b main
@@ -116,20 +126,25 @@ echo "MAX_RETRIES = 3" >> src/config.py
 git diff src/config.py
 # En interactif, "git add -p src/config.py" permet de choisir bloc par bloc (y = oui, n = non).
 # Préparons la modification et intégrons-la au commit précédent SANS créer un 2e commit "oups" :
+#   --amend : remplace le dernier commit local  |  -m : nouveau message  |  --stat : résumé fichiers/lignes modifiés
 git add src/config.py
 git commit --amend -m "chore: initialisation propre du projet PulseOrder Python"
 git show --stat HEAD
 
 # 6. OUVRIR LE CAPOT DE .git/ : observer la chaîne HEAD -> Branche (41 octets) -> Commit -> Tree -> Blob !
+#    - ls -la      : -l (liste détaillée permissions/tailles) + -a (affiche les fichiers cachés commençant par ".")
+#    - cat-file -t : affiche le TYPE de l'objet  |  cat-file -p : "pretty-print" (décompresse zlib et affiche le texte)
 ls -la .git/
 cat .git/HEAD                        # -> ref: refs/heads/main
 cat .git/refs/heads/main             # -> le hash SHA de 40 caractères (+ retour ligne = 41 octets !)
 git cat-file -t HEAD                 # -> commit
 git cat-file -p HEAD                 # -> contenu brut de l'objet Commit (tree, author, message)
-git cat-file -p HEAD^{tree}          # -> contenu de l'objet Tree (permissions 100644 + Blobs)
-git cat-file -p HEAD:src/config.py   # -> contenu exact du Blob src/config.py décompressé depuis zlib !
+git cat-file -p HEAD^{tree}          # -> HEAD^{tree} cible l'objet Tree racine (permissions 100644 + Blobs)
+git cat-file -p HEAD:src/config.py   # -> HEAD:chemin lit directement le Blob src/config.py dans le commit HEAD !
 
 # 7. Comparer les objets libres ("loose objects") avant et après compression en Packfile (git gc) :
+#    - count-objects -vH : -v (--verbose, détail loose vs pack) + -H (tailles lisibles KiB / MiB)
+#    - gc --aggressive   : recalcule les deltas binaires optimaux pour compacter au maximum .git/objects/pack/
 git count-objects -vH
 git gc --aggressive
 git count-objects -vH
@@ -161,12 +176,16 @@ git fetch origin --prune
 git log HEAD..origin/main --oneline
 
 # 4. Tester la protection serveur d'un dépôt bare contre les réécritures sauvages (receive.denyNonFastForwards) :
+#    (--git-dir cible directement la base Git du serveur bare sans avoir besoin de faire "cd" dedans)
 git --git-dir="$HOME/serveur-git/pulse-order.git" config receive.denyNonFastForwards true
 git --git-dir="$HOME/serveur-git/pulse-order.git" config --get receive.denyNonFastForwards
 # (Nous remettons false temporairement uniquement sur ce bac à sable local pour pratiquer --force-with-lease à l'Étape 5)
 git --git-dir="$HOME/serveur-git/pulse-order.git" config receive.denyNonFastForwards false
 
-# 5. Comparer un clone complet vs un "Shallow Clone" CI/CD (git clone --depth 1) :
+# 5. Comparer un clone complet vs un "Shallow Clone" CI/CD :
+#    - --depth 1 : télécharge UNIQUEMENT le dernier commit (sans les années d'historique -> 10x plus rapide en CI)
+#    - git -C <dossier> : -C (majuscule) exécute Git dans <dossier> sans quitter votre répertoire courant !
+#    - rm -rf : supprime récursivement (-r) et sans confirmation (-f) ce dossier temporaire de test
 git clone --depth 1 "$HOME/serveur-git/pulse-order.git" /tmp/pulse-shallow-ci
 git -C /tmp/pulse-shallow-ci log --oneline
 rm -rf /tmp/pulse-shallow-ci`,
@@ -176,7 +195,7 @@ rm -rf /tmp/pulse-shallow-ci`,
         id: 'd1-s4',
         title: 'Étape 4 — Branches, Comparaison (branch -a, diff A..B), Fusion (--no-ff), Tag annoté v0.1.0 (git show) & Purge distante',
         goal: 'Créer une branche isolée, inspecter les différences inter-branches avant fusion, fusionner avec trace explicite (--no-ff), sceller le tag annoté v0.1.0, l’inspecter avec git show et nettoyer la branche locale ET distante.',
-        commands: `# 1. Créer et basculer sur la branche feature/promo-codes :
+        commands: `# 1. Créer et basculer sur la branche feature/promo-codes (-c = --create : crée ET bascule en 1 commande) :
 git switch -c feature/promo-codes
 echo 'PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}' >> src/config.py
 
@@ -192,14 +211,17 @@ git branch -a
 git diff main..feature/promo-codes
 git diff main...feature/promo-codes
 
-# 3. Retour sur main, fusion explicite (--no-ff) et création du Tag annoté immuable v0.1.0 :
+# 3. Retour sur main, fusion explicite (--no-ff = interdit le Fast-Forward pour garder l'arc de fusion visible)
+#    et création du Tag annoté immuable v0.1.0 (-a = --annotated objet complet ; --tags = pousse aussi les tags) :
 git switch main
 git merge --no-ff feature/promo-codes -m "Merge branch 'feature/promo-codes' into main"
 git tag -a v0.1.0 -m "Première version validée avec codes promo"
 git show v0.1.0
 git push origin main --tags
 
-# 4. Vérifier les branches déjà intégrées (--merged) puis nettoyer la branche locale ET distante :
+# 4. Vérifier les branches déjà intégrées (--merged), supprimer en local (-d = suppression sûre si fusionnée)
+#    ET sur le serveur distant (--delete), puis visualiser l'arbre complet :
+#    (--oneline = 1 ligne/commit | --graph = rails ASCII | --decorate = badges branches/tags | --all = toutes branches)
 git branch --merged main
 git branch -d feature/promo-codes
 git push origin --delete feature/promo-codes
@@ -246,6 +268,7 @@ git switch -c feature/chantier-v2
 echo "MAX_TAX_RATE = 0.25" >> src/config.py
 git add src/config.py
 git commit -m "fix(tax): plafond légal MAX_TAX_RATE à 25%"
+# rev-parse --short HEAD extrait le code SHA court (7 caractères) de ce commit précis :
 HOTFIX_SHA=$(git rev-parse --short HEAD)
 
 # Commit 2 : un chantier expérimental PAS DU TOUT prêt à livrer
@@ -254,6 +277,7 @@ git add src/config.py
 git commit -m "wip: chantier v2 instable (ne pas livrer !)"
 
 # Revenir sur main et picorer UNIQUEMENT le commit du correctif ($HOTFIX_SHA) !
+# (tail -n 3 affiche les 3 dernières lignes ; branch -D majuscule force la suppression de la branche non fusionnée)
 git switch main
 git cherry-pick "$HOTFIX_SHA"
 tail -n 3 src/config.py
@@ -269,11 +293,11 @@ git add src/config.py && git commit -m "wip: import os"
 echo 'FEATURE_VIP_TIER2 = os.getenv("FEATURE_VIP_TIER2", "false").lower() == "true"' >> src/config.py
 git add src/config.py && git commit -m "wip: ajout interrupteur FEATURE_VIP_TIER2 (OFF par défaut)"
 
-# Vérifier en Python le comportement Fail-Safe OFF (défaut) puis ON (Release métier) :
+# Vérifier avec python3 -c (-c = exécuter une commande Python en ligne) le comportement OFF puis ON :
 python3 -c "import sys; sys.path.insert(0, 'src'); import config; print('Flag par défaut (OFF) :', config.FEATURE_VIP_TIER2)"
 FEATURE_VIP_TIER2=true python3 -c "import sys; sys.path.insert(0, 'src'); import config; print('Flag activé (ON)     :', config.FEATURE_VIP_TIER2)"
 
-# Condenser les 2 petits commits "wip" en UN SEUL commit atomique sur main (--squash) :
+# Condenser les 2 petits commits "wip" dans le Staging pour n'en faire qu'UN SEUL commit atomique (--squash) :
 git switch main
 git merge --squash feat/flag-vip-tier2
 git commit -m "feat(flags): ajout FEATURE_VIP_TIER2 sous Feature Flag (OFF par défaut)"
@@ -314,6 +338,7 @@ git merge feature/timeout-long || true
 cat src/config.py`,
         note: 'Ouvrez maintenant le fichier avec : nano src/config.py — Supprimez les lignes <<<<<<< HEAD, ======= et >>>>>>> feature/timeout-long pour ne garder que : REQUEST_TIMEOUT_MS = 5000 puis enregistrez (Ctrl+O, Entrée, Ctrl+X) et exécutez la suite :',
         followUpCommands: `# Vérifier qu'aucune balise de conflit ne subsiste avant de valider :
+# (grep -rnE : -r cherche récursivement, -n affiche le n° de ligne, -E active l'expression régulière A|B|C)
 grep -rnE '^(<<<<<<<|=======|>>>>>>>)' src/config.py || echo "[OK] 0 balise résiduelle"
 git add src/config.py
 git commit -m "fix(config): résolution du conflit timeout à 5000ms"
@@ -337,7 +362,7 @@ echo 'PAGINATION_LIMIT = 50' >> src/config.py
 git add src/config.py && git commit -m "feat(api): limite de pagination par défaut à 50"
 git push origin main
 
-# 2. ENQUÊTE N°1 — Qui a touché aux 6 premières lignes de src/config.py et dans quel commit ?
+# 2. ENQUÊTE N°1 — Qui a touché aux 6 premières lignes de src/config.py (-L 1,6 = plage des lignes 1 à 6) ?
 git blame -L 1,6 src/config.py
 
 # 3. ENQUÊTE N°2 — Trouver automatiquement QUEL commit a cassé la règle (DEFAULT_TAX_RATE >= 0) depuis v0.1.0 :
@@ -354,7 +379,7 @@ BAD_SHA=$(git rev-parse --short refs/bisect/bad)
 echo "Commit coupable démasqué par bisect : $BAD_SHA"
 git bisect reset
 
-# 4. RÉPARATION SÛRE SUR MAIN PARTAGÉ : "git revert" crée un commit inverse (sans git reset ni force-push !)
+# 4. RÉPARATION SÛRE SUR MAIN PARTAGÉ : "git revert" crée un commit inverse (--no-edit garde le message automatique sans ouvrir nano)
 git revert "$BAD_SHA" --no-edit
 git push origin main
 python3 -c "import sys; sys.path.insert(0, 'src'); import config; print('DEFAULT_TAX_RATE réparé =', config.DEFAULT_TAX_RATE)"
@@ -374,18 +399,20 @@ git commit -m "wip: ajout accidentel de .env"
 printf '.env\n.venv/\n__pycache__/\n*.pyc\n.pytest_cache/\n.coverage\n*.log\n' > .gitignore
 git ls-files .env
 
-# 3. Niveau 1 : détacher .env de l'Index Git SANS supprimer le fichier de votre disque Ubuntu
+# 3. Niveau 1 : détacher .env de l'Index Git (--cached = retirer du suivi Git SANS supprimer le fichier du disque Ubuntu !)
 git rm --cached .env
 git add .gitignore
 git commit -m "chore: retrait de .env du suivi Git et ajout .gitignore Python"
 ls -la .env
 git ls-files .env
 
-# 4. PREUVE SÉCURITÉ CRITIQUE : le mot de passe est TOUJOURS lisible dans l'ancien commit !
+# 4. PREUVE SÉCURITÉ CRITIQUE : "git log -S" (Pickaxe : cherche dans TOUS les anciens commits) prouve que le secret est encore là !
 git log -S "super_secret_local" --oneline
 
 # 5. Niveau 2 (Purge Médico-Légale Totale) : expurger .env de 100 % de l'historique avec git filter-repo
-#    (Testé sur un clone dédié /tmp/audit-purge pour observer la réécriture complète des commits)
+#    - --path .env      : cible le fichier .env
+#    - --invert-paths   : VITAL ! Inverse le filtre ("garde tout le dépôt SAUF .env" ; sans lui, Git ne garderait QUE .env !)
+#    - --force          : autorise la réécriture sur ce clone de travail local
 git clone "$HOME/bootcamp-cicd/pulse-order" /tmp/audit-purge
 cd /tmp/audit-purge
 git filter-repo --path .env --invert-paths --force
@@ -454,6 +481,7 @@ git add src/jamais_commite.py        # Crée un Blob dans .git/objects/, SANS gi
 git reset --hard HEAD                # Écrase tout : src/jamais_commite.py disparaît du disque !
 ls -la src/jamais_commite.py || echo "Fichier disparu du disque !"
 git fsck --lost-found
+# (grep -rnwl : -r récursif, -n n° ligne, -w mot entier, -l affiche uniquement le chemin du fichier Blob correspondant)
 BLOB_RESCUE=$(grep -rnwl "42-devops" .git/lost-found/other/ | head -n 1)
 echo "Blob retrouvé dans : $BLOB_RESCUE" && cat "$BLOB_RESCUE"`,
         expected: 'Les 7 scénarios d’annulation et de sauvetage réussissent : même le fichier jamais commité réapparaît intact depuis .git/lost-found/other/ !'
@@ -470,9 +498,10 @@ mkdir -p scripts
 printf '#!/usr/bin/env bash\nset -euo pipefail\necho "[OK] PulseOrder env check"\n' > scripts/check-env.sh
 chmod 644 scripts/check-env.sh
 git add .gitattributes scripts/check-env.sh
+# git ls-files -s (-s = --stage) affiche le mode UNIX enregistré dans l'Index Git (100644 = non exécutable, 100755 = exécutable) :
 git ls-files -s scripts/check-env.sh          # -> Affiche 100644 (NON exécutable !)
 
-# Forcer la permission exécutable 100755 directement dans l'Index Git :
+# Forcer la permission exécutable 100755 directement dans l'Index Git (--chmod=+x ajoute le bit exécutable Linux) :
 git update-index --chmod=+x scripts/check-env.sh
 git ls-files -s scripts/check-env.sh          # -> Affiche maintenant 100755 (exécutable en CI Linux !)
 git commit -m "chore(git): normalisation LF .gitattributes et bit +x sur check-env.sh"
@@ -535,7 +564,7 @@ git restore src/config.py`,
 # IMPORTANT : Même en mode PUBLIC, main N'EST PAS protégée automatiquement par défaut !
 # 1. Créer le dépôt partagé "pulse-order-team" en PUBLIC avec README :
 #    - Interface Web : "+" -> New repository -> pulse-order-team -> Public -> [x] Add a README -> Create
-#    - Équivalent terminal gh CLI (spécifique à GitHub.com uniquement !) :
+#    - Équivalent terminal gh CLI (--public = visibilité publique ; --add-readme = initialise README.md) :
 #      gh auth login
 #      gh repo create pulse-order-team --public --add-readme
 #
@@ -576,15 +605,17 @@ git push -u origin feature/prenom-profil
 # 4. OUVRIR LA PULL REQUEST — 2 façons (Navigateur Web OU commande "gh" GitHub CLI) :
 #    RAPPEL FONDAMENTAL : "git pr create" N'EXISTE PAS (Git ne connaît pas les Pull Requests) !
 #    - Sur GitHub.com : on utilise l'interface web OU le binaire séparé "gh" :
+#      (--base = branche cible main | --head = votre branche source | --title & --body = titre et texte de la PR, ou --fill auto)
 #      gh auth login
 #      gh pr create --base main --head feature/prenom-profil --title "feat(team): fiche de prenom" --body "Ajout profil équipe"
 #      gh pr list
 #      gh pr checks
 #    (Sur GitLab on utiliserait "glab mr create", sur Gitea "tea pr create" — et jamais "hg" qui est Mercurial !)`,
-        note: 'PARTIE C — RELECTURE DE LA PULL REQUEST (Navigateur GitHub OU gh CLI) : 1) Si vous passez par le Web : cliquez "Compare & pull request" -> sélectionnez le Formateur dans "Reviewers" -> "Create pull request". 2) Le Formateur demande une modification : onglet "Files changed" -> "+" sur la ligne 1 -> "Ajoute ton rôle DevOps ligne 2 STP" -> "Request changes" (ou en terminal : gh pr review <NUMERO_PR> --request-changes -b "Ajoute ton rôle DevOps ligne 2 STP"). 3) L’étudiant corrige sur sa VM Ubuntu (SANS recréer de 2e PR) :',
+        note: 'PARTIE C — RELECTURE DE LA PULL REQUEST (Navigateur GitHub OU gh CLI) : 1) Si vous passez par le Web : cliquez "Compare & pull request" -> sélectionnez le Formateur dans "Reviewers" -> "Create pull request". 2) Le Formateur demande une modification : onglet "Files changed" -> "+" sur la ligne 1 -> "Ajoute ton rôle DevOps ligne 2 STP" -> "Request changes" (ou en terminal : gh pr review <NUMERO_PR> --request-changes -b "Ajoute ton rôle DevOps ligne 2 STP", où -b = --body). 3) L’étudiant corrige sur sa VM Ubuntu (SANS recréer de 2e PR) :',
         followUpCommands: `# ==============================================================================
 # PARTIE D — CORRECTION SUITE AU "REQUEST CHANGES" (commandes "git" universelles)
 # ==============================================================================
+# (--show-current affiche uniquement le nom de la branche active pour vérifier qu'on n'est pas sur main)
 git branch --show-current
 echo "Rôle : Ingénieur DevOps Junior" >> contributions/prenom.txt
 git add contributions/prenom.txt
@@ -595,13 +626,14 @@ git push origin feature/prenom-profil
 # PARTIE E — APPROBATION & SQUASH MERGE PAR LE CHEF DE PROJET (Web OU gh CLI)
 # ==============================================================================
 # - Via l'interface Web GitHub : "Files changed" -> "Review changes" -> "Approve" -> "Squash and merge" -> "Delete branch"
-# - Équivalent terminal gh CLI du Formateur :
+# - Équivalent terminal gh CLI du Formateur (--approve valide ; --squash condense en 1 commit ; --delete-branch supprime la branche) :
 #   gh pr review <NUMERO_PR> --approve
 #   gh pr merge <NUMERO_PR> --squash --delete-branch
 
 # ==============================================================================
 # PARTIE F — SYNCHRONISATION LOCALE (Tous les développeurs — commandes "git")
 # ==============================================================================
+# (pull --rebase récupère le nouveau main de toute l'équipe en gardant un historique 100 % linéaire)
 git switch main
 git pull --rebase origin main
 git branch -d feature/prenom-profil
@@ -710,12 +742,15 @@ cat team-config.py`,
         id: 'd1-s14',
         title: 'Étape 14 — (Cap On-Premise Souverain) Lancer Gitea en binaire natif sur Ubuntu (:3000, zéro Docker requis !)',
         goal: 'Déployer votre propre forge Git privée (Pull Requests + Protection main 100 % hors-ligne, ~150 Mo RAM) avec un simple exécutable Linux, avant même de voir Docker au Jour 3 !',
-        commands: `# 1. Télécharger l'exécutable unique Gitea pour Linux x86_64 et le rendre exécutable
+        commands: `# 1. Télécharger l'exécutable unique Gitea pour Linux x86_64 (-o gitea = nom du fichier enregistré ; chmod +x = rendre exécutable) :
 mkdir -p ~/gitea && cd ~/gitea
 curl -fsSL -o gitea https://dl.gitea.com/gitea/1.22.6/gitea-1.22.6-linux-amd64
 chmod +x gitea
 
-# 2. Démarrer Gitea en arrière-plan sur le port 3000 et vérifier qu'il répond :
+# 2. Démarrer Gitea en arrière-plan sur le port 3000 et vérifier ses en-têtes HTTP :
+#    - nohup ... & : laisse tourner le serveur en arrière-plan même si le terminal est fermé
+#    - > gitea.log 2>&1 : redirige la sortie normale (>) ET les erreurs (2>&1) dans le fichier gitea.log
+#    - curl -fsS -I : -I (--head) récupère uniquement les en-têtes HTTP (ex: HTTP/1.1 200 OK)
 nohup ./gitea web --port 3000 > ~/gitea/gitea.log 2>&1 &
 sleep 3
 curl -fsS -I http://127.0.0.1:3000 | head -n 5`,

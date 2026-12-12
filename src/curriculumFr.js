@@ -108,6 +108,12 @@ export const GIT_THEORY_CHAPTERS_FR = [
         quand: 'Fast-Forward (--ff-only) pour mettre à jour main depuis le serveur ; --no-ff (ou Squash) pour intégrer une branche fonctionnalité.'
       }
     ],
+    subTopics: [
+      {
+        subtitle: 'Attention aux lettres courtes recyclées par Git (-a, -p, -s/-S, -d/-D, -c/-C, -n, -b, -m) : le dictionnaire complet !',
+        text: "Comme l'alphabet n'a que 26 lettres, Git réutilise la même option courte avec des sens différents selon la sous-commande : • [-a] : git tag -a = --annotated (vrai objet Tag daté/signé, opposé à un tag léger) ; git branch -a = --all (branches locales + distantes) ; git commit -a = --all (prépare tous les fichiers suivis modifiés) ; git stash push -a = --all (inclut même les fichiers .gitignore !). • [-p] : git add -p / restore -p / stash -p = --patch (choix interactif bloc par bloc) ; git log -p / stash show -p = --patch (affiche le diff complet) ; git fetch -p = --prune (purge les branches distantes supprimées) ; git cat-file -p = pretty-print (décompresse et affiche un objet .git/objects/). • [-s vs -S] : git status -s = --short (format compact 2 lettres) ; git ls-files -s = --stage (affiche les permissions 100644/100755 dans l'Index) ; git log -S \"mot\" = Pickaxe (cherche l'ajout/retrait de ce mot dans tout l'historique) ; git commit -S = signature cryptographique GPG/SSH. • [-d vs -D] : git branch -d = --delete (suppression sûre, refusée si non fusionnée) ; git branch -D = --delete --force (suppression forcée même non fusionnée !). • [-c vs -C] : git switch -c = --create (crée et bascule sur la branche) ; git -C /dossier <cmd> (majuscule avant la sous-commande) = exécute Git dans /dossier sans faire cd (et --git-dir=/chemin cible directement un dossier .git ou --bare). • [-b, -m, -n] : git init -b main = --initial-branch ; -m \"texte\" = --message ; -n = --max-count sur log/reflog (-n 5 = 5 entrées), --dry-run sur clean/add (simulation sans rien modifier), et --no-commit sur revert/cherry-pick !"
+      }
+    ],
     callout: {
       title: 'Repères vitaux dans le terminal Ubuntu avant chaque commande Git',
       body: "Regardez toujours la fin de votre invite de commande Linux (ex : ubuntu@vm:~/bootcamp-cicd/pulse-order$) : le symbole ~ (tilde) représente votre dossier personnel (/home/ubuntu). Avant de taper git init, vérifiez avec pwd et git status que vous n'êtes PAS déjà à l'intérieur d'un autre dépôt Git (on ne crée jamais un .git/ dans un sous-dossier d'un .git/ existant !)."
@@ -400,6 +406,10 @@ git diff HEAD@{30.minutes.ago}..HEAD        # Qu'ai-je changé dans mon dépôt 
       {
         subtitle: 'Que signifient les lettres mystérieuses [y,n,q,a,d,s,e,?] quand vous lancez git add -p ?',
         text: "La première fois qu'un débutant lance git add -p, Git affiche un bloc de code suivi de « Stage this hunk [y,n,q,a,d,s,e,?]? » et attend une lettre suivie d'Entrée : y (yes) = mettre CE bloc dans le carton ; n (no) = ignorer ce bloc pour ce commit (votre code reste intact dans le fichier !) ; s (split) = découper un gros bloc en plusieurs petits blocs plus fins ; e (edit) = choisir ligne par ligne dans nano ; q (quit) = arrêter ici en gardant les blocs déjà validés par y ; a / d = dire oui / non à tout le reste de ce fichier ; ? = afficher l'aide en direct."
+      },
+      {
+        subtitle: 'Décoder chaque argument de git log --oneline --graph --decorate --all -n 10, git clean -fdx & git filter-repo',
+        text: "• Dans git log --oneline --graph --decorate --all -n 10 : --oneline condense chaque commit sur 1 seule ligne (SHA court de 7 caractères + titre) ; --graph dessine les rails ASCII des branches/fusions (*, |\\, |/) à gauche ; --decorate affiche les badges (HEAD -> main, tag: v0.1.0, origin/main) ; --all montre TOUTES les branches du dépôt (et pas seulement celle où vous êtes) ; -n 10 (--max-count=10) s'arrête aux 10 plus récents. • Dans git clean -nd / -fd / -fdx : -n (--dry-run) simule sans rien effacer ; -f (--force) déverrouille la suppression réelle ; -d inclut les sous-dossiers non suivis ; -x supprime AUSSI les fichiers ignorés par .gitignore (comme .venv/ ou .env — redoutable !). • Dans git filter-repo --path .env --invert-paths --force : --path .env désigne le fichier cible, et --invert-paths INVERSE la sélection (« garde tout le projet SAUF .env » — sans --invert-paths, Git effacerait tout votre code pour ne garder que .env !), tandis que --force autorise l'exécution sur une copie non fraîchement clonée en miroir."
       }
     ],
     codeLabel: 'Commandes d’enquête et de précision dignes d’un Tech Lead sur Ubuntu',
@@ -759,7 +769,25 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
     callout: {
       title: 'Astuce : passer d’HTTPS à SSH (ou l’inverse) sans tout recloner',
       body: "Si vous avez cloné en HTTPS mais souhaitez passer en SSH (ou vice-versa), il suffit d'exécuter : git remote set-url origin git@github.com:pseudo/repo.git (ou https://github.com/pseudo/repo.git), puis de vérifier avec git remote -v."
-    }
+    },
+    codeLabel: 'Générer une clé SSH Ed25519 sur Ubuntu : explication de chaque argument (-t, -C, -f, -N, chmod 600, ssh-agent -s)',
+    codeExample: `# 1. Générer la paire de clés SSH :
+#    -t ed25519 : type d'algorithme cryptographique (courbe elliptique Ed25519, plus sûre et compacte que RSA)
+#    -C "..."   : commentaire indicatif ajouté au bout de la clé publique .pub (pour identifier votre VM)
+#    -f <chemin>: chemin du fichier à créer (crée id_ed25519 privée + id_ed25519.pub publique)
+#    -N ""      : phrase secrète (passphrase) ; "" = vide en TP automatisé (en entreprise, mettez une vraie phrase !)
+ssh-keygen -t ed25519 -C "sarah.benali@exemple.com" -f ~/.ssh/id_ed25519 -N ""
+
+# 2. Verrouiller les permissions Linux de la clé PRIVÉE (obligatoire !) :
+#    600 = lecture/écriture pour vous SEUL (rw-------). Sans cela, OpenSSH refuse la clé ("UNPROTECTED PRIVATE KEY FILE") !
+chmod 600 ~/.ssh/id_ed25519
+
+# 3. Démarrer le coffre-fort mémoire ssh-agent (-s génère les variables export Bash évaluées par eval) et charger la clé :
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+
+# 4. Afficher UNIQUEMENT la clé PUBLIQUE (.pub) à copier-coller dans GitHub / GitLab / Gitea -> SSH Keys :
+cat ~/.ssh/id_ed25519.pub`
   },
   {
     id: 'ch7',
@@ -841,11 +869,12 @@ if ! command -v gh >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y gh
 fi
 
-# Piloter l'API GitHub depuis le terminal (au lieu de cliquer sur github.com) :
-# gh auth login                                    # S'authentifier une fois sur GitHub
-# gh pr create --base main --fill                  # Ouvrir une Pull Request GitHub
-# gh pr checks                                     # Voir si la CI GitHub Actions est verte
-# gh pr review --approve && gh pr merge --squash   # Approuver et fusionner la PR`,
+# Piloter l'API GitHub depuis le terminal (au lieu de cliquer sur github.com) — détail des arguments gh :
+# gh auth login                                    # S'authentifier une fois sur GitHub (stocke le jeton API)
+# gh pr create --base main --fill                  # --base : branche cible ; --fill : remplit titre + description depuis vos commits !
+# gh pr checks                                     # Affiche en direct le statut des jobs CI GitHub Actions de la PR
+# gh pr review --approve                           # --approve : valide la PR (ou --request-changes -b "commentaire")
+# gh pr merge --squash --delete-branch             # --squash : condense en 1 commit sur main ; --delete-branch : nettoie la branche`,
     callout: {
       title: 'Oups ! J’ai commité directement sur main et GitHub refuse mon push (protected branch hook declined)',
       body: "Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/prenom-fix  (2) git push -u origin feature/prenom-fix  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main."
@@ -901,21 +930,27 @@ fi
         text: "Pour éviter toute corruption si votre VM plante au milieu d'un git add ou si deux commandes tournent en parallèle, Git crée un verrou .git/index.lock, écrit le nouvel index dedans, puis le renomme atomiquement en .git/index. Si un crash laisse l'erreur « Unable to create .git/index.lock: File exists », vérifiez qu'aucun processus git ne tourne (ps aux | grep git) puis supprimez simplement rm -f .git/index.lock."
       }
     ],
-    codeLabel: 'Explorer l’intérieur réel de .git/ sur votre VM Ubuntu',
-    codeExample: `# 1. Mesurer la taille de .git/ et distinguer objets libres vs Packfiles
+    codeLabel: 'Explorer l’intérieur réel de .git/ sur votre VM Ubuntu (avec explication de chaque drapeau)',
+    codeExample: `# 1. Mesurer la taille de .git/ et distinguer objets libres vs Packfiles :
+#    du -sh      : -s (--summarize = total du dossier seul) + -h (--human-readable = Ko / Mo)
+#    count-objects -vH : -v (--verbose = détail loose vs pack) + -H (tailles lisibles KiB / MiB)
 du -sh .git/
 git count-objects -vH
 
-# 2. Ouvrir le vrai contenu des objets internes (Commit -> Tree -> Blob)
+# 2. Ouvrir le vrai contenu des objets internes compressés en zlib (Commit -> Tree -> Blob) :
+#    cat-file -t : affiche uniquement le TYPE de l'objet (commit, tree, blob, tag)
+#    cat-file -p : "pretty-print", décompresse zlib et affiche le contenu lisible de l'objet
 git cat-file -t HEAD          # Affiche : commit
 git cat-file -p HEAD          # Affiche le Tree SHA, le parent, l'auteur et le message
-git cat-file -p HEAD^{tree}   # Affiche les permissions (100644/100755), Blobs et noms de fichiers
+git cat-file -p HEAD^{tree}   # HEAD^{tree} cible l'arbre racine : permissions (100644/100755), Blobs et noms
 
-# 3. Compresser manuellement en Packfile et vérifier le gain de place
+# 3. Compresser manuellement en Packfile (--aggressive recalcule les deltas binaires optimaux pour un gain maximal) :
 git gc --aggressive
 git count-objects -vH
 
-# 4. Lister les 5 plus gros Blobs cachés dans tout l'historique .git/
+# 4. Lister les 5 plus gros Blobs cachés dans tout l'historique .git/ :
+#    rev-list --objects --all : énumère les SHA de TOUS les commits, trees et blobs de toutes les branches
+#    cat-file --batch-check   : lit ces SHA en flux continu et formate leur type + taille en octets + chemin
 git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '/^blob/ {print $2, $3}' | sort -nr | head -n 5`,
     secondaryCodeLabel: 'Installer et utiliser Git LFS sur Ubuntu 24.04 (pour gros fichiers binaires)',
     secondaryCodeExample: `# 1. Installer Git LFS sur Ubuntu (1 seule fois sur la VM)

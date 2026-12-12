@@ -307,6 +307,10 @@ Avant d'aller plus loin, levons 100 % de ces implicites une bonne fois pour tout
 | **Dépôt normal (git init) vs Dépôt nu (git init --bare)** | Un dépôt normal contient vos fichiers .py modifiables + un sous-dossier caché .git/. Un dépôt --bare (« nu », utilisé sur un serveur) n’a AUCUN fichier .py modifiable : il contient uniquement la base de données Git à nu ! | On ne pousse (git push) QUE vers un dépôt --bare (serveur local, Gitea, GitLab, GitHub), car pousser vers un dossier où quelqu’un édite un fichier écraserait son écran. |
 | **Avance Rapide (Fast-Forward) vs Fusion à 2 parents (--no-ff)** | Si personne n’a touché à main pendant que vous codiez sur feature, Git n’a rien à fusionner : il fait simplement glisser l’étiquette main vers l’avant jusqu’à votre dernier commit (« Fast-Forward », 0 commit créé). --no-ff interdit ce raccourci et crée un vrai nœud de fusion. | Fast-Forward (--ff-only) pour mettre à jour main depuis le serveur ; --no-ff (ou Squash) pour intégrer une branche fonctionnalité. |
 
+### Attention aux lettres courtes recyclées par Git (-a, -p, -s/-S, -d/-D, -c/-C, -n, -b, -m) : le dictionnaire complet !
+
+Comme l'alphabet n'a que 26 lettres, Git réutilise la même option courte avec des sens différents selon la sous-commande : • [-a] : git tag -a = --annotated (vrai objet Tag daté/signé, opposé à un tag léger) ; git branch -a = --all (branches locales + distantes) ; git commit -a = --all (prépare tous les fichiers suivis modifiés) ; git stash push -a = --all (inclut même les fichiers .gitignore !). • [-p] : git add -p / restore -p / stash -p = --patch (choix interactif bloc par bloc) ; git log -p / stash show -p = --patch (affiche le diff complet) ; git fetch -p = --prune (purge les branches distantes supprimées) ; git cat-file -p = pretty-print (décompresse et affiche un objet .git/objects/). • [-s vs -S] : git status -s = --short (format compact 2 lettres) ; git ls-files -s = --stage (affiche les permissions 100644/100755 dans l'Index) ; git log -S "mot" = Pickaxe (cherche l'ajout/retrait de ce mot dans tout l'historique) ; git commit -S = signature cryptographique GPG/SSH. • [-d vs -D] : git branch -d = --delete (suppression sûre, refusée si non fusionnée) ; git branch -D = --delete --force (suppression forcée même non fusionnée !). • [-c vs -C] : git switch -c = --create (crée et bascule sur la branche) ; git -C /dossier <cmd> (majuscule avant la sous-commande) = exécute Git dans /dossier sans faire cd (et --git-dir=/chemin cible directement un dossier .git ou --bare). • [-b, -m, -n] : git init -b main = --initial-branch ; -m "texte" = --message ; -n = --max-count sur log/reflog (-n 5 = 5 entrées), --dry-run sur clean/add (simulation sans rien modifier), et --no-commit sur revert/cherry-pick !
+
 ## 4. Branches, Pull Requests (PR) et travail en équipe DevOps
 
 Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !
@@ -518,6 +522,10 @@ Ce chapitre de référence décortique le rôle exact de chaque drapeau importan
 ### Que signifient les lettres mystérieuses [y,n,q,a,d,s,e,?] quand vous lancez git add -p ?
 
 La première fois qu'un débutant lance git add -p, Git affiche un bloc de code suivi de « Stage this hunk [y,n,q,a,d,s,e,?]? » et attend une lettre suivie d'Entrée : y (yes) = mettre CE bloc dans le carton ; n (no) = ignorer ce bloc pour ce commit (votre code reste intact dans le fichier !) ; s (split) = découper un gros bloc en plusieurs petits blocs plus fins ; e (edit) = choisir ligne par ligne dans nano ; q (quit) = arrêter ici en gardant les blocs déjà validés par y ; a / d = dire oui / non à tout le reste de ce fichier ; ? = afficher l'aide en direct.
+
+### Décoder chaque argument de git log --oneline --graph --decorate --all -n 10, git clean -fdx & git filter-repo
+
+• Dans git log --oneline --graph --decorate --all -n 10 : --oneline condense chaque commit sur 1 seule ligne (SHA court de 7 caractères + titre) ; --graph dessine les rails ASCII des branches/fusions (*, |\, |/) à gauche ; --decorate affiche les badges (HEAD -> main, tag: v0.1.0, origin/main) ; --all montre TOUTES les branches du dépôt (et pas seulement celle où vous êtes) ; -n 10 (--max-count=10) s'arrête aux 10 plus récents. • Dans git clean -nd / -fd / -fdx : -n (--dry-run) simule sans rien effacer ; -f (--force) déverrouille la suppression réelle ; -d inclut les sous-dossiers non suivis ; -x supprime AUSSI les fichiers ignorés par .gitignore (comme .venv/ ou .env — redoutable !). • Dans git filter-repo --path .env --invert-paths --force : --path .env désigne le fichier cible, et --invert-paths INVERSE la sélection (« garde tout le projet SAUF .env » — sans --invert-paths, Git effacerait tout votre code pour ne garder que .env !), tandis que --force autorise l'exécution sur une copie non fraîchement clonée en miroir.
 
 **Commandes d’enquête et de précision dignes d’un Tech Lead sur Ubuntu :**
 
@@ -755,6 +763,28 @@ Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de co
 | **Méthode 1 : Clé SSH (Ed25519) git@github.com:user/repo.git** | Un duo cadenas/clé : vous déposez votre clé publique (id_ed25519.pub) dans GitHub, et gardez votre clé privée secrète sur votre VM Ubuntu (chmod 600). Passe par le port 22. | Choix recommandé au quotidien pour un développeur : une fois configurée, vous ne tapez plus jamais aucun mot de passe ni token. |
 | **Méthode 2 : HTTPS + Token (PAT) https://github.com/user/repo.git** | Vous générez dans GitHub un secret temporaire (Personal Access Token, ex : github_pat_...) limité au strict dépôt voulu avec date d'expiration. Passe par le port HTTPS 443. | Indispensable sur un réseau d'entreprise ou d'école qui bloque le port SSH 22, ou pour un accès temporaire/restreint. |
 
+**Générer une clé SSH Ed25519 sur Ubuntu : explication de chaque argument (-t, -C, -f, -N, chmod 600, ssh-agent -s) :**
+
+```bash
+# 1. Générer la paire de clés SSH :
+#    -t ed25519 : type d'algorithme cryptographique (courbe elliptique Ed25519, plus sûre et compacte que RSA)
+#    -C "..."   : commentaire indicatif ajouté au bout de la clé publique .pub (pour identifier votre VM)
+#    -f <chemin>: chemin du fichier à créer (crée id_ed25519 privée + id_ed25519.pub publique)
+#    -N ""      : phrase secrète (passphrase) ; "" = vide en TP automatisé (en entreprise, mettez une vraie phrase !)
+ssh-keygen -t ed25519 -C "sarah.benali@exemple.com" -f ~/.ssh/id_ed25519 -N ""
+
+# 2. Verrouiller les permissions Linux de la clé PRIVÉE (obligatoire !) :
+#    600 = lecture/écriture pour vous SEUL (rw-------). Sans cela, OpenSSH refuse la clé ("UNPROTECTED PRIVATE KEY FILE") !
+chmod 600 ~/.ssh/id_ed25519
+
+# 3. Démarrer le coffre-fort mémoire ssh-agent (-s génère les variables export Bash évaluées par eval) et charger la clé :
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+
+# 4. Afficher UNIQUEMENT la clé PUBLIQUE (.pub) à copier-coller dans GitHub / GitLab / Gitea -> SSH Keys :
+cat ~/.ssh/id_ed25519.pub
+```
+
 ## 13. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation
 
 Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).
@@ -830,11 +860,12 @@ if ! command -v gh >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y gh
 fi
 
-# Piloter l'API GitHub depuis le terminal (au lieu de cliquer sur github.com) :
-# gh auth login                                    # S'authentifier une fois sur GitHub
-# gh pr create --base main --fill                  # Ouvrir une Pull Request GitHub
-# gh pr checks                                     # Voir si la CI GitHub Actions est verte
-# gh pr review --approve && gh pr merge --squash   # Approuver et fusionner la PR
+# Piloter l'API GitHub depuis le terminal (au lieu de cliquer sur github.com) — détail des arguments gh :
+# gh auth login                                    # S'authentifier une fois sur GitHub (stocke le jeton API)
+# gh pr create --base main --fill                  # --base : branche cible ; --fill : remplit titre + description depuis vos commits !
+# gh pr checks                                     # Affiche en direct le statut des jobs CI GitHub Actions de la PR
+# gh pr review --approve                           # --approve : valide la PR (ou --request-changes -b "commentaire")
+# gh pr merge --squash --delete-branch             # --squash : condense en 1 commit sur main ; --delete-branch : nettoie la branche
 ```
 
 ## 14. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)
@@ -881,23 +912,29 @@ Si vous commitez un fichier binaire de 300 Mo (.zip, modèle IA .onnx, vidéo .m
 
 Pour éviter toute corruption si votre VM plante au milieu d'un git add ou si deux commandes tournent en parallèle, Git crée un verrou .git/index.lock, écrit le nouvel index dedans, puis le renomme atomiquement en .git/index. Si un crash laisse l'erreur « Unable to create .git/index.lock: File exists », vérifiez qu'aucun processus git ne tourne (ps aux | grep git) puis supprimez simplement rm -f .git/index.lock.
 
-**Explorer l’intérieur réel de .git/ sur votre VM Ubuntu :**
+**Explorer l’intérieur réel de .git/ sur votre VM Ubuntu (avec explication de chaque drapeau) :**
 
 ```bash
-# 1. Mesurer la taille de .git/ et distinguer objets libres vs Packfiles
+# 1. Mesurer la taille de .git/ et distinguer objets libres vs Packfiles :
+#    du -sh      : -s (--summarize = total du dossier seul) + -h (--human-readable = Ko / Mo)
+#    count-objects -vH : -v (--verbose = détail loose vs pack) + -H (tailles lisibles KiB / MiB)
 du -sh .git/
 git count-objects -vH
 
-# 2. Ouvrir le vrai contenu des objets internes (Commit -> Tree -> Blob)
+# 2. Ouvrir le vrai contenu des objets internes compressés en zlib (Commit -> Tree -> Blob) :
+#    cat-file -t : affiche uniquement le TYPE de l'objet (commit, tree, blob, tag)
+#    cat-file -p : "pretty-print", décompresse zlib et affiche le contenu lisible de l'objet
 git cat-file -t HEAD          # Affiche : commit
 git cat-file -p HEAD          # Affiche le Tree SHA, le parent, l'auteur et le message
-git cat-file -p HEAD^{tree}   # Affiche les permissions (100644/100755), Blobs et noms de fichiers
+git cat-file -p HEAD^{tree}   # HEAD^{tree} cible l'arbre racine : permissions (100644/100755), Blobs et noms
 
-# 3. Compresser manuellement en Packfile et vérifier le gain de place
+# 3. Compresser manuellement en Packfile (--aggressive recalcule les deltas binaires optimaux pour un gain maximal) :
 git gc --aggressive
 git count-objects -vH
 
-# 4. Lister les 5 plus gros Blobs cachés dans tout l'historique .git/
+# 4. Lister les 5 plus gros Blobs cachés dans tout l'historique .git/ :
+#    rev-list --objects --all : énumère les SHA de TOUS les commits, trees et blobs de toutes les branches
+#    cat-file --batch-check   : lit ces SHA en flux continu et formate leur type + taille en octets + chemin
 git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '/^blob/ {print $2, $3}' | sort -nr | head -n 5
 ```
 
