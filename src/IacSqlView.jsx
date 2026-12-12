@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Copy, Check, CheckSquare, Square } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Copy, Check, CheckSquare, Square, RotateCcw } from 'lucide-react';
 import { IAC_SQL_WORKSHOP_FR } from './iacSqlDataFr.js';
 import { MermaidDiagram } from './MermaidDiagram.jsx';
 import { CodePre } from './CodeBlock.jsx';
@@ -117,6 +117,19 @@ function WorkshopStepCard({ step, isDone, onToggle }) {
 export function AddendumIacSqlView() {
   const [doneSteps, setDoneSteps] = useState(() => readStoredObject(STORAGE_KEY));
 
+  useEffect(() => {
+    const onOpenChapter = (e) => {
+      const targetId = e?.detail?.id;
+      if (!targetId) return;
+      requestAnimationFrame(() => {
+        const el = document.getElementById(targetId);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    };
+    window.addEventListener('bootcamp:open-chapter', onOpenChapter);
+    return () => window.removeEventListener('bootcamp:open-chapter', onOpenChapter);
+  }, []);
+
   const toggleStep = (id) => {
     setDoneSteps((prev) => {
       const next = { ...prev, [id]: !prev[id] };
@@ -130,21 +143,50 @@ export function AddendumIacSqlView() {
     });
   };
 
+  const resetProgress = () => {
+    setDoneSteps({});
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    queueMicrotask(notifyProgressUpdated);
+  };
+
   const allSteps = [...IAC_SQL_WORKSHOP_FR.tofuSteps, ...IAC_SQL_WORKSHOP_FR.sqlSteps];
   const completedCount = allSteps.filter((s) => Boolean(doneSteps[s.id])).length;
+  const pct = allSteps.length > 0 ? Math.round((completedCount / allSteps.length) * 100) : 0;
 
   return (
     <div className="p-6 sm:p-10 overflow-y-auto text-[17px] leading-[1.75]">
       <div className="w-full space-y-12">
         {/* En-tête de l'atelier & barre de progression sobre */}
         <header className="space-y-3 pb-6 border-b border-[var(--border-default)]">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
               {IAC_SQL_WORKSHOP_FR.title}
             </h1>
-            <span className="font-mono text-sm text-[var(--text-secondary)]">
-              Progression TP : {completedCount} / {allSteps.length} étapes validées
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <span className="font-mono text-sm text-[var(--text-secondary)]">
+                Progression TP : {completedCount} / {allSteps.length} étapes validées ({pct} %)
+              </span>
+              <button
+                type="button"
+                onClick={resetProgress}
+                disabled={completedCount === 0}
+                className="btn text-xs"
+                title="Réinitialiser les étapes validées de cet atelier OpenTofu & SQL"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Réinitialiser la progression</span>
+              </button>
+            </div>
+          </div>
+          <div className="w-full h-2 bg-[var(--bg-subtle)] rounded overflow-hidden border border-[var(--border-muted)]">
+            <div
+              className="h-full bg-[var(--success-fg)] transition-all duration-200"
+              style={{ width: `${pct}%` }}
+            />
           </div>
           <p className="text-base text-[var(--text-secondary)] leading-relaxed">
             {IAC_SQL_WORKSHOP_FR.subtitle}

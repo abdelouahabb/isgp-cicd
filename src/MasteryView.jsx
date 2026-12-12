@@ -433,7 +433,7 @@ export function CertificationDashboardView({ onNavigate }) {
                 Tableau de Bord de Maîtrise &amp; Certification 5 Jours
               </h2>
               <p className="text-[15px] text-[var(--text-secondary)] mt-1">
-                Agrégation en temps réel de vos TPs Ubuntu ({progress.totalLabDone}/{progress.totalLabSteps}), Quiz quotidiens ({progress.totalQuizCorrect}/{progress.totalQuizQuestions}), Synthèse Du Code à la Prod ({progress.capstoneDone}/{progress.capstoneTotal}) et Incidents War Room SRE ({progress.warRoomPoints}/{progress.warRoomMaxPoints} pts).
+                Agrégation en temps réel de vos TPs Ubuntu ({progress.totalLabDone}/{progress.totalLabSteps}), Quiz quotidiens ({progress.totalQuizCorrect}/{progress.totalQuizQuestions}), Synthèse Du Code à la Prod ({progress.capstoneDone}/{progress.capstoneTotal}), Incidents War Room SRE ({progress.warRoomPoints}/{progress.warRoomMaxPoints} pts) et Scénarios d’Oral Senior ({progress.oralMastered}/{progress.oralTotal}).
               </p>
             </div>
 
@@ -443,7 +443,15 @@ export function CertificationDashboardView({ onNavigate }) {
                 onClick={() => onNavigate('mastery', 'oral-trainer')}
                 className="btn text-xs"
               >
-                <span>Oral Senior (25 Cas)</span>
+                <span>Ouvrir l’Oral Senior</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('mastery', 'oral-trainer', undefined, 'trainer-runbook')}
+                className="btn text-xs"
+              >
+                <span>Guide Formateur 35h</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
               <button type="button" onClick={exportProgressJson} className="btn text-xs">
@@ -457,7 +465,7 @@ export function CertificationDashboardView({ onNavigate }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-sm">
             <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-md">
               <div className="text-[var(--text-secondary)]">Score Global Certifiant</div>
               <div className="text-2xl font-bold font-mono text-[var(--text-primary)] mt-1">
@@ -505,6 +513,18 @@ export function CertificationDashboardView({ onNavigate }) {
               </div>
               <div className="text-xs font-mono text-[var(--text-muted)] mt-1">
                 {progress.warRoomPoints} / {progress.warRoomMaxPoints} décisions exactes
+              </div>
+            </div>
+
+            <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-default)] rounded-md">
+              <div className="text-[var(--text-secondary)]">Oral Senior &amp; Jury</div>
+              <div className="text-2xl font-bold font-mono text-[var(--text-primary)] mt-1">
+                {progress.oralMastered} / {progress.oralTotal}
+              </div>
+              <div className="text-xs font-mono text-[var(--text-muted)] mt-1">
+                {progress.oralRubricAnswered > 0
+                  ? `Jury : ${progress.oralRubricEarned}/${progress.oralRubricMax} pts`
+                  : 'Scénarios maîtrisés'}
               </div>
             </div>
           </div>
@@ -640,11 +660,70 @@ export function CertificationDashboardView({ onNavigate }) {
           </div>
         </section>
 
+        {/* Oral Senior & Jury d'Architecture Readiness */}
+        <section className="space-y-3 no-print">
+          <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            3. Préparation Oral Senior &amp; Jury d’Architecture ({progress.oralMastered} / {progress.oralTotal} scénarios maîtrisés)
+          </h3>
+          <div className="p-4 border border-[var(--border-default)] rounded-md bg-[var(--bg-canvas)] flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-semibold text-[var(--text-primary)]">
+                  Soutenance Technique DevOps / SRE : 25 Mises en Situation Jury (Drapeau Rouge, Mécanique Sous le Capot &amp; Relance) + Grille Officielle /20
+                </span>
+                {progress.oralTotal > 0 && progress.oralMastered === progress.oralTotal ? (
+                  <span className="px-2 py-0.5 rounded border border-[var(--success-fg)] text-[var(--success-fg)] bg-[var(--success-subtle)] font-mono text-xs font-semibold">
+                    VALIDÉ
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded border border-[var(--border-default)] text-[var(--text-muted)] font-mono text-xs">
+                    {progress.oralMastered} / {progress.oralTotal} MAÎTRISÉS
+                  </span>
+                )}
+                {progress.oralRubricAnswered > 0 && (
+                  <span
+                    className={`px-2 py-0.5 rounded border font-mono text-xs font-semibold ${
+                      progress.oralRubricEliminatoire
+                        ? 'border-[var(--danger-fg)] text-[var(--danger-fg)]'
+                        : progress.oralRubricPassed
+                        ? 'border-[var(--success-fg)] text-[var(--success-fg)] bg-[var(--success-subtle)]'
+                        : 'border-[var(--border-default)] text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Note Jury : {progress.oralRubricEarned} / {progress.oralRubricMax}
+                  </span>
+                )}
+              </div>
+              <div className="text-sm text-[var(--text-secondary)]">
+                Entraînement oral couvrant les Jours 1 à 5 (sauvetage Git, contrats d’API &amp; tests flaky, couches OverlayFS &amp; Cosign, Vault AppRole &amp; OpenTofu .tfstate, sondes Kubernetes, migrations SQL Expand &amp; Contract et gouvernance SLO), accompagné du conducteur formateur 35h minute par minute.
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('mastery', 'oral-trainer')}
+                className="btn btn-primary text-xs"
+              >
+                <span>Ouvrir l’Oral Senior</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('mastery', 'oral-trainer', undefined, 'trainer-runbook')}
+                className="btn text-xs"
+              >
+                <span>Guide Formateur 35h</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* Addendum & Sovereign Stack Workshops */}
         <section className="space-y-3 no-print">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
-              3. Ateliers Compagnons &amp; Usine Logicielle On-Premise ({progress.addendumDone}/{progress.addendumTotal} étapes bonus)
+              4. Ateliers Compagnons &amp; Usine Logicielle On-Premise ({progress.addendumDone}/{progress.addendumTotal} étapes bonus)
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">

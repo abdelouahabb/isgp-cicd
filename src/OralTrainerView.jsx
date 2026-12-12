@@ -18,8 +18,10 @@ import {
 } from 'lucide-react';
 import { ORAL_SCENARIOS_FR, TRAINER_RUNBOOK_FR } from './oralTrainerDataFr.js';
 import { InlineCodeText } from './RichProse.jsx';
+import { notifyProgressUpdated } from './progressStore.js';
 
 const ORAL_STORAGE_KEY = 'bootcamp_oral_prep_v1';
+const ORAL_RUBRIC_STORAGE_KEY = 'bootcamp_oral_rubric_v1';
 
 const DAY_FILTER_OPTIONS = [
   { id: 'all', label: 'Tous' },
@@ -54,17 +56,46 @@ function loadMasteredMap() {
   }
 }
 
+function loadRubricScores() {
+  try {
+    const raw = localStorage.getItem(ORAL_RUBRIC_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean = {};
+    (TRAINER_RUNBOOK_FR.gradingRubric || []).forEach((row, idx) => {
+      const val = parsed[idx];
+      if (typeof val === 'number' && val >= 0 && val <= row.bareme) {
+        clean[idx] = val;
+      }
+    });
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
 export function OralTrainerView({ onNavigate }) {
-  const [mode, setMode] = useState('oral'); // 'oral' | 'trainer'
+  const [mode, setMode] = useState(() =>
+    typeof window !== 'undefined' && window.__bootcampPendingAnchor === 'trainer-runbook'
+      ? 'trainer'
+      : 'oral'
+  ); // 'oral' | 'trainer'
   const [masteredMap, setMasteredMap] = useState(loadMasteredMap);
-  const [revealedMap, setRevealedMap] = useState({});
+  const [revealedMap, setRevealedMap] = useState(() => {
+    const pending = typeof window !== 'undefined' ? window.__bootcampPendingAnchor : null;
+    if (pending && ORAL_SCENARIOS_FR.some((sc) => sc.id === pending)) {
+      return { [pending]: true };
+    }
+    return {};
+  });
   const [dayFilter, setDayFilter] = useState('all');
   const [difficultyFilter, setDifficultyFilter] = useState('Tous');
   const [statusFilter, setStatusFilter] = useState('all');
   const [query, setQuery] = useState('');
 
   const [trainerDayFilter, setTrainerDayFilter] = useState('all');
-  const [rubricScores, setRubricScores] = useState({});
+  const [rubricScores, setRubricScores] = useState(loadRubricScores);
 
   useEffect(() => {
     const onOpenChapter = (e) => {
@@ -103,6 +134,17 @@ export function OralTrainerView({ onNavigate }) {
     } catch {
       // ignore storage quota errors
     }
+    notifyProgressUpdated();
+  };
+
+  const persistRubricScores = (next) => {
+    setRubricScores(next);
+    try {
+      localStorage.setItem(ORAL_RUBRIC_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    notifyProgressUpdated();
   };
 
   const toggleMastered = (id) => {
@@ -292,10 +334,8 @@ export function OralTrainerView({ onNavigate }) {
         {/* ================================================================== */}
         {/* MODE 1 — PRÉPARATION ORAL & ENTRETIENS SENIOR (25 SCÉNARIOS)       */}
         {/* ================================================================== */}
-        <section
-          id="oral-scenarios"
-          className={mode === 'oral' ? 'space-y-6 scroll-mt-6' : 'hidden'}
-        >
+        {mode === 'oral' && (
+        <section id="oral-scenarios" className="space-y-6 scroll-mt-6">
           {/* Barre de progression et filtres */}
           <div className="p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -606,14 +646,13 @@ export function OralTrainerView({ onNavigate }) {
             )}
           </div>
         </section>
+        )}
 
         {/* ================================================================== */}
         {/* MODE 2 — GUIDE FORMATEUR 35H & GRILLE D'ÉVALUATION JURY /20        */}
         {/* ================================================================== */}
-        <section
-          id="trainer-runbook"
-          className={mode === 'trainer' ? 'space-y-10 scroll-mt-6' : 'hidden'}
-        >
+        {mode === 'trainer' && (
+        <section id="trainer-runbook" className="space-y-10 scroll-mt-6">
           {/* 1. Philosophie pédagogique & Checklist pré-requis salle VM */}
           <div className="border border-[var(--border-default)] rounded-md bg-[var(--bg-canvas)] overflow-hidden">
             <div className="px-5 py-4 bg-[var(--bg-surface)] border-b border-[var(--border-default)]">
@@ -822,7 +861,7 @@ export function OralTrainerView({ onNavigate }) {
                 {rubricStats.answeredCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => setRubricScores({})}
+                    onClick={() => persistRubricScores({})}
                     className="btn text-xs"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -890,7 +929,7 @@ export function OralTrainerView({ onNavigate }) {
                                   key={pt}
                                   type="button"
                                   onClick={() =>
-                                    setRubricScores((prev) => ({ ...prev, [idx]: pt }))
+                                    persistRubricScores({ ...rubricScores, [idx]: pt })
                                   }
                                   className={`btn text-xs py-1 px-2 font-mono ${activeCls}`}
                                   title={`Attribuer ${pt} / ${row.bareme} pt`}
@@ -909,6 +948,7 @@ export function OralTrainerView({ onNavigate }) {
             </div>
           </div>
         </section>
+        )}
       </div>
     </div>
   );

@@ -322,7 +322,6 @@ export const ORAL_SCENARIOS_FR = [
     link: {
       dayId: 'addendum',
       tab: 'add-iac-sql',
-      subTab: 'overview',
       anchorId: 'add-iac-tofu',
     },
   },
@@ -379,7 +378,6 @@ export const ORAL_SCENARIOS_FR = [
     link: {
       dayId: 'addendum',
       tab: 'add-iac-sql',
-      subTab: 'overview',
       anchorId: 'add-sql-expand-contract',
     },
   },

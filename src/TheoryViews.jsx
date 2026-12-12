@@ -131,7 +131,13 @@ function ChapterToc({ chapters }) {
 }
 
 function ChapterBlock({ ch }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() =>
+    Boolean(
+      ch.collapsible &&
+        typeof window !== 'undefined' &&
+        window.__bootcampPendingAnchor === ch.id
+    )
+  );
 
   useEffect(() => {
     if (!ch.collapsible) return undefined;
@@ -492,7 +498,14 @@ function DiagnosticTable({ id, rowIdPrefix, title, rows }) {
 }
 
 function CollapsibleCheatsheet({ cheatsheetId, cmdIdPrefix, title, commandGroups, actionSlot }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => {
+    const pending = typeof window !== 'undefined' ? window.__bootcampPendingAnchor : null;
+    return Boolean(
+      pending &&
+        ((cheatsheetId && pending === cheatsheetId) ||
+          (cmdIdPrefix && pending.startsWith(`cmd-${cmdIdPrefix}-`)))
+    );
+  });
   const totalCommands = commandGroups.reduce((acc, g) => acc + g.commands.length, 0);
 
   useEffect(() => {
@@ -624,7 +637,9 @@ function CollapsibleCheatsheet({ cheatsheetId, cmdIdPrefix, title, commandGroups
 }
 
 function CollapsibleDayGlossary({ dayId, dayNumber, onOpenGlossary }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(
+    () => typeof window !== 'undefined' && window.__bootcampPendingAnchor === `glossary-${dayId}`
+  );
   const [filter, setFilter] = useState('');
 
   useEffect(() => {
@@ -1092,8 +1107,17 @@ export function StandardDayTheoryView({ dayId, onOpenPracticalTab, onOpenGlossar
   );
 }
 
-export function PracticalLabView({ dayId }) {
+export function PracticalLabView({ dayId, isStaticHosting = false }) {
   const lab = PRACTICAL_LABS_FR[dayId];
+  const baseUrl = typeof window !== 'undefined' ? new URL('.', window.location.href).href : './';
+  const staticMode =
+    isStaticHosting ||
+    (typeof window !== 'undefined' &&
+      (window.location.hostname.endsWith('github.io') ||
+        window.location.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '') !== ''));
+  const bootstrapBundleUrl = staticMode
+    ? `${baseUrl}static-api/bundles/${dayId}-flat.tar.gz`
+    : `${baseUrl}api/days/${dayId}/bundle.tar.gz?flat=1`;
   const [doneSteps, setDoneSteps] = useState(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem('cicd-ubuntu-tp-steps') || '{}');
@@ -1199,13 +1223,13 @@ export function PracticalLabView({ dayId }) {
                 </div>
                 <CopyButton
                   label="Copier l'initialisation autonome"
-                  text={`mkdir -p ~/bootcamp-cicd/pulse-order ~/serveur-git && cd ~/bootcamp-cicd/pulse-order\ncurl -fsSL ${window.location.origin}/api/days/${dayId}/bundle.tar.gz?flat=1 | tar -xz\ngit config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")\n[ -d .git ] || git init -b main\n[ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git\ngit remote get-url origin >/dev/null 2>&1 || git remote add origin ~/serveur-git/pulse-order.git\ngit add . && (git diff --cached --quiet || git commit -m "chore: bootstrap autonome ${dayId}") && git push -u --force origin main`}
+                  text={`mkdir -p ~/bootcamp-cicd/pulse-order ~/serveur-git && cd ~/bootcamp-cicd/pulse-order\ncurl -fsSL ${bootstrapBundleUrl} | tar -xz\ngit config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")\n[ -d .git ] || git init -b main\n[ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git\ngit remote get-url origin >/dev/null 2>&1 || git remote add origin ~/serveur-git/pulse-order.git\ngit add . && (git diff --cached --quiet || git commit -m "chore: bootstrap autonome ${dayId}") && git push -u --force origin main`}
                 />
               </div>
               <CodePre
                 code={`# Récupère en 1 seconde tous les fichiers requis par ce Jour (Dockerfile, src/, tests/, scripts/) sans chercher dans les autres jours :
 mkdir -p ~/bootcamp-cicd/pulse-order ~/serveur-git && cd ~/bootcamp-cicd/pulse-order
-curl -fsSL ${window.location.origin}/api/days/${dayId}/bundle.tar.gz?flat=1 | tar -xz
+curl -fsSL ${bootstrapBundleUrl} | tar -xz
 git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
 [ -d .git ] || git init -b main
 [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git

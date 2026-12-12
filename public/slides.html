@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%230969da'/%3E%3Cpath d='M7 8l4 4-4 4m6 0h4' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E"
+    />
     <title>Slides Théoriques &amp; Définitions — Bootcamp DevOps &amp; CI/CD (5 Jours)</title>
     <script>
       (function () {
@@ -574,7 +579,7 @@
         { id: 'day-03', label: 'Jour 3 : Théorie Conteneurs', courseHash: '#day-03/theory' },
         { id: 'day-04', label: 'Jour 4 : Théorie Pipelines', courseHash: '#day-04/theory' },
         { id: 'day-05', label: 'Jour 5 : Théorie Prod & SRE', courseHash: '#day-05/theory' },
-        { id: 'addendum', label: 'Addendum : Souveraineté', courseHash: '#addendum/add-onprem' },
+        { id: 'addendum', label: 'Addendum : Souveraineté, IaC & SQL', courseHash: '#addendum/add-onprem' },
         { id: 'acronyms', label: 'Acronymes DevOps', courseHash: '#addendum/add-glossary' },
         { id: 'capstone', label: 'Synthèse : Du Code à la Prod', courseHash: '#capstone/e2e' },
       ];
@@ -1627,6 +1632,8 @@
         btnOpenCourseEl.querySelector('span').textContent =
           s.deck === 'intro'
             ? 'Passer au Bootcamp'
+            : s.targetHash === '#addendum/add-iac-sql'
+            ? 'Ouvrir l’Atelier OpenTofu & SQL'
             : s.deck === 'addendum'
             ? 'Passer aux Ateliers'
             : s.deck === 'acronyms'

@@ -13,6 +13,7 @@ jobs:
   lint-and-docker-audit:
     name: Analyse Statique (Ruff) & Audit Dockerfile
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Récupération du dépôt
         uses: actions/checkout@v4
@@ -24,11 +25,13 @@ jobs:
 
       - name: Vérification Ruff
         run: |
-          pip install ruff==0.9.6
+          set -euo pipefail
+          pip install --no-cache-dir ruff==0.9.6
           ruff check .
 
       - name: Vérification des règles de sécurité Dockerfile
         run: |
+          set -euo pipefail
           grep -qE '^FROM python:[0-9]+\.[0-9]+' Dockerfile
           grep -qE '^USER appuser' Dockerfile
           grep -qE '^HEALTHCHECK' Dockerfile
@@ -36,6 +39,7 @@ jobs:
   tests-matrix:
     name: Tests Unitaires & Intégration Tornado
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       matrix:
         python-version: ['3.11', '3.12']
@@ -70,6 +74,7 @@ jobs:
 
       - name: Smoke Test du conteneur Tornado (loopback 127.0.0.1)
         run: |
+          set -euo pipefail
           docker run -d --name ci-smoke -p 127.0.0.1:8888:8888 pulse-order-tornado:${{ github.sha }}
           sleep 2
           curl -fsS http://127.0.0.1:8888/healthz

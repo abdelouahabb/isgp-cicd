@@ -366,32 +366,72 @@ export function CapstoneView({ onNavigate }) {
           </div>
 
           {onNavigate && (
-            <div className="p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="font-semibold text-[var(--text-primary)]">
-                  Prêt à tester vos réflexes d’astreinte et valider votre attestation 5 Jours ?
-                </div>
-                <div className="text-sm text-[var(--text-secondary)]">
-                  Passez maintenant dans la War Room SRE ({WAR_ROOM_INCIDENTS_FR.length} incidents réels à diagnostiquer) et imprimez votre bilan certifiant.
+            <div className="p-5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="font-semibold text-[var(--text-primary)]">
+                    Outils d’Architecture Compagnons, War Room SRE &amp; Soutenance Certifiante
+                  </div>
+                  <div className="text-sm text-[var(--text-secondary)]">
+                    Prolongez ce fil rouge dans les 3 simulateurs d’ingénierie (Cartographie DORA/SLO, Auditeur DevSecOps 28 règles, 6 Arbres de Décision), puis validez vos réflexes sur les {WAR_ROOM_INCIDENTS_FR.length} incidents de la War Room SRE et les 25 scénarios d’Oral Senior.
+                  </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('mastery', 'war-room')}
-                  className="btn btn-primary"
-                >
-                  <span>Ouvrir la War Room SRE</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('mastery', 'certification')}
-                  className="btn"
-                >
-                  <span>Bilan &amp; Attestation PDF</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </button>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-muted)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('capstone', 'concepts')}
+                    className="btn text-sm"
+                  >
+                    <span>Cartographie &amp; DORA/SLO</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('capstone', 'auditor')}
+                    className="btn text-sm"
+                  >
+                    <span>Auditeur DevSecOps</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('capstone', 'decisions')}
+                    className="btn text-sm"
+                  >
+                    <span>Arbres de Décision</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('mastery', 'war-room')}
+                    className="btn btn-primary text-sm"
+                  >
+                    <span>Ouvrir la War Room SRE</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('mastery', 'oral-trainer')}
+                    className="btn text-sm"
+                  >
+                    <span>Oral Senior (25 Cas)</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('mastery', 'certification')}
+                    className="btn text-sm"
+                  >
+                    <span>Bilan &amp; Attestation PDF</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           )}

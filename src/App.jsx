@@ -32,6 +32,7 @@ import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
 import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { CodePre } from './CodeBlock.jsx';
 import { computeBootcampProgress } from './progressStore.js';
+import { GlossaryDrawer } from './GlossaryDrawer.jsx';
 
 const DayQuizView = lazy(() =>
   import('./QuizView.jsx').then((m) => ({ default: m.DayQuizView }))
@@ -68,9 +69,6 @@ const OralTrainerView = lazy(() =>
 );
 const CertificationDashboardView = lazy(() =>
   import('./MasteryView.jsx').then((m) => ({ default: m.CertificationDashboardView }))
-);
-const GlossaryDrawer = lazy(() =>
-  import('./GlossaryDrawer.jsx').then((m) => ({ default: m.GlossaryDrawer }))
 );
 const CapstoneView = lazy(() =>
   import('./CapstoneView.jsx').then((m) => ({ default: m.CapstoneView }))
@@ -170,7 +168,10 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [isStaticHosting, setIsStaticHosting] = useState(
-    () => typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')
+    () =>
+      typeof window !== 'undefined' &&
+      (window.location.hostname.endsWith('github.io') ||
+        window.location.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '') !== '')
   );
   const isStaticHostingRef = useRef(isStaticHosting);
   const staticDayCacheRef = useRef({});
@@ -258,7 +259,12 @@ export default function App() {
         e.preventDefault();
         setSearchOpen(true);
         searchInputRef.current?.focus();
-      } else if (e.altKey && e.key.toLowerCase() === 'g') {
+      } else if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        (e.key.toLowerCase() === 'g' || e.code === 'KeyG')
+      ) {
         e.preventDefault();
         setGlossaryDrawerOpen((v) => !v);
       } else if (e.key === 'Escape') {
@@ -434,18 +440,26 @@ export default function App() {
     isAddendum && activeTab === 'add-glossary'
       ? 'acronyms'
       : isAddendum && activeTab === 'add-iac-sql'
-      ? 'addendum'
+      ? 'addendum&slide=48'
       : isCapstone
       ? 'capstone'
       : isMastery
       ? 'intro'
       : currentDay?.id || 'day-01';
 
+  const anchorTimerRef = useRef(null);
+
   const scrollToAnchor = useCallback((anchorId) => {
+    if (anchorTimerRef.current) {
+      clearTimeout(anchorTimerRef.current);
+      anchorTimerRef.current = null;
+    }
     if (!anchorId) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.__bootcampPendingAnchor = null;
+      window.scrollTo({ top: 0, behavior: 'auto' });
       return;
     }
+    window.__bootcampPendingAnchor = anchorId;
     let attempts = 0;
     const tryScrollToAnchor = () => {
       attempts += 1;
@@ -454,16 +468,27 @@ export default function App() {
       );
       requestAnimationFrame(() => {
         const el = document.getElementById(anchorId);
-        if (el) {
+        const isVisible = Boolean(
+          el && (el.offsetParent !== null || el.getClientRects().length > 0)
+        );
+        const hasCollapsedHeader = Boolean(
+          el &&
+            el.querySelector(
+              ':scope > button[aria-expanded="false"], :scope > div > button[aria-expanded="false"]'
+            )
+        );
+        if (isVisible && !hasCollapsedHeader) {
+          window.__bootcampPendingAnchor = null;
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else if (attempts < 20) {
-          setTimeout(tryScrollToAnchor, 40);
+        } else if (attempts < 40) {
+          anchorTimerRef.current = setTimeout(tryScrollToAnchor, 40);
         } else {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.__bootcampPendingAnchor = null;
+          window.scrollTo({ top: 0, behavior: 'auto' });
         }
       });
     };
-    setTimeout(tryScrollToAnchor, 40);
+    anchorTimerRef.current = setTimeout(tryScrollToAnchor, 30);
   }, []);
 
   const navigateTo = useCallback(
@@ -472,7 +497,9 @@ export default function App() {
       const target = curriculum?.days?.find((d) => d.id === normalized.dayId);
       setSelectedDayId(normalized.dayId);
       setActiveTab(normalized.tab);
-      if (subTab !== undefined) setOnPremSubTab(normalized.subTab);
+      if (normalized.dayId === 'addendum' && normalized.tab === 'add-onprem') {
+        setOnPremSubTab(normalized.subTab);
+      }
       if (target?.defaultFile) {
         loadDayFile(target.id, target.defaultFile);
       } else {
@@ -487,6 +514,7 @@ export default function App() {
   );
 
   const handleSelectDay = (day) => {
+    window.__bootcampPendingAnchor = null;
     setSelectedDayId(day.id);
     if (day.id === 'addendum') {
       setActiveTab('add-shell');
@@ -505,6 +533,7 @@ export default function App() {
       setFileContent('');
       setShowLeftSidebar(false);
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleSelectFile = (relPath) => {
@@ -514,24 +543,9 @@ export default function App() {
   };
 
   const handleSelectSearchResult = (result) => {
-    const normalized = normalizeRoute(result.dayId, result.tab, result.subTab);
-    const targetDay = curriculum?.days?.find((d) => d.id === normalized.dayId);
-    setSelectedDayId(normalized.dayId);
-    setActiveTab(normalized.tab);
-    if (result.subTab) {
-      setOnPremSubTab(normalized.subTab);
-    }
-    if (targetDay?.defaultFile) {
-      loadDayFile(targetDay.id, targetDay.defaultFile);
-    } else {
-      loadedFileDayRef.current = normalized.dayId;
-      setSelectedFilePath('');
-      setFileContent('');
-      setShowLeftSidebar(false);
-    }
     setSearchOpen(false);
     setSearchQuery('');
-    scrollToAnchor(result.anchorId);
+    navigateTo(result.dayId, result.tab, result.subTab, result.anchorId);
   };
 
   if (loading) {
@@ -955,7 +969,7 @@ export default function App() {
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  2. Oral Senior (25 Cas) &amp; Guide Formateur
+                  2. Oral Senior (25 Cas) &amp; Guide Formateur ({progress.oralMastered}/{progress.oralTotal})
                 </button>
                 <button
                   onClick={() => setActiveTab('certification')}
@@ -1164,9 +1178,9 @@ export default function App() {
           ) : isAddendum ? (
             <AddendumShellView />
           ) : activeTab === 'conflicts' && isDay1 ? (
-            <Day1ConflictsView onOpenPracticalTab={() => setActiveTab('practical')} />
+            <Day1ConflictsView onOpenPracticalTab={() => navigateTo('day-01', 'practical')} />
           ) : activeTab === 'practical' && hasPracticalLab ? (
-            <PracticalLabView dayId={currentDay.id} />
+            <PracticalLabView dayId={currentDay.id} isStaticHosting={isStaticHosting} />
           ) : activeTab === 'quiz' && hasQuiz ? (
             <DayQuizView key={currentDay.id} dayId={currentDay.id} />
           ) : activeTab === 'files' && hasCodeFiles ? (
@@ -1278,23 +1292,17 @@ export default function App() {
             </div>
           ) : isDay1 ? (
             <Day1TheoryView
-              onOpenConflictsTab={() => setActiveTab('conflicts')}
-              onOpenPracticalTab={() => setActiveTab('practical')}
-              onOpenGlossary={() => {
-                setSelectedDayId('addendum');
-                setActiveTab('add-glossary');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onOpenConflictsTab={() => navigateTo('day-01', 'conflicts')}
+              onOpenPracticalTab={() => navigateTo('day-01', 'practical')}
+              onOpenGlossary={() => navigateTo('addendum', 'add-glossary')}
             />
           ) : (
             <StandardDayTheoryView
               dayId={currentDay.id}
-              onOpenPracticalTab={hasPracticalLab ? () => setActiveTab('practical') : undefined}
-              onOpenGlossary={() => {
-                setSelectedDayId('addendum');
-                setActiveTab('add-glossary');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onOpenPracticalTab={
+                hasPracticalLab ? () => navigateTo(currentDay.id, 'practical') : undefined
+              }
+              onOpenGlossary={() => navigateTo('addendum', 'add-glossary')}
             />
           )}
           </Suspense>
@@ -1307,16 +1315,12 @@ export default function App() {
         </Suspense>
       )}
 
-      {glossaryDrawerOpen && (
-        <Suspense fallback={null}>
-          <GlossaryDrawer
-            open={glossaryDrawerOpen}
-            currentDayId={selectedDayId}
-            onClose={() => setGlossaryDrawerOpen(false)}
-            onOpenFullPage={() => navigateTo('addendum', 'add-glossary')}
-          />
-        </Suspense>
-      )}
+      <GlossaryDrawer
+        open={glossaryDrawerOpen}
+        currentDayId={selectedDayId}
+        onClose={() => setGlossaryDrawerOpen(false)}
+        onOpenFullPage={() => navigateTo('addendum', 'add-glossary')}
+      />
     </div>
   );
 }

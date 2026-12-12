@@ -6,6 +6,8 @@ stages:
 
 default:
   timeout: 10 minutes
+  before_script:
+    - set -euo pipefail
 
 lint-and-docker-audit:
   stage: quality

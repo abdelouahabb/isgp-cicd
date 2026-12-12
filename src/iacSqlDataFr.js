@@ -84,14 +84,16 @@ if ! command -v tofu >/dev/null 2>&1; then
   sudo apt-get update && sudo apt-get install -y tofu
 fi
 
-# Ouvrir ~/.tofurc avec nano pour activer le cache local permanent des providers :
+# Ouvrir ~/.tofurc avec nano pour désactiver les appels télémétrie externes (checkpoint) :
 nano ~/.tofurc
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
-plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"
 disable_checkpoint = true
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# Activer et créer le répertoire de cache local permanent des providers (HCL .tofurc n'expanse pas $HOME) :
 export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+mkdir -p "$TF_PLUGIN_CACHE_DIR"
+grep -qxF 'export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"' ~/.bashrc || printf '%s\n' 'export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"' >> ~/.bashrc
 tofu version`,
       note: 'En environnement 100 % Air-Gapped coupé d’Internet dès le départ, on pré-remplit un dossier /opt/tofu-providers via tofu providers mirror /opt/tofu-providers puis on déclare un bloc provider_installation { filesystem_mirror { path = "/opt/tofu-providers" } } dans ~/.tofurc.',
       expected:
@@ -227,7 +229,9 @@ ls -la`,
       goal: 'Respecter la discipline stricte d’un pipeline IaC professionnel : formater, valider statiquement, figer le plan différentiel dans un artefact binaire signé tfplan, le relire, puis appliquer exactement ce plan.',
       commands: `cd ~/bootcamp-cicd/iac-sql-lab/tofu-docker
 
-# 1. Initialiser le répertoire de travail et verrouiller le hash SHA-256 du provider (.terraform.lock.hcl) :
+# 1. Garantir que TF_PLUGIN_CACHE_DIR pointe vers un dossier existant, puis initialiser (.terraform.lock.hcl) :
+export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+mkdir -p "$TF_PLUGIN_CACHE_DIR"
 tofu init
 
 # 2. Vérifier le formatage canonique et la validité syntaxique/sémantique HCL :
@@ -270,7 +274,7 @@ curl -fsS http://127.0.0.1:8892/healthz && echo ""
 
 # 4. Inspecter les ressources suivies et observer le contenu réel en clair de terraform.tfstate :
 tofu state list
-jq -r '.resources[] | "\(.type).\(.name) -> id=\(.instances[0].attributes.id[0:12])"' terraform.tfstate
+jq -r '.resources[] | "\\(.type).\\(.name) -> id=\\(.instances[0].attributes.id[0:12])"' terraform.tfstate
 grep -n "APP_VERSION" terraform.tfstate`,
       note: 'Observez la sortie de grep sur terraform.tfstate : TOUTES les variables d’environnement et attributs résolus y apparaissent en texte clair JSON ! Si vous aviez injecté un mot de passe SQL ou un token API, il serait écrit en clair dans terraform.tfstate — d’où l’obligation absolue d’utiliser un Remote Backend chiffré (S3/MinIO + chiffrement KMS ou PostgreSQL TLS) avec verrouillage concurrent (State Locking).',
       expected:

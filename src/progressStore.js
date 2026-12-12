@@ -5,6 +5,7 @@ import { ONPREM_TUTORIALS_FR } from './onpremTutorialsFr.js';
 import { WAR_ROOM_INCIDENTS_FR } from './warRoomDataFr.js';
 import { CAPSTONE_E2E_FR } from './capstoneDataFr.js';
 import { IAC_SQL_WORKSHOP_FR } from './iacSqlDataFr.js';
+import { ORAL_SCENARIOS_FR, TRAINER_RUNBOOK_FR } from './oralTrainerDataFr.js';
 
 function safeJson(key) {
   try {
@@ -28,6 +29,8 @@ export function computeBootcampProgress() {
   const k8sSteps = safeJson('cicd-k8s-tp-steps');
   const jenkinsSteps = safeJson('cicd-jenkins-tp-steps');
   const iacSqlSteps = safeJson('cicd-iac-sql-tp-steps');
+  const oralPrep = safeJson('bootcamp_oral_prep_v1');
+  const oralRubric = safeJson('bootcamp_oral_rubric_v1');
 
   const dayIds = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05'];
   let totalLabDone = 0;
@@ -137,6 +140,32 @@ export function computeBootcampProgress() {
   const capstoneDone = CAPSTONE_E2E_FR.phases.filter((p) => Boolean(capstoneState[p.id])).length;
   const capstoneTotal = CAPSTONE_E2E_FR.phases.length;
 
+  // Oral Senior (25 architecture/SRE scenarios) + Jury Grading Rubric (/20)
+  const oralMastered = ORAL_SCENARIOS_FR.filter((sc) => Boolean(oralPrep[sc.id])).length;
+  const oralTotal = ORAL_SCENARIOS_FR.length;
+
+  let oralRubricEarned = 0;
+  let oralRubricMax = 0;
+  let oralRubricAnswered = 0;
+  let oralRubricEliminatoire = false;
+  const rubricList = TRAINER_RUNBOOK_FR.gradingRubric || [];
+  rubricList.forEach((row, idx) => {
+    oralRubricMax += row.bareme;
+    const val = oralRubric[idx];
+    if (typeof val === 'number') {
+      oralRubricAnswered += 1;
+      oralRubricEarned += val;
+      if (row.eliminatoire && val === 0) {
+        oralRubricEliminatoire = true;
+      }
+    }
+  });
+  const oralRubricPassed =
+    rubricList.length > 0 &&
+    oralRubricAnswered === rubricList.length &&
+    oralRubricEarned >= 16 &&
+    !oralRubricEliminatoire;
+
   // Core 5-Day Certification readiness: Labs (44) + Quizzes (60) + Capstone E2E (10) + War Room (24 pts) = 138 core points
   const coreEarned = totalLabDone + totalQuizCorrect + capstoneDone + warRoomPoints;
   const coreMax = totalLabSteps + totalQuizQuestions + capstoneTotal + warRoomMaxPoints;
@@ -160,6 +189,13 @@ export function computeBootcampProgress() {
     addendumTotal,
     capstoneDone,
     capstoneTotal,
+    oralMastered,
+    oralTotal,
+    oralRubricEarned,
+    oralRubricMax,
+    oralRubricAnswered,
+    oralRubricEliminatoire,
+    oralRubricPassed,
     coreEarned,
     coreMax,
     corePct,

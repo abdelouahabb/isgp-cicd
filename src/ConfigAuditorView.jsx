@@ -843,6 +843,40 @@ function isUntaggedOrLatestImage(imageRef) {
   return false;
 }
 
+const NON_SECRET_META_KEY_SUFFIX_RE =
+  /(?:Variable|File|Path|Name|Id|Ref|Ttl|Timeout|Expiry|Seconds|Minutes|Count|Limit|Max|Min|Url|Uri|Addr|Host|Port|Endpoint|Header|Mount|Prefix|Policy|Role|Engine)s?$/i;
+
+function stripUnquotedComment(line, { allowHash = true, allowDoubleSlash = false } = {}) {
+  const s = String(line || '');
+  let inSingle = false;
+  let inDouble = false;
+
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    const prev = i > 0 ? s[i - 1] : '';
+
+    if (ch === "'" && !inDouble && prev !== '\\') {
+      inSingle = !inSingle;
+      continue;
+    }
+    if (ch === '"' && !inSingle && prev !== '\\') {
+      inDouble = !inDouble;
+      continue;
+    }
+
+    if (!inSingle && !inDouble) {
+      if (allowHash && ch === '#' && (i === 0 || /\s/.test(prev))) {
+        return s.slice(0, i);
+      }
+      if (allowDoubleSlash && ch === '/' && s[i + 1] === '/' && prev !== ':') {
+        return s.slice(0, i);
+      }
+    }
+  }
+
+  return s;
+}
+
 function parseDockerfileInstructions(lines) {
   const instructions = [];
   let current = null;
@@ -850,9 +884,9 @@ function parseDockerfileInstructions(lines) {
   for (let idx = 0; idx < lines.length; idx++) {
     const lineNum = idx + 1;
     const raw = lines[idx];
-    const trimmed = raw.trim();
+    const trimmedRaw = raw.trim();
 
-    if (!trimmed) {
+    if (!trimmedRaw) {
       if (current && !current.continues) {
         instructions.push(current);
         current = null;
@@ -860,7 +894,16 @@ function parseDockerfileInstructions(lines) {
       continue;
     }
 
-    if (trimmed.startsWith('#')) {
+    if (trimmedRaw.startsWith('#')) {
+      continue;
+    }
+
+    const trimmed = stripUnquotedComment(trimmedRaw, {
+      allowHash: true,
+      allowDoubleSlash: false,
+    }).trim();
+
+    if (!trimmed) {
       continue;
     }
 
@@ -991,8 +1034,9 @@ function analyzeDockerfile(text) {
       const secretMatch = body.match(secretAssignRegex);
       if (secretMatch) {
         const keyName = secretMatch[1];
+        const isMetaKeyName = NON_SECRET_META_KEY_SUFFIX_RE.test(keyName);
         const rawVal = secretMatch[2].replace(/^['"]|['"]$/g, '').trim();
-        if (rawVal && !rawVal.startsWith('$')) {
+        if (!isMetaKeyName && rawVal && !rawVal.startsWith('$')) {
           const hitLine = findPhysicalLineInInstruction(inst, new RegExp(keyName, 'i'));
           record('DOCKER-003', hitLine, `Clé sensible exposée dans l'image : ${keyName}`);
         }
@@ -1141,12 +1185,40 @@ function analyzePipeline(text) {
   };
 
   const activeLines = [];
+  let inBlockComment = false;
   for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
+    let working = lines[i];
+
+    if (inBlockComment) {
+      const endIdx = working.indexOf('*/');
+      if (endIdx === -1) {
+        continue;
+      }
+      working = working.slice(endIdx + 2);
+      inBlockComment = false;
+    }
+
+    while (true) {
+      const startIdx = working.indexOf('/*');
+      if (startIdx === -1) break;
+      const endIdx = working.indexOf('*/', startIdx + 2);
+      if (endIdx === -1) {
+        working = working.slice(0, startIdx);
+        inBlockComment = true;
+        break;
+      }
+      working = `${working.slice(0, startIdx)} ${working.slice(endIdx + 2)}`;
+    }
+
+    const stripped = stripUnquotedComment(working, {
+      allowHash: true,
+      allowDoubleSlash: true,
+    });
+    const trimmed = stripped.trim();
     if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//')) {
       continue;
     }
-    activeLines.push({ lineNum: i + 1, text: lines[i], trimmed });
+    activeLines.push({ lineNum: i + 1, text: stripped, trimmed });
   }
 
   if (activeLines.length === 0) {
@@ -1185,11 +1257,17 @@ function analyzePipeline(text) {
       firstShellLine === null &&
       (/\bsh\s+['"(]/.test(trimmed) ||
         /^run\s*:/.test(trimmed) ||
-        /^script\s*:/.test(trimmed))
+        /^script\s*:/.test(trimmed) ||
+        /^before_script\s*:/.test(trimmed))
     ) {
       firstShellLine = lineNum;
     }
-    if (/set\s+-[A-Za-z]*e[A-Za-z]*u[A-Za-z]*o\s+pipefail\b/.test(trimmed)) {
+    if (
+      /\bset\s+(?:-[A-Za-z]*e[A-Za-z]*u[A-Za-z]*o\s+pipefail|-[A-Za-z]*e[A-Za-z]*\s+-[A-Za-z]*u[A-Za-z]*\s+-o\s+pipefail|-eu\s+-o\s+pipefail)\b/.test(
+        trimmed
+      ) ||
+      /\bbash\s+-[A-Za-z]*e[A-Za-z]*u[A-Za-z]*o\s+pipefail\b/.test(trimmed)
+    ) {
       hasStrictBash = true;
     }
 
@@ -1198,7 +1276,9 @@ function analyzePipeline(text) {
       /^\s*post\s*\{/.test(rawLine) ||
       /^\s*always\s*\{/.test(rawLine) ||
       /\bif\s*:\s*(?:\$\{\{\s*)?always\(\)/.test(trimmed) ||
-      /^\s*after_script\s*:/.test(rawLine)
+      /^\s*after_script\s*:/.test(rawLine) ||
+      /^\s*when\s*:\s*['"]?always['"]?\b/.test(trimmed) ||
+      /\btrap\s+['"]?[^'"]+['"]?\s+EXIT\b/.test(trimmed)
     ) {
       hasCleanupBlock = true;
     }
@@ -1232,7 +1312,7 @@ function analyzePipeline(text) {
       );
       if (secretMatch) {
         const keyName = secretMatch[1];
-        const isMetaKeyName = /(?:Variable|File|Path|Name|Id|Ref)$/i.test(keyName);
+        const isMetaKeyName = NON_SECRET_META_KEY_SUFFIX_RE.test(keyName);
         const val = secretMatch[2].replace(/^['"]|['"]$/g, '').trim();
         const isDynamicRef =
           !val ||
@@ -1314,8 +1394,8 @@ function analyzePipeline(text) {
   if (!hasTimeout) {
     record('PIPE-001', firstActiveLine);
   }
-  if (!hasStrictBash) {
-    record('PIPE-004', firstShellLine || firstActiveLine);
+  if (firstShellLine !== null && !hasStrictBash) {
+    record('PIPE-004', firstShellLine);
   }
   if (!hasCleanupBlock) {
     record('PIPE-005', activeLines[activeLines.length - 1].lineNum);
@@ -1351,6 +1431,8 @@ function analyzeNginx(text) {
   let braceDepth = 0;
   let upstreamDepth = null;
   let serverBlockLine = activeLines[0].lineNum;
+  let hasHttpOrServerBlock = false;
+  let hasLocationBlock = false;
   let proxyPassLine = null;
   let hasConnectTimeout = false;
   let hasReadTimeout = false;
@@ -1364,8 +1446,15 @@ function analyzeNginx(text) {
     if (/^upstream\s+[A-Za-z0-9_.-]+/.test(trimmed)) {
       upstreamDepth = braceDepth + 1;
     }
+    if (/^http\s*\{/.test(trimmed)) {
+      hasHttpOrServerBlock = true;
+    }
     if (/^server\s*\{/.test(trimmed)) {
+      hasHttpOrServerBlock = true;
       serverBlockLine = lineNum;
+    }
+    if (/^location\s+/.test(trimmed)) {
+      hasLocationBlock = true;
     }
 
     const opens = (trimmed.match(/\{/g) || []).length;
@@ -1429,18 +1518,24 @@ function analyzeNginx(text) {
   }
 
   const refProxyLine = proxyPassLine || serverBlockLine;
+  const isFullReverseProxyBlock = hasHttpOrServerBlock || hasLocationBlock;
 
-  if (!hasConnectTimeout || !hasReadTimeout) {
-    record('NGINX-002', refProxyLine);
+  if (isFullReverseProxyBlock) {
+    if (!hasConnectTimeout || !hasReadTimeout) {
+      record('NGINX-002', refProxyLine);
+    }
+    if (!hasNextUpstream) {
+      record('NGINX-003', refProxyLine);
+    }
+    if (!hasXRequestId || !hasXForwardedFor) {
+      record('NGINX-004', refProxyLine);
+    }
   }
-  if (!hasNextUpstream) {
-    record('NGINX-003', refProxyLine);
-  }
-  if (!hasXRequestId || !hasXForwardedFor) {
-    record('NGINX-004', refProxyLine);
-  }
-  if (!hasServerTokensOff || explicitServerTokensOnLine !== null) {
-    record('NGINX-005', explicitServerTokensOnLine || serverBlockLine);
+
+  if (explicitServerTokensOnLine !== null) {
+    record('NGINX-005', explicitServerTokensOnLine);
+  } else if (hasHttpOrServerBlock && !hasServerTokensOff) {
+    record('NGINX-005', serverBlockLine);
   }
 
   return Array.from(findingsByCode.values());
@@ -2256,7 +2351,7 @@ export function ConfigAuditorView({ onNavigate }) {
                                   onNavigate(
                                     finding.dayId,
                                     finding.tab,
-                                    undefined,
+                                    finding.subTab,
                                     finding.anchorId
                                   )
                                 }
@@ -2434,7 +2529,7 @@ export function ConfigAuditorView({ onNavigate }) {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  onNavigate(rule.dayId, rule.tab, undefined, rule.anchorId)
+                                  onNavigate(rule.dayId, rule.tab, rule.subTab, rule.anchorId)
                                 }
                                 className="btn text-xs py-1 px-2.5"
                                 title={rule.courseLabel}

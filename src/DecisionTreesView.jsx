@@ -880,11 +880,11 @@ data:
 set -euo pipefail
 # Interdire set -x ici pour ne jamais imprimer les jetons dans la sortie console CI !
 
-VAULT_TOKEN="$(vault write -field=token auth/approle/login \
-  role_id="\${VAULT_ROLE_ID}" \
+VAULT_TOKEN="$(vault write -field=token auth/approle/login \\
+  role_id="\${VAULT_ROLE_ID}" \\
   secret_id="\${VAULT_SECRET_ID}")"
 
-WEBHOOK_HMAC="$(VAULT_TOKEN="\${VAULT_TOKEN}" \
+WEBHOOK_HMAC="$(VAULT_TOKEN="\${VAULT_TOKEN}" \\
   vault kv get -field=hmac_secret secret/pulse-order/prod/payment-gateway)"
 
 # Révoquer explicitement le jeton éphémère dès la fin de l'opération CI
@@ -904,10 +904,10 @@ VAULT_TOKEN="\${VAULT_TOKEN}" vault token revoke -self`,
           'Chaque instance applicative obtient son propre compte SQL généré dynamiquement par Vault avec des droits minimaux (SELECT, INSERT, UPDATE) ; à l’expiration du bail ou en cas d’alerte, Vault exécute automatiquement DROP ROLE.',
         codeLabel: 'Bash (Vault CLI) · Rôle PostgreSQL dynamique à révocation automatique',
         code: `# 1. Définir un rôle SQL dynamique à bail court (1h, renouvelable jusqu'à 4h max)
-vault write database/roles/pulse-order-app \
-  db_name="postgres-prod" \
-  creation_statements="CREATE ROLE \"{{name}}\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'; GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO \"{{name}}\";" \
-  default_ttl="1h" \
+vault write database/roles/pulse-order-app \\
+  db_name="postgres-prod" \\
+  creation_statements="CREATE ROLE \\"{{name}}\\" WITH LOGIN PASSWORD '{{password}}' VALID UNTIL '{{expiration}}'; GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO \\"{{name}}\\";" \\
+  default_ttl="1h" \\
   max_ttl="4h"
 
 # 2. Chaque instance obtient un couple username/password unique et traçable
@@ -928,8 +928,8 @@ vault read database/creds/pulse-order-app`,
           'Émet automatiquement des certificats X.509 signés par votre Autorité de Certification privée avec une durée de vie de 24h à 72h : chaque flux inter-services est chiffré et l’identité du client comme du serveur est prouvée cryptographiquement.',
         codeLabel: 'Vault PKI + Nginx · Émission d’un certificat 72h et vérification mTLS',
         code: `# 1. Émettre un certificat TLS interne à courte durée de vie (72h) via Vault PKI
-vault write -format=json pki_int/issue/pulse-internal \
-  common_name="orders.internal.pulse.lan" \
+vault write -format=json pki_int/issue/pulse-internal \\
+  common_name="orders.internal.pulse.lan" \\
   ttl="72h" > /run/secrets/orders-cert.json
 
 # 2. Extrait Nginx exigeant l'authentification mutuelle mTLS (TLS 1.3 uniquement) :

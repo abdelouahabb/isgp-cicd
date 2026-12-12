@@ -2,31 +2,41 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, BookOpen, ArrowUpRight, Search } from 'lucide-react';
 import { DEVOPS_GLOSSARY_FR } from './addendumDataFr.js';
 
+const STANDARD_DAY_IDS = new Set(['day-01', 'day-02', 'day-03', 'day-04', 'day-05']);
+
+export function normalizeGlossaryDayFilter(dayId) {
+  return STANDARD_DAY_IDS.has(dayId) ? dayId : 'all';
+}
+
 export function GlossaryDrawer({ open, currentDayId, onClose, onOpenFullPage }) {
   const [query, setQuery] = useState('');
-  const [scope, setScope] = useState('all'); // 'all' | 'current-day'
+  const [dayFilter, setDayFilter] = useState('all'); // 'all' | 'day-01'..'day-05'
   const inputRef = useRef(null);
 
-  const isStandardDay = ['day-01', 'day-02', 'day-03', 'day-04', 'day-05'].includes(currentDayId);
-  const currentDayNum = isStandardDay ? currentDayId.replace('day-0', '') : null;
+  const normalizedCurrentDay = normalizeGlossaryDayFilter(currentDayId);
+  const isStandardDay = normalizedCurrentDay !== 'all';
+  const currentDayNum = isStandardDay ? normalizedCurrentDay.replace('day-0', '') : null;
 
   useEffect(() => {
     if (open) {
+      if (!STANDARD_DAY_IDS.has(dayFilter)) {
+        setDayFilter('all');
+      }
       setTimeout(() => inputRef.current?.focus(), 20);
     }
-  }, [open]);
+  }, [open, dayFilter]);
 
   useEffect(() => {
-    if (!isStandardDay && scope === 'current-day') {
-      setScope('all');
-    }
-  }, [isStandardDay, scope]);
+    // When switching to virtual modules (capstone, mastery, addendum) or another day, reset day filter cleanly to 'all'
+    setDayFilter('all');
+  }, [currentDayId]);
 
   if (!open) return null;
 
+  const effectiveDayFilter = STANDARD_DAY_IDS.has(dayFilter) ? dayFilter : 'all';
   const q = query.trim().toLowerCase();
   const filtered = DEVOPS_GLOSSARY_FR.filter((item) => {
-    if (scope === 'current-day' && isStandardDay && !(item.days || []).includes(currentDayId)) {
+    if (effectiveDayFilter !== 'all' && !(item.days || []).includes(effectiveDayFilter)) {
       return false;
     }
     if (!q) return true;
@@ -96,12 +106,14 @@ export function GlossaryDrawer({ open, currentDayId, onClose, onOpenFullPage }) 
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setScope('all')}
+                onClick={() => setDayFilter('all')}
                 className={`btn text-xs py-1 px-2.5 ${
-                  scope === 'all' ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]' : ''
+                  effectiveDayFilter === 'all'
+                    ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]'
+                    : ''
                 }`}
               >
                 Tous ({DEVOPS_GLOSSARY_FR.length})
@@ -109,9 +121,9 @@ export function GlossaryDrawer({ open, currentDayId, onClose, onOpenFullPage }) 
               {isStandardDay && (
                 <button
                   type="button"
-                  onClick={() => setScope('current-day')}
+                  onClick={() => setDayFilter(normalizedCurrentDay)}
                   className={`btn text-xs py-1 px-2.5 ${
-                    scope === 'current-day'
+                    effectiveDayFilter === normalizedCurrentDay
                       ? 'bg-[var(--bg-active)] font-semibold border-[var(--accent-fg)]'
                       : ''
                   }`}

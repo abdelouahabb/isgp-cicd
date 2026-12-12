@@ -1277,7 +1277,7 @@ export function AddendumGlossaryView() {
             </p>
           </div>
           <a
-            href="/slides.html?day=acronyms"
+            href="./slides.html?day=acronyms"
             className="btn btn-primary shrink-0"
             title="Ouvrir les 8 slides plein écran dédiées aux acronymes DevOps"
           >
