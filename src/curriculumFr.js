@@ -241,7 +241,7 @@ git rebase --onto main feature/parent-lent feature/sous-tache`
     subTopics: [
       {
         subtitle: 'Le fichier .gitignore (et le piège du fichier .env déjà commité !)',
-        text: "On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 6 du TP Ubuntu !)."
+        text: "On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 8 du TP Ubuntu !)."
       },
       {
         subtitle: "L'état « HEAD détaché » (Detached HEAD)",
@@ -1042,7 +1042,7 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
     ],
     callout: {
       title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
-      body: "À l'Étape 11 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
+      body: "À l'Étape 14 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
     }
   },
   {
@@ -1849,7 +1849,7 @@ git filter-repo --path .env --invert-paths
 # ÉTAPE 3 : Ajouter dans .gitignore puis pousser l'historique nettoyé en prévenant l'équipe :
 echo ".env" >> .gitignore && git add .gitignore && git commit -m "chore: ignore .env"
 git push --force origin --all`,
-      prevention: 'Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 8 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.'
+      prevention: 'Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 11 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.'
     },
     {
       id: 'cat-8-stuck-rebase-merge',

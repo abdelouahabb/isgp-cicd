@@ -408,7 +408,7 @@ Quatre notions pratiques reviennent tous les jours dès votre première semaine 
 
 ### Le fichier .gitignore (et le piège du fichier .env déjà commité !)
 
-On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 6 du TP Ubuntu !).
+On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 8 du TP Ubuntu !).
 
 ### L'état « HEAD détaché » (Detached HEAD)
 
@@ -1009,7 +1009,7 @@ Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pul
 • GitLab CE Self-Managed (grandes entreprises — 4 à 8 Go RAM) : Alternative tout-en-un auto-hébergée combinant Forge Git, Merge Requests, GitLab CI et Registry.
 
 > **Continuité du Bootcamp & Atelier Dédié (3h00)**
-> À l'Étape 11 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea.
+> À l'Étape 14 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea.
 
 ## 17. Stratégies de Branches en Entreprise : Trunk-Based Development vs GitFlow vs GitHub Flow & Feature Flags
 
@@ -1230,7 +1230,7 @@ git merge feature/sauvetage-detached
 
 - **Scénario :** Un développeur pousse par erreur un fichier .env contenant le mot de passe de production (ou une archive vidéo de 500 Mo). Paniqué, il fait vite git rm .env && git commit -m "suppression" && git push en croyant avoir effacé sa trace.
 - **Sous le capot :** FAUX SENTIMENT DE SÉCURITÉ : le commit n°2 ne fait qu'enregistrer que .env n'est plus présent dans l'arbre actuel, mais le commit n°1 contenant le mot de passe en clair (ou le Blob de 500 Mo) reste téléchargeable par n'importe qui via git log -p !
-- **Prévention :** Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 8 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.
+- **Prévention :** Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 11 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.
 
 ```bash
 # ÉTAPE 1 ABSOLUE (< 60 secondes) : RÉVOQUER / CHANGER LE MOT DE PASSE !

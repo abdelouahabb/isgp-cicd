@@ -19,6 +19,7 @@ sudo apt update
 sudo apt install -y git python3 python3-venv python3-pip curl jq ca-certificates nano
 
 # 2. Initialiser le dossier du projet et créer l'environnement virtuel Python isolé (.venv) :
+#    (-m venv exécute le module standard Python venv ; source activate bascule pip/python dans .venv)
 mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
 [ -d .git ] || git init -b main
 python3 -m venv .venv
@@ -188,6 +189,7 @@ sleep 1
 curl -s http://127.0.0.1:8888/healthz && echo ""
 
 # 2. Tester le calcul d'une vraie commande (3 x 50€ = 150€ - 20% = 120€ + 0€ port + 8% TVA = 129.6€)
+#    (curl : -s = silencieux | -X POST = méthode HTTP | -H = en-tête HTTP | -d = corps JSON envoyé)
 curl -s -X POST http://127.0.0.1:8888/api/quote \
   -H "Content-Type: application/json" \
   -d '{"items":[{"name":"Livre DevOps","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
@@ -274,6 +276,7 @@ def test_rejects_empty_cart_and_negative_price():
         calculate_order_summary([{"name": "Bug", "price": -5, "quantity": 1}])
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# (-v = --verbose : affiche le nom et le verdict PASSED/FAILED de chaque fonction de test)
 pytest -v tests/test_pricing.py
 ```
 
@@ -351,6 +354,9 @@ echo "==> [1/2] Analyse Statique Python (Ruff)"
 ruff check .
 
 # Étape 2 -> lance tous les tests + mesure la couverture sur src/ + échoue si < 80%
+#   --cov=src               : mesure les lignes exécutées dans le dossier src/
+#   --cov-report=term-missing : affiche dans le terminal les numéros exacts des lignes non testées
+#   --cov-fail-under=80     : renvoie exit code 1 (ROUGE) si la couverture tombe sous 80 % !
 echo "==> [2/2] Tests Unitaires + Intégration Tornado + Couverture >= 80%"
 pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
 
@@ -368,17 +374,17 @@ chmod +x scripts/ci-gate.sh
 **Objectif :** Vérifier sur votre VM Ubuntu que le portail CI bloque réellement une faute Linter ET une régression métier avant de commiter.
 
 ```bash
-# 1. Test Fail-Fast Linter : injecter un import inutilisé
+# 1. Test Fail-Fast Linter : injecter un import inutilisé (1i = insérer ligne 1 ; git restore remet le fichier propre)
 sed -i '1i import os' src/pricing.py
 ./scripts/ci-gate.sh || echo "Ruff a bien bloqué le pipeline avant Pytest !"
-git checkout -- src/pricing.py 2>/dev/null || sed -i '1d' src/pricing.py
+git restore src/pricing.py 2>/dev/null || sed -i '1d' src/pricing.py
 
 # 2. Test Régression Métier : casser FREE_SHIPPING_THRESHOLD (100 -> 500)
 sed -i 's/FREE_SHIPPING_THRESHOLD = 100.0/FREE_SHIPPING_THRESHOLD = 500.0/' src/pricing.py
 ./scripts/ci-gate.sh || echo "Pytest a bien attrapé la régression métier !"
 sed -i 's/FREE_SHIPPING_THRESHOLD = 500.0/FREE_SHIPPING_THRESHOLD = 100.0/' src/pricing.py
 
-# 3. Validation finale au vert et commit Git (crée automatiquement un origin local si vous avez démarré au Jour 2)
+# 3. Validation finale au vert et commit Git (diff --cached --quiet vérifie silencieusement s'il y a du neuf à commiter)
 ./scripts/ci-gate.sh
 git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
 git remote get-url origin >/dev/null 2>&1 || (mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git)
@@ -398,16 +404,18 @@ cd ~/bootcamp-cicd/pulse-order
 source .venv/bin/activate
 
 # 1. Pré-télécharger toutes les roues Python (.whl) pour un serveur sans Internet (Air-Gap)
+#    (-r = lire la liste requirements.txt | -d = dossier de destination des fichiers .whl | ls -lh = tailles lisibles Ko/Mo)
 mkdir -p ~/offline-wheels
 pip download -r requirements.txt -d ~/offline-wheels
 ls -lh ~/offline-wheels | head -n 10
 
-# 2. Tester l'installation 100 % hors-ligne dans un venv temporaire (--no-index)
+# 2. Tester l'installation 100 % hors-ligne dans un venv temporaire :
+#    (--no-index interdit tout accès Internet à PyPI.org | --find-links lit uniquement notre dossier local !)
 python3 -m venv /tmp/venv-offline
 /tmp/venv-offline/bin/pip install --no-index --find-links=~/offline-wheels -r requirements.txt
 rm -rf /tmp/venv-offline
 
-# 3. Générer le rapport Cobertura coverage.xml prêt pour SonarQube (Addendum -> 5. Stack On-Premise -> 3. SonarQube)
+# 3. Générer le rapport Cobertura coverage.xml (--cov-report=xml:fichier écrit le XML attendu par SonarQube)
 pytest --cov=src --cov-report=xml:coverage.xml
 ls -lh coverage.xml
 ```

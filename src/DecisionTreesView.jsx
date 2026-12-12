@@ -438,7 +438,7 @@ def is_instant_discount_enabled(tenant_id: str) -> bool:
           dayId: 'day-01',
           tab: 'theory',
           anchorId: 'ch11-branching',
-          label: 'Jour 1 · Chapitre 14 (Trunk-Based & Feature Flags)',
+          label: 'Jour 1 · Chapitre 17 (Trunk-Based & Feature Flags)',
         },
       },
       'leaf-shadow-traffic': {

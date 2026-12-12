@@ -792,6 +792,7 @@ sudo apt update
 sudo apt install -y git python3 python3-venv python3-pip curl jq ca-certificates nano
 
 # 2. Initialiser le dossier du projet et créer l'environnement virtuel Python isolé (.venv) :
+#    (-m venv exécute le module standard Python venv ; source activate bascule pip/python dans .venv)
 mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
 [ -d .git ] || git init -b main
 python3 -m venv .venv
@@ -954,6 +955,7 @@ sleep 1
 curl -s http://127.0.0.1:8888/healthz && echo ""
 
 # 2. Tester le calcul d'une vraie commande (3 x 50€ = 150€ - 20% = 120€ + 0€ port + 8% TVA = 129.6€)
+#    (curl : -s = silencieux | -X POST = méthode HTTP | -H = en-tête HTTP | -d = corps JSON envoyé)
 curl -s -X POST http://127.0.0.1:8888/api/quote \\
   -H "Content-Type: application/json" \\
   -d '{"items":[{"name":"Livre DevOps","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
@@ -1034,6 +1036,7 @@ def test_rejects_empty_cart_and_negative_price():
         calculate_order_summary([{"name": "Bug", "price": -5, "quantity": 1}])
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# (-v = --verbose : affiche le nom et le verdict PASSED/FAILED de chaque fonction de test)
 pytest -v tests/test_pricing.py`,
         expected: '3 passed in ~0.05s.'
       },
@@ -1105,6 +1108,9 @@ echo "==> [1/2] Analyse Statique Python (Ruff)"
 ruff check .
 
 # Étape 2 -> lance tous les tests + mesure la couverture sur src/ + échoue si < 80%
+#   --cov=src               : mesure les lignes exécutées dans le dossier src/
+#   --cov-report=term-missing : affiche dans le terminal les numéros exacts des lignes non testées
+#   --cov-fail-under=80     : renvoie exit code 1 (ROUGE) si la couverture tombe sous 80 % !
 echo "==> [2/2] Tests Unitaires + Intégration Tornado + Couverture >= 80%"
 pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
 
@@ -1119,17 +1125,17 @@ chmod +x scripts/ci-gate.sh
         id: 'd2-s7',
         title: 'Étape 7 — Expérience « Casser & Réparer » puis Push sur Git',
         goal: 'Vérifier sur votre VM Ubuntu que le portail CI bloque réellement une faute Linter ET une régression métier avant de commiter.',
-        commands: `# 1. Test Fail-Fast Linter : injecter un import inutilisé
+        commands: `# 1. Test Fail-Fast Linter : injecter un import inutilisé (1i = insérer ligne 1 ; git restore remet le fichier propre)
 sed -i '1i import os' src/pricing.py
 ./scripts/ci-gate.sh || echo "Ruff a bien bloqué le pipeline avant Pytest !"
-git checkout -- src/pricing.py 2>/dev/null || sed -i '1d' src/pricing.py
+git restore src/pricing.py 2>/dev/null || sed -i '1d' src/pricing.py
 
 # 2. Test Régression Métier : casser FREE_SHIPPING_THRESHOLD (100 -> 500)
 sed -i 's/FREE_SHIPPING_THRESHOLD = 100.0/FREE_SHIPPING_THRESHOLD = 500.0/' src/pricing.py
 ./scripts/ci-gate.sh || echo "Pytest a bien attrapé la régression métier !"
 sed -i 's/FREE_SHIPPING_THRESHOLD = 500.0/FREE_SHIPPING_THRESHOLD = 100.0/' src/pricing.py
 
-# 3. Validation finale au vert et commit Git (crée automatiquement un origin local si vous avez démarré au Jour 2)
+# 3. Validation finale au vert et commit Git (diff --cached --quiet vérifie silencieusement s'il y a du neuf à commiter)
 ./scripts/ci-gate.sh
 git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
 git remote get-url origin >/dev/null 2>&1 || (mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git)
@@ -1146,16 +1152,18 @@ git push -u origin main`,
 source .venv/bin/activate
 
 # 1. Pré-télécharger toutes les roues Python (.whl) pour un serveur sans Internet (Air-Gap)
+#    (-r = lire la liste requirements.txt | -d = dossier de destination des fichiers .whl | ls -lh = tailles lisibles Ko/Mo)
 mkdir -p ~/offline-wheels
 pip download -r requirements.txt -d ~/offline-wheels
 ls -lh ~/offline-wheels | head -n 10
 
-# 2. Tester l'installation 100 % hors-ligne dans un venv temporaire (--no-index)
+# 2. Tester l'installation 100 % hors-ligne dans un venv temporaire :
+#    (--no-index interdit tout accès Internet à PyPI.org | --find-links lit uniquement notre dossier local !)
 python3 -m venv /tmp/venv-offline
 /tmp/venv-offline/bin/pip install --no-index --find-links=~/offline-wheels -r requirements.txt
 rm -rf /tmp/venv-offline
 
-# 3. Générer le rapport Cobertura coverage.xml prêt pour SonarQube (Addendum -> 5. Stack On-Premise -> 3. SonarQube)
+# 3. Générer le rapport Cobertura coverage.xml (--cov-report=xml:fichier écrit le XML attendu par SonarQube)
 pytest --cov=src --cov-report=xml:coverage.xml
 ls -lh coverage.xml`,
         expected: 'Installation réussie en mode --no-index (zéro requête Internet) et fichier coverage.xml généré.'
@@ -1191,6 +1199,7 @@ sudo apt update
 sudo apt install -y ca-certificates curl wget gnupg git python3 python3-venv jq nano
 
 # 2. Enregistrer la clé cryptographique GPG officielle de Docker :
+#    (install -m 0755 -d crée le dossier avec droits rwxr-xr-x ; chmod a+r permet à APT de lire la clé publique)
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
@@ -1201,16 +1210,17 @@ echo \\
   $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \\
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
-# 4. Installer Docker Engine, le démon containerd, Buildx et Docker Compose v2 :
+# 4. Installer Docker Engine et l'activer (enable --now = lancer au démarrage Ubuntu ET démarrer tout de suite) :
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo systemctl enable --now docker
 
-# 5. Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande) :
+# 5. Ajouter votre utilisateur au groupe docker (-aG = Append Group : -a est VITAL pour ne pas perdre votre groupe sudo !) :
 sudo usermod -aG docker "$USER"
 newgrp docker
 
 docker --version && docker compose version
+# (--rm supprime automatiquement le petit conteneur de test hello-world dès qu'il a fini d'afficher son message)
 docker run --rm hello-world`,
         expected: 'Docker Engine + Docker Compose v2 affichés et "Hello from Docker! This message shows that your installation appears to be working correctly."'
       },
@@ -1281,7 +1291,8 @@ CMD ["python", "-m", "src.app"]`,
         id: 'd3-s2',
         title: 'Étape 2 — Construire l’image Docker et observer le Cache par Couches',
         goal: 'Construire pulse-order-tornado:1.0.0, inspecter sa taille et ses couches, puis relancer le build pour constater la vitesse du cache.',
-        commands: `docker build -t pulse-order-tornado:1.0.0 .
+        commands: `# -t (--tag) donne un nom:version lisible à l'image ; le point final "." désigne le dossier courant (contexte de build)
+docker build -t pulse-order-tornado:1.0.0 .
 docker images pulse-order-tornado
 docker history pulse-order-tornado:1.0.0
 
@@ -1293,10 +1304,12 @@ docker build -t pulse-order-tornado:1.0.0 .`,
         id: 'd3-s3',
         title: 'Étape 3 — Lancer le conteneur Tornado et vérifier non-root, HEALTHCHECK & API',
         goal: 'Vérifier concrètement que le conteneur tourne sous appuser (et non root), que HEALTHCHECK passe à healthy et que l’API répond sur le port 8888.',
-        commands: `docker rm -f pulse-order-test 2>/dev/null || true
+        commands: `# rm -f arrête et supprime un éventuel ancien conteneur du même nom ;
+# run -d = détaché en arrière-plan | --name = nom lisible | -p 127.0.0.1:8888:8888 = lie le port local hôte au port conteneur
+docker rm -f pulse-order-test 2>/dev/null || true
 docker run -d --name pulse-order-test -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0
 
-# 1. Preuve d'isolation sécurité (doit afficher appuser, JAMAIS root)
+# 1. Preuve d'isolation sécurité (exec lance une commande DANS le conteneur actif -> doit afficher appuser, JAMAIS root)
 docker exec pulse-order-test whoami
 
 # 2. Test HTTP en direct sur le conteneur Tornado
@@ -1318,9 +1331,11 @@ docker rm -f pulse-order-test`,
         title: 'Étape 4 — Exporter l’Artefact .tar.gz, calculer SHA-256 et générer le SBOM',
         goal: 'Produire un artefact binaire transportable accompagné de son empreinte SHA-256 et de la liste exacte des paquets Python embarqués (sbom.json).',
         commands: `mkdir -p dist scripts
+# docker save exporte toutes les couches de l'image en flux tar, compressé à la volée par gzip :
 docker save pulse-order-tornado:1.0.0 | gzip > dist/pulse-order-tornado-1.0.0.tar.gz
 sha256sum dist/pulse-order-tornado-1.0.0.tar.gz > dist/sha256sums.txt
 cat dist/sha256sums.txt
+# sha256sum -c (--check) recalcule le hash du fichier .tar.gz et vérifie qu'il correspond à sha256sums.txt :
 sha256sum -c dist/sha256sums.txt
 
 # Ouvrir scripts/generate_sbom.py avec nano :
@@ -1365,11 +1380,13 @@ rm -f dist/tampered.tar.gz dist/tampered.sha256`,
         id: 'd3-s6',
         title: 'Étape 6 — Ignorer dist/, commiter le Dockerfile et poser le Tag v1.0.0',
         goal: 'Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore.',
-        commands: `grep -qxF "dist/" .gitignore 2>/dev/null || echo "dist/" >> .gitignore
+        commands: `# grep -qxF : vérifie silencieusement (-q) si la ligne exacte (-x) littérale (-F) "dist/" est déjà dans .gitignore
+grep -qxF "dist/" .gitignore 2>/dev/null || echo "dist/" >> .gitignore
 git add .gitignore .dockerignore Dockerfile
 git diff --cached --quiet || git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
+# -fa = -f (déplace le tag s'il existait déjà lors d'un rejeu) + -a (tag annoté complet) ; --force-with-lease protège origin
 git tag -fa v1.0.0 -m "Première image Docker de production PulseOrder"
-git push -u origin main --tags --force`,
+git push -u origin main --tags --force-with-lease`,
         expected: 'Commit propre poussé sur origin avec le tag v1.0.0.'
       },
       {
@@ -1377,6 +1394,7 @@ git push -u origin main --tags --force`,
         title: 'Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (:5000), Installation Trivy (CVE) & Cosign (Signature)',
         goal: 'Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR), installer Trivy pour auditer les failles CVE, et installer Cosign pour signer cryptographiquement l’artefact.',
         commands: `# 1. Démarrer votre Registry Docker privé interne sur le port 5000
+#    (--restart unless-stopped = redémarre tout seul avec la VM | -v nom:/chemin = volume persistant Docker)
 docker rm -f registry-local 2>/dev/null || true
 docker run -d --name registry-local --restart unless-stopped \\
   -p 5000:5000 -v registry_data:/var/lib/registry registry:2
@@ -1386,7 +1404,7 @@ docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog
 
-# 3. Installer le scanner CVE Trivy (dépôt officiel Aqua Security) s'il est absent, puis scanner l'image :
+# 3. Installer le scanner CVE Trivy (wget -qO - télécharge en silence vers le tube | gpg --dearmor convertit la clé GPG) :
 if ! command -v trivy >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y wget gnupg
   wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
@@ -1394,9 +1412,10 @@ if ! command -v trivy >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y trivy
 fi
 trivy --version
+# (--severity HIGH,CRITICAL filtre les failles graves pour cibler ce qui doit bloquer une mise en production)
 trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
 
-# 4. Installer Cosign (outil CNCF/Sigstore de signature cryptographique d'images OCI) s'il est absent :
+# 4. Installer Cosign (dpkg -i installe directement un paquet Debian .deb téléchargé localement) :
 if ! command -v cosign >/dev/null 2>&1; then
   COSIGN_ARCH="$(dpkg --print-architecture)"
   curl -fsSL -o /tmp/cosign.deb "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign_2.4.1_\${COSIGN_ARCH}.deb"
@@ -1461,6 +1480,8 @@ Environment="JENKINS_PORT=8090"
 Environment="JAVA_OPTS=-Djava.awt.headless=true -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true"
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# Donner à l'utilisateur système "jenkins" l'accès à Docker (-aG) et la permission de traverser (o+rx) vers ~/serveur-git,
+# puis recharger la configuration systemd (daemon-reload) avant de redémarrer Jenkins :
 sudo usermod -aG docker jenkins
 chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
 sudo systemctl daemon-reload && sudo systemctl restart jenkins
@@ -1568,6 +1589,7 @@ fi
 vault version
 
 # 2. Démarrer le serveur HashiCorp Vault localement sur le port 8200 (mode labo) :
+#    (--cap-add=IPC_LOCK autorise Vault à verrouiller les secrets en RAM pour qu'ils ne soient jamais écrits sur le swap disque !)
 docker rm -f vault 2>/dev/null || true
 docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
   -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \\
@@ -1575,7 +1597,7 @@ docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
   hashicorp/vault:1.18
 sleep 2
 
-# 3. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
+# 3. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (-field extrait uniquement la valeur brute sans tableau) :
 export VAULT_ADDR="http://127.0.0.1:8200"
 export VAULT_TOKEN="bootcamp-root"
 vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
@@ -1678,7 +1700,7 @@ jobs:
         run: docker rm -f ci-smoke 2>/dev/null || true
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
-# 3. Valider la syntaxe YAML 100 % en local (offline) :
+# 3. Valider la syntaxe YAML 100 % en local (-d passe la règle de validation directement en ligne de commande) :
 yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml`,
         expected: 'yamllint ne renvoie aucune erreur (code 0) : votre workflow YAML déclaratif est valide.'
       },
@@ -1723,6 +1745,7 @@ git switch main`,
         commands: `mkdir -p ~/actions-runner && cd ~/actions-runner
 curl -fsSL -o actions-runner-linux-x64.tar.gz \\
   https://github.com/actions/runner/releases/download/v2.322.0/actions-runner-linux-x64-2.322.0.tar.gz
+# tar xzf : x = extraire (extract), z = décompresser gzip, f = lire le fichier archive indiqué
 tar xzf actions-runner-linux-x64.tar.gz
 
 # Récupérez votre token dans GitHub -> Settings -> Actions -> Runners -> New self-hosted runner
@@ -1773,7 +1796,7 @@ if ! command -v docker >/dev/null 2>&1; then
   sudo usermod -aG docker "$USER"
 fi
 
-# 3. Activer Nginx au démarrage via systemd et vérifier toutes les versions :
+# 3. Activer Nginx au démarrage via systemd (--no-pager affiche le statut directement sans bloquer dans la liseuse less) :
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
 nginx -v && ansible --version | head -n 1 && docker --version && jq --version
@@ -1893,6 +1916,8 @@ server {
 }
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# Activer le site (ln -sf crée/remplace un lien symbolique -s forcé -f), vérifier la syntaxe (nginx -t = test obligatoire !)
+# puis recharger Nginx à chaud SANS couper une seule connexion client (reload != restart) :
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/pulse-order /etc/nginx/sites-enabled/pulse-order
 sudo nginx -t
@@ -2007,12 +2032,12 @@ curl -s http://127.0.0.1/healthz && echo ""
         id: 'd5-s5',
         title: 'Étape 5 — Observabilité en Production (Logs, Métriques Docker & Permissions .env)',
         goal: 'Savoir inspecter les journaux Tornado, les logs d’accès Nginx, la consommation CPU/RAM et verrouiller les permissions Linux du fichier .env.',
-        commands: `# 1. Conteneur actif + Logs applicatifs Tornado + Logs d'accès Nginx
+        commands: `# 1. Conteneur actif (--format personnalise les colonnes) + 20 dernières lignes de logs (--tail 20)
 docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"
 docker logs --tail 20 "$(docker ps --filter 'name=pulse-' --format '{{.Names}}' | head -n 1)"
 sudo tail -n 15 /var/log/nginx/access.log
 
-# 2. Métriques CPU / Mémoire temps réel
+# 2. Métriques CPU / Mémoire (--no-stream prend une mesure instantanée au lieu de bloquer l'écran en continu)
 docker stats --no-stream
 
 # 3. Hygiène 12-Factor : protéger .env (lecture/écriture propriétaire uniquement)
@@ -2051,6 +2076,7 @@ nano check-prod.yml
         status_code: 200
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# (-i inventory.ini indique à Ansible la liste des serveurs cibles à auditer/configurer)
 ansible-playbook -i inventory.ini check-prod.yml`,
         note: 'Pour l’atelier complet 4h00 (Templates Jinja2, Handlers Nginx, Ansible Vault et ArgoCD GitOps sur Minikube), ouvrez Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD.',
         expected: 'PLAY RECAP : ok=3 changed=0 failed=0 — votre production répond HTTP 200 sous contrôle Ansible.'
@@ -2088,6 +2114,7 @@ services:
     environment: ["GF_SECURITY_ADMIN_USER=admin", "GF_SECURITY_ADMIN_PASSWORD=admin"]
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# (compose up -d télécharge si besoin et démarre les 3 conteneurs en arrière-plan ; jq filtre proprement la réponse JSON)
 docker compose up -d
 sleep 5
 curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'`,

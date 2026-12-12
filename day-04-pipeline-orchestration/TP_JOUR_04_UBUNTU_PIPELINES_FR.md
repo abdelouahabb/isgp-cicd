@@ -44,6 +44,8 @@ Environment="JENKINS_PORT=8090"
 Environment="JAVA_OPTS=-Djava.awt.headless=true -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true"
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# Donner à l'utilisateur système "jenkins" l'accès à Docker (-aG) et la permission de traverser (o+rx) vers ~/serveur-git,
+# puis recharger la configuration systemd (daemon-reload) avant de redémarrer Jenkins :
 sudo usermod -aG docker jenkins
 chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
 sudo systemctl daemon-reload && sudo systemctl restart jenkins
@@ -166,6 +168,7 @@ fi
 vault version
 
 # 2. Démarrer le serveur HashiCorp Vault localement sur le port 8200 (mode labo) :
+#    (--cap-add=IPC_LOCK autorise Vault à verrouiller les secrets en RAM pour qu'ils ne soient jamais écrits sur le swap disque !)
 docker rm -f vault 2>/dev/null || true
 docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \
   -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \
@@ -173,7 +176,7 @@ docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \
   hashicorp/vault:1.18
 sleep 2
 
-# 3. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
+# 3. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (-field extrait uniquement la valeur brute sans tableau) :
 export VAULT_ADDR="http://127.0.0.1:8200"
 export VAULT_TOKEN="bootcamp-root"
 vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
@@ -280,7 +283,7 @@ jobs:
         run: docker rm -f ci-smoke 2>/dev/null || true
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
-# 3. Valider la syntaxe YAML 100 % en local (offline) :
+# 3. Valider la syntaxe YAML 100 % en local (-d passe la règle de validation directement en ligne de commande) :
 yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workflows/ci-pipeline.yml
 ```
 
@@ -335,6 +338,7 @@ git switch main
 mkdir -p ~/actions-runner && cd ~/actions-runner
 curl -fsSL -o actions-runner-linux-x64.tar.gz \
   https://github.com/actions/runner/releases/download/v2.322.0/actions-runner-linux-x64-2.322.0.tar.gz
+# tar xzf : x = extraire (extract), z = décompresser gzip, f = lire le fichier archive indiqué
 tar xzf actions-runner-linux-x64.tar.gz
 
 # Récupérez votre token dans GitHub -> Settings -> Actions -> Runners -> New self-hosted runner

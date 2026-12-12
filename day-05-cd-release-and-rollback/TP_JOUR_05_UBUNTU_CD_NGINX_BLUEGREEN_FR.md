@@ -29,7 +29,7 @@ if ! command -v docker >/dev/null 2>&1; then
   sudo usermod -aG docker "$USER"
 fi
 
-# 3. Activer Nginx au démarrage via systemd et vérifier toutes les versions :
+# 3. Activer Nginx au démarrage via systemd (--no-pager affiche le statut directement sans bloquer dans la liseuse less) :
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
 nginx -v && ansible --version | head -n 1 && docker --version && jq --version
@@ -156,6 +156,8 @@ server {
 }
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# Activer le site (ln -sf crée/remplace un lien symbolique -s forcé -f), vérifier la syntaxe (nginx -t = test obligatoire !)
+# puis recharger Nginx à chaud SANS couper une seule connexion client (reload != restart) :
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/pulse-order /etc/nginx/sites-enabled/pulse-order
 sudo nginx -t
@@ -279,12 +281,12 @@ curl -s http://127.0.0.1/healthz && echo ""
 **Objectif :** Savoir inspecter les journaux Tornado, les logs d’accès Nginx, la consommation CPU/RAM et verrouiller les permissions Linux du fichier .env.
 
 ```bash
-# 1. Conteneur actif + Logs applicatifs Tornado + Logs d'accès Nginx
+# 1. Conteneur actif (--format personnalise les colonnes) + 20 dernières lignes de logs (--tail 20)
 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 docker logs --tail 20 "$(docker ps --filter 'name=pulse-' --format '{{.Names}}' | head -n 1)"
 sudo tail -n 15 /var/log/nginx/access.log
 
-# 2. Métriques CPU / Mémoire temps réel
+# 2. Métriques CPU / Mémoire (--no-stream prend une mesure instantanée au lieu de bloquer l'écran en continu)
 docker stats --no-stream
 
 # 3. Hygiène 12-Factor : protéger .env (lecture/écriture propriétaire uniquement)
@@ -326,6 +328,7 @@ nano check-prod.yml
         status_code: 200
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# (-i inventory.ini indique à Ansible la liste des serveurs cibles à auditer/configurer)
 ansible-playbook -i inventory.ini check-prod.yml
 ```
 
@@ -367,6 +370,7 @@ services:
     environment: ["GF_SECURITY_ADMIN_USER=admin", "GF_SECURITY_ADMIN_PASSWORD=admin"]
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# (compose up -d télécharge si besoin et démarre les 3 conteneurs en arrière-plan ; jq filtre proprement la réponse JSON)
 docker compose up -d
 sleep 5
 curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'

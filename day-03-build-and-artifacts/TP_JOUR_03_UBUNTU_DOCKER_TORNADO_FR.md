@@ -19,6 +19,7 @@ sudo apt update
 sudo apt install -y ca-certificates curl wget gnupg git python3 python3-venv jq nano
 
 # 2. Enregistrer la clé cryptographique GPG officielle de Docker :
+#    (install -m 0755 -d crée le dossier avec droits rwxr-xr-x ; chmod a+r permet à APT de lire la clé publique)
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
@@ -29,16 +30,17 @@ echo \
   $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
-# 4. Installer Docker Engine, le démon containerd, Buildx et Docker Compose v2 :
+# 4. Installer Docker Engine et l'activer (enable --now = lancer au démarrage Ubuntu ET démarrer tout de suite) :
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo systemctl enable --now docker
 
-# 5. Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande) :
+# 5. Ajouter votre utilisateur au groupe docker (-aG = Append Group : -a est VITAL pour ne pas perdre votre groupe sudo !) :
 sudo usermod -aG docker "$USER"
 newgrp docker
 
 docker --version && docker compose version
+# (--rm supprime automatiquement le petit conteneur de test hello-world dès qu'il a fini d'afficher son message)
 docker run --rm hello-world
 ```
 
@@ -116,6 +118,7 @@ CMD ["python", "-m", "src.app"]
 **Objectif :** Construire pulse-order-tornado:1.0.0, inspecter sa taille et ses couches, puis relancer le build pour constater la vitesse du cache.
 
 ```bash
+# -t (--tag) donne un nom:version lisible à l'image ; le point final "." désigne le dossier courant (contexte de build)
 docker build -t pulse-order-tornado:1.0.0 .
 docker images pulse-order-tornado
 docker history pulse-order-tornado:1.0.0
@@ -131,10 +134,12 @@ docker build -t pulse-order-tornado:1.0.0 .
 **Objectif :** Vérifier concrètement que le conteneur tourne sous appuser (et non root), que HEALTHCHECK passe à healthy et que l’API répond sur le port 8888.
 
 ```bash
+# rm -f arrête et supprime un éventuel ancien conteneur du même nom ;
+# run -d = détaché en arrière-plan | --name = nom lisible | -p 127.0.0.1:8888:8888 = lie le port local hôte au port conteneur
 docker rm -f pulse-order-test 2>/dev/null || true
 docker run -d --name pulse-order-test -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0
 
-# 1. Preuve d'isolation sécurité (doit afficher appuser, JAMAIS root)
+# 1. Preuve d'isolation sécurité (exec lance une commande DANS le conteneur actif -> doit afficher appuser, JAMAIS root)
 docker exec pulse-order-test whoami
 
 # 2. Test HTTP en direct sur le conteneur Tornado
@@ -159,9 +164,11 @@ docker rm -f pulse-order-test
 
 ```bash
 mkdir -p dist scripts
+# docker save exporte toutes les couches de l'image en flux tar, compressé à la volée par gzip :
 docker save pulse-order-tornado:1.0.0 | gzip > dist/pulse-order-tornado-1.0.0.tar.gz
 sha256sum dist/pulse-order-tornado-1.0.0.tar.gz > dist/sha256sums.txt
 cat dist/sha256sums.txt
+# sha256sum -c (--check) recalcule le hash du fichier .tar.gz et vérifie qu'il correspond à sha256sums.txt :
 sha256sum -c dist/sha256sums.txt
 
 # Ouvrir scripts/generate_sbom.py avec nano :
@@ -212,11 +219,13 @@ rm -f dist/tampered.tar.gz dist/tampered.sha256
 **Objectif :** Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore.
 
 ```bash
+# grep -qxF : vérifie silencieusement (-q) si la ligne exacte (-x) littérale (-F) "dist/" est déjà dans .gitignore
 grep -qxF "dist/" .gitignore 2>/dev/null || echo "dist/" >> .gitignore
 git add .gitignore .dockerignore Dockerfile
 git diff --cached --quiet || git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
+# -fa = -f (déplace le tag s'il existait déjà lors d'un rejeu) + -a (tag annoté complet) ; --force-with-lease protège origin
 git tag -fa v1.0.0 -m "Première image Docker de production PulseOrder"
-git push -u origin main --tags --force
+git push -u origin main --tags --force-with-lease
 ```
 
 **Résultat attendu :** Commit propre poussé sur origin avec le tag v1.0.0.
@@ -227,6 +236,7 @@ git push -u origin main --tags --force
 
 ```bash
 # 1. Démarrer votre Registry Docker privé interne sur le port 5000
+#    (--restart unless-stopped = redémarre tout seul avec la VM | -v nom:/chemin = volume persistant Docker)
 docker rm -f registry-local 2>/dev/null || true
 docker run -d --name registry-local --restart unless-stopped \
   -p 5000:5000 -v registry_data:/var/lib/registry registry:2
@@ -236,7 +246,7 @@ docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog
 
-# 3. Installer le scanner CVE Trivy (dépôt officiel Aqua Security) s'il est absent, puis scanner l'image :
+# 3. Installer le scanner CVE Trivy (wget -qO - télécharge en silence vers le tube | gpg --dearmor convertit la clé GPG) :
 if ! command -v trivy >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y wget gnupg
   wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
@@ -244,9 +254,10 @@ if ! command -v trivy >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y trivy
 fi
 trivy --version
+# (--severity HIGH,CRITICAL filtre les failles graves pour cibler ce qui doit bloquer une mise en production)
 trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
 
-# 4. Installer Cosign (outil CNCF/Sigstore de signature cryptographique d'images OCI) s'il est absent :
+# 4. Installer Cosign (dpkg -i installe directement un paquet Debian .deb téléchargé localement) :
 if ! command -v cosign >/dev/null 2>&1; then
   COSIGN_ARCH="$(dpkg --print-architecture)"
   curl -fsSL -o /tmp/cosign.deb "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign_2.4.1_${COSIGN_ARCH}.deb"
