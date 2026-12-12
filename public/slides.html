@@ -429,7 +429,7 @@
         background: var(--bg-canvas);
       }
 
-      /* Print Deck (Hidden on screen, prints all 60 slides 1-per-landscape-page) */
+      /* Print Deck (Hidden on screen, prints all 61 slides 1-per-landscape-page) */
       .print-deck {
         display: none;
       }
@@ -511,7 +511,7 @@
             </svg>
             <span>Plan (G)</span>
           </button>
-          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 60 slides en PDF paysage (Touche P)">
+          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 61 slides en PDF paysage (Touche P)">
             <span>PDF (P)</span>
           </button>
           <button type="button" class="btn" id="btnTheme" title="Basculer Jour / Nuit (Touche T)">
@@ -568,7 +568,7 @@
       <div class="grid-overlay-body" id="gridBody"></div>
     </div>
 
-    <!-- Full 60-Slide Print Container (populated automatically before print) -->
+    <!-- Full 61-Slide Print Container (populated automatically before print) -->
     <div class="print-deck" id="printDeck"></div>
 
     <script>
@@ -680,7 +680,7 @@
           notes: 'La métaphore du cadenas (clé publique) et de sa clé (clé privée) rend SSH et les certificats HTTPS limpides en 20 secondes.',
         },
 
-        /* ==================== JOUR 1 : THÉORIE GIT (12 SLIDES) ==================== */
+        /* ==================== JOUR 1 : THÉORIE GIT (13 SLIDES) ==================== */
         {
           deck: 'day-01',
           kicker: 'Jour 1 · Théorie du Contrôle de Version',
@@ -735,9 +735,24 @@
             '<strong>Commit Atomique :</strong> bonne pratique exigeant qu’un commit représente <em>une seule</em> intention logique cohérente, afin de pouvoir l’analyser ou l’annuler isolément.',
             '<strong>Branche :</strong> simple étiquette mobile ultra-légère pointant sur le dernier commit d’une piste de travail indépendante (créer une branche ne duplique aucun fichier).',
             '<strong>Pointeur HEAD :</strong> curseur indiquant « la version actuellement ouverte sous vos yeux » (pointe normalement sur une branche ; s’il pointe sur un vieux commit isolé, on parle de <em>HEAD détaché</em>).',
-            '<strong>Tag :</strong> étiquette fixe et permanente posée sur un commit précis pour marquer une version officielle livrée (ex : <span class="chip">v1.0.0</span>).',
+            '<strong>Tag Annoté (<span class="chip">git tag -a</span>) :</strong> étiquette fixe, datée et immuable posée sur un commit précis pour marquer une version officielle livrée (ex : <span class="chip">v1.0.0</span>).',
           ],
           notes: 'Démystifiez immédiatement la branche : dans d’anciens outils copier une branche prenait 10 minutes ; dans Git c’est un fichier de 41 octets créé en un millième de seconde.',
+        },
+        {
+          deck: 'day-01',
+          targetHash: '#day-01/theory',
+          kicker: 'Jour 1 · Zéro Supposition · Lire la Grammaire Git',
+          title: 'Décoder la Syntaxe Git : origin main vs origin/main, HEAD~1, -u & Terminal',
+          subtitle: 'Cinq conventions implicites qui bloquent les débutants dès la première heure si personne ne les explicite.',
+          bullets: [
+            '<strong><span class="chip">origin main</span> (espace) vs <span class="chip">origin/main</span> (slash) :</strong> avec un <em>espace</em> = 2 arguments envoyés au réseau (<span class="chip">git push origin main</span>) ; avec un <em>slash</em> = 1 signet local sur votre disque mémorisant le dernier état connu du serveur (<span class="chip">git merge origin/main</span>).',
+            '<strong><span class="chip">HEAD~1</span> (tilde) vs <span class="chip">HEAD^2</span> (accent) &amp; <span class="chip">@{N}</span> :</strong> <span class="chip">HEAD~N</span> recule de <em>N</em> générations en ligne droite ; <span class="chip">HEAD^2</span> désigne le 2e parent d’une fusion ; <span class="chip">stash@{0}</span> et <span class="chip">HEAD@{1}</span> lisent les piles locales.',
+            '<strong>Le Piège des Lettres Recyclées (<span class="chip">-u</span>, <span class="chip">-p</span>, <span class="chip">-a</span>) :</strong> <span class="chip">push -u</span> relie la branche distante, <span class="chip">stash -u</span> <em>inclut</em> les fichiers neufs, tandis que <span class="chip">add -u</span> les <em>exclut</em> !',
+            '<strong>Dépôt Normal vs Dépôt Nu (<span class="chip">--bare</span>) :</strong> un serveur Git utilise <span class="chip">--bare</span> (aucun dossier <span class="chip">src/</span> ouvert, uniquement la base Git) pour recevoir les <span class="chip">git push</span> sans écraser de fichier en cours d’édition.',
+            '<strong>Survie Terminal :</strong> ne jamais taper les chevrons <span class="chip">&lt; &gt;</span> d’un exemple ; appuyer sur <span class="chip">q</span> pour quitter un affichage bloqué sur <span class="chip">(END)</span> ; dans <span class="chip">nano</span> : <span class="chip">Ctrl+O</span>, Entrée, <span class="chip">Ctrl+X</span>.',
+          ],
+          notes: 'Cette diapositive économise 1 heure de blocages en salle : faites répéter à voix haute la différence entre "origin main" (réseau) et "origin/main" (cache local) !',
         },
         {
           deck: 'day-01',
@@ -755,13 +770,13 @@
         {
           deck: 'day-01',
           kicker: 'Jour 1 · Stratégies de Convergence',
-          title: 'Théorie de la Fusion : Merge vs Rebase vs Squash',
+          title: 'Théorie de la Fusion : Merge (--ff-only / --no-ff) vs Rebase (-i / --onto) vs Squash',
           subtitle: 'Lorsque deux pistes parallèles ont évolué chacune de leur côté, trois approches théoriques permettent de les réunir.',
           bullets: [
-            '<strong>Fusion Classique (<span class="chip">Merge</span>) :</strong> conserve l’histoire exacte telle qu’elle s’est produite en créant un nouveau « commit de fusion » reliant les deux branches parentes.',
-            '<strong>Réalignement (<span class="chip">Rebase</span>) :</strong> rejoue vos commits personnels un par un au sommet de la dernière version de <span class="chip">main</span> pour obtenir une histoire parfaitement linéaire.',
-            '<strong>Écrasement (<span class="chip">Squash &amp; Merge</span>) :</strong> condense tous les petits commits de brouillon d’une branche en un seul commit propre au moment d’intégrer la Pull Request.',
-            '<strong>La Règle d’Or du Rebase :</strong> comme le rebase recrée de nouveaux commits (nouveaux identifiants SHA), il est strictement réservé à une branche personnelle non partagée.',
+            '<strong>Fusion (<span class="chip">Merge</span>) :</strong> <em>Fast-Forward</em> (<span class="chip">--ff-only</span>) glisse simplement l’étiquette si <span class="chip">main</span> n’a pas bougé ; <span class="chip">--no-ff</span> crée un « commit de fusion » à 2 parents conservant toute l’histoire.',
+            '<strong>Réalignement (<span class="chip">Rebase</span> &amp; <span class="chip">Rebase -i</span>) :</strong> rejoue vos commits personnels au sommet de <span class="chip">main</span> (nouveaux SHA !) ; le mode interactif <span class="chip">-i</span> nettoie vos brouillons (<span class="chip">reword</span>, <span class="chip">squash</span>, <span class="chip">fixup</span>, <span class="chip">drop</span>) et <span class="chip">--onto</span> transplante une sous-branche.',
+            '<strong>Condensation (<span class="chip">Squash &amp; Merge</span>) :</strong> regroupe tous les petits commits intermédiaires d’une branche en un seul commit atomique au moment d’intégrer la Pull Request.',
+            '<strong>Règle d’Or &amp; Siège Éjectable :</strong> jamais de <span class="chip">rebase</span> sur une branche partagée ; en cas de conflit complexe, <span class="chip">git merge --abort</span> ou <span class="chip">git rebase --abort</span> remet tout à zéro.',
           ],
           notes: 'Une phrase simple à retenir : Merge raconte toute la vérité historique ; Rebase range proprement votre brouillon avant de le montrer aux autres.',
         },
@@ -769,14 +784,14 @@
           deck: 'day-01',
           targetHash: '#day-01/conflicts',
           kicker: 'Jour 1 · Ambiguïtés & Réversibilité',
-          title: 'Définitions : Conflit de Fusion, Reset, Revert & Reflog',
-          subtitle: 'Comprendre pourquoi un conflit n’est pas une erreur et comment annuler proprement selon que le code est privé ou public.',
+          title: 'Définitions : Stash (-u), Restore, Reset (--soft / --mixed / --hard), Revert & Reflog',
+          subtitle: 'Mettre un chantier en pause ou annuler chirurgicalement selon la zone touchée et le caractère privé ou public du commit.',
           bullets: [
-            '<strong>Conflit de Fusion :</strong> situation normale où deux personnes ont modifié exactement la <em>même ligne</em> du même fichier ; Git met la fusion en pause et demande à l’humain de trancher.',
-            '<strong>Restaurer (<span class="chip">Restore</span>) :</strong> jeter des modifications locales non commitées pour reprendre la dernière version propre.',
-            '<strong>Réinitialiser (<span class="chip">Reset</span>) :</strong> faire reculer le pointeur d’une branche locale privée (interdit sur une branche déjà partagée avec l’équipe).',
-            '<strong>Inverser (<span class="chip">Revert</span>) :</strong> annuler un commit déjà public en ajoutant un <em>nouveau</em> commit qui applique mathématiquement l’opération inverse, sans réécrire le passé.',
-            '<strong>Journal des Références (<span class="chip">Reflog</span>) :</strong> boîte noire locale enregistrant chaque mouvement de votre curseur pendant 90 jours, permettant de ressusciter un commit perdu.',
+            '<strong>Tiroir Temporaire (<span class="chip">Stash push -u</span>) :</strong> empile votre chantier non commité dans <span class="chip">stash@{0}</span> pour libérer l’établi (attention : sans <span class="chip">-u</span>, les fichiers neufs sont ignorés !) ; <span class="chip">apply</span>/<span class="chip">pop</span> le restaure.',
+            '<strong>Restaurer un Fichier (<span class="chip">Restore</span>) :</strong> annule les essais dans l’éditeur (<span class="chip">git restore</span>) ou sort un fichier de la zone de préparation sans perdre son code (<span class="chip">git restore --staged</span>).',
+            '<strong>Les 3 Niveaux de <span class="chip">Reset</span> (local privé uniquement) :</strong> <span class="chip">--soft</span> défait le commit en gardant le Staging ; <span class="chip">--mixed</span> (défaut) garde vos fichiers modifiés ; <span class="chip">--hard</span> écrase aussi les fichiers suivis.',
+            '<strong>Inverser en Public (<span class="chip">Revert</span>) :</strong> seule méthode sûre sur <span class="chip">main</span> — crée un <em>nouveau</em> commit inverse sans jamais réécrire l’historique des collègues.',
+            '<strong>Boîte Noire Locale (<span class="chip">Reflog</span>) :</strong> journal strictement local (<span class="chip">.git/logs/HEAD</span>, conservé 90 jours) traçant chaque mouvement (<span class="chip">HEAD@{1}</span>) pour ressusciter tout commit ou branche supprimée.',
           ],
           notes: 'Insistez sur Reset vs Revert : en privé chez soi on peut gommer (Reset) ; en public devant l’équipe on publie un erratum officiel (Revert).',
         },
