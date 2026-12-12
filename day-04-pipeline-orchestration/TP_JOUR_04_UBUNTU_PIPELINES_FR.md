@@ -10,18 +10,32 @@ Fidèle à notre approche Offline-First (réplicable en banque ou réseau privé
 - Voie On-Premise (recommandée, zéro cloud) : Jenkins LTS + HashiCorp Vault sur votre VM Ubuntu.
 - Option Cloud (facultative) : un compte GitHub uniquement si vous souhaitez tester l’Étape 4 en ligne.
 
-## Étape 0 — (Voie Souveraine On-Premise) Installer & Démarrer Jenkins LTS sur votre VM Ubuntu (:8090)
+## Étape 0 — (Voie Souveraine On-Premise) Installer Docker (si absent), Java 21 & Jenkins LTS (:8090)
 
-**Objectif :** Installer Jenkins LTS en service systemd natif sur le port 8090 avec accès direct à Python 3.12, Docker Engine et votre dépôt Git local ~/serveur-git/pulse-order.git (zéro cloud externe requis).
+**Objectif :** Installer tous les outils requis du Jour 4 (Git, Python 3.12 venv, jq, yamllint, Docker Engine si vous démarrez sur une VM neuve, OpenJDK 21 et Jenkins LTS en service systemd natif sur le port 8090).
 
 ```bash
-# 1. Installer OpenJDK 21 et le dépôt officiel Jenkins LTS sur Ubuntu 24.04
-sudo apt update && sudo apt install -y fontconfig openjdk-21-jre python3-venv curl wget
+# 1. Installer les paquets système Ubuntu 24.04 + OpenJDK 21 (requis par Jenkins LTS) :
+sudo apt update
+sudo apt install -y git fontconfig openjdk-21-jre python3 python3-venv python3-pip curl wget jq yamllint gnupg ca-certificates nano
+
+# 2. Installer Docker Engine automatiquement s'il n'a pas encore été installé au Jour 3 :
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
+# 3. Ajouter le dépôt officiel Jenkins LTS et installer le service systemd :
 sudo wget -qO /usr/share/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
 echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
 sudo apt update && sudo apt install -y jenkins
 
-# 2. Configurer Jenkins sur le port 8090 + autoriser les dépôts Git locaux (file://) + accès Docker :
+# 4. Configurer Jenkins sur le port 8090 + autoriser les dépôts Git locaux (file://) + accès Docker :
 sudo mkdir -p /etc/systemd/system/jenkins.service.d
 sudo nano /etc/systemd/system/jenkins.service.d/override.conf
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
@@ -34,7 +48,8 @@ sudo usermod -aG docker jenkins
 chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
 sudo systemctl daemon-reload && sudo systemctl restart jenkins
 
-# 3. Récupérer le mot de passe administrateur initial :
+# 5. Vérifier Java/Jenkins/Docker et afficher le mot de passe administrateur initial :
+java -version && docker --version
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 ```
 
@@ -136,12 +151,21 @@ git push origin main
 
 **Résultat attendu :** Jenkins échoue en Fail-Fast sur l’import inutilisé, puis repasse immédiatement au VERT après le commit de correction.
 
-## Étape 3 — (On-Premise Souverain) Coffre-Fort de Secrets HashiCorp Vault (:8200)
+## Étape 3 — (On-Premise Souverain) Installer Vault CLI & Démarrer HashiCorp Vault (:8200)
 
-**Objectif :** Remplacer les fichiers .env en clair et les secrets cloud par votre propre serveur Vault local, prêt à être interrogé par Jenkins.
+**Objectif :** Installer le client officiel vault sur Ubuntu 24.04 (si absent) et démarrer votre propre coffre-fort de secrets HashiCorp Vault local, prêt à être interrogé par Jenkins.
 
 ```bash
-# 1. Démarrer HashiCorp Vault localement sur le port 8200 (mode labo)
+# 1. Installer le client officiel HashiCorp Vault CLI sur Ubuntu 24.04 (si absent) :
+if ! command -v vault >/dev/null 2>&1; then
+  sudo apt update && sudo apt install -y gpg wget lsb-release
+  wget -qO - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list > /dev/null
+  sudo apt update && sudo apt install -y vault
+fi
+vault version
+
+# 2. Démarrer le serveur HashiCorp Vault localement sur le port 8200 (mode labo) :
 docker rm -f vault 2>/dev/null || true
 docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \
   -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \
@@ -149,11 +173,11 @@ docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \
   hashicorp/vault:1.18
 sleep 2
 
-# 2. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
-docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \
-  vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
-docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \
-  vault kv get -field=DB_PASSWORD secret/pulse-order/prod
+# 3. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
+export VAULT_ADDR="http://127.0.0.1:8200"
+export VAULT_TOKEN="bootcamp-root"
+vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
+vault kv get -field=DB_PASSWORD secret/pulse-order/prod
 ```
 
 > **Note :** Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour la session complète (Policy moindre privilège, AppRole Jenkins et PKI HTTPS Nginx), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.

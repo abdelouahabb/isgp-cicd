@@ -646,21 +646,37 @@ export const K8S_COURSE_FR = {
   minikubeSteps: [
     {
       id: 'k8s-s0',
-      title: 'Étape 0 — Installer kubectl et Minikube sur Ubuntu 24.04 LTS',
-      goal: 'Installer le client officiel kubectl et démarrer votre cluster Kubernetes local Minikube en utilisant le Docker Engine déjà installé au Jour 3.',
-      commands: `curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+      title: 'Étape 0 — Vérifier Docker Engine et installer kubectl & Minikube sur Ubuntu 24.04 LTS',
+      goal: 'Garantir que Docker Engine (driver Minikube) et conntrack sont installés, puis installer les binaires officiels kubectl et Minikube et démarrer votre cluster Kubernetes local.',
+      commands: `# 1. Installer les utilitaires requis + Docker Engine (si absent sur une VM neuve) :
+sudo apt update && sudo apt install -y curl ca-certificates gnupg conntrack jq nano
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
+# 2. Télécharger et installer le client officiel kubectl :
+K8S_ARCH="$(dpkg --print-architecture)"
+curl -fsSLO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/\${K8S_ARCH}/kubectl"
 sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
 rm -f kubectl
 kubectl version --client
 
-curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
-sudo install minikube-linux-amd64 /usr/local/bin/minikube
-rm -f minikube-linux-amd64
+# 3. Télécharger et installer Minikube :
+curl -fsSLO "https://storage.googleapis.com/minikube/releases/latest/minikube-linux-\${K8S_ARCH}"
+sudo install "minikube-linux-\${K8S_ARCH}" /usr/local/bin/minikube
+rm -f "minikube-linux-\${K8S_ARCH}"
+minikube version
 
-# Démarrer le cluster Minikube sur Docker
+# 4. Démarrer le cluster Minikube sur le driver Docker :
 minikube start --driver=docker
 kubectl get nodes`,
-      expected: 'NAME: minikube · STATUS: Ready.'
+      expected: 'kubectl, minikube et Docker installés, puis NAME: minikube · STATUS: Ready.'
     },
     {
       id: 'k8s-s1',
@@ -1016,21 +1032,32 @@ export const JENKINS_COURSE_FR = {
   steps: [
     {
       id: 'jk-s0',
-      title: 'Étape 0 — Installer Jenkins LTS nativement sur Ubuntu 24.04 (Java 21 + systemd)',
-      goal: 'Installer Jenkins en service Linux natif sur votre VM Ubuntu afin qu’il puisse utiliser directement python3, git et docker sans problème de Docker-in-Docker.',
-      commands: `# 1. Installer Java 21 (requis par Jenkins LTS moderne)
+      title: 'Étape 0 — Installer Java 21, Docker (si absent) & Jenkins LTS nativement sur Ubuntu 24.04',
+      goal: 'Installer OpenJDK 21, Git, Python 3.12 venv, Docker Engine (si absent) et Jenkins LTS en service systemd natif sur votre VM Ubuntu afin qu’il puisse lancer python3, git et docker directement.',
+      commands: `# 1. Installer Java 21 (requis par Jenkins LTS moderne) + wget, git, python3-venv et utilitaires :
 sudo apt update
-sudo apt install -y fontconfig openjdk-21-jre curl ca-certificates
+sudo apt install -y fontconfig openjdk-21-jre git python3 python3-venv python3-pip curl wget jq gnupg ca-certificates nano
 java -version
 
-# 2. Ajouter la clé GPG et le dépôt officiel Jenkins LTS
-sudo wget -O /usr/share/keyrings/jenkins-keyring.asc \\
+# 2. Installer Docker Engine automatiquement s'il n'est pas encore installé sur la VM :
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
+# 3. Ajouter la clé GPG et le dépôt officiel Jenkins LTS :
+sudo wget -qO /usr/share/keyrings/jenkins-keyring.asc \\
   https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
 
 echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | \\
   sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
 
-# 3. Installer et démarrer Jenkins via systemd
+# 4. Installer et démarrer Jenkins via systemd :
 sudo apt update
 sudo apt install -y jenkins
 sudo systemctl enable --now jenkins

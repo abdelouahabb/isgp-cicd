@@ -45,10 +45,22 @@ flowchart LR
 **Objectif** : Disposer du binaire OpenTofu (fork open-source Linux Foundation 100 % compatible Terraform HCL) et activer TF_PLUGIN_CACHE_DIR pour éviter tout re-téléchargement de providers en salle de TP ou réseau souverain.
 
 ```bash
+# 0. Vérifier les utilitaires Ubuntu 24.04 (curl, gpg, jq) et Docker Engine (utilisé par le provider IaC local) :
+sudo apt-get update && sudo apt-get install -y curl gnupg ca-certificates jq python3 nano
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+  sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
 mkdir -p ~/bootcamp-cicd/iac-sql-lab/tofu-docker ~/.terraform.d/plugin-cache
 cd ~/bootcamp-cicd/iac-sql-lab/tofu-docker
 
-# Installer OpenTofu si absent sur la VM Ubuntu 24.04 (paquet officiel .deb ou binaire déjà présent) :
+# 1. Installer OpenTofu si absent sur la VM Ubuntu 24.04 (paquet officiel .deb) :
 if ! command -v tofu >/dev/null 2>&1; then
   sudo install -m 0755 -d /etc/apt/keyrings
   curl -fsSL https://get.opentofu.org/opentofu.gpg | sudo tee /etc/apt/keyrings/opentofu.gpg >/dev/null

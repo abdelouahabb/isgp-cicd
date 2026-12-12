@@ -11,17 +11,27 @@ Exécutez les Étapes 0 à 11 dans l’ordre sur une machine virtuelle Ubuntu vi
 - Offline-First (Étapes 0 à 8) : zéro compte cloud requis — vous créez votre propre serveur Git local (git init --bare).
 - Pour les Étapes 9 et 10 uniquement (Pull Request & conflit à 2 développeurs) : un compte GitHub gratuit (équivalent en entreprise : GitLab CE / Gitea / Bitbucket Server interne).
 
-## Étape 0 — Mettre à jour Ubuntu et installer les prérequis
+## Étape 0 — Mettre à jour Ubuntu 24.04 LTS et installer les outils fondamentaux
 
-**Objectif :** Installer Git, Python 3, curl, nano, tree et open-vm-tools-desktop (qui active le copier-coller entre votre PC hôte et la VM Ubuntu).
+**Objectif :** Installer et vérifier chaque binaire de base sur une VM Ubuntu vierge : Git, Python 3.12 (+ venv/pip), curl, wget, jq, gnupg, tree, nano et open-vm-tools-desktop (qui active le copier-coller entre votre PC hôte et la VM VMware).
 
 ```bash
+# 1. Rafraîchir l'index des dépôts officiels Ubuntu 24.04 LTS et appliquer les correctifs sécurité :
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y git python3 python3-venv python3-pip curl ca-certificates tree nano open-vm-tools-desktop
-git --version && python3 --version
+
+# 2. Installer la boîte à outils complète du Jour 1 :
+#    - git                   : contrôle de version distribué
+#    - python3 / venv / pip  : exécution Python 3.12 et environnements virtuels isolés
+#    - curl / wget / ca-cert : requêtes HTTP/HTTPS et téléchargements vérifiés TLS
+#    - jq / tree / nano      : lecture JSON, visualisation d'arborescence (.git/) et éditeur terminal
+#    - open-vm-tools-desktop : presse-papiers partagé et redimensionnement écran VMware Workstation
+sudo apt install -y git python3 python3-venv python3-pip curl wget jq gnupg ca-certificates tree nano open-vm-tools-desktop
+
+# 3. Vérifier l'installation effective de chaque outil :
+git --version && python3 --version && jq --version && curl --version | head -n 1
 ```
 
-**Résultat attendu :** git version 2.43.x et Python 3.12.x. Si le copier-coller VMware ne s’active pas tout de suite, redémarrez une fois la VM (sudo reboot).
+**Résultat attendu :** git version 2.43.x, Python 3.12.x et jq-1.7. Si le copier-coller VMware ne s’active pas tout de suite, redémarrez une fois la VM (sudo reboot).
 
 ## Étape 1 — Remplacer les valeurs par défaut piégeuses de Git (git config) & Option SSH/Token
 

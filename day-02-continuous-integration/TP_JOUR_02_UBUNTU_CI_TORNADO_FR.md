@@ -9,23 +9,32 @@
 - Ce TP est 100 % indépendant : tous les fichiers nécessaires (y compris src/config.py) sont inclus dans ce Jour 2 !
 - VM Ubuntu 24.04 LTS (pour installer Tornado, Ruff et Pytest via pip ou votre miroir Nexus).
 
-## Étape 0 — Préparer le dossier et créer l’environnement virtuel Python (.venv)
+## Étape 0 — Installer les paquets Python/Ubuntu, créer .venv et installer Ruff, Bandit & Pytest
 
-**Objectif :** Initialiser le dossier de travail (ou continuer depuis le Jour 1), isoler les dépendances dans .venv et figer requirements.txt.
+**Objectif :** Garantir que python3-venv et git sont présents sur Ubuntu 24.04 (même si vous démarrez sur une VM neuve au Jour 2), isoler les dépendances dans .venv, installer la suite CI/DevSecOps et figer requirements.txt.
 
 ```bash
+# 1. Installer les paquets système Ubuntu 24.04 requis (sans python3-venv, "python3 -m venv" échoue !) :
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip curl jq ca-certificates nano
+
+# 2. Initialiser le dossier du projet et créer l'environnement virtuel Python isolé (.venv) :
 mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
 [ -d .git ] || git init -b main
 python3 -m venv .venv
 source .venv/bin/activate
 
+# 3. Installer et épingler le serveur Tornado + les outils d'Intégration Continue & Sécurité (AST/SAST/Tests) :
 pip install --upgrade pip
-pip install tornado==6.4.2 ruff==0.9.6 pytest==8.3.4 pytest-cov==6.0.0
+pip install tornado==6.4.2 ruff==0.9.6 bandit==1.8.3 pytest==8.3.4 pytest-cov==6.0.0
 pip freeze > requirements.txt
+
+# 4. Vérifier que chaque outil CI est bien installé dans .venv :
+python --version && ruff --version && bandit --version | head -n 1 && pytest --version
 cat requirements.txt
 ```
 
-**Résultat attendu :** Votre invite de terminal affiche (.venv) au début de la ligne et requirements.txt liste tornado==6.4.2, ruff, pytest et pytest-cov.
+**Résultat attendu :** Votre invite affiche (.venv) et requirements.txt liste tornado==6.4.2, ruff==0.9.6, bandit==1.8.3, pytest==8.3.4 et pytest-cov==6.0.0.
 
 ## Étape 1 — Construire et comprendre l’architecture 2 couches (src/pricing.py + src/app.py)
 

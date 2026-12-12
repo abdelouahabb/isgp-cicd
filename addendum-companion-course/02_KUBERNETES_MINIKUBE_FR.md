@@ -68,21 +68,37 @@ ou Méthode 3 : eval $(minikube docker-env)"| STORE_B
 
 ## 3. TP Pratique Minikube sur VM Ubuntu 24.04 (Zéro Heredoc — édition nano)
 
-### Étape 0 — Installer kubectl et Minikube sur Ubuntu 24.04 LTS
+### Étape 0 — Vérifier Docker Engine et installer kubectl & Minikube sur Ubuntu 24.04 LTS
 
-**Objectif** : Installer le client officiel kubectl et démarrer votre cluster Kubernetes local Minikube en utilisant le Docker Engine déjà installé au Jour 3.
+**Objectif** : Garantir que Docker Engine (driver Minikube) et conntrack sont installés, puis installer les binaires officiels kubectl et Minikube et démarrer votre cluster Kubernetes local.
 
 ```bash
-curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+# 1. Installer les utilitaires requis + Docker Engine (si absent sur une VM neuve) :
+sudo apt update && sudo apt install -y curl ca-certificates gnupg conntrack jq nano
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
+# 2. Télécharger et installer le client officiel kubectl :
+K8S_ARCH="$(dpkg --print-architecture)"
+curl -fsSLO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/${K8S_ARCH}/kubectl"
 sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
 rm -f kubectl
 kubectl version --client
 
-curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
-sudo install minikube-linux-amd64 /usr/local/bin/minikube
-rm -f minikube-linux-amd64
+# 3. Télécharger et installer Minikube :
+curl -fsSLO "https://storage.googleapis.com/minikube/releases/latest/minikube-linux-${K8S_ARCH}"
+sudo install "minikube-linux-${K8S_ARCH}" /usr/local/bin/minikube
+rm -f "minikube-linux-${K8S_ARCH}"
+minikube version
 
-# Démarrer le cluster Minikube sur Docker
+# 4. Démarrer le cluster Minikube sur le driver Docker :
 minikube start --driver=docker
 kubectl get nodes
 ```
@@ -90,7 +106,7 @@ kubectl get nodes
 **Résultat attendu** :
 
 ```text
-NAME: minikube · STATUS: Ready.
+kubectl, minikube et Docker installés, puis NAME: minikube · STATUS: Ready.
 ```
 
 ### Étape 1 — Charger vos images Docker Tornado locales dans Minikube

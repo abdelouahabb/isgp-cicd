@@ -9,19 +9,34 @@ Vous transformez votre VM Ubuntu en serveur de production : Nginx (port 80) rout
 - 100 % indépendant des Jours 1–4 : si vous démarrez directement au Jour 5, exécutez le bloc « Démarrage autonome » ci-dessus pour récupérer instantanément Dockerfile, requirements.txt, src/ et scripts/ sans naviguer dans les autres jours !
 - Docker Engine installé et droits sudo sur la VM Ubuntu 24.04 pour gérer Nginx.
 
-## Étape 0 — Installer et activer Nginx (et jq) sur Ubuntu 24.04 LTS
+## Étape 0 — Installer Nginx, Ansible, jq, openssl & vérifier Docker Engine sur Ubuntu 24.04 LTS
 
-**Objectif :** Installer le Reverse Proxy Nginx + jq et vérifier que Nginx est géré par systemd.
+**Objectif :** Installer tous les outils de mise en production du Jour 5 (Reverse Proxy Nginx, Ansible, jq, openssl, git) et installer automatiquement Docker Engine si vous démarrez sur une VM neuve au Jour 5.
 
 ```bash
+# 1. Installer Nginx Reverse Proxy, Ansible, jq (analyse JSON), openssl (TLS) et les utilitaires :
 sudo apt update
-sudo apt install -y nginx curl jq
+sudo apt install -y nginx ansible curl jq git openssl python3 ca-certificates gnupg nano
+
+# 2. Installer Docker Engine automatiquement s'il n'est pas encore présent sur cette VM Ubuntu :
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
+# 3. Activer Nginx au démarrage via systemd et vérifier toutes les versions :
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
+nginx -v && ansible --version | head -n 1 && docker --version && jq --version
 curl -I http://127.0.0.1
 ```
 
-**Résultat attendu :** Active: active (running) et HTTP/1.1 200 OK.
+**Résultat attendu :** Nginx Active: active (running) (HTTP/1.1 200 OK), Ansible, Docker Engine et jq installés.
 
 ## Étape 1 — Vérifier le Dockerfile, mettre à jour src/app.py (APP_VERSION & CACHE_READY) et builder les images
 

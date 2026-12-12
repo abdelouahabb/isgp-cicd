@@ -16,12 +16,22 @@ export const PRACTICAL_LABS_FR = {
     steps: [
       {
         id: 'd1-s0',
-        title: 'Étape 0 — Mettre à jour Ubuntu et installer les prérequis',
-        goal: 'Installer Git, Python 3, curl, nano, tree et open-vm-tools-desktop (qui active le copier-coller entre votre PC hôte et la VM Ubuntu).',
-        commands: `sudo apt update && sudo apt upgrade -y
-sudo apt install -y git python3 python3-venv python3-pip curl ca-certificates tree nano open-vm-tools-desktop
-git --version && python3 --version`,
-        expected: 'git version 2.43.x et Python 3.12.x. Si le copier-coller VMware ne s’active pas tout de suite, redémarrez une fois la VM (sudo reboot).'
+        title: 'Étape 0 — Mettre à jour Ubuntu 24.04 LTS et installer les outils fondamentaux',
+        goal: 'Installer et vérifier chaque binaire de base sur une VM Ubuntu vierge : Git, Python 3.12 (+ venv/pip), curl, wget, jq, gnupg, tree, nano et open-vm-tools-desktop (qui active le copier-coller entre votre PC hôte et la VM VMware).',
+        commands: `# 1. Rafraîchir l'index des dépôts officiels Ubuntu 24.04 LTS et appliquer les correctifs sécurité :
+sudo apt update && sudo apt upgrade -y
+
+# 2. Installer la boîte à outils complète du Jour 1 :
+#    - git                   : contrôle de version distribué
+#    - python3 / venv / pip  : exécution Python 3.12 et environnements virtuels isolés
+#    - curl / wget / ca-cert : requêtes HTTP/HTTPS et téléchargements vérifiés TLS
+#    - jq / tree / nano      : lecture JSON, visualisation d'arborescence (.git/) et éditeur terminal
+#    - open-vm-tools-desktop : presse-papiers partagé et redimensionnement écran VMware Workstation
+sudo apt install -y git python3 python3-venv python3-pip curl wget jq gnupg ca-certificates tree nano open-vm-tools-desktop
+
+# 3. Vérifier l'installation effective de chaque outil :
+git --version && python3 --version && jq --version && curl --version | head -n 1`,
+        expected: 'git version 2.43.x, Python 3.12.x et jq-1.7. Si le copier-coller VMware ne s’active pas tout de suite, redémarrez une fois la VM (sudo reboot).'
       },
       {
         id: 'd1-s1',
@@ -508,18 +518,27 @@ curl -fsS -I http://127.0.0.1:3000 | head -n 5`,
     steps: [
       {
         id: 'd2-s0',
-        title: 'Étape 0 — Préparer le dossier et créer l’environnement virtuel Python (.venv)',
-        goal: 'Initialiser le dossier de travail (ou continuer depuis le Jour 1), isoler les dépendances dans .venv et figer requirements.txt.',
-        commands: `mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
+        title: 'Étape 0 — Installer les paquets Python/Ubuntu, créer .venv et installer Ruff, Bandit & Pytest',
+        goal: 'Garantir que python3-venv et git sont présents sur Ubuntu 24.04 (même si vous démarrez sur une VM neuve au Jour 2), isoler les dépendances dans .venv, installer la suite CI/DevSecOps et figer requirements.txt.',
+        commands: `# 1. Installer les paquets système Ubuntu 24.04 requis (sans python3-venv, "python3 -m venv" échoue !) :
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip curl jq ca-certificates nano
+
+# 2. Initialiser le dossier du projet et créer l'environnement virtuel Python isolé (.venv) :
+mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
 [ -d .git ] || git init -b main
 python3 -m venv .venv
 source .venv/bin/activate
 
+# 3. Installer et épingler le serveur Tornado + les outils d'Intégration Continue & Sécurité (AST/SAST/Tests) :
 pip install --upgrade pip
-pip install tornado==6.4.2 ruff==0.9.6 pytest==8.3.4 pytest-cov==6.0.0
+pip install tornado==6.4.2 ruff==0.9.6 bandit==1.8.3 pytest==8.3.4 pytest-cov==6.0.0
 pip freeze > requirements.txt
+
+# 4. Vérifier que chaque outil CI est bien installé dans .venv :
+python --version && ruff --version && bandit --version | head -n 1 && pytest --version
 cat requirements.txt`,
-        expected: 'Votre invite de terminal affiche (.venv) au début de la ligne et requirements.txt liste tornado==6.4.2, ruff, pytest et pytest-cov.'
+        expected: 'Votre invite affiche (.venv) et requirements.txt liste tornado==6.4.2, ruff==0.9.6, bandit==1.8.3, pytest==8.3.4 et pytest-cov==6.0.0.'
       },
       {
         id: 'd2-s1',
@@ -898,29 +917,35 @@ ls -lh coverage.xml`,
     steps: [
       {
         id: 'd3-s0',
-        title: 'Étape 0 — Installer Docker Engine officiellement sur Ubuntu 24.04 LTS',
-        goal: 'Configurer le dépôt officiel Docker, installer docker-ce et autoriser votre utilisateur Ubuntu à exécuter docker sans sudo.',
-        commands: `sudo apt update
-sudo apt install -y ca-certificates curl
+        title: 'Étape 0 — Installer les outils système & Docker Engine officiel sur Ubuntu 24.04 LTS',
+        goal: 'Installer les utilitaires requis (git, python3, curl, jq, gnupg), configurer le dépôt officiel Docker Engine (docker-ce + buildx + compose) et autoriser votre utilisateur Ubuntu à exécuter docker sans sudo.',
+        commands: `# 1. Installer les prérequis système Ubuntu 24.04 (garantit l'autonomie complète même sur VM vierge) :
+sudo apt update
+sudo apt install -y ca-certificates curl wget gnupg git python3 python3-venv jq nano
+
+# 2. Enregistrer la clé cryptographique GPG officielle de Docker :
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
 
+# 3. Ajouter le dépôt APT officiel Docker correspondant à votre version Ubuntu (noble = 24.04) :
 echo \\
   "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \\
   $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \\
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
+# 4. Installer Docker Engine, le démon containerd, Buildx et Docker Compose v2 :
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
 
-# Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande)
+# 5. Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande) :
 sudo usermod -aG docker "$USER"
 newgrp docker
 
-docker --version
+docker --version && docker compose version
 docker run --rm hello-world`,
-        expected: 'Hello from Docker! This message shows that your installation appears to be working correctly.'
+        expected: 'Docker Engine + Docker Compose v2 affichés et "Hello from Docker! This message shows that your installation appears to be working correctly."'
       },
       {
         id: 'd3-s1',
@@ -1082,8 +1107,8 @@ git push -u origin main --tags --force`,
       },
       {
         id: 'd3-s7',
-        title: 'Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (localhost:5000) & Scan CVE Trivy',
-        goal: 'Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR) et l’auditer contre les failles CVE avec Trivy.',
+        title: 'Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (:5000), Installation Trivy (CVE) & Cosign (Signature)',
+        goal: 'Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR), installer Trivy pour auditer les failles CVE, et installer Cosign pour signer cryptographiquement l’artefact.',
         commands: `# 1. Démarrer votre Registry Docker privé interne sur le port 5000
 docker rm -f registry-local 2>/dev/null || true
 docker run -d --name registry-local --restart unless-stopped \\
@@ -1094,15 +1119,24 @@ docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog
 
-# 3. Installer Trivy (si absent) et scanner les failles CVE de votre image Tornado :
+# 3. Installer le scanner CVE Trivy (dépôt officiel Aqua Security) s'il est absent, puis scanner l'image :
 if ! command -v trivy >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y wget gnupg
   wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
   echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list > /dev/null
   sudo apt update && sudo apt install -y trivy
 fi
-trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0`,
-        expected: '{"repositories":["pulse-order-tornado"]} sur votre Registry privé local (localhost:5000).'
+trivy --version
+trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
+
+# 4. Installer Cosign (outil CNCF/Sigstore de signature cryptographique d'images OCI) s'il est absent :
+if ! command -v cosign >/dev/null 2>&1; then
+  COSIGN_ARCH="$(dpkg --print-architecture)"
+  curl -fsSL -o /tmp/cosign.deb "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign_2.4.1_\${COSIGN_ARCH}.deb"
+  sudo dpkg -i /tmp/cosign.deb && rm -f /tmp/cosign.deb
+fi
+cosign version`,
+        expected: '{"repositories":["pulse-order-tornado"]} sur localhost:5000, rapport CVE Trivy affiché et binaire cosign prêt.'
       }
     ],
     checklist: [
@@ -1129,15 +1163,29 @@ trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0`,
     steps: [
       {
         id: 'd4-s0',
-        title: 'Étape 0 — (Voie Souveraine On-Premise) Installer & Démarrer Jenkins LTS sur votre VM Ubuntu (:8090)',
-        goal: 'Installer Jenkins LTS en service systemd natif sur le port 8090 avec accès direct à Python 3.12, Docker Engine et votre dépôt Git local ~/serveur-git/pulse-order.git (zéro cloud externe requis).',
-        commands: `# 1. Installer OpenJDK 21 et le dépôt officiel Jenkins LTS sur Ubuntu 24.04
-sudo apt update && sudo apt install -y fontconfig openjdk-21-jre python3-venv curl wget
+        title: 'Étape 0 — (Voie Souveraine On-Premise) Installer Docker (si absent), Java 21 & Jenkins LTS (:8090)',
+        goal: 'Installer tous les outils requis du Jour 4 (Git, Python 3.12 venv, jq, yamllint, Docker Engine si vous démarrez sur une VM neuve, OpenJDK 21 et Jenkins LTS en service systemd natif sur le port 8090).',
+        commands: `# 1. Installer les paquets système Ubuntu 24.04 + OpenJDK 21 (requis par Jenkins LTS) :
+sudo apt update
+sudo apt install -y git fontconfig openjdk-21-jre python3 python3-venv python3-pip curl wget jq yamllint gnupg ca-certificates nano
+
+# 2. Installer Docker Engine automatiquement s'il n'a pas encore été installé au Jour 3 :
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
+# 3. Ajouter le dépôt officiel Jenkins LTS et installer le service systemd :
 sudo wget -qO /usr/share/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
 echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
 sudo apt update && sudo apt install -y jenkins
 
-# 2. Configurer Jenkins sur le port 8090 + autoriser les dépôts Git locaux (file://) + accès Docker :
+# 4. Configurer Jenkins sur le port 8090 + autoriser les dépôts Git locaux (file://) + accès Docker :
 sudo mkdir -p /etc/systemd/system/jenkins.service.d
 sudo nano /etc/systemd/system/jenkins.service.d/override.conf
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
@@ -1150,7 +1198,8 @@ sudo usermod -aG docker jenkins
 chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
 sudo systemctl daemon-reload && sudo systemctl restart jenkins
 
-# 3. Récupérer le mot de passe administrateur initial :
+# 5. Vérifier Java/Jenkins/Docker et afficher le mot de passe administrateur initial :
+java -version && docker --version
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword`,
         note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : collez le mot de passe initial -> cliquez sur "Install suggested plugins" -> créez votre compte administrateur local.',
         expected: 'L’interface web Jenkins LTS répond sur http://127.0.0.1:8090 avec accès direct à Python, Docker et votre dépôt Git local.'
@@ -1240,9 +1289,18 @@ git push origin main`,
       },
       {
         id: 'd4-s3',
-        title: 'Étape 3 — (On-Premise Souverain) Coffre-Fort de Secrets HashiCorp Vault (:8200)',
-        goal: 'Remplacer les fichiers .env en clair et les secrets cloud par votre propre serveur Vault local, prêt à être interrogé par Jenkins.',
-        commands: `# 1. Démarrer HashiCorp Vault localement sur le port 8200 (mode labo)
+        title: 'Étape 3 — (On-Premise Souverain) Installer Vault CLI & Démarrer HashiCorp Vault (:8200)',
+        goal: 'Installer le client officiel vault sur Ubuntu 24.04 (si absent) et démarrer votre propre coffre-fort de secrets HashiCorp Vault local, prêt à être interrogé par Jenkins.',
+        commands: `# 1. Installer le client officiel HashiCorp Vault CLI sur Ubuntu 24.04 (si absent) :
+if ! command -v vault >/dev/null 2>&1; then
+  sudo apt update && sudo apt install -y gpg wget lsb-release
+  wget -qO - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list > /dev/null
+  sudo apt update && sudo apt install -y vault
+fi
+vault version
+
+# 2. Démarrer le serveur HashiCorp Vault localement sur le port 8200 (mode labo) :
 docker rm -f vault 2>/dev/null || true
 docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
   -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \\
@@ -1250,11 +1308,11 @@ docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
   hashicorp/vault:1.18
 sleep 2
 
-# 2. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
-docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
-  vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
-docker exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=bootcamp-root vault \\
-  vault kv get -field=DB_PASSWORD secret/pulse-order/prod`,
+# 3. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (KV v2) :
+export VAULT_ADDR="http://127.0.0.1:8200"
+export VAULT_TOKEN="bootcamp-root"
+vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
+vault kv get -field=DB_PASSWORD secret/pulse-order/prod`,
         note: 'Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour la session complète (Policy moindre privilège, AppRole Jenkins et PKI HTTPS Nginx), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.',
         expected: 'Vault stocke le secret en version 1 et retourne BankProdSecret!2026 à la demande.'
       },
@@ -1420,14 +1478,29 @@ sudo ./svc.sh status`,
     steps: [
       {
         id: 'd5-s0',
-        title: 'Étape 0 — Installer et activer Nginx (et jq) sur Ubuntu 24.04 LTS',
-        goal: 'Installer le Reverse Proxy Nginx + jq et vérifier que Nginx est géré par systemd.',
-        commands: `sudo apt update
-sudo apt install -y nginx curl jq
+        title: 'Étape 0 — Installer Nginx, Ansible, jq, openssl & vérifier Docker Engine sur Ubuntu 24.04 LTS',
+        goal: 'Installer tous les outils de mise en production du Jour 5 (Reverse Proxy Nginx, Ansible, jq, openssl, git) et installer automatiquement Docker Engine si vous démarrez sur une VM neuve au Jour 5.',
+        commands: `# 1. Installer Nginx Reverse Proxy, Ansible, jq (analyse JSON), openssl (TLS) et les utilitaires :
+sudo apt update
+sudo apt install -y nginx ansible curl jq git openssl python3 ca-certificates gnupg nano
+
+# 2. Installer Docker Engine automatiquement s'il n'est pas encore présent sur cette VM Ubuntu :
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
+# 3. Activer Nginx au démarrage via systemd et vérifier toutes les versions :
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
+nginx -v && ansible --version | head -n 1 && docker --version && jq --version
 curl -I http://127.0.0.1`,
-        expected: 'Active: active (running) et HTTP/1.1 200 OK.'
+        expected: 'Nginx Active: active (running) (HTTP/1.1 200 OK), Ansible, Docker Engine et jq installés.'
       },
       {
         id: 'd5-s1',

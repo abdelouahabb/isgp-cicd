@@ -48,9 +48,21 @@ export const ONPREM_TUTORIALS_FR = [
     steps: [
       {
         id: 'onprem-gitea-s1',
-        title: 'Étape 1 — Démarrer Gitea en conteneur Docker persistant sur votre VM Ubuntu',
-        goal: 'Lancer votre propre forge Git privée accessible sur http://127.0.0.1:3000 avec stockage persistant.',
-        commands: `docker rm -f gitea 2>/dev/null || true
+        title: 'Étape 1 — Vérifier Docker & Démarrer Gitea en conteneur persistant sur Ubuntu 24.04 (:3000)',
+        goal: 'S’assurer que git, curl, jq et Docker Engine sont installés, puis lancer votre propre forge Git privée accessible sur http://127.0.0.1:3000 avec stockage persistant.',
+        commands: `# 0. Vérifier les utilitaires Ubuntu 24.04 et installer Docker Engine s'il est absent :
+sudo apt update && sudo apt install -y git curl jq ca-certificates gnupg
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker && sudo usermod -aG docker "$USER"
+fi
+
+# 1. Démarrer Gitea en service conteneurisé persistant :
+docker rm -f gitea 2>/dev/null || true
 docker run -d --name gitea --restart unless-stopped \\
   -p 3000:3000 -p 2222:2222 \\
   -v gitea_data:/data \\
@@ -194,9 +206,21 @@ ls -lh ~/gitea-backup.zip`,
     steps: [
       {
         id: 'onprem-reg-s1',
-        title: 'Étape 1 — Déployer votre Registry Docker Privé interne (localhost:5000)',
-        goal: 'Héberger localement vos images pulse-order-tornado sans jamais pousser vers Docker Hub ni GHCR.',
-        commands: `docker rm -f registry-local 2>/dev/null || true
+        title: 'Étape 1 — Vérifier Docker & Déployer votre Registry Docker Privé interne (localhost:5000)',
+        goal: 'Installer Docker Engine (si absent) et héberger localement vos images pulse-order-tornado sans jamais pousser vers Docker Hub ni GHCR.',
+        commands: `# 0. Vérifier curl, jq et installer Docker Engine automatiquement s'il est absent :
+sudo apt update && sudo apt install -y curl jq ca-certificates gnupg
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker && sudo usermod -aG docker "$USER"
+fi
+
+# 1. Démarrer le Registry OCI privé local :
+docker rm -f registry-local 2>/dev/null || true
 docker run -d --name registry-local --restart unless-stopped \\
   -p 5000:5000 \\
   -v registry_data:/var/lib/registry \\
@@ -540,9 +564,25 @@ git checkout -- src/pricing.py`,
     steps: [
       {
         id: 'onprem-vault-s1',
-        title: 'Étape 1 — Démarrer Vault en mode laboratoire local sur votre VM Ubuntu (port 8200)',
-        goal: 'Lancer Vault avec son interface web et vérifier son état depuis la CLI.',
-        commands: `# Démarrer Vault (mode dev pour le labo : déverrouillé automatiquement, token root = bootcamp-root)
+        title: 'Étape 1 — Installer Vault CLI & Démarrer HashiCorp Vault sur Ubuntu 24.04 (port 8200)',
+        goal: 'Installer jq, Docker (si absent) et le client officiel HashiCorp Vault CLI, puis lancer Vault avec son interface web et vérifier son état.',
+        commands: `# 0. Installer curl, jq, gpg et le client officiel HashiCorp Vault CLI (si absent) :
+sudo apt update && sudo apt install -y curl jq gpg wget lsb-release ca-certificates
+if ! command -v vault >/dev/null 2>&1; then
+  wget -qO - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list > /dev/null
+  sudo apt update && sudo apt install -y vault
+fi
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker && sudo usermod -aG docker "$USER"
+fi
+
+# 1. Démarrer Vault (mode dev pour le labo : déverrouillé automatiquement, token root = bootcamp-root)
 docker rm -f vault 2>/dev/null || true
 docker run -d --name vault --cap-add=IPC_LOCK \\
   -p 8200:8200 \\
@@ -552,6 +592,7 @@ docker run -d --name vault --cap-add=IPC_LOCK \\
 
 # Vérifier le statut de Vault via son API REST (ou l'UI sur http://127.0.0.1:8200)
 sleep 2
+vault version
 curl -fsS http://127.0.0.1:8200/v1/sys/health | jq .`,
         note: 'Ouvrez http://127.0.0.1:8200 dans le navigateur de la VM -> Token = bootcamp-root pour explorer l’interface graphique Vault.',
         expected: 'initialized: true, sealed: false et interface Vault accessible sur http://127.0.0.1:8200.'
@@ -728,10 +769,11 @@ ls -la /etc/nginx/ssl/
     steps: [
       {
         id: 'onprem-ans-s1',
-        title: 'Étape 1 — Installer Ansible sur votre VM Ubuntu 24.04 LTS',
-        goal: 'Disposer d’Ansible localement pour automatiser votre VM Ubuntu (et n’importe quel parc de serveurs SSH).',
+        title: 'Étape 1 — Installer Ansible & les utilitaires SSH/HTTP sur Ubuntu 24.04 LTS',
+        goal: 'Installer Ansible, Nginx (cible du playbook), curl et jq localement pour automatiser votre VM Ubuntu et n’importe quel parc de serveurs Linux.',
         commands: `sudo apt update
-sudo apt install -y ansible
+sudo apt install -y ansible nginx curl jq git nano
+sudo systemctl enable --now nginx
 ansible --version`,
         expected: 'ansible [core 2.16.x] installé sur Ubuntu 24.04.'
       },
@@ -957,9 +999,21 @@ cat ~/ansible-pulse/argocd-pulse-app.yaml`,
     steps: [
       {
         id: 'onprem-obs-s1',
-        title: 'Étape 1 — Démarrer Node Exporter + Prometheus (avec règles d’alerte) + Grafana',
-        goal: 'Déployer toute la stack d’observabilité locale avec une vraie règle d’alerte InstanceDown.',
-        commands: `mkdir -p ~/onprem-obs && cd ~/onprem-obs
+        title: 'Étape 1 — Vérifier Docker Compose & Démarrer Node Exporter + Prometheus + Grafana',
+        goal: 'Garantir que Docker Engine + le plugin Docker Compose v2 sont installés sur Ubuntu 24.04, puis déployer toute la stack d’observabilité locale avec une vraie règle d’alerte InstanceDown.',
+        commands: `# 0. Vérifier curl, jq et installer Docker Engine + Docker Compose v2 s'ils sont absents :
+sudo apt update && sudo apt install -y curl jq ca-certificates gnupg nano
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker && sudo usermod -aG docker "$USER"
+fi
+docker compose version
+
+mkdir -p ~/onprem-obs && cd ~/onprem-obs
 
 # 1. Règle d'alerte Prometheus : alerte dès qu'une cible tombe pendant plus de 15s
 # Ouvrir alerts.yml avec nano :

@@ -9,34 +9,40 @@
 - 100 % indépendant des Jours 1–2 : si vous attaquez directement au Jour 3, copiez en 1 clic la commande « Démarrage autonome » ci-dessus pour récupérer requirements.txt et src/ automatiquement !
 - VM Ubuntu 24.04 LTS pour installer Docker Engine et tirer l’image de base python:3.12.8-slim.
 
-## Étape 0 — Installer Docker Engine officiellement sur Ubuntu 24.04 LTS
+## Étape 0 — Installer les outils système & Docker Engine officiel sur Ubuntu 24.04 LTS
 
-**Objectif :** Configurer le dépôt officiel Docker, installer docker-ce et autoriser votre utilisateur Ubuntu à exécuter docker sans sudo.
+**Objectif :** Installer les utilitaires requis (git, python3, curl, jq, gnupg), configurer le dépôt officiel Docker Engine (docker-ce + buildx + compose) et autoriser votre utilisateur Ubuntu à exécuter docker sans sudo.
 
 ```bash
+# 1. Installer les prérequis système Ubuntu 24.04 (garantit l'autonomie complète même sur VM vierge) :
 sudo apt update
-sudo apt install -y ca-certificates curl
+sudo apt install -y ca-certificates curl wget gnupg git python3 python3-venv jq nano
+
+# 2. Enregistrer la clé cryptographique GPG officielle de Docker :
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
 
+# 3. Ajouter le dépôt APT officiel Docker correspondant à votre version Ubuntu (noble = 24.04) :
 echo \
   "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
   $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
+# 4. Installer Docker Engine, le démon containerd, Buildx et Docker Compose v2 :
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
 
-# Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande)
+# 5. Ajouter votre utilisateur au groupe docker (évite de taper sudo à chaque commande) :
 sudo usermod -aG docker "$USER"
 newgrp docker
 
-docker --version
+docker --version && docker compose version
 docker run --rm hello-world
 ```
 
-**Résultat attendu :** Hello from Docker! This message shows that your installation appears to be working correctly.
+**Résultat attendu :** Docker Engine + Docker Compose v2 affichés et "Hello from Docker! This message shows that your installation appears to be working correctly."
 
 ## Étape 1 — Écrire .dockerignore et un Dockerfile de Production sécurisé
 
@@ -215,9 +221,9 @@ git push -u origin main --tags --force
 
 **Résultat attendu :** Commit propre poussé sur origin avec le tag v1.0.0.
 
-## Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (localhost:5000) & Scan CVE Trivy
+## Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (:5000), Installation Trivy (CVE) & Cosign (Signature)
 
-**Objectif :** Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR) et l’auditer contre les failles CVE avec Trivy.
+**Objectif :** Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR), installer Trivy pour auditer les failles CVE, et installer Cosign pour signer cryptographiquement l’artefact.
 
 ```bash
 # 1. Démarrer votre Registry Docker privé interne sur le port 5000
@@ -230,17 +236,26 @@ docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog
 
-# 3. Installer Trivy (si absent) et scanner les failles CVE de votre image Tornado :
+# 3. Installer le scanner CVE Trivy (dépôt officiel Aqua Security) s'il est absent, puis scanner l'image :
 if ! command -v trivy >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y wget gnupg
   wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
   echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list > /dev/null
   sudo apt update && sudo apt install -y trivy
 fi
+trivy --version
 trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
+
+# 4. Installer Cosign (outil CNCF/Sigstore de signature cryptographique d'images OCI) s'il est absent :
+if ! command -v cosign >/dev/null 2>&1; then
+  COSIGN_ARCH="$(dpkg --print-architecture)"
+  curl -fsSL -o /tmp/cosign.deb "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign_2.4.1_${COSIGN_ARCH}.deb"
+  sudo dpkg -i /tmp/cosign.deb && rm -f /tmp/cosign.deb
+fi
+cosign version
 ```
 
-**Résultat attendu :** {"repositories":["pulse-order-tornado"]} sur votre Registry privé local (localhost:5000).
+**Résultat attendu :** {"repositories":["pulse-order-tornado"]} sur localhost:5000, rapport CVE Trivy affiché et binaire cosign prêt.
 
 ## Checklist de Validation de Fin de Journée
 

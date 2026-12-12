@@ -110,7 +110,11 @@ export const CAPSTONE_E2E_FR = {
       whySenior:
         "Un professionnel ne commence jamais par coder à la volée dans un dossier non versionné ni directement sur main. Avant d'écrire une seule ligne de Python, il fige les règles d'hygiène du dépôt (.gitignore, normalisation LF .gitattributes), relie un dépôt distant souverain (origin), active un hook pre-commit bloquant les fuites de secrets dès le poste du développeur, et ouvre une branche de travail isolée.",
       gate: 'Dépôt initialisé sur main, hook pre-commit exécutable (chmod +x) actif, remote origin connecté et branche feature/tornado-prod ouverte.',
-      commands: `# 1. Créer un espace propre dédié au projet fil rouge complet + son serveur Git souverain
+      commands: `# 0. Vérifier / installer les prérequis système Ubuntu 24.04 LTS (Git, Python 3.12 venv, curl, jq, gnupg, nano) :
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip curl wget jq gnupg ca-certificates nano
+
+# 1. Créer un espace propre dédié au projet fil rouge complet + son serveur Git souverain
 rm -rf ~/bootcamp-e2e ~/serveur-git/pulse-e2e.git
 mkdir -p ~/bootcamp-e2e/pulse-prod/src ~/bootcamp-e2e/pulse-prod/tests ~/bootcamp-e2e/pulse-prod/scripts ~/serveur-git
 cd ~/bootcamp-e2e/pulse-prod
@@ -578,6 +582,17 @@ git log --oneline --graph --decorate -n 5`,
       gate: 'Image construite, uid=10001(appuser) prouvé, et aucun fichier sensible embarqué dans les couches.',
       commands: `cd ~/bootcamp-e2e/pulse-prod
 
+# 0. Installer Docker Engine automatiquement s'il n'est pas encore présent sur cette VM Ubuntu 24.04 :
+if ! command -v docker >/dev/null 2>&1; then
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker
+  sudo usermod -aG docker "$USER"
+fi
+
 # Ouvrir .dockerignore avec nano :
 nano .dockerignore
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
@@ -683,10 +698,13 @@ print(f"[SBOM OK] dist/sbom.json généré ({len(pkgs)} paquets inventoriés).")
 python3 scripts/generate_sbom.py
 cat dist/sbom.json
 
-# 3. Scanner l'image avec Trivy si installé sur la VM :
-if command -v trivy >/dev/null 2>&1; then
-  trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
+# 3. Installer Trivy (si absent sur la VM) et scanner les vulnérabilités CVE HIGH/CRITICAL :
+if ! command -v trivy >/dev/null 2>&1; then
+  wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
+  echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list > /dev/null
+  sudo apt update && sudo apt install -y trivy
 fi
+trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
 
 # 4. Publier dans le Registry interne et extraire le Digest SHA-256 infalsifiable :
 docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
@@ -837,6 +855,12 @@ echo "Dépôt prêt pour Jenkins LTS (:8090) -> file://$HOME/serveur-git/pulse-e
         "Le moment critique : mettre en ligne sans perdre une seule requête client ni exposer de port interne au réseau (contournement UFW évité grâce à -p 127.0.0.1:...). Le script deploy-blue-green.sh récupère la clé API en mémoire depuis Vault (si actif), démarre le nouveau slot, attend que /readyz ET un calcul métier POST /api/quote réussissent, vérifie nginx -t, puis exécute systemctl reload nginx tout en gardant l'ancien slot en Warm Standby !",
       gate: 'Production v1.0.0 servie sur http://127.0.0.1 (port 80 Nginx), puis basculée sans coupure vers v1.1.0 avec vault_key_loaded: true.',
       commands: `cd ~/bootcamp-e2e/pulse-prod
+
+# 0. Installer et activer Nginx Reverse Proxy + jq s'ils ne sont pas encore présents sur la VM :
+if ! command -v nginx >/dev/null 2>&1; then
+  sudo apt update && sudo apt install -y nginx curl jq
+  sudo systemctl enable --now nginx
+fi
 
 # 1. Préparer les images signées 1.0.0, 1.1.0 et 2.0.0 dans notre Registry local :
 docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.1.0
