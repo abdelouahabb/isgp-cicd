@@ -174,6 +174,11 @@ export const GIT_THEORY_CHAPTERS_FR = [
         croyance: '« Un Tag Git (v1.0.0) est identique à une branche nommée release-1.0 »',
         realite: 'Une branche est un pointeur mobile qui avance à chaque nouveau commit. Un Tag annoté (git tag -a v1.0.0) est une ancre scellée et immuable qui pointera éternellement vers le commit exact livré en production.',
         reflexe: 'Utilisez des branches pour développer, et des Tags annotés immuables pour marquer chaque version livrée en production.'
+      },
+      {
+        croyance: '« Les commandes gh (gh pr create, gh repo clone, gh run list) font partie de Git »',
+        realite: 'git est le moteur universel Open-Source de contrôle de version (commits, branches, push/pull, 100 % hors-ligne et compatible toutes forges). gh (GitHub CLI) est un programme séparé créé par GitHub pour piloter l’API spécifique de GitHub.com (Pull Requests, Issues, GitHub Actions) depuis le terminal — tout comme glab pilote GitLab et tea pilote Gitea ! (Et attention à la faute de frappe : hg est Mercurial, un ancien outil concurrent de Git.)',
+        reflexe: 'Utilisez git pour 100 % des opérations universelles de code, et installez le paquet séparé gh (ou glab / tea) uniquement si vous voulez gérer les PR et pipelines de votre forge sans ouvrir le navigateur.'
       }
     ],
     blindTrapsTable: [
@@ -512,8 +517,42 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
       {
         subtitle: 'Rôle 3 — Comment le Chef de Projet demande une correction puis approuve',
         text: "Dans la PR, le Chef de Projet ouvre l'onglet « Files changed », clique sur le « + » bleu d'une ligne pour commenter -> « Start a review » -> « Finish your review » -> « Request changes ». Le développeur corrige sur sa VM Ubuntu et fait simplement git add / git commit / git push sur la MÊME branche (on ne recrée JAMAIS une 2e PR !). Le Chef de Projet revient dans « Files changed » -> « Review changes » -> « Approve » -> puis onglet « Conversation » -> « Squash and merge » -> « Delete branch »."
+      },
+      {
+        subtitle: 'Distinction essentielle : Commandes git (universelles) vs gh (GitHub CLI) vs glab / tea (et hg !)',
+        text: "Sur Internet ou dans la documentation, vous croiserez souvent deux préfixes de commandes : « git ... » et « gh ... ». Ne les confondez jamais ! (1) git (créé par Linus Torvalds) est le moteur universel de contrôle de version : git clone, git switch, git add, git commit, git merge, git push fonctionnent PARTOUT (en local hors-ligne, sur un serveur git --bare, sur Gitea, GitLab, Bitbucket ou GitHub). En revanche, Git ne connaît ni les Pull Requests ni les pipelines CI ! (2) gh (GitHub CLI) est un logiciel séparé (non installé avec git) qui appelle l'API web de GitHub.com depuis le terminal (gh auth login, gh pr create, gh pr merge, gh run list) pour remplacer les clics dans le navigateur — il ne fonctionne QUE sur GitHub ! Sur GitLab, son équivalent s'appelle glab (glab mr create) ; sur Gitea, il s'appelle tea (tea pr create). Enfin, ne confondez pas gh avec hg (symbole chimique du mercure = Mercurial, un ancien gestionnaire de versions concurrent de Git)."
       }
     ],
+    codeLabel: 'Comparatif concret : commandes git (universelles) vs gh (client API spécifique à GitHub.com)',
+    codeExample: `# ==============================================================================
+# 1. COMMANDES "git" — UNIVERSELLES (fonctionnent hors-ligne, Gitea, GitLab, GitHub...)
+# ==============================================================================
+git clone https://github.com/formateur/pulse-order-team.git
+cd pulse-order-team
+git switch -c feature/sarah-promo
+# ... modification du code avec nano ...
+git add src/pricing.py
+git commit -m "feat(pricing): remise promo VIP"
+git push -u origin feature/sarah-promo
+
+# ==============================================================================
+# 2. COMMANDES "gh" (GitHub CLI) — OPTIONNELLES & SPÉCIFIQUES À GITHUB UNIQUEMENT
+#    Remplacent les clics dans le navigateur web sur github.com (PR, Issues, Actions)
+# ==============================================================================
+# Installer gh officiellement sur Ubuntu 24.04 LTS (binaire séparé de git !) :
+if ! command -v gh >/dev/null 2>&1; then
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install -y gh
+fi
+
+# Piloter l'API GitHub depuis le terminal (au lieu de cliquer sur github.com) :
+# gh auth login                                    # S'authentifier une fois sur GitHub
+# gh pr create --base main --fill                  # Ouvrir une Pull Request GitHub
+# gh pr checks                                     # Voir si la CI GitHub Actions est verte
+# gh pr review --approve && gh pr merge --squash   # Approuver et fusionner la PR`,
     callout: {
       title: 'Oups ! J’ai commité directement sur main et GitHub refuse mon push (protected branch hook declined)',
       body: "Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/prenom-fix  (2) git push -u origin feature/prenom-fix  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main."
@@ -3249,7 +3288,7 @@ PAYMENT_TOKEN="$(vault kv get -field=PAYMENT_TOKEN secret/pulse-order)" pytest -
       },
       {
         cmd: 'gh run list --limit 5 / gh run view --log-failed',
-        description: '(Option GitHub Cloud) Liste les exécutions distantes et affiche directement les lignes d’erreur.',
+        description: '(Option GitHub Cloud uniquement — paquet séparé gh = GitHub CLI, distinct de git !) Interroge l’API GitHub Actions depuis le terminal.',
         example: 'gh run list --limit 3',
         output: 'completed  success  feat: promo codes  ci-pipeline.yml  38s'
       },

@@ -286,9 +286,9 @@ yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workf
 
 **Résultat attendu :** yamllint ne renvoie aucune erreur (code 0) : votre workflow YAML déclaratif est valide.
 
-## Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow et tester le blocage sur une Pull Request
+## Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow, utiliser l’UI ou gh (GitHub CLI) et tester une PR
 
-**Objectif :** Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) et le blocage d’une Pull Request en ligne.
+**Objectif :** Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) via le navigateur ou l’outil optionnel gh (GitHub CLI — binaire distinct de git).
 
 ```bash
 cd ~/bootcamp-cicd/pulse-order
@@ -302,9 +302,20 @@ sed -i '1i import os' src/pricing.py
 git add src/pricing.py
 git commit -m "test: vérification blocage CI sur PR"
 git push -u origin feature/test-pr-gate
+
+# OPTIONNEL — Installer "gh" (GitHub CLI, client API officiel de GitHub, distinct de "git" !)
+# pour ouvrir la PR et lire les logs GitHub Actions directement dans le terminal Ubuntu :
+if ! command -v gh >/dev/null 2>&1; then
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install -y gh
+fi
+gh --version
 ```
 
-> **Note :** Ouvrez la Pull Request sur GitHub -> onglet Actions pour voir le statut ROUGE. Corrigez ensuite la branche avec les commandes ci-dessous :
+> **Note :** Ouvrez la Pull Request sur GitHub dans le navigateur (ou via gh auth login && gh pr create --fill puis gh run list) -> onglet Actions pour voir le statut ROUGE. Corrigez ensuite la branche avec les commandes ci-dessous :
 
 ```bash
 sed -i '1d' src/pricing.py

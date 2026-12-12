@@ -1417,8 +1417,8 @@ yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workf
       },
       {
         id: 'd4-s5',
-        title: 'Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow et tester le blocage sur une Pull Request',
-        goal: 'Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) et le blocage d’une Pull Request en ligne.',
+        title: 'Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow, utiliser l’UI ou gh (GitHub CLI) et tester une PR',
+        goal: 'Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) via le navigateur ou l’outil optionnel gh (GitHub CLI — binaire distinct de git).',
         commands: `cd ~/bootcamp-cicd/pulse-order
 git add .github/workflows/ci-pipeline.yml
 git commit -m "ci: ajout workflow GitHub Actions Python/Tornado + matrice + Docker"
@@ -1429,8 +1429,19 @@ git switch -c feature/test-pr-gate
 sed -i '1i import os' src/pricing.py
 git add src/pricing.py
 git commit -m "test: vérification blocage CI sur PR"
-git push -u origin feature/test-pr-gate`,
-        note: 'Ouvrez la Pull Request sur GitHub -> onglet Actions pour voir le statut ROUGE. Corrigez ensuite la branche avec les commandes ci-dessous :',
+git push -u origin feature/test-pr-gate
+
+# OPTIONNEL — Installer "gh" (GitHub CLI, client API officiel de GitHub, distinct de "git" !)
+# pour ouvrir la PR et lire les logs GitHub Actions directement dans le terminal Ubuntu :
+if ! command -v gh >/dev/null 2>&1; then
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install -y gh
+fi
+gh --version`,
+        note: 'Ouvrez la Pull Request sur GitHub dans le navigateur (ou via gh auth login && gh pr create --fill puis gh run list) -> onglet Actions pour voir le statut ROUGE. Corrigez ensuite la branche avec les commandes ci-dessous :',
         followUpCommands: `sed -i '1d' src/pricing.py
 git add src/pricing.py
 git commit -m "fix: suppression import inutilisé"

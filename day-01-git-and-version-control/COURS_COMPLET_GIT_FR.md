@@ -8,6 +8,7 @@
 | **Clé Publique vs Clé Privée (Asymétrique)** | Cadenas ouvert distribué + clé secrète unique | Vous partagez librement votre clé publique (id_ed25519.pub ou certificat TLS) avec les serveurs, tandis que votre clé privée reste secrète sur votre machine (chmod 600). Base absolue de SSH et HTTPS. |
 | **DVCS (Distributed Version Control System)** | Historique intégral chez chaque développeur | Système de contrôle de version distribué (comme Git) où chaque poste possède une copie intégrale de tout l’historique, fonctionnant hors-ligne. |
 | **Feature Flag (Feature Toggle)** | Interrupteur permettant d’installer une lampe sans encore l’allumer | Condition dynamique dans le code permettant de fusionner sur main et déployer en production une fonctionnalité inachevée en la gardant inactive, découplant ainsi le déploiement technique de la mise en service métier (Release). |
+| **gh (GitHub CLI) vs git (et glab / tea)** | Le moteur universel (git) vs la télécommande propre à une marque de téléviseur (gh) | git est l’outil universel de contrôle de version (commits, branches, push/pull, 100 % hors-ligne et compatible toutes forges). gh (GitHub CLI) est un binaire séparé (paquet gh) qui appelle l’API web spécifique de GitHub (Pull Requests, Issues, GitHub Actions) depuis le terminal — ses équivalents sont glab pour GitLab et tea pour Gitea (à ne pas confondre avec hg = Mercurial). |
 | **Git LFS (Large File Storage)** | Ticket de vestiaire de 130 octets | Extension Git qui stocke un minuscule pointeur de 130 octets dans .git/ et déporte les gros fichiers binaires (.zip, .onnx, .mp4) sur un stockage externe. |
 | **GitFlow** | Autoroute multi-voies stricte pour versions planifiées | Modèle historique de branches longues séparant develop, feature/*, release/*, hotfix/* et main. Adapté aux progiciels livrés par versions trimestrielles, mais source de lourdeur et de conflits (Merge Hell) en déploiement continu. |
 | **GitHub Flow** | Une seule branche main sacrée + petites branches courtes | Flux Git léger centré sur une unique branche main toujours déployable : toute évolution naît dans une branche courte (< 24-48h), passe la CI automatisée et une Pull Request relue, puis est fusionnée et déployée aussitôt. |
@@ -381,6 +382,7 @@ reset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA
 | **« git clone et git pull servent tous les deux à mettre à jour son projet »** | git clone télécharge un dépôt entier UNE SEULE FOIS au départ (en créant le dossier et son .git/). Retaper git clone à l’intérieur d’un projet existant crée un sous-dossier Git imbriqué parasite ! | Clonez une seule fois le premier jour ; utilisez ensuite exclusivement git fetch / git pull dans ce dossier. |
 | **« Un conflit de fusion (CONFLICT) signifie que Git a planté ou cassé mon code »** | Un conflit n’est pas une erreur : c’est un garde-fou vital. Deux personnes ont modifié exactement la même ligne du même fichier ; Git refuse de deviner à votre place pour ne jamais écraser le travail d’un collègue en silence. | Lisez sereinement les balises <<<<<<< / ======= / >>>>>>> dans votre éditeur, tranchez humainement, puis git add + git commit. |
 | **« Un Tag Git (v1.0.0) est identique à une branche nommée release-1.0 »** | Une branche est un pointeur mobile qui avance à chaque nouveau commit. Un Tag annoté (git tag -a v1.0.0) est une ancre scellée et immuable qui pointera éternellement vers le commit exact livré en production. | Utilisez des branches pour développer, et des Tags annotés immuables pour marquer chaque version livrée en production. |
+| **« Les commandes gh (gh pr create, gh repo clone, gh run list) font partie de Git »** | git est le moteur universel Open-Source de contrôle de version (commits, branches, push/pull, 100 % hors-ligne et compatible toutes forges). gh (GitHub CLI) est un programme séparé créé par GitHub pour piloter l’API spécifique de GitHub.com (Pull Requests, Issues, GitHub Actions) depuis le terminal — tout comme glab pilote GitLab et tea pilote Gitea ! (Et attention à la faute de frappe : hg est Mercurial, un ancien outil concurrent de Git.) | Utilisez git pour 100 % des opérations universelles de code, et installez le paquet séparé gh (ou glab / tea) uniquement si vous voulez gérer les PR et pipelines de votre forge sans ouvrir le navigateur. |
 
 ### Erreurs classiques de débutant en pratique
 
@@ -595,6 +597,44 @@ Le développeur fait git clone <url> (jamais git init), crée sa branche (git sw
 ### Rôle 3 — Comment le Chef de Projet demande une correction puis approuve
 
 Dans la PR, le Chef de Projet ouvre l'onglet « Files changed », clique sur le « + » bleu d'une ligne pour commenter -> « Start a review » -> « Finish your review » -> « Request changes ». Le développeur corrige sur sa VM Ubuntu et fait simplement git add / git commit / git push sur la MÊME branche (on ne recrée JAMAIS une 2e PR !). Le Chef de Projet revient dans « Files changed » -> « Review changes » -> « Approve » -> puis onglet « Conversation » -> « Squash and merge » -> « Delete branch ».
+
+### Distinction essentielle : Commandes git (universelles) vs gh (GitHub CLI) vs glab / tea (et hg !)
+
+Sur Internet ou dans la documentation, vous croiserez souvent deux préfixes de commandes : « git ... » et « gh ... ». Ne les confondez jamais ! (1) git (créé par Linus Torvalds) est le moteur universel de contrôle de version : git clone, git switch, git add, git commit, git merge, git push fonctionnent PARTOUT (en local hors-ligne, sur un serveur git --bare, sur Gitea, GitLab, Bitbucket ou GitHub). En revanche, Git ne connaît ni les Pull Requests ni les pipelines CI ! (2) gh (GitHub CLI) est un logiciel séparé (non installé avec git) qui appelle l'API web de GitHub.com depuis le terminal (gh auth login, gh pr create, gh pr merge, gh run list) pour remplacer les clics dans le navigateur — il ne fonctionne QUE sur GitHub ! Sur GitLab, son équivalent s'appelle glab (glab mr create) ; sur Gitea, il s'appelle tea (tea pr create). Enfin, ne confondez pas gh avec hg (symbole chimique du mercure = Mercurial, un ancien gestionnaire de versions concurrent de Git).
+
+**Comparatif concret : commandes git (universelles) vs gh (client API spécifique à GitHub.com) :**
+
+```bash
+# ==============================================================================
+# 1. COMMANDES "git" — UNIVERSELLES (fonctionnent hors-ligne, Gitea, GitLab, GitHub...)
+# ==============================================================================
+git clone https://github.com/formateur/pulse-order-team.git
+cd pulse-order-team
+git switch -c feature/sarah-promo
+# ... modification du code avec nano ...
+git add src/pricing.py
+git commit -m "feat(pricing): remise promo VIP"
+git push -u origin feature/sarah-promo
+
+# ==============================================================================
+# 2. COMMANDES "gh" (GitHub CLI) — OPTIONNELLES & SPÉCIFIQUES À GITHUB UNIQUEMENT
+#    Remplacent les clics dans le navigateur web sur github.com (PR, Issues, Actions)
+# ==============================================================================
+# Installer gh officiellement sur Ubuntu 24.04 LTS (binaire séparé de git !) :
+if ! command -v gh >/dev/null 2>&1; then
+  sudo mkdir -p -m 755 /etc/apt/keyrings
+  curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+  sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+  sudo apt update && sudo apt install -y gh
+fi
+
+# Piloter l'API GitHub depuis le terminal (au lieu de cliquer sur github.com) :
+# gh auth login                                    # S'authentifier une fois sur GitHub
+# gh pr create --base main --fill                  # Ouvrir une Pull Request GitHub
+# gh pr checks                                     # Voir si la CI GitHub Actions est verte
+# gh pr review --approve && gh pr merge --squash   # Approuver et fusionner la PR
+```
 
 ## 11. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)
 
