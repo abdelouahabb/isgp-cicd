@@ -26,6 +26,7 @@ Pensé pour les environnements bancaires, industriels et réseaux privés où d�
 ├── day-05-cd-release-and-rollback/    # Jour 5 : Nginx Blue/Green & Canary, Rollback < 1s, DORA, Golden Signals, Ansible, TLS & Prometheus/Grafana
 ├── addendum-companion-course/         # Addendum : Bash, Kubernetes (Minikube), Jenkins natif, 6 Ateliers On-Premise, OpenTofu/SQL & Glossaire
 ├── public/slides.html                 # Diaporama théorique plein écran autonome (Jour/Nuit, 60 slides, export PDF paysage)
+├── scripts/prepare-golden-vm.sh       # Script Formateur : pré-chauffage Master VM Ubuntu 24.04 (outils, images OCI, wheels) & Sysprep OVA
 ├── scripts/sync-markdown-docs.mjs     # Synchronisation automatique des 15 supports .md depuis les modules JS canoniques
 ├── server.js                          # Serveur Express : API fichiers, export LAN .tar.gz & sonde live (/api/system-check)
 └── src/                               # Application React 19 + Vite (code-splittée) + Tailwind v4 + Mermaid

@@ -110,6 +110,12 @@ if (fs.existsSync(indexHtmlPath)) {
   fs.copyFileSync(indexHtmlPath, path.join(OUT_DIR, '404.html'));
 }
 
+// 2b. Publish prepare-golden-vm.sh at dist/prepare-golden-vm.sh for 1-command instructor curl
+const goldenVmScript = path.join(ROOT, 'scripts/prepare-golden-vm.sh');
+if (fs.existsSync(goldenVmScript)) {
+  fs.copyFileSync(goldenVmScript, path.join(OUT_DIR, 'prepare-golden-vm.sh'));
+}
+
 // 3. Build curriculum.json, days/<dayId>.json, and bundles/*.tar.gz
 const daysPayload = [];
 let archiveCount = 0;

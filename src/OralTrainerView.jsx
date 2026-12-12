@@ -7,6 +7,8 @@ import {
   Circle,
   ClipboardCheck,
   Clock,
+  Check,
+  Copy,
   Eye,
   EyeOff,
   HelpCircle,
@@ -95,6 +97,7 @@ export function OralTrainerView({ onNavigate }) {
   const [query, setQuery] = useState('');
 
   const [trainerDayFilter, setTrainerDayFilter] = useState('all');
+  const [copiedGoldenCmd, setCopiedGoldenCmd] = useState(false);
   const [rubricScores, setRubricScores] = useState(loadRubricScores);
 
   useEffect(() => {
@@ -676,6 +679,55 @@ export function OralTrainerView({ onNavigate }) {
                     </li>
                   ))}
                 </ul>
+              </div>
+
+              <div className="pt-4 border-t border-[var(--border-muted)] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-primary)]">
+                      Script Automatisé « Master VM / OVA Ubuntu 24.04 » (Veille de Formation — Anti Rate-Limit Docker Hub &amp; Sysprep DHCP) :
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      Pré-installe les 13 outils CLI, pré-tire les 8 images Docker + roues Python hors-ligne, puis réinitialise <code className="font-mono">/etc/machine-id</code> avant export OVA.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const base = typeof window !== 'undefined' ? new URL('.', window.location.href).href : 'https://abdelouahabb.github.io/isgp-cicd/';
+                      const cmd = `curl -fsSL ${base}prepare-golden-vm.sh -o prepare-golden-vm.sh && chmod +x prepare-golden-vm.sh && ./prepare-golden-vm.sh`;
+                      try {
+                        await navigator.clipboard.writeText(cmd);
+                        setCopiedGoldenCmd(true);
+                        setTimeout(() => setCopiedGoldenCmd(false), 1800);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="btn text-xs"
+                  >
+                    {copiedGoldenCmd ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[var(--success-fg)]" />
+                        <span>Commande copiée</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copier la commande Master VM</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre className="p-3.5 bg-[var(--log-bg)] text-[var(--log-fg)] border border-[var(--border-default)] rounded font-mono text-[13.5px] overflow-x-auto leading-6 m-0">
+{`# 1. Sur votre VM Ubuntu 24.04 fraîche (pré-chauffage complet outils + images Docker + wheels PyPI) :
+curl -fsSL https://abdelouahabb.github.io/isgp-cicd/prepare-golden-vm.sh -o prepare-golden-vm.sh
+chmod +x prepare-golden-vm.sh
+./prepare-golden-vm.sh
+
+# 2. Juste avant d'éteindre pour exporter l'OVA aux étudiants (nettoie ~/.gitconfig et /etc/machine-id DHCP) :
+./prepare-golden-vm.sh --seal-for-ova && sudo poweroff`}
+                </pre>
               </div>
             </div>
           </div>
