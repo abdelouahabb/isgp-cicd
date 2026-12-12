@@ -159,7 +159,7 @@ git push origin main
 # 1. Installer le client officiel HashiCorp Vault CLI sur Ubuntu 24.04 (si absent) :
 if ! command -v vault >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y gpg wget lsb-release
-  wget -qO - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  wget -qO - https://apt.releases.hashicorp.com/gpg | gpg --dearmor | sudo tee /usr/share/keyrings/hashicorp-archive-keyring.gpg > /dev/null
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list > /dev/null
   sudo apt update && sudo apt install -y vault
 fi
