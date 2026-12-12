@@ -40,6 +40,8 @@ fi
 git --version && git lfs version && git filter-repo --version && gh --version | head -n 1 && python3 --version
 ```
 
+> **Note :** 3 réflexes vitaux de survie terminal pour tout le TP : (1) Si une commande Git affiche ":" ou "(END)" tout en bas de l’écran (liseuse less), le terminal n’est PAS bloqué : appuyez simplement sur la touche q pour quitter ! (2) Dans l’éditeur nano : Ctrl+O puis Entrée pour enregistrer, Ctrl+X pour quitter. (3) Ne tapez jamais les chevrons < > autour d’un exemple (<branche> devient feature/promo).
+
 **Résultat attendu :** git version 2.43.x, git-lfs/3.x, git-filter-repo, gh version 2.x et Python 3.12.x. Si le copier-coller VMware ne s’active pas immédiatement, redémarrez une fois la VM (sudo reboot).
 
 ## Étape 1 — Configurer Git de A à Z (git config : 9 valeurs par défaut, inspection --show-origin/--show-scope & SSH/PAT)
@@ -100,6 +102,7 @@ git config --local --unset user.email
 git config --show-origin --show-scope user.email
 
 # 3. Créer README.md et un fichier mal nommé src/Config.py (avec C majuscule) :
+#    (Note Linux : printf '...\n' > fichier crée directement un fichier propre de plusieurs lignes sans ouvrir nano)
 printf '# PulseOrder — Projet Bootcamp DevOps & CI/CD (Python + Tornado)
 Service web construit et déployé du Jour 1 au Jour 5.
 ' > README.md
@@ -108,6 +111,7 @@ REQUEST_TIMEOUT_MS = 5000
 DEFAULT_TAX_RATE = 0.08
 ' > src/Config.py
 
+# git status -s (-s = --short) affiche ?? pour "Untracked" (fichier neuf non suivi par Git) :
 git status -s
 git add README.md src/Config.py
 git diff --staged
@@ -149,9 +153,14 @@ ls -la .git/objects/pack/
 **Objectif :** Créer votre propre serveur Git bare local sur Ubuntu, tester la mise à jour d’URL (remote set-url), le rituel conscient fetch --prune, le clone superficiel ultra-rapide des pipelines CI (clone --depth 1) et le verrou serveur anti-force-push.
 
 ```bash
-# 1. Créer le serveur Git bare 100 % local (servira aussi de source Git pour Jenkins au Jour 4 !) :
+# 1. Créer le serveur Git "--bare" (« nu ») 100 % local :
+#    POURQUOI --bare ? Un serveur central n'a pas de dossier src/ modifiable (seulement la base Git pure),
+#    car Git interdit par sécurité de faire "git push" vers un dossier où quelqu'un édite des fichiers !
 mkdir -p ~/serveur-git
 git init --bare ~/serveur-git/pulse-order.git
+ls -la ~/serveur-git/pulse-order.git   # Observez : HEAD, config, objects, refs directement à la racine (pas de src/) !
+
+# Relier notre projet au serveur sous le surnom "origin" et pousser main (-u = --set-upstream : mémorise le lien) :
 git remote add origin ~/serveur-git/pulse-order.git
 git push -u origin main
 git remote -v
@@ -160,7 +169,7 @@ git remote -v
 git remote set-url origin "$HOME/serveur-git/pulse-order.git"
 git remote -v
 
-# 3. Le rituel conscient de synchronisation (au lieu d'un "git pull" à l'aveugle) :
+# 3. Le rituel conscient de synchronisation (notez : "origin" sans slash pour fetch réseau, "origin/main" avec slash pour le signet local !) :
 git fetch origin --prune
 git log HEAD..origin/main --oneline
 
@@ -192,9 +201,12 @@ git add src/config.py
 git commit -m "feat(config): ajout des codes promo BOOTCAMP10 et DEVOPS20"
 git push -u origin feature/promo-codes
 
-# 2. Lister toutes les branches locales + distantes et comparer main..feature/promo-codes :
+# 2. Lister toutes les branches locales + distantes (-a = --all) et comparer :
+#    - 2 points (main..feature)  = diff brut entre les deux sommets
+#    - 3 points (main...feature) = diff EXACT d'une Pull Request (depuis l'ancêtre commun merge-base !)
 git branch -a
 git diff main..feature/promo-codes
+git diff main...feature/promo-codes
 
 # 3. Retour sur main, fusion explicite (--no-ff) et création du Tag annoté immuable v0.1.0 :
 git switch main
@@ -297,6 +309,7 @@ git log --oneline -n 6
 
 ```bash
 # 1. Branche feature qui passe le timeout à 8000ms :
+#    (Note Linux : sed -i 's/ANCIEN/NOUVEAU/' remplace automatiquement le texte directement dans le fichier)
 git switch -c feature/timeout-long
 sed -i 's/REQUEST_TIMEOUT_MS = 5000/REQUEST_TIMEOUT_MS = 8000/' src/config.py
 git add src/config.py
@@ -308,7 +321,8 @@ sed -i 's/REQUEST_TIMEOUT_MS = 5000/REQUEST_TIMEOUT_MS = 2500/' src/config.py
 git add src/config.py
 git commit -m "perf(config): réduction du timeout à 2500ms"
 
-# 3. Première tentative de fusion -> CONFLIT (statut UU = both modified) :
+# 3. Première tentative de fusion -> CONFLIT (statut UU = "Unmerged, both modified") :
+#    (Note Bash : "|| true" permet simplement de copier-coller tout le bloc sans interrompre le terminal quand Git signale le conflit)
 git merge feature/timeout-long || true
 git status -s
 
@@ -348,7 +362,7 @@ git add src/config.py && git commit -m "refactor(tax): ajustement paramètres fi
 echo 'SUPPORT_EMAIL = "sre@pulse-order.local"' >> src/config.py
 git add src/config.py && git commit -m "chore(config): ajout contact équipe SRE"
 
-echo ' pagination_limit = 50' | tr -d ' ' >> src/config.py
+echo 'PAGINATION_LIMIT = 50' >> src/config.py
 git add src/config.py && git commit -m "feat(api): limite de pagination par défaut à 50"
 git push origin main
 
@@ -356,12 +370,15 @@ git push origin main
 git blame -L 1,6 src/config.py
 
 # 3. ENQUÊTE N°2 — Trouver automatiquement QUEL commit a cassé la règle (DEFAULT_TAX_RATE >= 0) depuis v0.1.0 :
+#    Comment fonctionne "git bisect run" ? Git coupe l'historique en 2 et lance la commande Python sur chaque commit :
+#    - Si Python renvoie le code Linux 0 (sys.exit(0)) -> Git marque le commit GOOD (sain)
+#    - Si Python renvoie le code Linux 1 (sys.exit(1)) -> Git marque le commit BAD (buggé)
 git bisect start
 git bisect bad HEAD
 git bisect good v0.1.0
 git bisect run python3 -c "import sys; sys.path.insert(0, 'src'); import config; sys.exit(0 if config.DEFAULT_TAX_RATE >= 0 else 1)"
 
-# Mémoriser le SHA coupable trouvé par git bisect, puis quitter le mode bisect :
+# $(...) capture le numéro SHA court du commit coupable dans la variable BAD_SHA, puis "bisect reset" ramène sur main :
 BAD_SHA=$(git rev-parse --short refs/bisect/bad)
 echo "Commit coupable démasqué par bisect : $BAD_SHA"
 git bisect reset
@@ -423,22 +440,24 @@ cd ~/bootcamp-cicd/pulse-order && rm -rf /tmp/audit-purge
 **Objectif :** Exécuter de vos propres mains TOUTES les commandes d’annulation et de sauvetage de Git : même un commit écrasé par reset --hard, une branche supprimée par branch -D, un commit en HEAD détaché ou un fichier passé par git add sans jamais être commité !
 
 ```bash
-# 1. Tiroir temporaire complet (git stash push -u inclut même les nouveaux fichiers non suivis !) :
+# 1. Tiroir temporaire complet (attention : ici -u = --include-untracked pour inclure le fichier neuf temp_note.py !) :
 echo "# brouillon en cours" >> README.md
 echo "TEMP_NOTE = 1" > src/temp_note.py
 git stash push -u -m "wip: readme + fichier neuf"
-git stash list
+git stash list                        # -> Affiche stash@{0} (le tiroir n°0 tout en haut de la pile)
+git stash show -p stash@{0}           # -> Inspecter le contenu exact du tiroir AVANT de l'appliquer !
 git status -s
-git stash pop
+git stash apply stash@{0}             # -> Ré-applique le code tout en gardant stash@{0} en secours
+git stash drop stash@{0}              # -> Supprime proprement le tiroir une fois vérifié (équivalent de stash pop)
 
 # 2. Annuler dans l'éditeur (restore), sortir du carton (--staged) & simuler un nettoyage (clean -nd) :
 git add README.md
 git restore --staged README.md       # Sort du carton (annule git add), garde la modif
 git restore README.md                # Remet README.md identique au dernier commit
-git clean -nd                        # TOUJOURS simuler (--dry-run) avant de supprimer !
-git clean -fd                        # Supprime src/temp_note.py après vérification
+git clean -nd                        # TOUJOURS simuler (-n = --dry-run, -d = dossiers) avant de supprimer !
+git clean -fd                        # Supprime réellement src/temp_note.py (-f = --force)
 
-# 3. Défaire un commit local SANS perdre son travail préparé (git reset --soft HEAD~1) :
+# 3. Défaire un commit local SANS perdre son travail préparé (HEAD~1 = reculer d'1 commit ; --soft = garder le Staging) :
 echo "SOFT_TEST = True" >> src/config.py
 git add src/config.py && git commit -m "wip: commit trop tôt"
 git reset --soft HEAD~1              # Annule le commit, mais laisse src/config.py prêt dans le carton !
@@ -450,8 +469,9 @@ git checkout v0.1.0
 echo "# essai hors branche" >> README.md
 git add README.md && git commit -m "exp: commit orphelin en HEAD détaché"
 ORPHAN_SHA=$(git rev-parse --short HEAD)
-git switch main                      # Le commit orphelin disparaît !
-git reflog -n 4
+git switch main                      # Le commit orphelin disparaît de git log !
+git reflog -n 4                      # Observez HEAD@{1} dans la boîte noire locale (.git/logs/HEAD) !
+git show --stat HEAD@{1}             # On peut même interroger directement HEAD@{1} !
 git branch feature/sauvetage-detached "$ORPHAN_SHA"   # Sauvé sur une vraie branche !
 
 # 5. SAUVETAGE N°2 — Supprimer par erreur une branche non fusionnée (git branch -D) puis la ressusciter :
@@ -518,6 +538,7 @@ git lfs track "*.onnx"
 git add .gitattributes
 
 mkdir -p models
+# (Note Linux : dd génère ici un petit fichier binaire factice de 64 Ko rempli de zéros pour tester Git LFS)
 dd if=/dev/zero of=models/fraud_detector.onnx bs=1024 count=64 status=none
 git add models/fraud_detector.onnx
 git commit -m "feat(ml): suivi du modèle binaire fraud_detector.onnx via Git LFS"

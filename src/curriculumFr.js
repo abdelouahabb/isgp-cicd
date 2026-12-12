@@ -60,8 +60,62 @@ export const GIT_THEORY_CHAPTERS_FR = [
     ]
   },
   {
+    id: 'ch-zero-assumptions',
+    title: '3. Zéro Supposition pour Débutants : Lire la Syntaxe Git, Comprendre origin/main vs origin main, HEAD~1 & Survivre dans le Terminal',
+    paragraphs: [
+      "La plupart des tutoriels Git sautent directement dans les commandes en supposant que vous connaissez déjà les conventions secrètes de Linux et la grammaire interne de Git. Résultat : un débutant tape littéralement les chevrons « git switch <branche> » (ce qui provoque une erreur Bash !), reste bloqué devant un écran affichant « (END) » sans pouvoir taper, ou ne comprend pas pourquoi on écrit parfois « origin main » avec un espace et parfois « origin/main » avec un slash.",
+      "Avant d'aller plus loin, levons 100 % de ces implicites une bonne fois pour toutes. Gardez ce tableau comme décodeur universel pour toute la semaine :"
+    ],
+    comparisonTable: [
+      {
+        methode: '<argument> vs [option]\n(Lire une documentation CLI)',
+        principe: 'Dans la doc, <fichier> entre chevrons signifie « remplacez tout ceci SANS taper < ni > ! » (en Linux, < et > redirigent des fichiers et font planter la commande). Les crochets [option] signifient « facultatif ».',
+        quand: 'Si la fiche indique git switch <branche>, vous tapez réellement : git switch feature/promo'
+      },
+      {
+        methode: 'Écran bloqué sur « : » ou (END)\n/ Sortir de nano ou vim',
+        principe: 'Quand une sortie est longue (git log, git diff, git show, git config --list), Git ouvre la liseuse Linux less. Votre terminal n’a PAS planté !',
+        quand: 'Appuyez sur la touche q (Quit) pour revenir au prompt $ ! Dans nano : Ctrl+O puis Entrée (sauvegarder), Ctrl+X (quitter). Coincé dans vim par accident : Échap puis tapez :q! et Entrée.'
+      },
+      {
+        methode: 'origin main (AVEC ESPACE)\nvs origin/main (AVEC SLASH)',
+        principe: 'AVEC ESPACE (origin main) = 2 arguments passés à une commande RÉSEAU (« contacte le serveur origin, agis sur sa branche main »). AVEC SLASH (origin/main) = 1 signet LOCAL caché dans .git/refs/remotes/origin/main mémorisant le dernier état connu du serveur !',
+        quand: 'Espace pour parler au réseau (git push origin main, git pull origin main). Slash pour comparer ou fusionner localement (git merge origin/main, git diff HEAD..origin/main).'
+      },
+      {
+        methode: 'HEAD, HEAD~1, HEAD~3\nvs HEAD^2 (Tilde ~ vs Accent ^)',
+        principe: 'HEAD = « le commit où je me trouve ». HEAD~1 (tilde) = 1 génération en arrière (le parent) ; HEAD~3 = 3 générations en arrière. ATTENTION : HEAD^2 (accent circonflexe) ne recule PAS de 2 crans — il désigne le 2e parent d’un commit de fusion (la branche fusionnée) !',
+        quand: 'Au quotidien pour reculer de N commits en ligne droite, utilisez toujours le tilde : HEAD~1, HEAD~2, HEAD~3.'
+      },
+      {
+        methode: 'HEAD@{2}, stash@{0}\nHEAD:fichier & ORIG_HEAD',
+        principe: '@{N} interroge une pile chronologique locale (stash@{0} = dernier tiroir ; HEAD@{2} = où j’étais il y a 2 actions dans reflog). HEAD:src/config.py lit ce fichier précis dans le commit HEAD. ORIG_HEAD sauvegarde votre position juste avant un merge/rebase/reset.',
+        quand: 'Si un merge ou rebase vient de mal tourner, git reset --hard ORIG_HEAD vous ramène immédiatement à l’état d’avant !'
+      },
+      {
+        methode: 'PIÈGE du drapeau « -u »\n(3 sens totalement opposés !)',
+        principe: 'La même lettre -u change complètement de sens selon la commande : (1) git push -u = --set-upstream (relier la branche distante) ; (2) git stash push -u = --include-untracked (INCLURE les fichiers neufs) ; (3) git add -u = --update (EXCLURE les fichiers neufs, ne prendre que les fichiers déjà suivis !).',
+        quand: 'En cas de doute, écrivez l’argument en toutes lettres (--set-upstream, --include-untracked, --update) : c’est 100 % explicite.'
+      },
+      {
+        methode: 'Dépôt normal (git init)\nvs Dépôt nu (git init --bare)',
+        principe: 'Un dépôt normal contient vos fichiers .py modifiables + un sous-dossier caché .git/. Un dépôt --bare (« nu », utilisé sur un serveur) n’a AUCUN fichier .py modifiable : il contient uniquement la base de données Git à nu !',
+        quand: 'On ne pousse (git push) QUE vers un dépôt --bare (serveur local, Gitea, GitLab, GitHub), car pousser vers un dossier où quelqu’un édite un fichier écraserait son écran.'
+      },
+      {
+        methode: 'Avance Rapide (Fast-Forward)\nvs Fusion à 2 parents (--no-ff)',
+        principe: 'Si personne n’a touché à main pendant que vous codiez sur feature, Git n’a rien à fusionner : il fait simplement glisser l’étiquette main vers l’avant jusqu’à votre dernier commit (« Fast-Forward », 0 commit créé). --no-ff interdit ce raccourci et crée un vrai nœud de fusion.',
+        quand: 'Fast-Forward (--ff-only) pour mettre à jour main depuis le serveur ; --no-ff (ou Squash) pour intégrer une branche fonctionnalité.'
+      }
+    ],
+    callout: {
+      title: 'Repères vitaux dans le terminal Ubuntu avant chaque commande Git',
+      body: "Regardez toujours la fin de votre invite de commande Linux (ex : ubuntu@vm:~/bootcamp-cicd/pulse-order$) : le symbole ~ (tilde) représente votre dossier personnel (/home/ubuntu). Avant de taper git init, vérifiez avec pwd et git status que vous n'êtes PAS déjà à l'intérieur d'un autre dépôt Git (on ne crée jamais un .git/ dans un sous-dossier d'un .git/ existant !)."
+    }
+  },
+  {
     id: 'ch3',
-    title: '3. Branches, Pull Requests (PR) et travail en équipe DevOps',
+    title: '4. Branches, Pull Requests (PR) et travail en équipe DevOps',
     paragraphs: [
       "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
       "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
@@ -80,7 +134,7 @@ export const GIT_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'ch4',
-    title: '4. Fusionner & Réécrire l’Historique : git merge vs git rebase (Mécanique Interne & Tous leurs Arguments)',
+    title: '5. Fusionner & Réécrire l’Historique : git merge vs git rebase (Mécanique Interne & Tous leurs Arguments)',
     paragraphs: [
       "Pendant que vous développiez votre fonctionnalité sur une branche isolée pendant deux jours, vos collègues ont fusionné des correctifs dans main : les deux pistes ont divergé. Beaucoup de cours résument git merge et git rebase en une phrase floue, alors que comprendre leur mécanique réelle sur les objets .git/objects/ et maîtriser leurs arguments change radicalement votre aisance au quotidien.",
       "La différence fondamentale tient au sort réservé à vos numéros de commits (empreintes SHA) : git merge ne modifie JAMAIS aucun commit existant (il ajoute simplement un nouveau « commit carrefour » possédant deux parents, préservant la chronologie exacte). À l'inverse, git rebase détache vos commits personnels un par un, avance votre branche tout au bout du dernier main, puis RECRÉE de tout nouveaux commits (C1 devient C1', C2 devient C2' avec de nouvelles empreintes SHA !) en rejouant vos modifications une à une.",
@@ -174,7 +228,7 @@ git rebase --onto main feature/parent-lent feature/sous-tache`
   },
   {
     id: 'ch5',
-    title: '5. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
+    title: '6. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
     paragraphs: [
       "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
     ],
@@ -199,7 +253,7 @@ git rebase --onto main feature/parent-lent feature/sous-tache`
   },
   {
     id: 'ch-stash-reflog',
-    title: '6. Sous la Loupe : git stash, git reset (--soft / --mixed / --hard), git restore, git revert & git reflog (Tous leurs Arguments)',
+    title: '7. Sous la Loupe : git stash, git reset (--soft / --mixed / --hard), git restore, git revert & git reflog (Tous leurs Arguments)',
     paragraphs: [
       "Trois familles de commandes sauvent quotidiennement les ingénieurs DevOps mais restent mal comprises parce qu'on les apprend sans leurs arguments : git stash (mettre un chantier en pause), le trio d'annulation git reset / git restore / git revert, et la boîte noire git reflog.",
       "Sous le capot, git stash n'est ni une branche ni un fichier temporaire fragile : quand vous lancez git stash push, Git fabrique en réalité 2 (ou 3 avec -u) vrais objets Commit hors-branche pointés par .git/refs/stash (un commit pour votre Index, un commit pour votre Dossier de travail, et un 3e parent optionnel pour vos fichiers non suivis) et empile chaque sauvegarde dans une pile LIFO (stash@{0}, stash@{1}...) ! Mais son piège d'usine N°1 est qu'un simple « git stash » sans argument IGNORE totalement vos nouveaux fichiers non suivis (Untracked) : d'où l'importance vitale du drapeau -u (--include-untracked).",
@@ -295,7 +349,7 @@ git diff HEAD@{30.minutes.ago}..HEAD        # Qu'ai-je changé dans mon dépôt 
   },
   {
     id: 'ch-essential-args',
-    title: '7. Décortiquer les Arguments Essentiels au Quotidien : add, commit, diff (.. vs ...), log (-S / -L), push, cherry-pick & bisect',
+    title: '8. Décortiquer les Arguments Essentiels au Quotidien : add, commit, diff (.. vs ...), log (-S / -L), push, cherry-pick & bisect',
     paragraphs: [
       "Au-delà de rebase, stash et reflog, la différence entre un utilisateur qui subit Git et un ingénieur DevOps autonome réside dans une quinzaine d'arguments précis sur les commandes de tous les jours. Par exemple : savez-vous pourquoi « git diff main..feature » et « git diff main...feature » (2 points vs 3 points) affichent des résultats très différents sur une Pull Request ? Ou comment retrouver en 1 seconde quel commit d'il y a 8 mois a supprimé une fonction Python grâce à l'argument Pickaxe « git log -S » ?",
       "Ce chapitre de référence décortique le rôle exact de chaque drapeau important afin que vous ne tapiez plus jamais une option sans comprendre ce qu'elle ordonne au moteur Git :"
@@ -342,6 +396,12 @@ git diff HEAD@{30.minutes.ago}..HEAD        # Qu'ai-je changé dans mon dépôt 
         quand: 'Toujours passer -x lors d’un hotfix reporté sur une branche de release afin que l’équipe sache d’où vient le correctif.'
       }
     ],
+    subTopics: [
+      {
+        subtitle: 'Que signifient les lettres mystérieuses [y,n,q,a,d,s,e,?] quand vous lancez git add -p ?',
+        text: "La première fois qu'un débutant lance git add -p, Git affiche un bloc de code suivi de « Stage this hunk [y,n,q,a,d,s,e,?]? » et attend une lettre suivie d'Entrée : y (yes) = mettre CE bloc dans le carton ; n (no) = ignorer ce bloc pour ce commit (votre code reste intact dans le fichier !) ; s (split) = découper un gros bloc en plusieurs petits blocs plus fins ; e (edit) = choisir ligne par ligne dans nano ; q (quit) = arrêter ici en gardant les blocs déjà validés par y ; a / d = dire oui / non à tout le reste de ce fichier ; ? = afficher l'aide en direct."
+      }
+    ],
     codeLabel: 'Commandes d’enquête et de précision dignes d’un Tech Lead sur Ubuntu',
     codeExample: `# 1. Comprendre la différence entre 2 points (..) et 3 points (...) avant d'ouvrir une Pull Request :
 git diff main..feature/promo          # Diff brut entre les 2 sommets (pollué si main a avancé !)
@@ -362,7 +422,7 @@ git commit -v
   },
   {
     id: 'ch-blind',
-    title: '8. Idées Reçues sur Git & Les 7 Erreurs Classiques de Débutant (Arrêter Git à l’aveugle)',
+    title: '9. Idées Reçues sur Git & Les 7 Erreurs Classiques de Débutant (Arrêter Git à l’aveugle)',
     paragraphs: [
       "Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, clarifions d'abord les fausses croyances qui piègent même des développeurs expérimentés. Beaucoup apprennent Git comme une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) en s'imaginant un modèle mental erroné — puis paniquent au premier imprévu en copiant-collant une commande destructrice trouvée sur un forum.",
       "Déconstruire ces 8 idées reçues sur le fonctionnement réel de Git, puis éliminer les 7 réflexes à l'aveugle les plus répandus en entreprise, vous fait passer de la peur à la maîtrise totale :"
@@ -480,7 +540,7 @@ git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de ch
   },
   {
     id: 'ch-accidents',
-    title: '9. Les 8 Grands Accidents & Catastrophes Git d’Entreprise (Historique effacé, Rebase partagé, Fuite de secret...)',
+    title: '10. Les 8 Grands Accidents & Catastrophes Git d’Entreprise (Historique effacé, Rebase partagé, Fuite de secret...)',
     paragraphs: [
       "Tout ingénieur a déjà entendu ces histoires d'horreur du vendredi à 17h30 : « Un stagiaire a écrasé 3 ans d'historique sur main avec un force push ! », « Quelqu'un a fait un git rebase sur une branche d'équipe et tous nos commits apparaissent en double avec 40 conflits ! », ou encore « J'ai tapé git clean -fd et toute ma journée a disparu ! ».",
       "Comprendre COMMENT ces 8 accidents réels se produisent mécaniquement dans .git/ vous donne un double super-pouvoir : (1) savoir exactement comment sauver l'équipe en 2 minutes sans paniquer, et (2) verrouiller vos serveurs Git pour rendre ces accidents impossibles."
@@ -562,7 +622,7 @@ git push --force-with-lease origin <DERNIER_BON_SHA>:main`
     id: 'ch-config',
     collapsible: true,
     collapsibleSummary: '3 niveaux, tous les arguments & 9 valeurs par défaut',
-    title: '10. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
+    title: '11. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
     paragraphs: [
       "Maintenant que toute la logique de Git est claire (branches, main, pull, rebase, remote), voyons pourquoi 90 % des blocages viennent du fait que les gens laissent Git avec ses valeurs d'usine par défaut (héritées de 2005) ! Par défaut, Git ne connaît pas votre identité (il refuse votre 1er commit), crée une branche nommée master au lieu de main, ouvre l'éditeur austère vim où les débutants restent coincés, et bloque git pull dès que deux branches divergent.",
       "Voici comment fonctionnent les 3 niveaux d'héritage de git config, tous ses drapeaux d'inspection/édition, et les 9 réglages par défaut à remplacer sur votre VM Ubuntu :"
@@ -680,7 +740,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch6',
-    title: '11. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
+    title: '12. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
     paragraphs: [
       "Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de compte lorsque vous faites un git push dans le terminal (message d'erreur : « Support for password authentication was removed »). Pour relier votre VM Ubuntu en toute sécurité, Git propose deux méthodes officielles :"
     ],
@@ -703,7 +763,7 @@ git config --local --unset user.email        # -> supprime la surcharge locale e
   },
   {
     id: 'ch7',
-    title: '12. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
+    title: '13. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
     paragraphs: [
       "Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).",
       "Chaque développeur commence donc par un « git clone » de ce dépôt unique sur sa VM Ubuntu, crée SA propre branche (ex : feature/prenom-vip), pousse sa branche, puis ouvre une Pull Request (PR) vers main. Personne ne peut fusionner sans qu'un collègue ou le Tech Lead relise le code et clique sur « Approve »."
@@ -793,7 +853,7 @@ fi
   },
   {
     id: 'ch8',
-    title: '13. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
+    title: '14. Sous le Capot de Git : Objets (.git/objects), Index, Packfiles, Verrous & Purge (git gc)',
     paragraphs: [
       "Pour passer d'utilisateur occasionnel à vrai ingénieur DevOps, il faut comprendre ce qui se passe réellement dans le dossier caché .git/. Git n'est pas un outil qui enregistre des « diffs lettre par lettre » : c'est un système de stockage adressable par contenu (Content-Addressable Storage).",
       "À chaque fichier ajouté dans Git, le moteur calcule le hash cryptographique de « blob <taille>\\0<contenu> », compresse le fichier entier avec zlib, et le range dans .git/objects/<2 premiers caractères>/<38 suivants>. Deux conséquences majeures : (1) si deux dossiers contiennent un fichier identique, Git ne le stocke qu'UNE SEULE fois (déduplication automatique) ; (2) les lignes rouges/vertes de git diff et les conflits sont calculés à la volée ligne par ligne (algorithme Myers diff) entre deux Blobs."
@@ -876,7 +936,7 @@ git lfs ls-files`
   },
   {
     id: 'ch9',
-    title: '14. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
+    title: '15. Git et le Système de Fichiers : Comparatif Technique ext4 (Ubuntu/Linux) vs NTFS (Windows)',
     paragraphs: [
       "Git a été conçu à l'origine par Linus Torvalds pour le noyau Linux et son modèle POSIX (ext4). Lorsque votre équipe mêle des postes Windows (NTFS) et des serveurs/VMs Ubuntu (ext4), le système de fichiers sous-jacent influence directement le comportement, les permissions et la vitesse de Git.",
       "Comprendre ces 6 différences techniques évite 90 % des bugs « mystérieux » entre collègues Windows et serveurs CI/CD Linux :"
@@ -939,7 +999,7 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
   },
   {
     id: 'ch10',
-    title: '15. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
+    title: '16. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
     paragraphs: [
       "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
       "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
@@ -952,7 +1012,7 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
   },
   {
     id: 'ch11-branching',
-    title: '16. Stratégies de Branches en Entreprise : Trunk-Based Development vs GitFlow vs GitHub Flow & Feature Flags',
+    title: '17. Stratégies de Branches en Entreprise : Trunk-Based Development vs GitFlow vs GitHub Flow & Feature Flags',
     paragraphs: [
       "Savoir créer une branche avec git switch -c ne suffit pas en entreprise : encore faut-il décider COMBIEN de temps cette branche a le droit de vivre avant d'être fusionnée dans main. Lorsqu'une équipe laisse 6 développeurs coder chacun dans leur coin pendant trois semaines sur de longues branches isolées, elle fabrique une bombe à retardement appelée le « Merge Hell » (l'enfer de la fusion) : le vendredi de la livraison, des centaines de fichiers ont divergé, des conflits sémantiques invisibles cassent la logique métier de PulseOrder, et personne ne peut relire sérieusement une Pull Request de 3 500 lignes.",
       "Historiquement, trois grandes stratégies s'affrontent selon la nature du logiciel livré : GitFlow (conçu en 2010 pour les logiciels en boîte livrés tous les trimestres avec branches develop, release/* et hotfix/*), GitHub Flow (une seule branche main toujours déployable + branches courtes fusionnées par Pull Request), et le Trunk-Based Development (TBD), plébiscité par les études DORA, où toute l'équipe intègre son code dans le tronc commun main au moins une fois par jour via des branches de moins de 24 heures (< 200 lignes).",
