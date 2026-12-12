@@ -84,9 +84,9 @@ echo "==> [1/6] Mise à jour Ubuntu (${CODENAME}/${ARCH}) & installation des paq
 sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-  git python3 python3-venv python3-pip \
+  git git-lfs git-filter-repo python3 python3-venv python3-pip \
   curl wget jq gnupg lsb-release ca-certificates \
-  tree nano openssl yamllint conntrack \
+  tree nano openssl yamllint shellcheck sqlite3 conntrack \
   fontconfig openjdk-21-jre nginx ansible \
   open-vm-tools-desktop
 
