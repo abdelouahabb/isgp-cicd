@@ -8,7 +8,7 @@ export const SHELL_COURSE_FR = {
   intro:
     "Le Shell Bash est la colle universelle du DevOps : les hooks Git, les scripts CI (ci-gate.sh), les étapes run: des pipelines YAML, les entrypoints Docker et les scripts de déploiement Blue/Green sont tous écrits en Shell. Ce cours complet démystifie pas à pas les variables, tous les symboles « $ », les conditions, les boucles et les fonctions pour que vous sachiez lire et écrire n'importe quel script de production sans jamais copier à l'aveugle.",
   evaluationMermaid: `flowchart LR
-  SRC["Ligne tapée dans le script"] --> Q["1. Lecture des guillemets\n('brut' vs \"interprété\")"]
+  SRC["Ligne tapée dans le script"] --> Q["1. Lecture des guillemets\n('brut' vs « interprété »)"]
   Q --> EXP["2. Expansions du Dollar ($)\nVariables, $(cmd), $((calcul))"]
   EXP --> SPLIT["3. Découpage & Étoiles (*)\n(uniquement hors guillemets doubles !)"]
   SPLIT --> REDIR["4. Ouverture des Flux\n(stdin 0, stdout 1, stderr 2)"]

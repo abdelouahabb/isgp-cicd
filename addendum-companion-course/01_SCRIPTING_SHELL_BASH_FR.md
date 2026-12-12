@@ -5,7 +5,7 @@ Le Shell Bash est la colle universelle du DevOps : les hooks Git, les scripts CI
 ```mermaid
 flowchart LR
   SRC["Ligne tapée dans le script"] --> Q["1. Lecture des guillemets
-('brut' vs "interprété")"]
+('brut' vs « interprété »)"]
   Q --> EXP["2. Expansions du Dollar ($)
 Variables, $(cmd), $((calcul))"]
   EXP --> SPLIT["3. Découpage & Étoiles (*)
