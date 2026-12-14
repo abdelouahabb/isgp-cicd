@@ -1042,7 +1042,7 @@ git update-index --chmod=+x scripts/deploy-blue-green.sh`
     ],
     callout: {
       title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
-      body: "À l'Étape 14 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
+      body: "À l'Étape 15 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
     }
   },
   {
@@ -1915,7 +1915,7 @@ git filter-repo --path .env --invert-paths
 git remote add origin <URL_ORIGIN>
 echo ".env" >> .gitignore && git add .gitignore && git commit -m "chore: ignore .env"
 git push --force origin --all`,
-      prevention: 'Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 11 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.'
+      prevention: 'Installez un hook pre-commit bloquant les motifs de secrets (pratiqué à l’Étape 12 du TP Jour 1 !) et injectez vos secrets via HashiCorp Vault au Jour 4.'
     },
     {
       id: 'cat-8-stuck-rebase-merge',
