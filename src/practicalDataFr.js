@@ -1348,18 +1348,21 @@ def forecast_next_day(warehouse_client, sku: str, forecast_date: date) -> float:
 def compute_mape(actuals: list[float], predictions: list[float]) -> float:
     """Calcule le MAPE (Mean Absolute Percentage Error) entre réels et prévisions."""
     if not actuals or len(actuals) != len(predictions):
-        raise ValueError("Les listes actuals et predictions doivent avoir la même taille non nulle.")
+        raise ValueError("actuals et predictions doivent avoir la même taille non nulle.")
     if any(a <= 0 for a in actuals):
         raise ValueError("MAPE indéfini si une valeur réelle est <= 0.")
-    return round(sum(abs(a - p) / a for a, p in zip(actuals, predictions)) / len(actuals), 4)
+    errors = [abs(a - p) / a for a, p in zip(actuals, predictions, strict=True)]
+    return round(sum(errors) / len(actuals), 4)
 
 # --- Après Ctrl+O, Entrée, Ctrl+X, créer la suite Pytest Mock Data : ---
 nano tests/test_forecast_mock_data.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
-from datetime import date, timedelta
 import random
+from datetime import date, timedelta
 from unittest.mock import MagicMock
+
 import pytest
+
 from src.forecast import compute_mape, forecast_next_day, validate_demand_series
 
 
@@ -1397,7 +1400,8 @@ def test_golden_seasonal_forecast_meets_mape_sla(synthetic_demand_28d):
     [
         pytest.param({"date": date(2026, 2, 1), "demand": None}, "manquante", id="none-demand"),
         pytest.param({"date": date(2026, 2, 1), "demand": -5.0}, "négative", id="negative-demand"),
-        pytest.param({"date": date(2026, 2, 2), "demand": 110.0}, "Data Leakage", id="future-leakage"),
+        pytest.param({"date": date(2026, 1, 5), "demand": 100.0}, "dupliqué", id="duplicate-date"),
+        pytest.param({"date": date(2026, 2, 2), "demand": 110.0}, "Leakage", id="future-leakage"),
     ],
 )
 def test_poison_data_is_blocked_immediately(synthetic_demand_28d, poison_row, expected_msg):
@@ -1405,9 +1409,18 @@ def test_poison_data_is_blocked_immediately(synthetic_demand_28d, poison_row, ex
     with pytest.raises(ValueError, match=expected_msg):
         validate_demand_series(corrupted, forecast_date=date(2026, 2, 2))
 
+
+def test_edge_cases_short_history_and_invalid_mape():
+    with pytest.raises(ValueError, match="7 jours"):
+        validate_demand_series([], forecast_date=date(2026, 2, 2))
+    with pytest.raises(ValueError, match="même taille"):
+        compute_mape([100.0], [100.0, 105.0])
+    with pytest.raises(ValueError, match="<= 0"):
+        compute_mape([0.0], [10.0])
+
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 pytest -v tests/test_forecast_mock_data.py`,
-        expected: '5 passed en < 0.1s : Mock Warehouse, Golden Backtest (MAPE <= 5 %) et blocage des 3 données poison (None, négatif, Data Leakage) validés 100 % hors-ligne !'
+        expected: '7 passed en < 0.1s (couverture branches 100 % sur src/forecast.py !) : Mock Warehouse, Golden Backtest (MAPE <= 5 %), 4 données poison (None, négatif, doublon, Data Leakage) et garde-fous validés hors-ligne !'
       },
       {
         id: 'd2-s6',
