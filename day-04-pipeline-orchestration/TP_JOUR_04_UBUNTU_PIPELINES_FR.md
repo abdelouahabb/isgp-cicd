@@ -64,7 +64,16 @@ sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 **Objectif :** Versionner la chaîne CI/CD (création .venv + Lint Ruff + Tests Pytest >= 80 % + Build Docker + Smoke Test) dans un Jenkinsfile et le lancer depuis ~/serveur-git/pulse-order.git.
 
 ```bash
-cd ~/bootcamp-cicd/pulse-order
+mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
+
+# Autonomie totale Jour 4 : si vous démarrez au Jour 4, récupère le projet + initialise Git et le serveur bare local !
+if [ ! -f Dockerfile ] || [ ! -f src/app.py ]; then
+  curl -fsSL https://abdelouahabb.github.io/isgp-cicd/static-api/bundles/day-04-flat.tar.gz | tar -xz
+fi
+git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
+[ -d .git ] || (git init -b main && git add . && git commit -m "chore: initialisation autonome Jour 4")
+[ -d ~/serveur-git/pulse-order.git ] || (mkdir -p ~/serveur-git && git init --bare ~/serveur-git/pulse-order.git)
+git remote get-url origin >/dev/null 2>&1 || git remote add origin ~/serveur-git/pulse-order.git
 
 # Créer un Jenkinsfile déclaratif autonome (Pipeline-as-Code 100 % souverain)
 # Ouvrir Jenkinsfile avec nano :

@@ -51,7 +51,12 @@ docker run --rm hello-world
 **Objectif :** Exclure .git/.env/.venv du contexte Docker, épingler python:3.12.8-slim, optimiser le cache par couches, créer USER appuser, ajouter HEALTHCHECK et CMD en tableau JSON.
 
 ```bash
-cd ~/bootcamp-cicd/pulse-order
+mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
+
+# Autonomie totale Jour 3 : si vous démarrez directement au Jour 3, récupère automatiquement src/ et requirements.txt !
+if [ ! -f requirements.txt ] || [ ! -f src/app.py ]; then
+  curl -fsSL https://abdelouahabb.github.io/isgp-cicd/static-api/bundles/day-03-flat.tar.gz | tar -xz
+fi
 
 # Ouvrir .dockerignore avec nano :
 nano .dockerignore

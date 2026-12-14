@@ -38,14 +38,17 @@ curl -I http://127.0.0.1
 
 **Résultat attendu :** Nginx Active: active (running) (HTTP/1.1 200 OK), Ansible, Docker Engine et jq installés.
 
-## Étape 1 — Vérifier le Dockerfile, mettre à jour src/app.py (APP_VERSION & CACHE_READY) et builder les images
+## Étape 1 — Initialiser le projet autonome Jour 5 (Dockerfile + src/app.py avec APP_VERSION & CACHE_READY) et builder les images
 
-**Objectif :** S’assurer que le Dockerfile du Jour 3 est bien présent dans le dossier courant, ajouter la version et la sonde HTTP 503 dans src/app.py, puis construire les images 1.0.0, 1.1.0 et 2.0.0.
+**Objectif :** Garantir l’autonomie complète du Jour 5 (récupération automatique de Dockerfile, requirements.txt et src/ si absents), ajouter APP_VERSION + la sonde HTTP 503 dans src/app.py, puis construire les images 1.0.0, 1.1.0 et 2.0.0.
 
 ```bash
-cd ~/bootcamp-cicd/pulse-order
+mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
 
-# Vérifier que Dockerfile et requirements.txt (créés aux Jours 2 et 3) sont bien présents ici :
+# Autonomie totale Jour 5 : si vous démarrez directement au Jour 5, récupère Dockerfile, requirements.txt et src/ !
+if [ ! -f Dockerfile ] || [ ! -f requirements.txt ] || [ ! -f src/pricing.py ]; then
+  curl -fsSL https://abdelouahabb.github.io/isgp-cicd/static-api/bundles/day-05-flat.tar.gz | tar -xz
+fi
 ls -la Dockerfile requirements.txt src/
 
 # Ouvrir src/app.py avec nano :

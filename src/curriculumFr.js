@@ -1956,11 +1956,18 @@ export const CI_THEORY_CHAPTERS_FR = [
   S3 -.->|"exit 1 (Fail-Fast)"| FAIL`,
     mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.',
     callout: {
-      title: 'Notre application fil rouge réelle : PulseOrder (src/pricing.py + src/app.py)',
-      body: "Tous les tests de ce Jour 2 portent sur un vrai code Python 3.12 / Tornado (jamais du code imaginaire !) : vous le construirez sur votre VM Ubuntu à l'Étape 1 du TP (et vous pouvez déjà le consulter dans l'onglet « 3. Fichiers & Scripts »). Voici les deux fichiers exacts que nos tests importent avec « from src.pricing import calculate_order_summary » et « from src.app import make_app » :"
+      title: 'Notre application autonome du Jour 2 : PulseOrder (src/config.py + src/pricing.py + src/app.py)',
+      body: "Ce Jour 2 est 100 % autonome : aucune dépendance à un fichier d'un autre jour ! Vous créez ces trois fichiers directement à l'Étape 1 du TP Ubuntu (et ils sont aussi disponibles dans l'onglet « 3. Fichiers & Scripts »). Voici le code exact que tous les tests de ce cours importent :"
     },
-    codeLabel: 'Fichier 1 — Cerveau métier pur : src/pricing.py (d’où vient calculate_order_summary !)',
-    codeExample: `from src.config import DEFAULT_TAX_RATE, PROMO_CODES   # Créé au Jour 1 (SERVICE_NAME, PROMO_CODES, DEFAULT_TAX_RATE)
+    codeLabel: 'Fichiers 1 & 2 — Configuration (src/config.py) & Cerveau métier pur (src/pricing.py)',
+    codeExample: `# === src/config.py (Constantes partagées — inclus directement dans ce Jour 2) ===
+SERVICE_NAME = "pulse-order"
+REQUEST_TIMEOUT_MS = 5000
+DEFAULT_TAX_RATE = 0.08
+PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}
+
+# === src/pricing.py (d'où vient calculate_order_summary !) ===
+from src.config import DEFAULT_TAX_RATE, PROMO_CODES
 
 FREE_SHIPPING_THRESHOLD = 100.0
 STANDARD_SHIPPING_FEE = 12.0
