@@ -1954,7 +1954,87 @@ export const CI_THEORY_CHAPTERS_FR = [
   S1 -.->|"exit 1 (Fail-Fast)"| FAIL["CI BLOQUÉ"]
   S2 -.->|"exit 1 (Fail-Fast)"| FAIL
   S3 -.->|"exit 1 (Fail-Fast)"| FAIL`,
-    mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.'
+    mermaidCaption: 'Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.',
+    callout: {
+      title: 'Notre application fil rouge réelle : PulseOrder (src/pricing.py + src/app.py)',
+      body: "Tous les tests de ce Jour 2 portent sur un vrai code Python 3.12 / Tornado (jamais du code imaginaire !) : vous le construirez sur votre VM Ubuntu à l'Étape 1 du TP (et vous pouvez déjà le consulter dans l'onglet « 3. Fichiers & Scripts »). Voici les deux fichiers exacts que nos tests importent avec « from src.pricing import calculate_order_summary » et « from src.app import make_app » :"
+    },
+    codeLabel: 'Fichier 1 — Cerveau métier pur : src/pricing.py (d’où vient calculate_order_summary !)',
+    codeExample: `from src.config import DEFAULT_TAX_RATE, PROMO_CODES   # Créé au Jour 1 (SERVICE_NAME, PROMO_CODES, DEFAULT_TAX_RATE)
+
+FREE_SHIPPING_THRESHOLD = 100.0
+STANDARD_SHIPPING_FEE = 12.0
+
+
+def calculate_order_summary(items, promo_code=None, tax_rate=DEFAULT_TAX_RATE):
+    # 1. Validation défensive : rejeter immédiatement toute entrée invalide (ValueError)
+    if not isinstance(items, list) or len(items) == 0:
+        raise ValueError("La commande doit contenir au moins un article.")
+    if tax_rate < 0 or tax_rate > 0.5:
+        raise ValueError("Le taux de TVA doit être compris entre 0 et 0.5.")
+
+    # 2. Calcul du sous-total brut (prix >= 0, quantité > 0)
+    subtotal = 0.0
+    for item in items:
+        price = item.get("price", -1)
+        qty = item.get("quantity", 0)
+        if not isinstance(price, int | float) or price < 0 or qty <= 0:
+            raise ValueError(f"Article invalide : {item.get('name', 'inconnu')}")
+        subtotal += price * qty
+
+    # 3. Normalisation du code promo (" devops20 " -> "DEVOPS20") & remise
+    normalized = promo_code.strip().upper() if promo_code else None
+    discount_rate = PROMO_CODES.get(normalized, 0.0) if normalized else 0.0
+    discount_amount = round(subtotal * discount_rate, 2)
+    discounted_subtotal = round(subtotal - discount_amount, 2)
+
+    # 4. Port offert dès 100 € APRÈS remise, puis TVA et total arrondis au centime
+    shipping = 0.0 if discounted_subtotal >= FREE_SHIPPING_THRESHOLD else STANDARD_SHIPPING_FEE
+    tax = round(discounted_subtotal * tax_rate, 2)
+    total = round(discounted_subtotal + tax + shipping, 2)
+
+    return {
+        "subtotal": round(subtotal, 2),
+        "discount_amount": discount_amount,
+        "discounted_subtotal": discounted_subtotal,
+        "shipping": shipping,
+        "tax": tax,
+        "total": total,
+        "applied_promo": normalized if discount_rate > 0 else None,
+    }`,
+    secondaryCodeLabel: 'Fichier 2 — Couche Web HTTP Tornado : src/app.py (d’où vient make_app !)',
+    secondaryCodeExample: `import json, os
+import tornado.ioloop, tornado.web
+from src.config import SERVICE_NAME
+from src.pricing import calculate_order_summary
+
+class HealthHandler(tornado.web.RequestHandler):
+    def get(self):
+        self.set_header("Content-Type", "application/json")
+        self.set_status(200)
+        self.write({"status": "ok", "service": SERVICE_NAME})
+
+class QuoteHandler(tornado.web.RequestHandler):
+    def post(self):
+        self.set_header("Content-Type", "application/json")
+        try:
+            payload = json.loads(self.request.body.decode("utf-8") or "{}")
+            summary = calculate_order_summary(
+                payload.get("items"), payload.get("promo_code"), payload.get("tax_rate", 0.08)
+            )
+            self.set_status(200)
+            self.write({"ok": True, "quote": summary})
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError) as exc:
+            self.set_status(400)
+            self.write({"ok": False, "error": str(exc)})
+
+def make_app():
+    return tornado.web.Application([(r"/healthz", HealthHandler), (r"/api/quote", QuoteHandler)])
+
+if __name__ == "__main__":
+    app = make_app()
+    app.listen(int(os.environ.get("PORT", "8888")), address="0.0.0.0")  # nosec B104
+    tornado.ioloop.IOLoop.current().start()`
   },
   {
     id: 'ci-ch2',
