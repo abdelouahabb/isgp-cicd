@@ -7,7 +7,7 @@ Plateforme interactive de formation en français (**Mode Jour / Mode Nuit**, sch
 La plateforme complète est accessible directement en ligne (mode double : portail statique GitHub Pages avec bundles JSON/archives `.tar.gz` pré-générés, ou serveur Express local avec sonde TCP/CLI en direct) :
 
 - **Plateforme Interactive, Cours, TP, Explorateur de Fichiers & Archives `.tar.gz`** : [https://abdelouahabb.github.io/isgp-cicd/](https://abdelouahabb.github.io/isgp-cicd/)
-- **Diaporama Théorique Plein Écran (62 Slides, Mode Jour/Nuit & Export PDF)** : [https://abdelouahabb.github.io/isgp-cicd/slides.html](https://abdelouahabb.github.io/isgp-cicd/slides.html)
+- **Diaporama Théorique Plein Écran (65 Slides, Mode Jour/Nuit & Export PDF)** : [https://abdelouahabb.github.io/isgp-cicd/slides.html](https://abdelouahabb.github.io/isgp-cicd/slides.html)
 
 ## Philosophie : Offline-First & Souveraineté Entreprise
 
@@ -25,7 +25,7 @@ Pensé pour les environnements bancaires, industriels et réseaux privés où d�
 ├── day-04-pipeline-orchestration/     # Jour 4 : Jenkinsfile (Jenkins LTS), YAML CI, Promotion d'Artefact, GitOps Pull & HashiCorp Vault (:8200)
 ├── day-05-cd-release-and-rollback/    # Jour 5 : Nginx Blue/Green & Canary, Rollback < 1s, DORA, Golden Signals, Ansible, TLS & Prometheus/Grafana
 ├── addendum-companion-course/         # Addendum : Bash, Kubernetes (Minikube), Jenkins natif, 6 Ateliers On-Premise, OpenTofu/SQL & Glossaire
-├── public/slides.html                 # Diaporama théorique plein écran autonome (Jour/Nuit, 62 slides, export PDF paysage)
+├── public/slides.html                 # Diaporama théorique plein écran autonome (Jour/Nuit, 65 slides, export PDF paysage)
 ├── scripts/prepare-golden-vm.sh       # Script Formateur : pré-chauffage Master VM Ubuntu 24.04 (outils, images OCI, wheels) & Sysprep OVA
 ├── scripts/sync-markdown-docs.mjs     # Synchronisation automatique des 15 supports .md depuis les modules JS canoniques
 ├── server.js                          # Serveur Express : API fichiers, export LAN .tar.gz & sonde live (/api/system-check)
@@ -34,7 +34,7 @@ Pensé pour les environnements bancaires, industriels et réseaux privés où d�
 
 ## Fonctionnalités Clés de la Plateforme
 
-- **Diaporama Théorique Plein Écran (`/slides.html`)** : **62 diapositives** grand format centrées sur les fondations IT, les définitions théoriques, les **Idées Reçues (`Vrai / Faux`)**, les stratégies modernes (Trunk-Based, Contrats API, Cosign/SLSA, GitOps Pull, OpenTofu IaC, Migrations SQL Expand & Contract, Canary/DORA), les acronymes DevOps et la synthèse finale **Du Code à la Production** (`←`/`→`/`Espace`, `F` plein écran, `T` Jour/Nuit, `G` plan visuel, `N` notes formateur, `P` export PDF paysage 62 pages).
+- **Diaporama Théorique Plein Écran (`/slides.html`)** : **65 diapositives** grand format centrées sur les fondations IT, les définitions théoriques, les **Idées Reçues (`Vrai / Faux`)**, les stratégies modernes (Trunk-Based, Contrats API, Cosign/SLSA, GitOps Pull, OpenTofu IaC, Migrations SQL Expand & Contract, Canary/DORA), les acronymes DevOps et la synthèse finale **Du Code à la Production** (`←`/`→`/`Espace`, `F` plein écran, `T` Jour/Nuit, `G` plan visuel, `N` notes formateur, `P` export PDF paysage 65 pages).
 - **Onglet Dédié « Du Code à la Prod » (4 Sous-Onglets d’Ingénierie & d’Architecture)** :
   - **1. Fil Rouge Tornado (10 Phases)** : parcours complet et exécutable d'un Ingénieur DevOps professionnel livrant **Python 3.12 + Tornado** de `git init` jusqu'au déploiement **Nginx Blue/Green Zero-Downtime** avec sondes `/livez` & `/readyz`, `/metrics` Prometheus, SBOM, Registry `:5000`, **HashiCorp Vault AppRole** et **Rollback `< 1s`**.
   - **2. Cartographie des Concepts & Calculateur DORA / Budget d’Erreur SLO** : matrice interactive filtrable reliant **24 concepts fondamentaux et avancés** (problème résolu, mécanisme sous le capot, anti-pattern à bannir, accès 1-clic au chapitre) + calculateur mathématique déterministe des **4 métriques DORA** et du **Budget d’Erreur SLO / Burn-Rate multi-fenêtres** sur 30 et 365 jours.
