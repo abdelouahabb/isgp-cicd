@@ -1101,11 +1101,13 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
 
     def test_quote_endpoint_calculates_valid_order(self):
         # Vérifie la chaîne complète : JSON POST -> QuoteHandler -> pricing.py -> JSON HTTP 200
-        payload = json.dumps({
-            "items": [{"name": "Dock USB-C", "price": 60, "quantity": 2}],
-            "promo_code": "BOOTCAMP10",
-            "tax_rate": 0.10,
-        })
+        payload = json.dumps(
+            {
+                "items": [{"name": "Dock USB-C", "price": 60, "quantity": 2}],
+                "promo_code": "BOOTCAMP10",
+                "tax_rate": 0.10,
+            }
+        )
         response = self.fetch("/api/quote", method="POST", body=payload)
         assert response.code == 200
         body = json.loads(response.body)
@@ -1241,13 +1243,13 @@ ls -lh coverage.xml junit-report.xml`,
       }
     ],
     checklist: [
-      'Environnement virtuel .venv créé et Tornado/Ruff/Pytest figés dans requirements.txt.',
-      'Serveur web Tornado (/healthz et POST /api/quote) testé en direct avec curl.',
-      'Ruff configuré dans pyproject.toml et exécuté sans erreur.',
-      'Tests unitaires (test_pricing.py) et tests d’intégration Tornado (test_api_integration.py) verts.',
-      'Portail ./scripts/ci-gate.sh validé avec une couverture réelle >= 80 %.',
-      'Panne Linter et panne métier provoquées, bloquées par la CI, puis réparées et poussées sur Git.',
-      '(On-Premise) Bundle wheels hors-ligne (--no-index) et coverage.xml pour SonarQube générés.'
+      'Environnement virtuel .venv créé et Tornado, Ruff, Bandit, pip-audit, Pytest & pytest-cov figés dans requirements.txt.',
+      'Serveur web Tornado (/healthz et POST /api/quote) testé en direct avec curl (-s, -X POST, -H, -d).',
+      'Ruff configuré dans pyproject.toml et vérifié avec ruff check . et ruff format --check .',
+      'Tests unitaires pro (@pytest.fixture, @pytest.mark.parametrize, monkeypatch, pytest -k / --durations) + intégration Tornado + Contrat JSON verts.',
+      'Portail DevSecOps 3 étages (./scripts/ci-gate.sh : Ruff + Bandit SAST -ll + Pytest --cov-branch >= 80 %) et SCA pip-audit validés.',
+      '3 pannes injectées et bloquées (Linter + ruff check --fix, faille eval() Bandit B307, régression métier + pytest -x / --lf), puis poussées sur Git.',
+      '(On-Premise) Bundle wheels hors-ligne (--no-index --find-links) et rapports coverage.xml + junit-report.xml générés.'
     ]
   },
 
