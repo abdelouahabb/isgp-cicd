@@ -31,9 +31,13 @@ sudo apt update && sudo apt upgrade -y
 sudo apt install -y git git-lfs git-filter-repo python3 python3-venv python3-pip curl wget jq gnupg ca-certificates tree nano open-vm-tools-desktop
 
 # 3. Installer gh (GitHub CLI officiel) — binaire SÉPARÉ de git (pilote uniquement l'API web de GitHub.com) :
+#    - if ! command -v gh >/dev/null 2>&1 : "!" = si NON trouvé ; "command -v" teste si le binaire existe ;
+#      ">/dev/null 2>&1" cache la sortie normale (>) et les erreurs (2>&1) dans le trou noir /dev/null
 #    - mkdir -p -m 755 : crée le dossier (-p = parents inclus, sans erreur s'il existe) avec permissions rwxr-xr-x (-m 755)
 #    - curl -fsSL      : -f (échoue si erreur HTTP 404/500), -sS (silencieux sauf erreur), -L (suit les redirections HTTPS)
-#    - dpkg --print-architecture : détecte automatiquement l'architecture CPU (amd64 ou arm64)
+#    - | sudo tee <f>  : "|" (pipe) envoie la sortie de gauche vers "tee" qui écrit dans <f> avec les droits sudo
+#    - chmod go+r      : donne le droit de lecture (+r) au groupe (g) et aux autres utilisateurs (o)
+#    - $(dpkg --print-architecture) : $(...) exécute la commande et insère son résultat (amd64 ou arm64) dans la ligne
 if ! command -v gh >/dev/null 2>&1; then
   sudo mkdir -p -m 755 /etc/apt/keyrings
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
@@ -64,6 +68,8 @@ git config --global rerere.enabled true                     # Défaut false -> m
 git config --global core.longpaths true                     # Utile en équipe mixte Windows/NTFS (> 260 caractères)
 
 # 2. Inspecter TOUTES les clés actives + leur portée (system/global/local) + le fichier exact sur disque :
+#    - --list : affiche toutes les clés  |  --show-origin : chemin du fichier  |  --show-scope : niveau (global/local)
+#    - --get <clé> : lit la valeur effective d'une seule clé
 git config --list --show-origin --show-scope
 git config --get user.name
 git config --get init.defaultBranch
@@ -72,10 +78,11 @@ cat ~/.gitconfig
 
 # --- OPTIONNEL (pour les Étapes 13–14 sur GitHub ou une forge GitLab/Gitea distante) ---
 # MÉTHODE A : CLÉ SSH Ed25519 (recommandée, port 22)
-#   -t ed25519 : algorithme moderne Ed25519  |  -C "..." : commentaire au bout de la clé .pub
-#   -f <chemin>: fichier clé à créer         |  -N ""    : passphrase vide en TP (mettre une phrase en prod !)
-#   chmod 600  : lecture/écriture propriétaire seul (rw-------), exigé par OpenSSH
-#   ssh-agent -s : génère les variables shell de l'agent mémoire évaluées par eval
+#   - chmod 700 ~/.ssh : rwx------ (dossier privé propriétaire seul, exigé par OpenSSH)
+#   - -t ed25519 : algorithme moderne Ed25519  |  -C "..." : commentaire au bout de la clé .pub
+#   - -f <chemin>: fichier clé à créer         |  -N ""    : passphrase vide en TP (mettre une phrase en prod !)
+#   - chmod 600  : rw------- (clé privée lisible par vous seul)
+#   - eval "$(ssh-agent -s)" : démarre l'agent SSH en mémoire ; ssh-add y charge la clé privée
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 ssh-keygen -t ed25519 -C "votre.email@exemple.com" -f ~/.ssh/id_ed25519 -N ""
 chmod 600 ~/.ssh/id_ed25519
@@ -83,7 +90,7 @@ eval "$(ssh-agent -s)"
 ssh-add ~/.ssh/id_ed25519
 cat ~/.ssh/id_ed25519.pub
 
-# MÉTHODE B : HTTPS + Token PAT (port 443) -> cache en RAM 1h (JAMAIS "store" qui écrit en clair sur disque !)
+# MÉTHODE B : HTTPS + Token PAT (port 443) -> --timeout=3600 garde le token en RAM 3600s (1h) (JAMAIS "store" en clair sur disque !)
 git config --global credential.helper 'cache --timeout=3600'`,
         expected: 'git config --list --show-origin --show-scope affiche chaque clé précédée de "global file:/home/.../.gitconfig".'
       },
@@ -113,6 +120,8 @@ printf '# PulseOrder — Projet Bootcamp DevOps & CI/CD (Python + Tornado)\nServ
 printf 'SERVICE_NAME = "pulse-order"\nREQUEST_TIMEOUT_MS = 5000\nDEFAULT_TAX_RATE = 0.08\n' > src/Config.py
 
 # git status -s (-s = --short) affiche ?? pour "Untracked" (fichier neuf non suivi par Git) :
+# git diff --staged : inspecte ce qui est déjà dans le Carton (Staging) avant de valider
+# git commit -m "..." : -m (--message) passe le message directement sans ouvrir nano
 git status -s
 git add README.md src/Config.py
 git diff --staged
@@ -123,14 +132,16 @@ git mv src/Config.py src/config.py
 git status -s
 
 # 5. PROUVER la différence vitale entre "git add -u" (--update) et "git add ." :
+#    (Rappel Bash vital : ">" ÉCRASE/crée le fichier ; ">>" AJOUTE une ligne à la fin sans rien effacer !)
 #    Créons un brouillon parasite non suivi (notes_perso.txt) + une vraie modif dans src/config.py :
 echo "TODO perso à ne pas commiter" > notes_perso.txt
 echo "MAX_RETRIES = 3" >> src/config.py
 git add -u                           # -u prépare UNIQUEMENT les fichiers déjà suivis (src/config.py) et IGNORE notes_perso.txt !
 git status -s                        # -> Observez : "M  src/config.py" (vert) et "?? notes_perso.txt" (laissé dehors !)
-rm -f notes_perso.txt
+rm -f notes_perso.txt                # -f (--force) : supprime sans demander confirmation et sans erreur si absent
 
 # Intégrer cette modification au commit précédent (--amend) SANS créer un 2e commit "oups" :
+# git show --stat HEAD : affiche les métadonnées + résumé des fichiers modifiés (--stat) du commit actuel (HEAD)
 git commit --amend -m "chore: initialisation propre du projet PulseOrder Python"
 git show --stat HEAD
 
@@ -165,23 +176,30 @@ mkdir -p ~/serveur-git
 git init --bare ~/serveur-git/pulse-order.git
 ls -la ~/serveur-git/pulse-order.git   # Observez : HEAD, config, objects, refs directement à la racine (pas de src/) !
 
-# Relier notre projet au serveur sous le surnom "origin" et pousser main (-u = --set-upstream : mémorise le lien) :
+# Relier notre projet au serveur sous le surnom "origin" et pousser main :
+#   - -u (--set-upstream) : mémorise le lien main <-> origin/main pour les futurs git pull / git push
+#   - remote -v (-v = --verbose) : affiche les URLs complètes utilisées pour fetch et push
 git remote add origin ~/serveur-git/pulse-order.git
 git push -u origin main
 git remote -v
 
 # 2. Savoir modifier l'URL du serveur distant sans jamais recloner (git remote set-url) :
+#    ($HOME est la variable Linux qui contient votre dossier personnel /home/<utilisateur>, équivalent de ~ entre guillemets)
 git remote set-url origin "$HOME/serveur-git/pulse-order.git"
 git remote -v
 
 # 3. Le rituel conscient de synchronisation ("origin" sans slash = réseau ; "origin/main" avec slash = signet local !) :
+#    - --prune : supprime les vieux signets locaux des branches effacées sur le serveur
+#    - HEAD..origin/main --oneline : liste (1 ligne/commit) uniquement les commits du serveur absents chez vous
+#    - --ff-only : exige une Avance Rapide stricte (refuse de créer un commit de merge caché)
 git fetch origin --prune
 git log HEAD..origin/main --oneline
-git merge --ff-only origin/main       # --ff-only exige une Avance Rapide stricte (zéro commit de merge parasite)
+git merge --ff-only origin/main
 
 # 4. Comparer un clone complet vs un "Shallow Clone" CI/CD :
 #    - --depth 1 : télécharge UNIQUEMENT le dernier commit (sans les années d'historique -> 10x plus rapide en CI)
 #    - git -C <dossier> : -C (majuscule) exécute Git dans <dossier> sans quitter votre répertoire courant !
+#    - rm -rf : -r (--recursive = dossier entier) + -f (--force = sans confirmation)
 git clone --depth 1 "$HOME/serveur-git/pulse-order.git" /tmp/pulse-shallow-ci
 git -C /tmp/pulse-shallow-ci log --oneline
 rm -rf /tmp/pulse-shallow-ci`,
@@ -191,9 +209,12 @@ rm -rf /tmp/pulse-shallow-ci`,
         id: 'd1-s4',
         title: 'Étape 4 — Branches (switch -c, branch -m renommer une faute), Diff 2 vs 3 points, Merge (--no-ff), Tag v0.1.0 & Purge distante',
         goal: 'Créer une branche, corriger une faute de frappe dans son nom (git branch -m), comparer 2 points (..) vs 3 points (...), fusionner avec --no-ff, poser et inspecter le tag annoté v0.1.0, puis nettoyer local + distant.',
-        commands: `# 1. Créer une branche avec une faute de frappe volontaire ("featur/promo"), puis la renommer proprement avec "branch -m" :
+        commands: `# 1. Créer une branche avec une faute de frappe volontaire ("featur/promo"), puis la renommer proprement :
+#    - switch -c : -c (--create) crée la nouvelle branche ET bascule immédiatement dessus
+#    - branch -m : -m (--move) corrige le nom de la branche active en 1 milliseconde !
+#    - branch --show-current : affiche uniquement le nom de la branche où vous êtes
 git switch -c featur/promo
-git branch -m feature/promo-codes     # -m (--move) corrige le nom de la branche active en 1 milliseconde !
+git branch -m feature/promo-codes
 git branch --show-current             # -> Affiche bien : feature/promo-codes
 
 echo 'PROMO_CODES = {"BOOTCAMP10": 0.10, "DEVOPS20": 0.20}' >> src/config.py
@@ -219,6 +240,7 @@ git push origin main --tags
 
 # 4. Vérifier les branches déjà intégrées (--merged), supprimer en local (-d = suppression sûre si fusionnée)
 #    ET sur le serveur distant (--delete), puis visualiser l'arbre complet :
+#    - --oneline (1 ligne/commit) | --graph (arbre ASCII) | --decorate (étiquettes HEAD/tags) | --all (toutes les branches)
 git branch --merged main
 git branch -d feature/promo-codes
 git push origin --delete feature/promo-codes
@@ -232,6 +254,7 @@ git log --oneline --graph --decorate --all`,
         commands: `# ==============================================================================
 # 1. REBASE SOLO AVEC VRAI CONFLIT : TESTER --abort PUIS RÉSOUDRE AVEC --continue !
 # ==============================================================================
+# (Rappel Bash : "cmd1 && cmd2" exécute cmd2 UNIQUEMENT si cmd1 réussit)
 git switch -c feature/vip-solo
 echo "VIP_MIN_CART_EUR = 200" >> src/config.py
 git add src/config.py && git commit -m "feat(vip): seuil panier VIP à 200 EUR"
@@ -254,6 +277,10 @@ git rebase --abort
 git status -s                         # -> Propre !
 
 # B) Relancer le rebase, résoudre le conflit (on garde 200 EUR) et continuer avec "git rebase --continue" (PAS git commit !) :
+#    - python3 -c "..." : -c exécute directement une courte commande Python sans créer de fichier .py
+#    - GIT_EDITOR=true  : "true" est une commande Linux qui répond OK sans ouvrir nano (pratique en script ;
+#      en travail normal, tapez simplement "git rebase --continue" puis validez dans nano avec Ctrl+X)
+#    - --force-with-lease : pousse le nouveau SHA UNIQUEMENT si personne n'a poussé sur cette branche entre-temps
 git rebase main || true
 python3 -c "
 p='src/config.py'
@@ -261,8 +288,7 @@ lines=[l for l in open(p) if not l.startswith(('<<<<<<<','=======','>>>>>>>')) a
 open(p,'w').writelines(lines)
 "
 git add src/config.py
-GIT_EDITOR=true git rebase --continue # --continue reprend le rejeu du commit (en interactif, nano s'ouvre pour confirmer le message)
-# Comme le SHA de notre branche solo a changé après rebase, on pousse avec le filet de sécurité :
+GIT_EDITOR=true git rebase --continue
 git push --force-with-lease origin feature/vip-solo
 git switch main && git merge --ff-only feature/vip-solo
 git branch -d feature/vip-solo && git push origin --delete feature/vip-solo
@@ -270,6 +296,10 @@ git branch -d feature/vip-solo && git push origin --delete feature/vip-solo
 # ==============================================================================
 # 2. NETTOYER DES BROUILLONS AVANT PR : "git commit --fixup" + "git rebase -i --autosquash"
 # ==============================================================================
+#    - git rev-parse --short HEAD : traduit HEAD en son identifiant SHA court de 7 caractères (ex: a3f91b2)
+#    - -n 2 (--max-count=2)       : limite l'affichage de git log aux 2 derniers commits
+#    - -i (--interactive) + --autosquash : réordonne et fusionne automatiquement les commits "fixup!" dans leur cible
+#    - GIT_SEQUENCE_EDITOR=true   : valide automatiquement le plan de rebase sans ouvrir nano
 git switch -c feature/clean-history
 echo "CURRENCY = 'EUR'" >> src/config.py
 git add src/config.py && git commit -m "feat(i18n): devise par défaut EUR"
@@ -277,8 +307,6 @@ BASE_COMMIT=$(git rev-parse --short HEAD)
 echo "LOCALE = 'fr_FR'" >> src/config.py
 git add src/config.py && git commit --fixup="$BASE_COMMIT"   # Marque ce correctif pour fusion auto dans BASE_COMMIT !
 git log --oneline -n 2                # Observez le préfixe "fixup! feat(i18n)..."
-# En mode non-interactif (GIT_SEQUENCE_EDITOR=true), Git fusionne automatiquement les 2 commits en 1 seul !
-# (En vrai travail dans le terminal, lancez simplement : git rebase -i --autosquash main)
 GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash main
 git log --oneline -n 2                # -> Un seul commit propre ! Plus aucune trace du fixup !
 git switch main && git merge --ff-only feature/clean-history && git branch -d feature/clean-history
@@ -286,6 +314,8 @@ git switch main && git merge --ff-only feature/clean-history && git branch -d fe
 # ==============================================================================
 # 3. CHIRURGIE "git rebase --onto" : DÉTACHER UNE SOUS-BRANCHE D'UN PARENT LENT VERS MAIN
 # ==============================================================================
+#    Syntaxe des 3 arguments : git rebase --onto <nouvelle_base> <ancienne_base_à_exclure> <branche_à_déplacer>
+#    - branch -D (D majuscule = --delete --force) : force la suppression même si la branche n'est PAS fusionnée !
 git switch -c feature/parent-lent
 echo "LENT_FEATURE_WIP = True" > src/parent_wip.py
 git add src/parent_wip.py && git commit -m "wip: gros chantier parent pas prêt"
@@ -293,7 +323,6 @@ git switch -c feature/sous-tache-urgente
 echo "URGENT_HEADER = 'X-Pulse-Id'" >> src/config.py
 git add src/config.py && git commit -m "feat(http): en-tête urgent X-Pulse-Id"
 
-# Greffer UNIQUEMENT feature/sous-tache-urgente directement sur main SANS embarquer feature/parent-lent :
 git rebase --onto main feature/parent-lent feature/sous-tache-urgente
 ls src/ && git log --oneline -n 2     # -> parent_wip.py a disparu, seul URGENT_HEADER est au sommet de main !
 git switch main && git merge --ff-only feature/sous-tache-urgente
@@ -317,6 +346,9 @@ git branch -D feature/chantier-v2
 # ==============================================================================
 # 5. TRUNK-BASED : BRANCHE COURTE + FEATURE FLAG + "git merge --squash"
 # ==============================================================================
+#    - VAR=valeur commande : passe une variable d'environnement temporaire à cette seule exécution
+#    - sys.path.insert(0, 'src') : indique à Python où importer le module src/config.py
+#    - merge --squash : compresse tous les commits de la branche en 1 seule modif prête dans le Carton (à commiter)
 git switch -c feat/flag-vip-tier2
 echo "import os" >> src/config.py
 git add src/config.py && git commit -m "wip: import os"
@@ -378,12 +410,12 @@ git merge --no-ff feature/test-revert-merge -m "Merge branch 'feature/test-rever
 MERGE_SHA=$(git rev-parse --short HEAD)
 git branch -d feature/test-revert-merge
 
-# Observez l'erreur célèbre si on oublie -m 1 sur un Merge Commit :
+# Observez l'erreur célèbre si on oublie -m 1 sur un Merge Commit (--no-edit = garde le message auto sans ouvrir nano) :
 git revert "$MERGE_SHA" --no-edit || echo "[VU !] Git exige -m 1 pour savoir quelle lignée parente (1 = main) garder !"
-# Avec -m 1 (mainline = parent n°1 = main), toute la branche fusionnée est proprement annulée !
+# Avec -m 1 (--mainline 1 = parent n°1 = main), toute la branche fusionnée est proprement annulée !
 git revert -m 1 "$MERGE_SHA" --no-edit
 git push origin main
-git log --oneline --graph --decorate -n 6`,
+git log --oneline --graph --decorate -n 6   # -n 6 : affiche les 6 derniers commits`,
         expected: 'Conflit résolu à 5000ms, erreur "is a merge but no -m option was given" observée en direct, puis annulée proprement avec git revert -m 1.'
       },
       {
@@ -419,7 +451,8 @@ git bisect bad HEAD
 git bisect good v0.1.0
 git bisect run python3 -c "import sys; sys.path.insert(0, 'src'); import config; sys.exit(0 if config.DEFAULT_TAX_RATE >= 0 else 1)"
 
-# $(...) capture le numéro SHA court du commit coupable dans la variable BAD_SHA, puis "bisect reset" ramène sur main :
+# $(...) capture le SHA court depuis "refs/bisect/bad" (repère auto posé par Git sur le 1er commit coupable),
+# puis "git bisect reset" quitte le mode enquête et vous ramène sur la branche main :
 BAD_SHA=$(git rev-parse --short refs/bisect/bad)
 echo "Commit coupable démasqué par bisect : $BAD_SHA"
 git bisect reset
@@ -439,7 +472,7 @@ echo "DB_PASSWORD=super_secret_local" > .env
 git add .env
 git commit -m "wip: ajout accidentel de .env"
 
-# 2. Créer un .gitignore Python complet (mais constater que Git suit TOUJOURS .env !) :
+# 2. Créer un .gitignore Python complet (git ls-files liste les fichiers suivis par Git -> .env y est ENCORE !) :
 printf '.env\n.venv/\n__pycache__/\n*.pyc\n.pytest_cache/\n.coverage\n*.log\n' > .gitignore
 git ls-files .env
 
@@ -470,7 +503,9 @@ cd ~/bootcamp-cicd/pulse-order && rm -rf /tmp/audit-purge`,
         id: 'd1-s9',
         title: 'Étape 9 — Maîtriser Stash (-u / show -p / --keep-index / branch), Restore (--source), Reset (--soft / --mixed / --hard) & Commit par erreur sur main',
         goal: 'Pratiquer en direct chaque nuance d’annulation et de mise de côté : les 3 niveaux de git reset (--soft vs --mixed vs --hard), git restore --source=v0.1.0, git stash branch & --keep-index, et comment déplacer un commit fait par erreur sur main vers une nouvelle branche !',
-        commands: `# 1. Tiroirs Stash complets : -u (inclut fichiers neufs), show -p, apply/drop ET "stash branch" (0 conflit garanti !) :
+        commands: `# 1. Tiroirs Stash complets :
+#    - stash push -u -m "..." : range le chantier (-u = --include-untracked inclut les fichiers neufs ; -m = titre)
+#    - stash show -p stash@{0} : -p (--patch) affiche le diff ligne par ligne du tiroir n°0 AVANT de l'appliquer !
 echo "# brouillon en cours" >> README.md
 echo "TEMP_NOTE = 1" > src/temp_note.py
 git stash push -u -m "wip: readme + fichier neuf"
@@ -492,6 +527,7 @@ git diff src/config.py | head -n 12   # Voyez tout ce qui a changé depuis v0.1.
 git restore src/config.py             # Remet src/config.py à la version actuelle (HEAD)
 
 # 3. COMPARER EN DIRECT LES 3 NIVEAUX DE "git reset" (--soft vs --mixed vs --hard) :
+#    (Rappel : HEAD~1 signifie "1 commit avant HEAD", c'est-à-dire le commit parent direct)
 echo "RESET_DEMO = 1" >> src/config.py
 git add src/config.py && git commit -m "wip: test des 3 modes de reset"
 # A) --soft : défait le commit, laisse src/config.py PRÊT dans le Carton (Staging) :
@@ -521,6 +557,8 @@ git branch -D feature/sauve-de-main`,
         commands: `# ==============================================================================
 # CATASTROPHE 1 & 2 — Commit orphelin en HEAD détaché + Branche supprimée (branch -D)
 # ==============================================================================
+#    - git checkout v0.1.0 : bascule volontairement sur un tag -> mode "HEAD détaché" (hors de toute branche)
+#    - HEAD@{1} : position où pointait HEAD il y a 1 mouvement dans la boîte noire "git reflog" (.git/logs/HEAD)
 git checkout v0.1.0
 echo "# essai hors branche" >> README.md
 git add README.md && git commit -m "exp: commit orphelin en HEAD détaché"
@@ -543,6 +581,8 @@ git reset --hard HEAD~1               # Disparu de git log !
 git reset --hard "$LOST_SHA"          # Ressuscité via reflog !
 git reset --hard HEAD~1               # Retour propre
 
+#    - git reset --hard HEAD : remet l'Établi + le Carton exactement comme HEAD (efface toute modif non commitée)
+#    - grep -rnwl : -r (récursif), -n (n° ligne), -w (mot entier), -l (affiche UNIQUEMENT le chemin du fichier trouvé)
 echo 'SECRET_FORMULA = "42-devops"' > src/jamais_commite.py
 git add src/jamais_commite.py         # Écrit un Blob dans .git/objects/ SANS aucun git commit !
 git reset --hard HEAD                 # Écrase tout : src/jamais_commite.py disparaît du disque !
@@ -553,14 +593,17 @@ echo "Fichier jamais commité ressuscité depuis : $BLOB_RESCUE" && cat "$BLOB_R
 # ==============================================================================
 # CATASTROPHE 4 — Quelqu'un a tapé "rm -rf src/" !
 # ==============================================================================
+#    - 2>/dev/null : masque le message d'erreur "No such file or directory" (flux d'erreur n°2)
 rm -rf src/
 ls -la src/ 2>/dev/null || echo "[PANIQUE ?] Tout le dossier src/ a disparu du disque !"
-git restore .                         # .git/objects/ restaure 100 % de src/ en 0,05 seconde !
+git restore .                         # "." = tout le répertoire courant -> restaure 100 % de src/ en 0,05s !
 ls -la src/
 
 # ==============================================================================
 # CATASTROPHE 5 — Crash en plein milieu d'un git add : le verrou fantôme ".git/index.lock" !
 # ==============================================================================
+#    - touch <fichier> : crée un fichier vide sur disque
+#    - ps aux | grep '[g]it' : liste tous les processus ; les crochets [g] empêchent grep de se trouver lui-même !
 touch .git/index.lock                 # Simule un crash brutal qui laisse le verrou sur disque
 git add README.md || echo "[VU !] Git bloque : Unable to create .git/index.lock: File exists !"
 ps aux | grep '[g]it' || echo "Aucun processus git actif -> suppression sûre du verrou"
@@ -570,6 +613,9 @@ git status -s                         # -> Débloqué !
 # ==============================================================================
 # CATASTROPHE 6 (LA PLUS CÉLÈBRE !) — Un collègue écrase origin/main avec "git push --force" !
 # ==============================================================================
+#    - git --git-dir=<chemin> : interroge ou configure directement le dépôt bare du serveur SANS "cd" dedans
+#    - refspec "<source>:<destination>" : "\${GOOD_MAIN_SHA}:main" = "pousse ce SHA précis sur la branche main distante"
+#    - receive.denyNonFastForwards true : règle serveur qui refuse TOUT push non Fast-Forward (bloque --force !)
 GOOD_MAIN_SHA=$(git rev-parse --short HEAD)
 echo "Dernier bon SHA de main avant catastrophe : $GOOD_MAIN_SHA"
 
@@ -594,9 +640,12 @@ git push --force origin HEAD~1:main || echo "[PARFAIT] Le serveur verrouillé re
         title: 'Étape 11 — Multi-OS Linux (ext4) / Windows (NTFS) & Gros Binaires : .gitattributes, chmod +x dans Git & Git LFS',
         goal: 'Verrouiller les fins de ligne LF pour toute l’équipe (.gitattributes), forcer le bit exécutable Linux 100755 dans l’Index Git (update-index --chmod=+x) et stocker un modèle binaire via Git LFS en vérifiant son pointeur de 130 octets.',
         commands: `# 1. Créer .gitattributes à la racine pour éliminer 100 % des bugs CRLF Windows / Linux :
+#    - text=auto : détecte automatiquement les fichiers texte  |  eol=lf : impose les fins de ligne UNIX (\\n)
+#    - binary    : interdit à Git de modifier le moindre octet dans les images / archives
 printf '* text=auto eol=lf\n*.sh text eol=lf\n*.py text eol=lf\n*.yml text eol=lf\nDockerfile text eol=lf\n*.png binary\n*.tar.gz binary\n' > .gitattributes
 
-# 2. Simuler un script Bash créé sous Windows/NTFS (permission 100644 non exécutable -> planterait en CI !) :
+# 2. Simuler un script Bash créé sous Windows/NTFS (chmod 644 = rw-r--r--, non exécutable -> planterait en CI !) :
+#    - set -euo pipefail : -e (stoppe à la 1re erreur), -u (erreur si variable inconnue), -o pipefail (propage les erreurs de pipe "|")
 mkdir -p scripts
 printf '#!/usr/bin/env bash\nset -euo pipefail\necho "[OK] PulseOrder env check"\n' > scripts/check-env.sh
 chmod 644 scripts/check-env.sh
@@ -615,7 +664,8 @@ git lfs track "*.onnx"
 git add .gitattributes
 
 mkdir -p models
-# (Note Linux : dd génère ici un petit fichier binaire factice de 64 Ko rempli de zéros pour tester Git LFS)
+# (Note Linux : dd copie des blocs bruts — if=/dev/zero = source de zéros, of=... = fichier créé,
+#  bs=1024 = blocs de 1 Ko, count=64 = 64 blocs soit 64 Ko, status=none = mode silencieux)
 dd if=/dev/zero of=models/fraud_detector.onnx bs=1024 count=64 status=none
 git add models/fraud_detector.onnx
 git commit -m "feat(ml): suivi du modèle binaire fraud_detector.onnx via Git LFS"
@@ -630,6 +680,8 @@ git cat-file -p HEAD:models/fraud_detector.onnx`,
         title: 'Étape 12 — Installer un vrai Hook de sécurité local .git/hooks/pre-commit',
         goal: 'Automatiser le blocage local des balises de conflit oubliées et des secrets écrits en dur avant même la création du commit.',
         commands: `# Ouvrir .git/hooks/pre-commit avec nano :
+# (Rappel : "#!/usr/bin/env bash" = shebang Linux ; "exit 1" = code retour d'erreur qui force Git à ANNULER le commit ;
+#  "\\s*=" dans grep -rnE signifie "zéro ou plusieurs espaces suivis du signe =")
 nano .git/hooks/pre-commit
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
@@ -645,6 +697,7 @@ fi
 echo "[PRE-COMMIT OK] Aucun conflit ni secret détecté."
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# chmod +x rend le hook exécutable (indispensable : sans +x, Git ignore le fichier silencieusement !)
 chmod +x .git/hooks/pre-commit
 
 # Test réel : tenter de commiter un secret -> le hook doit refuser !
@@ -708,7 +761,9 @@ git push -u origin feature/prenom-profil
 # 4. OUVRIR LA PULL REQUEST — 2 façons (Navigateur Web OU commande "gh" GitHub CLI) :
 #    RAPPEL FONDAMENTAL : "git pr create" N'EXISTE PAS (Git ne connaît pas les Pull Requests) !
 #    - Sur GitHub.com : on utilise l'interface web OU le binaire séparé "gh" :
-#      (--base = branche cible main | --head = votre branche source | --title & --body = titre et texte de la PR, ou --fill auto)
+#      - gh auth login : connecte votre terminal à votre compte GitHub.com (OAuth navigateur ou token PAT)
+#      - --base = branche cible main | --head = votre branche source | --title & --body = titre et texte de la PR
+#      - gh pr list : liste les PR ouvertes | gh pr checks : affiche le statut des tests CI sur la PR
 #      gh auth login
 #      gh pr create --base main --head feature/prenom-profil --title "feat(team): fiche de prenom" --body "Ajout profil équipe"
 #      gh pr list
