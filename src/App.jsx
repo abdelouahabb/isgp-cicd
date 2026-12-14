@@ -14,6 +14,7 @@ import {
   Check,
   Presentation,
   BookOpen,
+  ArrowUpRight,
   ShieldAlert,
   Award,
   CheckCircle2,
@@ -124,6 +125,39 @@ const DAY_HEADERS_FR = {
     title: `War Room SRE (${WAR_ROOM_INCIDENTS_FR.length} Incidents), Oral Senior (25 Cas) & Bilan Certifiant 5 Jours`,
     subtitle: `Diagnostiquez ${WAR_ROOM_INCIDENTS_FR.length} pannes réelles de production, entraînez-vous sur 25 mises en situation d’oral technique Senior (avec Guide Formateur 35h) et éditez votre attestation PDF.`,
   },
+};
+
+const DAY_ADDENDUM_LINKS_FR = {
+  'day-01': [
+    { label: 'Gitea & Webhooks', tab: 'add-onprem', subTab: 'gitea' },
+    { label: 'Linux & Permissions', tab: 'add-linux' },
+    { label: 'Scripts Bash', tab: 'add-shell' },
+    { label: 'Glossaire A–Z', tab: 'add-glossary' },
+  ],
+  'day-02': [
+    { label: 'SonarQube & Trivy', tab: 'add-onprem', subTab: 'sonarqube-trivy' },
+    { label: 'Nexus & Harbor', tab: 'add-onprem', subTab: 'nexus-harbor' },
+    { label: 'Scripts Bash', tab: 'add-shell' },
+    { label: 'Glossaire A–Z', tab: 'add-glossary' },
+  ],
+  'day-03': [
+    { label: 'Nexus & Harbor', tab: 'add-onprem', subTab: 'nexus-harbor' },
+    { label: 'SonarQube & Trivy', tab: 'add-onprem', subTab: 'sonarqube-trivy' },
+    { label: 'Kubernetes / Minikube', tab: 'add-k8s' },
+    { label: 'Linux & Permissions', tab: 'add-linux' },
+  ],
+  'day-04': [
+    { label: 'Jenkins LTS complet', tab: 'add-jenkins' },
+    { label: 'HashiCorp Vault', tab: 'add-onprem', subTab: 'vault' },
+    { label: 'Gitea & Webhooks', tab: 'add-onprem', subTab: 'gitea' },
+    { label: 'Scripts Bash', tab: 'add-shell' },
+  ],
+  'day-05': [
+    { label: 'Ansible & ArgoCD', tab: 'add-onprem', subTab: 'ansible-argocd' },
+    { label: 'Prometheus & Grafana', tab: 'add-onprem', subTab: 'observability' },
+    { label: 'OpenTofu & SQL', tab: 'add-iac-sql' },
+    { label: 'Kubernetes / Minikube', tab: 'add-k8s' },
+  ],
 };
 
 const VALID_TABS_BY_DAY = {
@@ -905,6 +939,39 @@ export default function App() {
             <p className="text-base sm:text-lg text-[var(--text-secondary)] mt-2 leading-relaxed">
               {dayHeader?.subtitle || currentDay.subtitle}
             </p>
+
+            {!isCapstone && !isMastery && !isAddendum && DAY_ADDENDUM_LINKS_FR[currentDay.id] && (
+              <div className="mt-3 px-3.5 py-2.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] no-print">
+                <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+                  <BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--accent-fg)]" />
+                  <span>
+                    <strong className="font-semibold text-[var(--text-primary)]">
+                      Un sujet vous paraît court ou résumé ici ?
+                    </strong>{' '}
+                    Les ateliers complets et commandes détaillées sont regroupés dans l’Addendum :
+                  </span>
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {DAY_ADDENDUM_LINKS_FR[currentDay.id].map((link) => (
+                    <button
+                      key={`${link.tab}-${link.subTab || ''}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDayId('addendum');
+                        setActiveTab(link.tab);
+                        if (link.tab === 'add-onprem' && link.subTab) {
+                          setOnPremSubTab(link.subTab);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--accent-fg)] hover:border-[var(--accent-fg)] font-medium cursor-pointer"
+                    >
+                      <span>{link.label}</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {isCapstone ? (
               <div className="flex flex-wrap items-center gap-7 mt-5 no-print">
