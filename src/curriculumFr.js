@@ -2502,15 +2502,80 @@ bandit -r src/ -ll && pip-audit -r requirements.txt`
   },
   {
     id: 'ci-ch8',
-    title: '9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate) & Nexus (Proxy PyPI Offline)',
+    title: '9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate, Métriques A–E, Clean as You Code) & Nexus (Proxy PyPI)',
     paragraphs: [
-      "Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions arrivent immédiatement dès le Jour 2 : comment suivre la qualité du code sur la durée pour 50 développeurs, et comment exécuter pip install sans accès à pypi.org ?",
-      "• SonarQube Community (On-Premise :9000) : Centralise l'historique de vos bugs, failles OWASP, duplications et couverture Pytest (coverage.xml) avec la méthode « Clean as You Code » et un Quality Gate bloquant pour Jenkins.",
-      "• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : Met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !"
+      "Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions majeures arrivent dès le Jour 2 : comment gouverner la qualité et la sécurité du code sur la durée pour 50 développeurs (au-delà des outils locaux Ruff/Bandit), et comment exécuter pip install sans accès à pypi.org ?",
+      "• Pourquoi SonarQube en PLUS de Ruff et Bandit ? Ruff et Bandit sont des garde-fous rapides (< 1 s) sur un commit isolé, mais ils n'ont aucune mémoire historique. SonarQube Community (On-Premise :9000) est le tour de contrôle centralisée qui agrège sur des mois : (1) la Fiabilité (Bugs : erreurs de logique, divisions par zéro, ressources non fermées), (2) la Sécurité (Vulnérabilités OWASP avérées + Security Hotspots à auditer par un humain), (3) la Maintenabilité (Code Smells, dette technique estimée en heures/jours, Complexité Cognitive), (4) la Couverture de tests (importée depuis Pytest coverage.xml), et (5) les Duplications de code (% de blocs copiés-collés). Chaque axe reçoit une note claire de A (irréprochable) à E (critique).",
+      "• Quality Profile vs Quality Gate (ne jamais les confondre !) : le « Quality Profile » est la LISTE DES RÈGLES actives pour un langage (ex : les 250 règles Python du profil « Sonar Way »). Le « Quality Gate » est le CONTRAT PASS/FAIL qui bloque la Pull Request si un seuil est franchi (ex : couverture < 80 %, duplication > 3 %, ou note Fiabilité/Sécurité pire que A).",
+      "• L'approche « Clean as You Code » (New Code vs Overall Code) : sur un projet vieux de 8 ans contenant 1 500 avertissements hérités, exiger 0 avertissement partout bloquerait toute l'entreprise. SonarQube distingue l'Overall Code (tout l'historique) du New Code (uniquement les lignes ajoutées ou modifiées depuis la dernière release ou sur la Pull Request) et applique le Quality Gate strictement sur le New Code : chaque sprint laisse la base de code plus propre qu'il ne l'a trouvée !",
+      "• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf et protège contre la Dependency Confusion. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !"
     ],
+    mermaidDiagram: `flowchart LR
+  DEV["1. Code Python +\npytest --cov-report=xml"] --> SCAN["2. SonarScanner CLI\n(lit sonar-project.properties\n+ coverage.xml)"]
+  SCAN -->|"Upload rapport"| SQ["3. SonarQube Server :9000\n(Compute Engine +\nElasticsearch / DB)"]
+  SQ -->|"Quality Gate\n(-Dsonar.qualitygate.wait=true)"| GATE{"4. Verdict New Code\n0 Bug, 0 Faille,\nCov >= 80%, Dup < 3%"}
+  GATE -->|"PASSED (Exit 0)"| OK["CI VERTE :\nMerge PR autorisé"]
+  GATE -->|"FAILED (Exit != 0)"| KO["CI ROUGE :\nMerge PR bloqué"]`,
+    mermaidCaption: 'Cycle complet SonarQube en CI : Pytest génère coverage.xml, SonarScanner envoie l’analyse au serveur (:9000) et attend le verdict bloquant du Quality Gate.',
+    rulesTable: [
+      {
+        regle: 'Reliability (Bugs) — Note A à E',
+        risque: 'Code qui va planter ou produire un résultat faux en production (NoneType, boucle infinie, fuite de descripteur).',
+        bonnePratique: 'Seuil Sonar Way (New Code) : 0 nouveau Bug (Note A obligatoire)'
+      },
+      {
+        regle: 'Security (Vulnerabilities & Hotspots)',
+        risque: 'Failles OWASP Top 10 exploitables (injection SQL, eval(), secret en dur) ou zones sensibles (regex ReDoS, crypto, subprocess).',
+        bonnePratique: '0 Vulnérabilité (Note A) + 100 % des Security Hotspots audités sur le New Code'
+      },
+      {
+        regle: 'Maintainability (Code Smells & Complexité Cognitive)',
+        risque: 'Fonctions « plat de spaghettis » impossibles à relire (if/for imbriqués sur 6 niveaux) faisant exploser le temps de maintenance.',
+        bonnePratique: 'Ratio de Dette Technique <= 5 % (Note A) et découpage des fonctions > 15 de complexité cognitive'
+      },
+      {
+        regle: 'Coverage (Pytest coverage.xml) & Duplications',
+        risque: 'Nouveau code livré sans filet de tests ou logique métier copiée-collée dans 4 fichiers (un correctif oublie les 3 autres copies).',
+        bonnePratique: 'Couverture >= 80 % et Duplications <= 3 % sur le New Code'
+      },
+      {
+        regle: 'Piège n°1 : Oublier -Dsonar.qualitygate.wait=true',
+        risque: 'Par défaut, sonar-scanner envoie le rapport et rend la main avec Exit 0 AVANT que SonarQube ait calculé le verdict : la CI reste VERTE sur un Quality Gate ROUGE !',
+        bonnePratique: 'Toujours passer -Dsonar.qualitygate.wait=true (ou waitForQualityGate dans Jenkins)'
+      },
+      {
+        regle: 'Piège n°2 : Shallow Clone (fetch-depth: 1) en CI',
+        risque: 'Sans historique Git complet, SonarQube ne peut pas lancer git blame ni identifier quelles lignes font partie du « New Code » !',
+        bonnePratique: 'Toujours cloner avec fetch-depth: 0 (historique complet) dans le job SonarQube'
+      }
+    ],
+    codeTitle: 'Configuration réelle sonar-project.properties + Scan bloquant & Audit API REST SonarQube',
+    code: `# 1. Fichier sonar-project.properties (à la racine du dépôt PulseOrder) :
+sonar.projectKey=pulse-order
+sonar.projectName=PulseOrder API (Python + Tornado)
+sonar.sources=src
+sonar.tests=tests
+sonar.python.version=3.12
+sonar.python.coverage.reportPaths=coverage.xml
+sonar.python.xunit.reportPath=junit-report.xml
+sonar.exclusions=**/.venv/**,**/__pycache__/**,**/tests/**
+
+# 2. En CI : générer coverage.xml + junit-report.xml puis lancer un scan BLOQUANT :
+pytest --cov=src --cov-branch --cov-report=xml:coverage.xml --junitxml=junit-report.xml
+
+# -Dsonar.qualitygate.wait=true : ATTEND le verdict du serveur et échoue (exit != 0) si Quality Gate ROUGE !
+# SONAR_TOKEN : Project Token dédié (sqp_...) — JAMAIS le mot de passe admin !
+sonar-scanner \\
+  -Dsonar.host.url=http://127.0.0.1:9000 \\
+  -Dsonar.token="$SONAR_TOKEN" \\
+  -Dsonar.qualitygate.wait=true
+
+# 3. Interroger le verdict du Quality Gate en script (API REST officielle SonarQube) :
+curl -fsS -u "$SONAR_TOKEN:" \\
+  "http://127.0.0.1:9000/api/qualitygates/project_status?projectKey=pulse-order" | jq '.projectStatus.status'`,
     callout: {
       title: 'Pratique immédiate & Ateliers Dédiés (3h30)',
-      body: "L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer le rapport coverage.xml pour SonarQube. Retrouvez les sessions complètes dans Addendum -> 5. Stack On-Premise -> 2. Nexus & Harbor et 3. SonarQube & Trivy."
+      body: "L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer les rapports coverage.xml + junit-report.xml attendus par SonarQube. Pour déployer le serveur SonarQube (:9000), provoquer un vrai Quality Gate ROUGE puis repasser au VERT, ouvrez Addendum -> 5. Stack On-Premise -> 3. SonarQube & Trivy."
     }
   },
   {
@@ -2762,10 +2827,10 @@ pytest --lf -v                     # -> Relance uniquement le test en échec : P
         output: 'No known vulnerabilities found'
       },
       {
-        cmd: 'sonar-scanner -Dsonar.projectKey=pulse-order -Dsonar.host.url=http://127.0.0.1:9000',
-        description: '-D passe des propriétés Java à SonarQube : identifiant du projet (projectKey) et adresse du serveur Quality Gate On-Premise (:9000).',
-        example: 'pytest --cov=src --cov-report=xml && sonar-scanner -Dsonar.projectKey=pulse-order',
-        output: 'QUALITY GATE STATUS: PASSED (0 Bugs, 0 Vulnerabilities, Cov 94%)'
+        cmd: 'sonar-scanner -Dsonar.projectKey=pulse-order -Dsonar.host.url=http://127.0.0.1:9000 -Dsonar.python.coverage.reportPaths=coverage.xml -Dsonar.qualitygate.wait=true',
+        description: '-D passe des propriétés Java : identifiant projet (projectKey), serveur (:9000), rapport Pytest XML et -Dsonar.qualitygate.wait=true (OBLIGATOIRE pour faire échouer la CI si le Quality Gate est ROUGE !).',
+        example: 'pytest --cov=src --cov-report=xml:coverage.xml && sonar-scanner -Dsonar.qualitygate.wait=true',
+        output: 'QUALITY GATE STATUS: PASSED (0 Bugs, 0 Vulnerabilities, Cov 80.25%)'
       },
       {
         cmd: './scripts/ci-gate.sh && echo $?',

@@ -365,21 +365,33 @@ docker load -i ~/pulse-order-1.0.0.tar`,
     mermaidCaption: 'Double verrou sécurité on-premise : SonarQube analyse le code source, Trivy inspecte l’image Docker finale.',
     deepConcepts: [
       {
+        subtitle: 'Les 3 Piliers Qualité + Notes A–E + Complexité Cognitive',
+        text: "SonarQube évalue chaque dépôt selon 3 axes notés de A (irréprochable) à E (critique) : (1) Reliability / Fiabilité (Bugs avérés : division par zéro, NoneType, ressource non fermée), (2) Security / Sécurité (Vulnérabilités OWASP + Security Hotspots à auditer humainement), et (3) Maintainability / Maintenabilité (Code Smells, dette technique chiffrée en minutes/heures, et Complexité Cognitive qui mesure à quel point une fonction imbriquée est difficile à lire pour un humain), auxquels s'ajoutent la Couverture de tests (coverage.xml) et le taux de Duplications."
+      },
+      {
+        subtitle: 'Quality Profile vs Quality Gate (Ne jamais les confondre !)',
+        text: "Le « Quality Profile » définit QUELLES RÈGLES sont analysées pour un langage (ex : profil Python « Sonar Way » activant ~250 règles statiques). Le « Quality Gate » est le CONTRAT PASS/FAIL qui décide si la build passe au VERT ou au ROUGE (ex : 0 nouveau Bug, 0 nouvelle Vulnérabilité, couverture >= 80 % et duplications <= 3 %)."
+      },
+      {
         subtitle: 'Clean as You Code (Période « New Code ») dans SonarQube',
         text: "Sur un projet bancaire vieux de 10 ans contenant 2 000 avertissements hérités, bloquer tout le monde du jour au lendemain est impossible. L'approche « Clean as You Code » de SonarQube applique le Quality Gate strictement sur le NOUVEAU code ajouté depuis la dernière release (0 nouveau bug, 0 nouvelle faille, >= 80 % couverture sur les nouvelles lignes) : la qualité s'améliore mécaniquement à chaque sprint."
       },
       {
-        subtitle: 'SAST (SonarQube) vs SCA / Container Scanning (Trivy)',
-        text: "SonarQube analyse VOTRE code source (logique, complexité cyclomatique, injections SQL, secrets). Trivy analyse tout ce qui entoure votre code : les paquets Debian/Alpine dans l'image Docker (openssl, glibc, zlib), vos dépendances Python (requirements.txt) et les erreurs de sécurité dans Dockerfile / manifests Kubernetes."
+        subtitle: 'Pourquoi -Dsonar.qualitygate.wait=true est OBLIGATOIRE en CI',
+        text: "Par défaut, sonar-scanner envoie le rapport au serveur SonarQube puis quitte immédiatement avec le code 0 (SUCCÈS) AVANT que le Compute Engine ait fini de calculer le Quality Gate ! Sans l'option -Dsonar.qualitygate.wait=true (ou waitForQualityGate() dans Jenkins), votre pipeline reste VERT même quand SonarQube passe au ROUGE !"
       },
       {
-        subtitle: 'Gérer la base CVE Trivy en environnement bancaire déconnecté',
-        text: "En réseau air-gapped, une tâche cron quotidienne sur une machine passerelle (DMZ) exécute trivy image --download-db-only, archive le cache, puis le dépose sur un partage interne. Les agents Jenkins exécutent ensuite trivy image --skip-db-update --offline-scan sans jamais accéder à Internet."
+        subtitle: 'SAST (SonarQube) vs SCA / Container Scanning (Trivy) & Base Air-Gap',
+        text: "SonarQube analyse VOTRE code source (logique, complexité cognitive, injections SQL, secrets). Trivy analyse tout ce qui entoure votre code : les paquets Debian/Alpine dans l'image Docker (openssl, glibc, zlib), vos dépendances Python (requirements.txt) et les erreurs de sécurité dans Dockerfile / Kubernetes. En réseau air-gapped, une machine passerelle exécute trivy image --download-db-only, puis les agents Jenkins scannent hors-ligne avec --skip-db-update --offline-scan."
       }
     ],
     vocabTable: [
-      { terme: 'Quality Gate (SonarQube)', role: 'Contrat qualité (ex : 0 faille critique, couverture >= 80 %, < 3 % duplication). Si une règle casse, Jenkins passe au ROUGE.' },
-      { terme: 'Security Hotspot', role: 'Portion de code sensible (ex : chiffrement, subprocess, regex) qu’un humain doit auditer et valider explicitement dans SonarQube.' },
+      { terme: 'Quality Profile', role: 'Catalogue des règles d’analyse actives pour un langage donné (ex : Sonar Way Python).' },
+      { terme: 'Quality Gate (SonarQube)', role: 'Contrat PASS/FAIL (ex : 0 nouveau Bug/Faille, couverture >= 80 %, < 3 % duplication). Si une condition casse, la CI passe au ROUGE.' },
+      { terme: 'Clean as You Code (New Code)', role: 'Stratégie appliquant le Quality Gate strictement sur les lignes ajoutées/modifiées récemment afin d’assainir progressivement un projet existant.' },
+      { terme: 'Security Hotspot', role: 'Portion de code sensible (ex : chiffrement, subprocess, regex, eval) qu’un humain doit auditer et statuer (« Safe » ou « Fixed ») dans SonarQube.' },
+      { terme: 'Compute Engine (CE)', role: 'Moteur asynchrone côté serveur SonarQube qui traite le rapport envoyé par SonarScanner, calcule les métriques A–E et rend le verdict du Quality Gate.' },
+      { terme: 'Project Token (sqp_...)', role: 'Jeton d’API limité à un seul projet SonarQube (principe du moindre privilège : ne jamais utiliser le mot de passe admin dans Jenkins).' },
       { terme: 'Trivy (Aqua Security)', role: 'Scanner open-source ultra-rapide qui détecte les CVE dans les images Docker (OS Debian/Alpine + pip/npm), les Dockerfiles et les secrets.' },
       { terme: 'Scan Air-Gapped (--offline-scan)', role: 'Mode de Trivy utilisant une base CVE pré-téléchargée sur disque, sans aucune requête Internet.' }
     ],
@@ -415,64 +427,88 @@ trivy image --cache-dir ~/trivy-cache --skip-db-update --offline-scan \\
       },
       {
         id: 'onprem-sq-s3',
-        title: 'Étape 3 — Démarrer SonarQube Community sur votre VM Ubuntu (port 9000)',
-        goal: 'Lancer votre serveur SonarQube interne pour auditer la qualité et la couverture Pytest de PulseOrder.',
-        commands: `# Prérequis noyau Linux pour Elasticsearch embarqué dans SonarQube :
+        title: 'Étape 3 — Démarrer SonarQube Community sur votre VM Ubuntu (port 9000 + volumes persistants)',
+        goal: 'Configurer le paramètre noyau Elasticsearch (vm.max_map_count), démarrer SonarQube avec ses 3 volumes persistants et vérifier son API de santé.',
+        commands: `# 1. Prérequis noyau Linux OBLIGATOIRE pour Elasticsearch embarqué dans SonarQube
+#    (sans 262144, le conteneur s'arrête immédiatement avec "max virtual memory areas is too low") :
 sudo sysctl -w vm.max_map_count=262144
 
-# Démarrer SonarQube Community (démarrage en ~45s)
+# 2. Démarrer SonarQube Community avec 3 volumes nommés (données, plugins, logs persistants) :
 docker rm -f sonarqube 2>/dev/null || true
 docker run -d --name sonarqube --restart unless-stopped \\
   -p 9000:9000 \\
   -v sonarqube_data:/opt/sonarqube/data \\
+  -v sonarqube_extensions:/opt/sonarqube/extensions \\
+  -v sonarqube_logs:/opt/sonarqube/logs \\
   sonarqube:lts-community
 
-# Vérifier quand l'API SonarQube est prête (status: UP) :
+# 3. Attendre ~45s puis vérifier que l'API SonarQube renvoie {"status":"UP"} :
 sleep 45
-curl -fsS http://127.0.0.1:9000/api/system/status`,
-        note: 'Ouvrez http://127.0.0.1:9000 -> connexion initiale : admin / admin -> changez le mot de passe -> créez un projet local "pulse-order" -> générez un Project Token (sqp_...).',
+curl -fsS http://127.0.0.1:9000/api/system/status | jq .`,
+        note: 'Ouvrez http://127.0.0.1:9000 -> connexion initiale : admin / admin -> changez le mot de passe -> cliquez "Create a local project" (Project key : pulse-order, Main branch : main) -> "Locally" -> générez un Project Token (sqp_...) et copiez-le.',
         expected: '{"status":"UP"} et interface web SonarQube accessible sur http://127.0.0.1:9000.'
       },
       {
         id: 'onprem-sq-s4',
-        title: 'Étape 4 — Lancer une analyse SonarScanner avec rapport de couverture Pytest XML',
-        goal: 'Envoyer le code Python et le fichier coverage.xml généré par Pytest vers votre SonarQube local.',
+        title: 'Étape 4 — Créer sonar-project.properties, lancer un scan bloquant (-Dsonar.qualitygate.wait=true) & interroger l’API REST',
+        goal: 'Standardiser la configuration SonarQube dans sonar-project.properties, envoyer le code Python + coverage.xml + junit-report.xml, puis lire les métriques A–E et le statut Quality Gate par API.',
         commands: `cd ~/bootcamp-cicd/pulse-order
 
-# 1. Générer le rapport de couverture au format Cobertura XML pour SonarQube
-.venv/bin/pytest --cov=src --cov-report=xml:coverage.xml
+# 1. Créer le fichier standard sonar-project.properties à la racine du projet :
+printf 'sonar.projectKey=pulse-order\nsonar.projectName=PulseOrder API\nsonar.sources=src\nsonar.tests=tests\nsonar.python.version=3.12\nsonar.python.coverage.reportPaths=coverage.xml\nsonar.python.xunit.reportPath=junit-report.xml\nsonar.exclusions=**/.venv/**,**/__pycache__/**\n' > sonar-project.properties
 
-# 2. Lancer sonar-scanner via Docker (remplacez VOTRE_TOKEN_SQP)
+# 2. Générer les rapports Pytest attendus par SonarQube (Cobertura XML + JUnit XML) :
+.venv/bin/pytest --cov=src --cov-branch --cov-report=xml:coverage.xml --junitxml=junit-report.xml
+
+# 3. Exporter votre Project Token généré à l'Étape 3 (remplacez par votre vrai sqp_...) :
+export SONAR_TOKEN="VOTRE_TOKEN_SQP"
+
+# 4. Lancer sonar-scanner via Docker en mode BLOQUANT (-Dsonar.qualitygate.wait=true) :
+#    - --network host : permet au conteneur scanner d'atteindre 127.0.0.1:9000 sur votre VM
+#    - -v "$(pwd):/usr/src" : monte votre dépôt courant dans le répertoire scanné par SonarScanner
+#    - -Dsonar.qualitygate.wait=true : attend le verdict du Compute Engine et sort en erreur (!= 0) si ROUGE !
 docker run --rm --network host \\
   -e SONAR_HOST_URL="http://127.0.0.1:9000" \\
-  -e SONAR_TOKEN="VOTRE_TOKEN_SQP" \\
+  -e SONAR_TOKEN="$SONAR_TOKEN" \\
   -v "$(pwd):/usr/src" \\
   sonarsource/sonar-scanner-cli \\
-  -Dsonar.projectKey=pulse-order \\
-  -Dsonar.sources=src \\
-  -Dsonar.python.coverage.reportPaths=coverage.xml`,
-        expected: 'SonarQube affiche votre couverture de code, 0 bugs, 0 vulnérabilités et un Quality Gate PASSED (VERT).'
+  -Dsonar.qualitygate.wait=true
+
+# 5. Interroger l'API REST officielle SonarQube (statut Quality Gate + métriques détaillées) :
+curl -fsS -u "$SONAR_TOKEN:" \\
+  "http://127.0.0.1:9000/api/qualitygates/project_status?projectKey=pulse-order" | jq '.projectStatus.status'
+curl -fsS -u "$SONAR_TOKEN:" \\
+  "http://127.0.0.1:9000/api/measures/component?component=pulse-order&metricKeys=bugs,vulnerabilities,code_smells,coverage,duplicated_lines_density" | jq '.component.measures'`,
+        expected: 'SonarScanner termine avec "QUALITY GATE STATUS: PASSED" (exit 0), et l’API REST renvoie "OK" avec vos métriques exactes (bugs, vulnerabilities, coverage).'
       },
       {
         id: 'onprem-sq-s5',
-        title: 'Étape 5 — Exercice Rouge -> Vert : Injecter une faille et déclencher un Quality Gate ROUGE',
-        goal: 'Observer comment SonarQube détecte un code dangereux (eval / mot de passe en dur) et alerte l’équipe.',
+        title: 'Étape 5 — Exercice Rouge -> Vert : Provoquer un VRAI Quality Gate ROUGE (exit != 0) puis réparer',
+        goal: 'Vérifier en direct que -Dsonar.qualitygate.wait=true bloque réellement le terminal dès qu’une faille (eval + mot de passe en dur) est introduite dans src/pricing.py.',
         commands: `cd ~/bootcamp-cicd/pulse-order
 
-# 1. Ajouter temporairement une fonction vulnérable dans src/pricing.py
-# Ouvrir src/pricing.py avec nano :
-nano src/pricing.py
-# Ajouter les lignes ci-dessous à la fin du fichier, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+# 1. Injecter temporairement une fonction vulnérable dans src/pricing.py (mot de passe en dur + eval) :
+printf '\n\ndef insecure_debug_eval(expr):\n    password = "HardcodedBankPassword123!"\n    return eval(expr)\n' >> src/pricing.py
 
-def insecure_debug_eval(expr):
-    password = "HardcodedBankPassword123!"
-    return eval(expr)
+# 2. Relancer le scan bloquant -> OBSERVEZ le code de sortie NON-ZÉRO et "QUALITY GATE STATUS: FAILED" !
+docker run --rm --network host \\
+  -e SONAR_HOST_URL="http://127.0.0.1:9000" \\
+  -e SONAR_TOKEN="$SONAR_TOKEN" \\
+  -v "$(pwd):/usr/src" \\
+  sonarsource/sonar-scanner-cli \\
+  -Dsonar.qualitygate.wait=true || echo "[BLOQUÉ PAR SONARQUBE] Quality Gate ROUGE détecté !"
 
-# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
-# 2. Relancer SonarScanner -> observer le Security Hotspot & Vulnerability dans http://127.0.0.1:9000
-# 3. Nettoyer après l'exercice :
-git checkout -- src/pricing.py`,
-        expected: 'SonarQube signale immédiatement la vulnérabilité critique et le Security Hotspot sur eval(), puis repasse au VERT après git checkout.'
+# 3. Inspecter l'alerte dans http://127.0.0.1:9000 (onglets Issues + Security Hotspots), puis nettoyer :
+git restore src/pricing.py
+
+# 4. Relancer le scan -> le Quality Gate repasse immédiatement au VERT (exit 0) :
+docker run --rm --network host \\
+  -e SONAR_HOST_URL="http://127.0.0.1:9000" \\
+  -e SONAR_TOKEN="$SONAR_TOKEN" \\
+  -v "$(pwd):/usr/src" \\
+  sonarsource/sonar-scanner-cli \\
+  -Dsonar.qualitygate.wait=true`,
+        expected: 'Le 1er scan renvoie un code d’erreur non-zéro ("[BLOQUÉ PAR SONARQUBE]") avec la vulnérabilité visible dans l’UI, puis repasse au VERT (exit 0) après git restore.'
       },
       {
         id: 'onprem-sq-s6',
@@ -502,12 +538,17 @@ git checkout -- src/pricing.py`,
       }
     ],
     cheatsheet: [
+      { cmd: 'sonar-scanner -Dsonar.qualitygate.wait=true', desc: 'Lit sonar-project.properties, envoie l’analyse et échoue (exit != 0) si le Quality Gate est ROUGE.' },
+      { cmd: 'curl -fsS -u "$SONAR_TOKEN:" "http://127.0.0.1:9000/api/qualitygates/project_status?projectKey=pulse-order" | jq .', desc: 'Interroge le verdict officiel du Quality Gate via l’API REST SonarQube.' },
+      { cmd: 'sudo sysctl -w vm.max_map_count=262144', desc: 'Réglage noyau obligatoire sur Ubuntu pour démarrer SonarQube sans crash Elasticsearch.' },
       { cmd: 'trivy image --severity HIGH,CRITICAL --exit-code 1 pulse-order-tornado:1.0.0', desc: 'Bloque le pipeline CI (exit 1) dès qu’une faille HIGH ou CRITICAL est présente dans l’image.' },
-      { cmd: 'trivy fs --scanners vuln,secret .', desc: 'Scanne votre dépôt local à la fois contre les CVE (requirements.txt) et les secrets codés en dur.' },
-      { cmd: 'sudo sysctl -w vm.max_map_count=262144', desc: 'Réglage noyau obligatoire sur Ubuntu pour démarrer SonarQube sans crash Elasticsearch.' }
+      { cmd: 'trivy fs --scanners vuln,secret .', desc: 'Scanne votre dépôt local à la fois contre les CVE (requirements.txt) et les secrets codés en dur.' }
     ],
     troubleshooting: [
-      { symptome: 'SonarQube s’arrête immédiatement avec "max virtual memory areas vm.max_map_count [65530] is too low"', cause: 'Limite noyau Ubuntu par défaut insuffisante pour Elasticsearch.', action: 'Exécutez sudo sysctl -w vm.max_map_count=262144 (et ajoutez-le dans /etc/sysctl.conf pour la persistance).' },
+      { symptome: 'SonarQube s’arrête immédiatement avec "max virtual memory areas vm.max_map_count [65530] is too low"', cause: 'Limite noyau Ubuntu par défaut insuffisante pour Elasticsearch.', action: 'Exécutez sudo sysctl -w vm.max_map_count=262144 (et ajoutez vm.max_map_count=262144 dans /etc/sysctl.conf pour la persistance).' },
+      { symptome: 'Le Quality Gate est ROUGE dans l’UI SonarQube mais le pipeline CI reste VERT !', cause: 'SonarScanner renvoie exit 0 dès la fin de l’upload sans attendre le verdict du Compute Engine.', action: 'Ajoutez -Dsonar.qualitygate.wait=true à sonar-scanner (ou waitForQualityGate abortPipeline: true dans Jenkins).' },
+      { symptome: 'Avertissement "Shallow clone detected during the analysis" / New Code vide', cause: 'Le Runner CI a cloné avec --depth 1 (fetch-depth: 1), empêchant git blame.', action: 'Configurez fetch-depth: 0 dans GitHub Actions / GitLab CI ou désactivez le shallow clone dans Jenkins.' },
+      { symptome: 'SonarScanner échoue avec "Not authorized / 401"', cause: 'SONAR_TOKEN vide, expiré ou créé pour un autre projectKey.', action: 'Régénérez un Project Token (sqp_...) dans Project Settings -> Security et exportez SONAR_TOKEN.' },
       { symptome: 'Trivy échoue en réseau isolé avec "failed to download vulnerability DB"', cause: 'Trivy essaie de rafraîchir sa base sur GitHub/GHCR.', action: 'Passez --skip-db-update --offline-scan --cache-dir /chemin/trivy-cache.' }
     ],
     checklist: [
