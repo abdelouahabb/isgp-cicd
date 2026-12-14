@@ -19,12 +19,14 @@ class HealthHandler(tornado.web.RequestHandler):
         if not CACHE_READY:
             # HTTP 503 signale au Load Balancer / K8s de NE PAS envoyer de trafic ici
             self.set_status(503)
-            self.write({
-                "status": "unhealthy",
-                "service": SERVICE_NAME,
-                "version": APP_VERSION,
-                "error": "Cache non initialisé (CACHE_READY=false)",
-            })
+            self.write(
+                {
+                    "status": "unhealthy",
+                    "service": SERVICE_NAME,
+                    "version": APP_VERSION,
+                    "error": "Cache non initialisé (CACHE_READY=false)",
+                }
+            )
             return
         self.set_status(200)
         self.write({"status": "ok", "service": SERVICE_NAME, "version": APP_VERSION})

@@ -45,11 +45,11 @@
 
 | Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
-| `python3 -m venv .venv && source .venv/bin/activate` | Crée un environnement Python isolé (obligatoire sur Ubuntu 24.04 PEP 668) et l’active dans le terminal. | `python3 -m venv .venv && source .venv/bin/activate && which python` → */home/ubuntu/bootcamp-cicd/pulse-order/.venv/bin/python* |
-| `pip install -r requirements.txt` | Installe exactement les versions figées (==) utilisées par l’équipe et le Runner CI. | `pip install -r requirements.txt` → *Successfully installed tornado-6.4.2 pytest-8.3.4 ruff-0.9.6* |
-| `pip download -r requirements.txt -d ./wheels` | Télécharge tous les paquets .whl vérifiés dans un dossier local pour travailler 100 % hors-ligne. | `pip download -r requirements.txt -d ./wheels && ls ./wheels \| head -n 3` → *tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl* |
-| `pip install --no-index --find-links=./wheels -r requirements.txt` | Installe toute la stack à 0 octet Internet depuis le cache local (ou miroir interne Nexus :8081). | `pip install --no-index --find-links=./wheels -r requirements.txt` → *Looking in links: ./wheels -> Installation hors-ligne réussie en 0,8s* |
-| `pip freeze > requirements.txt` | Exporte la liste exacte des paquets installés et leurs versions pour rendre la CI reproductible. | `pip freeze \| grep -E "tornado\|pytest\|ruff"` → *pytest==8.3.4   ruff==0.9.6   tornado==6.4.2* |
+| `python3 -m venv .venv && source .venv/bin/activate` | -m venv exécute le module standard Python créant un bac à sable isolé (obligatoire sur Ubuntu 24.04 PEP 668) ; source activate bascule PATH sur .venv. | `python3 -m venv .venv && source .venv/bin/activate && which python` → */home/ubuntu/bootcamp-cicd/pulse-order/.venv/bin/python* |
+| `pip install -r requirements.txt` | -r (--requirement) lit le fichier listant les versions figées (==) exactes utilisées par toute l’équipe et par le Runner CI. | `pip install -r requirements.txt` → *Successfully installed tornado-6.4.2 pytest-8.3.4 ruff-0.9.6 bandit-1.8.3* |
+| `pip download -r requirements.txt -d ./wheels` | -r lit requirements.txt ; -d (--dest) télécharge toutes les archives binaires .whl (y compris dépendances transitives) dans ./wheels pour le mode Air-Gap. | `pip download -r requirements.txt -d ./wheels && ls ./wheels \| head -n 3` → *tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl* |
+| `pip install --no-index --find-links=./wheels -r requirements.txt` | --no-index interdit TOUT appel réseau vers PyPI.org ; --find-links pointe vers le dossier local (ou miroir Nexus) pour une installation 100 % hors-ligne. | `pip install --no-index --find-links=./wheels -r requirements.txt` → *Looking in links: ./wheels -> Installation hors-ligne réussie en 0,8s* |
+| `pip freeze > requirements.txt` | Liste tous les paquets installés dans .venv au format exact paquet==version et redirige (>) la sortie vers requirements.txt. | `pip freeze \| grep -E "tornado\|pytest\|ruff\|bandit"` → *bandit==1.8.3   pytest==8.3.4   ruff==0.9.6   tornado==6.4.2* |
 
 **Scénario concret — Préparer une installation Python 100 % Air-Gapped (sans Internet) sur Ubuntu :**
 
@@ -64,9 +64,9 @@ pip install --no-index --find-links=./wheels -r requirements.txt
 
 | Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
-| `ruff check .` | Vérifie tout le projet Python en < 50 ms (syntaxe, imports inutilisés F401, variables inconnues F821). | `ruff check src/ tests/` → *All checks passed! (exit code 0)* |
-| `ruff check --fix .` | Corrige automatiquement les erreurs mécaniques simples (ex : nettoyage des imports morts). | `ruff check --fix src/pricing.py` → *Found 1 error (1 fixed, 0 remaining).* |
-| `ruff format --check .` | Vérifie en lecture seule que la mise en page respecte le standard d’équipe (bloque en CI si mal formaté). | `ruff format --check src/` → *3 files already formatted* |
+| `ruff check .` | Analyse l’arbre syntaxique (AST) de tout le dossier courant (".") en < 50 ms : imports morts (F401), variables inconnues (F821), bugs PEP8/Bugbear (E/W/B). | `ruff check src/ tests/` → *All checks passed! (exit code 0)* |
+| `ruff check --fix .` | --fix corrige automatiquement sur disque les erreurs mécaniques sûres (ex : suppression d’imports inutilisés ou espaces superflus). | `ruff check --fix src/pricing.py` → *Found 1 error (1 fixed, 0 remaining).* |
+| `ruff format --check .   /   ruff format .` | --check vérifie le formatage en lecture seule (renvoie exit 1 en CI si un fichier n’est pas formaté) ; sans --check, reformate automatiquement vos fichiers. | `ruff format --check src/ tests/` → *5 files already formatted* |
 
 **Scénario concret — Corriger une alerte Ruff avant de commiter :**
 
@@ -80,12 +80,12 @@ ruff format src/ && ruff check .   # -> All checks passed!
 
 | Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
-| `pytest -v` | Lance toute la suite (tests/test_*.py) en affichant le verdict détaillé de chaque fonction de test. | `pytest -v` → *tests/test_pricing.py::test_vip_discount PASSED [100%]* |
-| `pytest -k "<mot>" -v` | Exécute uniquement les tests dont le nom contient le mot-clé indiqué (gain de temps en développement). | `pytest -k "promo" -v` → *2 passed, 6 deselected in 0.04s* |
-| `pytest -x --lf` | S’arrête dès la 1re erreur (-x) et ne relance au tour suivant que les tests échoués (--lf = last failed). | `pytest -x --lf` → *run-last-failure: rerun previous 1 failure first* |
-| `pytest -v tests/test_api_integration.py` | Démarre le vrai serveur Tornado en mémoire (AsyncHTTPTestCase) et teste /healthz et /api/quote. | `pytest -v tests/test_api_integration.py` → *test_healthz_returns_200 PASSED  /  test_quote_valid PASSED* |
-| `pytest --durations=5 -v` | Chronomètre chaque test et affiche les 5 plus lents pour repérer les time.sleep() ou accès lents qui dégradent la CI. | `pytest --durations=5 -v tests/` → *0.04s call tests/test_api_integration.py::TestPulseOrderApi::test_quote_valid* |
-| `pytest --strict-markers -m "not flaky"` | Interdit tout marqueur @pytest.mark mal orthographié et exclut temporairement du portail rapide les tests placés en quarantaine. | `pytest --strict-markers -m "not flaky" -v` → *14 passed, 1 deselected in 0.16s (exit code 0)* |
+| `pytest -v   /   pytest -q` | -v (--verbose) affiche le nom complet et PASSED/FAILED de chaque fonction de test ; -q (--quiet) condense la sortie (pratique avec git bisect run). | `pytest -v` → *tests/test_pricing.py::test_vip_discount PASSED [100%]* |
+| `pytest -k "<expression>" -v` | -k (--keyword) filtre et exécute UNIQUEMENT les tests dont le nom correspond à l’expression (supporte "promo or shipping", "not slow"). | `pytest -k "promo" -v` → *4 passed, 5 deselected in 0.04s* |
+| `pytest -x --lf` | -x (--exitfirst) stoppe dès la 1re erreur ; --lf (--last-failed) ne relance au tour suivant que les tests qui venaient d’échouer. | `pytest -x --lf` → *run-last-failure: rerun previous 1 failure first* |
+| `pytest -v tests/test_api_integration.py` | Exécute uniquement le fichier d’intégration Tornado (AsyncHTTPTestCase démarre un vrai serveur HTTP local sur un port libre) + test de contrat JSON. | `pytest -v tests/test_api_integration.py` → *test_healthz_returns_200 PASSED  /  test_quote_contract PASSED* |
+| `pytest --durations=5 -v` | --durations=5 affiche le top 5 des tests les plus lents en secondes pour traquer les time.sleep() ou appels réseau qui ralentissent la CI. | `pytest --durations=5 -v tests/` → *0.04s call tests/test_api_integration.py::TestPulseOrderApi::test_quote_valid* |
+| `pytest --strict-markers -m "not flaky"` | --strict-markers refuse tout décorateur @pytest.mark mal orthographié ; -m filtre les marqueurs (ex: exclut temporairement les tests en quarantaine). | `pytest --strict-markers -m "not flaky" -v` → *14 passed, 1 deselected in 0.16s (exit code 0)* |
 
 **Scénario concret — Cycle TDD / Régression : isoler et réparer un test précis en 5 secondes :**
 
@@ -95,23 +95,24 @@ nano src/pricing.py                # -> Correction du seuil de livraison gratuit
 pytest --lf -v                     # -> Relance uniquement le test en échec : PASSED !
 ```
 
-### 4. Couverture >= 80 %, Sécurité (Bandit / pip-audit / SonarQube) & Portail CI
+### 4. Couverture Lignes/Branches (--cov-branch), Sécurité SAST/SCA (Bandit / pip-audit), Rapports & Portail CI
 
 | Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
-| `pytest --cov=src --cov-report=term-missing --cov-fail-under=80` | Exige >= 80 % de couverture sur src/ et affiche les numéros exacts des lignes oubliées (colonne Missing). | `pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80` → *TOTAL coverage: 94.12% — Required test coverage of 80% reached.* |
-| `bandit -r src/ -ll` | Scanner SAST : analyse src/ pour bloquer les failles de sévérité moyenne/haute (secrets, eval, SQLi). | `bandit -r src/ -ll` → *No issues identified. (0 High / 0 Medium)* |
-| `pip-audit -r requirements.txt` | Scanner SCA : confronte vos versions Python à la base publique des vulnérabilités CVE. | `pip-audit -r requirements.txt` → *No known vulnerabilities found* |
-| `sonar-scanner -Dsonar.projectKey=pulse-order -Dsonar.host.url=http://127.0.0.1:9000` | Envoie le rapport de couverture coverage.xml au serveur SonarQube On-Premise (:9000) pour valider la Quality Gate. | `pytest --cov=src --cov-report=xml && sonar-scanner -Dsonar.projectKey=pulse-order` → *QUALITY GATE STATUS: PASSED (0 Bugs, 0 Vulnerabilities, Cov 94%)* |
-| `./scripts/ci-gate.sh && echo $?` | Exécute l’intégralité du portail qualité local avant git push et vérifie le code retour UNIX (0 = VERT). | `./scripts/ci-gate.sh && echo "Code sortie : $?"` → *[CI GATE PASSED] -> Code sortie : 0* |
+| `pytest --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80` | --cov=src cible src/ ; --cov-branch vérifie aussi les 2 branches Vrai/Faux de chaque if ; term-missing liste les lignes oubliées ; --cov-fail-under=80 bloque si < 80 %. | `pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80` → *TOTAL coverage: 94.12% — Required test coverage of 80% reached.* |
+| `pytest --cov=src --cov-report=xml:coverage.xml --junitxml=junit-report.xml` | --cov-report=xml exporte la couverture Cobertura pour SonarQube ; --junitxml exporte les résultats détaillés lus par Jenkins, GitLab CI et GitHub Actions. | `pytest --cov=src --cov-report=xml:coverage.xml --junitxml=junit-report.xml` → *Génère coverage.xml et junit-report.xml à la racine du dépôt* |
+| `bandit -r src/ -ll` | Scanner SAST Python : -r (--recursive) inspecte tout src/ ; -ll (--level medium+) signale uniquement les failles Moyennes et Hautes (évite le bruit Low). | `bandit -r src/ -ll` → *No issues identified. (0 High / 0 Medium)* |
+| `pip-audit -r requirements.txt` | Scanner SCA : -r lit requirements.txt et confronte chaque version Python épinglée à la base mondiale des failles CVE (OSV / PyPI Advisory). | `pip-audit -r requirements.txt` → *No known vulnerabilities found* |
+| `sonar-scanner -Dsonar.projectKey=pulse-order -Dsonar.host.url=http://127.0.0.1:9000` | -D passe des propriétés Java à SonarQube : identifiant du projet (projectKey) et adresse du serveur Quality Gate On-Premise (:9000). | `pytest --cov=src --cov-report=xml && sonar-scanner -Dsonar.projectKey=pulse-order` → *QUALITY GATE STATUS: PASSED (0 Bugs, 0 Vulnerabilities, Cov 94%)* |
+| `./scripts/ci-gate.sh && echo $?` | Exécute le portail Fail-Fast complet (set -euo pipefail) ; $? affiche le code de sortie UNIX de la dernière commande (0 = VERT, != 0 = ROUGE). | `./scripts/ci-gate.sh && echo "Code sortie : $?"` → *[CI VERT] -> Code sortie : 0* |
 
-**Scénario concret — Lancer tout le Portail Qualité local exactement comme le Runner CI :**
+**Scénario concret — Lancer tout le Portail Qualité DevSecOps local exactement comme le Runner CI :**
 
 ```bash
 set -euo pipefail
-ruff check .
+ruff check . && ruff format --check .
 bandit -r src/ -ll
-pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
 echo "Verdict final CI : $?"       # -> 0 (prêt pour git push !)
 ```
 
@@ -138,34 +139,46 @@ flowchart LR
 
 > *Chaîne Fail-Fast du Jour 2 : le premier contrôle en échec (exit != 0) stoppe immédiatement le portail CI.*
 
-## 2. La Pyramide des Tests, Économie du Bug & Anti-Pattern du « Cône de Glace »
+## 2. Deep Dive sur tous les Types de Tests (Unitaire, Intégration, E2E, Contrat, Smoke, Régression) & La Pyramide
 
-Tous les tests ne se ressemblent pas : certains tournent en 1 milliseconde et coûtent presque zéro, d'autres nécessitent un navigateur complet et prennent 30 secondes. En ingénierie logicielle, la « Pyramide des Tests » (popularisée par Mike Cohn) définit l'équilibre idéal : ~70 % de tests unitaires rapides à la base, ~20 % de tests d'intégration API au milieu, et ~10 % de tests End-to-End (E2E) au sommet.
+Tous les tests automatisés ne vérifient pas la même chose, ne tournent pas à la même vitesse et ne coûtent pas le même prix. Avant d'écrire une seule ligne de Pytest, il est indispensable de comprendre exactement ce que fait chaque famille de test, ce qu'elle utilise de RÉEL vs SIMULÉ, et quels bugs elle est capable (ou incapable !) d'attraper.
 
-Pourquoi cet équilibre est-il vital économiquement ? Plus un bug est découvert tard, plus il coûte cher : corrigé en 2 minutes sur le poste du développeur (1×), bloqué en CI sur la Pull Request (5×), repéré en recette/staging (20×), ou subi par les clients en production avec incident et rollback (100×).
+En ingénierie logicielle, la « Pyramide des Tests » (Mike Cohn) résume cet équilibre : ~70 % de tests unitaires ultra-rapides à la base (< 5 ms), ~20 % de tests d'intégration & contrats d'API au milieu (~50–200 ms), et ~10 % de tests End-to-End (E2E) au sommet (5–30 secondes avec un vrai navigateur).
 
-L'erreur la plus fréquente en entreprise est l'anti-pattern du « Cône de Glace » (la pyramide inversée) : presque aucun test unitaire, mais une montagne de tests manuels ou E2E lents et fragiles qui cassent au moindre changement de bouton CSS. À l'inverse, une vraie culture CI applique aussi la règle du Test de Régression : dès qu'un bug réel est découvert, on commence par écrire le test automatisé qui reproduit ce bug (test ROUGE), puis on écrit le correctif (test VERT) — garantissant mathématiquement que ce bug ne reviendra jamais.
+Pourquoi cet équilibre est-il vital économiquement ? Plus un bug est découvert tard, plus il coûte cher : corrigé en 2 minutes sur le poste du développeur (1×), bloqué en CI sur la Pull Request (5×), repéré en recette/staging (20×), ou subi par les clients en production avec incident et rollback (100×). L'erreur la plus répandue en entreprise est l'anti-pattern du « Cône de Glace » (la pyramide inversée) : presque aucun test unitaire, mais une montagne de tests manuels ou E2E lents et fragiles qui cassent au moindre changement CSS.
 
 ```mermaid
 flowchart TB
-  E2E["Sommet (~10%) : Tests End-to-End (E2E)
-Navigateur complet · Lents"]
-  INT["Milieu (~20%) : Tests d'Intégration
-API HTTP + Logique métier (~100 ms)"]
+  E2E["Sommet (~10%) : Tests End-to-End / E2E
+Vrai navigateur (Playwright) -> Nginx -> API -> DB (5-30 s)"]
+  INT["Milieu (~20%) : Tests d'Intégration & Contrats d'API
+Serveur HTTP Tornado + JSON + Schéma (~50-200 ms)"]
   UNIT["Base (~70%) : Tests Unitaires
-Fonctions pures isolées (< 5 ms)"]
+1 fonction pure isolée, 0 réseau, 0 DB (< 5 ms)"]
 
   E2E --- INT
   INT --- UNIT
 ```
 
-> *Pyramide des Tests : une base large de tests unitaires rapides complétée par des tests d’intégration API.*
+> *Pyramide des Tests : plus on monte, plus le test est réaliste mais lent et coûteux ; plus on descend, plus le retour est instantané et chirurgical.*
 
-| Niveau | Vitesse | Rôle | Fichier |
-| :--- | :--- | :--- | :--- |
-| **1. Tests Unitaires (Base)** | Ultra-rapides (< 5 ms) | Testent une seule fonction pure isolée (ex: calculate_order_summary dans src/pricing.py) avec des cas normaux, des codes promo et des cas pièges (panier vide, prix négatif -> ValueError). | `tests/test_pricing.py` |
-| **2. Tests d'Intégration (Milieu)** | Rapides (~50-200 ms) | Vérifient l'assemblage réel entre plusieurs composants via tornado.testing.AsyncHTTPTestCase : démarrage d'un vrai serveur Tornado en mémoire + requêtes GET /healthz et POST /api/quote. | `tests/test_api_integration.py` |
-| **3. Tests End-to-End / E2E (Sommet)** | Plus lents (secondes) | Pilotent un vrai navigateur complet (Playwright / Cypress) du clic « Ajouter au panier » jusqu'à la confirmation de paiement. | `(Utilisés en pré-production / Jour 5)` |
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **1. Test Unitaire (Unit Test — Base ~70 %)** | Teste UNE seule fonction ou classe pure en isolation totale (0 réseau, 0 base de données, 0 fichier disque ; dépendances externes remplacées par des doublures/Mocks). Durée : < 5 ms. | Attrape : erreur de formule TVA, seuil de port gratuit cassé, cas limites (panier vide, prix négatif). NE VOIT PAS : une route URL mal orthographiée ou un bug JSON HTTP ! |
+| **2. Test d'Intégration (Integration Test — ~20 %)** | Assemble 2 briques RÉELLES ou plus pour vérifier leur câblage : ex. serveur Tornado AsyncHTTPTestCase + routage URL + parsing JSON + src/pricing.py (ou API + vraie DB SQLite/Postgres). Durée : ~50–500 ms. | Attrape : erreur HTTP 500 au lieu de 400, en-tête Content-Type manquant, champ JSON absent, incompatibilité entre l’API et la base SQL. |
+| **3. Test End-to-End (E2E) (Bout en Bout — ~10 %)** | Pilote l’APPLICATION COMPLÈTE déployée exactement comme un vrai client via un navigateur automatisé (Playwright / Cypress) : clic bouton -> Nginx -> API Tornado -> Base de données -> texte affiché à l’écran. Durée : 5–30 s. | Réservé aux parcours vitaux générant du chiffre d’affaires (connexion, ajout panier, paiement). Trop lent et fragile aux changements d’interface pour tester chaque cas de calcul ! |
+| **4. Test de Contrat d'API (Contract / Schema Test)** | Vérifie strictement la forme du contrat JSON / OpenAPI échangé entre un fournisseur (Backend) et ses consommateurs (Frontend / Mobile) : clés obligatoires, types exacts (float, bool, str) et codes HTTP. | Empêche qu’un renommage innocent en backend ("total" -> "grand_total") ne casse silencieusement le site web d’une autre équipe en production. |
+| **5. Test de Régression (Regression Test)** | Discipline consistant à transformer CHAQUE bug découvert en production en un test automatisé permanent : 1) écrire le test qui reproduit le bug (ROUGE), 2) corriger le code (VERT). | Garantit mathématiquement qu’un bug corrigé aujourd’hui ne pourra jamais réapparaître 6 mois plus tard lors d’une refonte. |
+| **6. Smoke Test (Test de Fumée / Santé)** | Vérification ultra-rapide (~2 s) lancée juste après le build Docker ou le déploiement : interroge GET /healthz (HTTP 200) et 1 requête POST /api/quote pour prouver que le service a démarré sans planter. | Garde-fou indispensable avant la bascule Nginx Blue/Green (Jour 5) et dans le pipeline Jenkins (Jour 4). |
+| **7. Test de Charge / Stress (Performance — k6 / Locust)** | Test non-fonctionnel simulant des centaines ou milliers d’utilisateurs simultanés pour mesurer les latences p95/p99, les fuites mémoire et le point de rupture du serveur. | Exécuté en pré-production ou la nuit (jamais sur chaque commit) avant un pic de trafic (soldes, lancement produit). |
+
+### Analogie concrète sur une voiture pour ne plus jamais confondre Unitaire, Intégration et E2E
+
+• Test Unitaire = tester l'alternateur seul sur un banc électrique en laboratoire (rapide, isolé, localise la panne à la vis près). • Test d'Intégration = brancher la batterie, le démarreur et le moteur ensemble pour vérifier qu'ils dialoguent. • Test End-to-End (E2E) = s'asseoir au volant, tourner la clé et conduire 5 km sur circuit réel : si la voiture n'avance pas, vous savez qu'il y a un problème grave, mais sans tests unitaires il vous faudra 2 heures pour savoir quelle pièce a lâché !
+
+### Comment ces niveaux se traduisent concrètement dans notre projet PulseOrder (du Jour 2 au Jour 5)
+
+• Unitaires (tests/test_pricing.py — Jour 2) : testent calculate_order_summary() en < 2 ms (normaux, paramétrés, fixtures, erreurs ValueError). • Intégration & Contrat JSON (tests/test_api_integration.py — Jour 2) : démarrent le vrai serveur Tornado en mémoire et vérifient GET /healthz, POST /api/quote (200/400) et le schéma JSON strict. • Smoke Test (Jours 3, 4, 5) : curl -fsS sur le vrai conteneur Docker derrière Nginx avant toute bascule de trafic.
 
 ## 3. Analyse Statique (AST), Environnement .venv, Couverture (Lignes vs Branches) & Exit Codes UNIX
 

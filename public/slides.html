@@ -429,7 +429,7 @@
         background: var(--bg-canvas);
       }
 
-      /* Print Deck (Hidden on screen, prints all 61 slides 1-per-landscape-page) */
+      /* Print Deck (Hidden on screen, prints all 62 slides 1-per-landscape-page) */
       .print-deck {
         display: none;
       }
@@ -511,7 +511,7 @@
             </svg>
             <span>Plan (G)</span>
           </button>
-          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 61 slides en PDF paysage (Touche P)">
+          <button type="button" class="btn" id="btnPrint" title="Exporter / Imprimer les 62 slides en PDF paysage (Touche P)">
             <span>PDF (P)</span>
           </button>
           <button type="button" class="btn" id="btnTheme" title="Basculer Jour / Nuit (Touche T)">
@@ -568,7 +568,7 @@
       <div class="grid-overlay-body" id="gridBody"></div>
     </div>
 
-    <!-- Full 61-Slide Print Container (populated automatically before print) -->
+    <!-- Full 62-Slide Print Container (populated automatically before print) -->
     <div class="print-deck" id="printDeck"></div>
 
     <script>
@@ -877,7 +877,7 @@
           notes: 'Insistez sur cette distinction majeure en entretien SRE/DevOps : déployer (poser le binaire en prod) n’est plus synonyme d’exposer la fonctionnalité aux clients grâce aux Feature Flags.',
         },
 
-        /* ==================== JOUR 2 : THÉORIE CI & TESTS (7 SLIDES) ==================== */
+        /* ==================== JOUR 2 : THÉORIE CI & TESTS (8 SLIDES) ==================== */
         {
           deck: 'day-02',
           kicker: 'Jour 2 · Théorie de l’Intégration Continue',
@@ -935,6 +935,21 @@
             '<strong>Loi 1x – 10x – 100x :</strong> un bug corrigé sur le poste coûte 1 ; détecté en revue coûte 10 ; subi par les clients en production coûte 100.',
           ],
           notes: 'Montrez pourquoi unitaires + intégration sont complémentaires : deux pièces parfaites séparément peuvent être mal branchées ensemble !',
+        },
+        {
+          deck: 'day-02',
+          targetHash: '#day-02/theory',
+          kicker: 'Jour 2 · Deep Dive · Taxonomie Complète des Tests',
+          title: 'Deep Dive : Unitaire vs Intégration vs E2E vs Contrat, Smoke, Régression & Charge',
+          subtitle: 'Savoir exactement ce qui est réel vs simulé dans chaque famille de test, et quels bugs chacune détecte.',
+          bullets: [
+            '<strong>Test Unitaire (&lt; 5 ms) :</strong> isole <em>1 seule fonction pure</em> (0 réseau, 0 DB, Mocks pour les dépendances) — attrape une mauvaise formule TVA, mais ne voit pas une route URL cassée.',
+            '<strong>Test d’Intégration (~50–500 ms) :</strong> branche <em>2+ briques réelles</em> (ex : serveur Tornado + JSON + logique métier ou vraie DB) — attrape erreurs HTTP 500, headers ou schémas SQL.',
+            '<strong>Test End-to-End / E2E (5–30 s) :</strong> pilote un <em>vrai navigateur</em> (Playwright/Cypress) du clic utilisateur jusqu’à la DB — réservé aux parcours critiques (login, paiement) car lent et fragile.',
+            '<strong>Contrat d’API &amp; Smoke Test :</strong> le <em>Contrat</em> verrouille les clés/types JSON exacts entre équipes ; le <em>Smoke Test</em> (2 s) vérifie <span class="chip">/healthz</span> juste après déploiement.',
+            '<strong>Régression &amp; Charge :</strong> la <em>Régression</em> transforme chaque bug prod en test permanent (ROUGE &rarr; VERT) ; la <em>Charge</em> (k6/Locust) mesure latence <span class="chip">p95/p99</span> sous trafic massif.',
+          ],
+          notes: 'Utilisez l’analogie voiture : Unitaire = tester l’alternateur seul sur banc ; Intégration = batterie + démarreur + moteur ; E2E = conduire 5 km sur circuit !',
         },
         {
           deck: 'day-02',

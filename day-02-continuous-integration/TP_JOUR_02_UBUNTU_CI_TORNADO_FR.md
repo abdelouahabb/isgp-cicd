@@ -25,17 +25,17 @@ mkdir -p ~/bootcamp-cicd/pulse-order && cd ~/bootcamp-cicd/pulse-order
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 3. Installer et épingler le serveur Tornado + les outils d'Intégration Continue & Sécurité (AST/SAST/Tests) :
+# 3. Installer et épingler le serveur Tornado + toute la suite CI/DevSecOps (Linter, SAST, SCA, Tests & Couverture) :
 pip install --upgrade pip
-pip install tornado==6.4.2 ruff==0.9.6 bandit==1.8.3 pytest==8.3.4 pytest-cov==6.0.0
+pip install tornado==6.4.2 ruff==0.9.6 bandit==1.8.3 pip-audit==2.7.3 pytest==8.3.4 pytest-cov==6.0.0
 pip freeze > requirements.txt
 
-# 4. Vérifier que chaque outil CI est bien installé dans .venv :
-python --version && ruff --version && bandit --version | head -n 1 && pytest --version
+# 4. Vérifier que chaque outil CI/DevSecOps est bien installé dans .venv :
+python --version && ruff --version && bandit --version | head -n 1 && pip-audit --version && pytest --version
 cat requirements.txt
 ```
 
-**Résultat attendu :** Votre invite affiche (.venv) et requirements.txt liste tornado==6.4.2, ruff==0.9.6, bandit==1.8.3, pytest==8.3.4 et pytest-cov==6.0.0.
+**Résultat attendu :** Votre invite affiche (.venv) et requirements.txt liste tornado==6.4.2, ruff==0.9.6, bandit==1.8.3, pip-audit==2.7.3, pytest==8.3.4 et pytest-cov==6.0.0.
 
 ## Étape 1 — Construire et comprendre l’architecture 2 couches (src/pricing.py + src/app.py)
 
@@ -225,15 +225,17 @@ select = ["E", "F", "W", "B"]
 pythonpath = ["."]
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
-# Lancer l'analyse statique sur tout le dépôt (sans exécuter le code !)
+# Lancer l'analyse statique (check) ET la vérification de formatage (--check = lecture seule, sans modifier) :
 ruff check .
+ruff format --check .
+# (Si un fichier était mal mis en page : "ruff format ." le reformate automatiquement ; "ruff check --fix ." nettoie les imports morts !)
 ```
 
-**Résultat attendu :** All checks passed! (code de sortie 0).
+**Résultat attendu :** All checks passed! et "files already formatted" (code de sortie 0).
 
-## Étape 4 — Écrire les Tests Unitaires (Modèle AAA : tests/test_pricing.py)
+## Étape 4 — Tests Unitaires Pro : AAA, @pytest.fixture, @pytest.mark.parametrize, monkeypatch & Flags Pytest
 
-**Objectif :** Protéger chaque règle métier critique (port payant < 100€, promo insensible à la casse + port gratuit >= 100€, et rejet des entrées invalides) sans aucun serveur réseau.
+**Objectif :** Protéger chaque règle métier critique avec les 3 patrons indispensables de Pytest (Fixture, Paramétrage multi-cas, Monkeypatch) et pratiquer les drapeaux de débogage rapide (-v, -k, -x, --lf, --durations=5).
 
 ```bash
 # Ouvrir tests/test_pricing.py avec nano :
@@ -241,11 +243,18 @@ nano tests/test_pricing.py
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 import pytest
 
+import src.pricing as pricing_module
 from src.pricing import calculate_order_summary
 
 
+# 1. FIXTURE (@pytest.fixture) : fournit un panier propre et réutilisable sans duplication
+@pytest.fixture
+def sample_cart():
+    return [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
+
+
 def test_standard_order_below_free_shipping():
-    # Contrat vérifié : sous 100 €, les frais de port de 12 € DOIVENT être facturés
+    # Modèle AAA — Contrat : sous 100 €, les frais de port de 12 € DOIVENT être facturés
     # 1. ARRANGE (données d'entrée fixes et déterministes)
     items = [{"name": "Clavier", "price": 60, "quantity": 1}]
     # 2. ACT (appel direct à la fonction pure)
@@ -257,18 +266,36 @@ def test_standard_order_below_free_shipping():
     assert result["total"] == 78.0
 
 
-def test_promo_devops20_and_free_shipping():
-    # Contrat vérifié : "devops20" en minuscules applique -20% ET port offert (>= 100€)
-    items = [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
-    result = calculate_order_summary(items, promo_code="devops20", tax_rate=0.08)
-    assert result["discounted_subtotal"] == 120.0
+# 2. PARAMÉTRAGE (@pytest.mark.parametrize) : 1 seule fonction -> 4 scénarios promo exécutés !
+@pytest.mark.parametrize(
+    "code,expected_promo,expected_discounted,expected_total",
+    [
+        ("devops20", "DEVOPS20", 120.0, 129.6),
+        ("  BOOTCAMP10 ", "BOOTCAMP10", 135.0, 145.8),
+        ("INCONNU", None, 150.0, 162.0),
+        (None, None, 150.0, 162.0),
+    ],
+)
+def test_promo_codes_parametrized(
+    sample_cart, code, expected_promo, expected_discounted, expected_total
+):
+    result = calculate_order_summary(sample_cart, promo_code=code, tax_rate=0.08)
+    assert result["applied_promo"] == expected_promo
+    assert result["discounted_subtotal"] == expected_discounted
     assert result["shipping"] == 0.0
-    assert result["total"] == 129.6
-    assert result["applied_promo"] == "DEVOPS20"
+    assert result["total"] == expected_total
+
+
+# 3. MONKEYPATCH : modifie une constante pour UN seul test sans polluer les autres
+def test_custom_shipping_fee_with_monkeypatch(monkeypatch):
+    monkeypatch.setattr(pricing_module, "STANDARD_SHIPPING_FEE", 25.0)
+    result = calculate_order_summary([{"name": "Câble", "price": 20, "quantity": 1}], tax_rate=0.0)
+    assert result["shipping"] == 25.0
+    assert result["total"] == 45.0
 
 
 def test_rejects_empty_cart_and_negative_price():
-    # Contrat vérifié : les données invalides doivent lever ValueError (jamais un total négatif !)
+    # Contrat d'erreur : les entrées invalides doivent lever ValueError (jamais un total négatif !)
     with pytest.raises(ValueError, match="au moins un article"):
         calculate_order_summary([])
 
@@ -276,11 +303,17 @@ def test_rejects_empty_cart_and_negative_price():
         calculate_order_summary([{"name": "Bug", "price": -5, "quantity": 1}])
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
-# (-v = --verbose : affiche le nom et le verdict PASSED/FAILED de chaque fonction de test)
+# 1. Lancer tous les tests unitaires (-v = --verbose : affiche le nom de chaque cas paramétré) :
 pytest -v tests/test_pricing.py
+
+# 2. Pratiquer les drapeaux de productivité Pytest :
+#    -k "promo"      : filtre uniquement les tests dont le nom contient "promo"
+#    --durations=5   : affiche les 5 tests les plus lents (repère les time.sleep() parasites)
+pytest -k "promo" -v tests/test_pricing.py
+pytest --durations=5 -v tests/test_pricing.py
 ```
 
-**Résultat attendu :** 3 passed in ~0.05s.
+**Résultat attendu :** 7 passed in ~0.05s (dont les 4 cas paramétrés et le test monkeypatch), et pytest -k "promo" n’exécute que les 4 cas promo.
 
 ## Étape 5 — Écrire les Tests d’Intégration HTTP Tornado (tests/test_api_integration.py)
 
@@ -331,69 +364,107 @@ class TestPulseOrderTornadoApi(AsyncHTTPTestCase):
         body = json.loads(response.body)
         assert body["ok"] is False
 
+    def test_quote_response_respects_json_api_contract(self):
+        # CONTRAT D'API : vérifie les clés JSON et types exacts attendus par le Frontend
+        payload = json.dumps({"items": [{"name": "Audit", "price": 40, "quantity": 1}]})
+        response = self.fetch("/api/quote", method="POST", body=payload)
+        assert response.code == 200
+        assert "application/json" in response.headers.get("Content-Type", "")
+        body = json.loads(response.body)
+        assert {"ok", "quote"}.issubset(body.keys())
+        expected_fields = {
+            "subtotal",
+            "discount_amount",
+            "discounted_subtotal",
+            "shipping",
+            "tax",
+            "total",
+            "applied_promo",
+        }
+        assert set(body["quote"].keys()) == expected_fields
+        assert isinstance(body["quote"]["total"], int | float)
+
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 pytest -v tests/test_api_integration.py
 ```
 
-**Résultat attendu :** 3 passed — les routes HTTP Tornado /healthz et /api/quote sont vérifiées automatiquement.
+**Résultat attendu :** 4 passed — les routes HTTP Tornado /healthz, /api/quote et le contrat JSON strict sont vérifiés automatiquement.
 
-## Étape 6 — Assembler le Portail CI Fail-Fast avec Couverture >= 80 %
+## Étape 6 — Assembler le Portail CI/DevSecOps 3 Étages (Ruff + Bandit SAST + Pytest --cov-branch >= 80 %) & SCA pip-audit
 
-**Objectif :** Réunir Ruff + Pytest + Couverture dans un seul script exécutable scripts/ci-gate.sh qui échoue immédiatement (set -euo pipefail) au premier problème.
+**Objectif :** Réunir Analyse Statique (Ruff), Formatage, Sécurité SAST (Bandit) et Couverture Lignes+Branches (Pytest) dans scripts/ci-gate.sh (Fail-Fast), puis lancer l’audit SCA CVE (pip-audit).
 
 ```bash
 # Ouvrir scripts/ci-gate.sh avec nano :
 nano scripts/ci-gate.sh
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 #!/usr/bin/env bash
-# Mode strict Bash : -e arrête le script au 1er exit != 0 (Fail-Fast !), -u interdit variables vides
+# Mode strict Bash : -e arrête le script au 1er exit != 0 (Fail-Fast !), -u interdit variables vides, -o pipefail protège les pipes
 set -euo pipefail
 
-# Étape 1 (la plus rapide : ~0.2s) -> bloque les erreurs de syntaxe/lint avant de lancer Pytest
-echo "==> [1/2] Analyse Statique Python (Ruff)"
+# Étape 1 (la plus rapide : ~0.2s) -> bloque les erreurs de syntaxe/lint et formatage avant tout le reste
+echo "==> [1/3] Analyse Statique & Formatage Python (Ruff)"
 ruff check .
+ruff format --check .
 
-# Étape 2 -> lance tous les tests + mesure la couverture sur src/ + échoue si < 80%
-#   --cov=src               : mesure les lignes exécutées dans le dossier src/
-#   --cov-report=term-missing : affiche dans le terminal les numéros exacts des lignes non testées
-#   --cov-fail-under=80     : renvoie exit code 1 (ROUGE) si la couverture tombe sous 80 % !
-echo "==> [2/2] Tests Unitaires + Intégration Tornado + Couverture >= 80%"
-pytest -v --cov=src --cov-report=term-missing --cov-fail-under=80
+# Étape 2 -> Scanner SAST Bandit (-r = récursif dans src/, -ll = bloque sévérités Moyenne & Haute)
+echo "==> [2/3] Audit Sécurité Statique SAST (Bandit)"
+bandit -r src/ -ll
 
-echo "==> [CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !"
+# Étape 3 -> lance tous les tests + mesure couverture LIGNES & BRANCHES (--cov-branch) >= 80 %
+#   --cov=src                 : mesure src/
+#   --cov-branch              : vérifie aussi que les 2 côtés Vrai/Faux de chaque "if" sont testés !
+#   --cov-report=term-missing : affiche les numéros exacts des lignes oubliées
+#   --cov-fail-under=80       : renvoie exit code 1 (ROUGE) si la couverture tombe sous 80 % !
+echo "==> [3/3] Tests Unitaires + Intégration Tornado + Couverture >= 80% (--cov-branch)"
+pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
+
+echo "==> [CI VERT] Code Python/Tornado propre, audité SAST, testé et couvert >= 80% !"
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 chmod +x scripts/ci-gate.sh
 ./scripts/ci-gate.sh
+echo "Code de sortie UNIX du portail CI : $?"    # Doit afficher 0 (= SUCCÈS) !
+
+# Audit SCA complémentaire (vérifie si nos versions Python dans requirements.txt ont une faille CVE connue) :
+pip-audit -r requirements.txt
 ```
 
-**Résultat attendu :** 6 passed, couverture totale ~90%+ (>= 80%), et "[CI VERT] Code Python/Tornado propre, testé et couvert >= 80% !".
+**Résultat attendu :** 11 passed, Bandit 0 issue (Medium/High), couverture Lignes+Branches >= 80 %, exit code 0, et pip-audit sans vulnérabilité critique.
 
-## Étape 7 — Expérience « Casser & Réparer » puis Push sur Git
+## Étape 7 — Expérience « Casser & Réparer » (Linter Ruff + Faille SAST Bandit + Régression Pytest -x --lf) & Push
 
-**Objectif :** Vérifier sur votre VM Ubuntu que le portail CI bloque réellement une faute Linter ET une régression métier avant de commiter.
+**Objectif :** Prouver en direct que votre portail CI/DevSecOps bloque 3 classes d’incidents différentes (lint, faille sécurité eval, régression métier) et pratiquer ruff check --fix et pytest -x --lf.
 
 ```bash
-# 1. Test Fail-Fast Linter : injecter un import inutilisé (1i = insérer ligne 1 ; git restore remet le fichier propre)
+# 1. TEST FAIL-FAST N°1 (Linter Ruff) : injecter un import inutilisé puis réparer auto avec "ruff check --fix" !
 sed -i '1i import os' src/pricing.py
-./scripts/ci-gate.sh || echo "Ruff a bien bloqué le pipeline avant Pytest !"
-git restore src/pricing.py 2>/dev/null || sed -i '1d' src/pricing.py
+./scripts/ci-gate.sh || echo "[OK] Ruff a bloqué le pipeline avant Bandit et Pytest !"
+ruff check --fix src/pricing.py
 
-# 2. Test Régression Métier : casser FREE_SHIPPING_THRESHOLD (100 -> 500)
+# 2. TEST FAIL-FAST N°2 (Sécurité SAST Bandit) : injecter une faille d'exécution arbitraire eval() !
+echo 'DANGEROUS_TEST = eval("1 + 1")' >> src/pricing.py
+./scripts/ci-gate.sh || echo "[OK] Bandit SAST (B307) a bloqué la faille de sécurité avant Pytest !"
+git restore src/pricing.py 2>/dev/null || sed -i '$d' src/pricing.py
+
+# 3. TEST FAIL-FAST N°3 (Régression Métier) : casser FREE_SHIPPING_THRESHOLD (100 -> 500) + cibler avec -x --lf
 sed -i 's/FREE_SHIPPING_THRESHOLD = 100.0/FREE_SHIPPING_THRESHOLD = 500.0/' src/pricing.py
-./scripts/ci-gate.sh || echo "Pytest a bien attrapé la régression métier !"
+# (-x = --exitfirst stoppe dès la 1re assertion fausse)
+pytest -x -v || echo "[OK] Pytest -x a stoppé net sur la régression !"
 sed -i 's/FREE_SHIPPING_THRESHOLD = 500.0/FREE_SHIPPING_THRESHOLD = 100.0/' src/pricing.py
+# (--lf = --last-failed ne relance QUE le test qui venait d'échouer pour confirmer la réparation en 0,03s !)
+pytest --lf -v
 
-# 3. Validation finale au vert et commit Git (diff --cached --quiet vérifie silencieusement s'il y a du neuf à commiter)
+# 4. Validation finale au vert et commit Git (diff --cached --quiet vérifie silencieusement s'il y a du neuf à commiter)
 ./scripts/ci-gate.sh
 git config user.email >/dev/null 2>&1 || (git config --global user.name "DevOps Bootcamp" && git config --global user.email "devops@pulse.local")
 git remote get-url origin >/dev/null 2>&1 || (mkdir -p ~/serveur-git && [ -d ~/serveur-git/pulse-order.git ] || git init --bare ~/serveur-git/pulse-order.git && git remote add origin ~/serveur-git/pulse-order.git)
 git add requirements.txt pyproject.toml src/ tests/ scripts/ci-gate.sh
-git diff --cached --quiet || git commit -m "feat(ci): ajout API Tornado, linter Ruff, tests Pytest et couverture >= 80%"
+git diff --cached --quiet || git commit -m "feat(ci): ajout API Tornado, Ruff, Bandit SAST, Pytest paramétré/contrat et couverture >= 80%"
 git push -u origin main
 ```
 
-**Résultat attendu :** Chaque panne est bloquée avec un code de sortie différent de 0, puis la validation finale passe au vert et est poussée sur origin.
+**Résultat attendu :** Chacune des 3 pannes (Ruff, Bandit B307, Pytest) est bloquée avec exit != 0, pytest --lf valide la réparation, puis tout passe au vert et est poussé sur origin.
 
 ## Étape 8 — (Cap On-Premise Air-Gap) Bundle PyPI Hors-Ligne (wheels) & Rapport coverage.xml (SonarQube)
 
@@ -415,12 +486,12 @@ python3 -m venv /tmp/venv-offline
 /tmp/venv-offline/bin/pip install --no-index --find-links=~/offline-wheels -r requirements.txt
 rm -rf /tmp/venv-offline
 
-# 3. Générer le rapport Cobertura coverage.xml (--cov-report=xml:fichier écrit le XML attendu par SonarQube)
-pytest --cov=src --cov-report=xml:coverage.xml
-ls -lh coverage.xml
+# 3. Générer les rapports CI standards : Cobertura coverage.xml (SonarQube) + junit-report.xml (Jenkins / GitLab / GitHub)
+pytest --cov=src --cov-branch --cov-report=xml:coverage.xml --junitxml=junit-report.xml
+ls -lh coverage.xml junit-report.xml
 ```
 
-**Résultat attendu :** Installation réussie en mode --no-index (zéro requête Internet) et fichier coverage.xml généré.
+**Résultat attendu :** Installation réussie en mode --no-index (zéro requête Internet) et fichiers coverage.xml + junit-report.xml générés.
 
 ## Checklist de Validation de Fin de Journée
 
