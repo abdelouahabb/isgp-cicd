@@ -49,7 +49,16 @@ const DAYS = [
   },
 ];
 
-const IGNORED_NAMES = new Set(['__pycache__', '.venv', '.pytest_cache', '.ruff_cache', 'node_modules']);
+const IGNORED_NAMES = new Set([
+  '__pycache__',
+  '.venv',
+  '.pytest_cache',
+  '.ruff_cache',
+  '.coverage',
+  'coverage.xml',
+  'junit-report.xml',
+  'node_modules',
+]);
 
 const TAR_EXCLUDES = [
   '--exclude=__pycache__',
@@ -57,6 +66,9 @@ const TAR_EXCLUDES = [
   '--exclude=.venv',
   '--exclude=.pytest_cache',
   '--exclude=.ruff_cache',
+  '--exclude=.coverage',
+  '--exclude=coverage.xml',
+  '--exclude=junit-report.xml',
   '--exclude=node_modules',
   '--exclude=*.md',
 ];
