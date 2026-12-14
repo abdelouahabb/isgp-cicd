@@ -46,10 +46,10 @@
 | Syntaxe | Rôle | Exemple concret & Sortie |
 | :--- | :--- | :--- |
 | `python3 -m venv .venv && source .venv/bin/activate` | -m venv exécute le module standard Python créant un bac à sable isolé (obligatoire sur Ubuntu 24.04 PEP 668) ; source activate bascule PATH sur .venv. | `python3 -m venv .venv && source .venv/bin/activate && which python` → */home/ubuntu/bootcamp-cicd/pulse-order/.venv/bin/python* |
-| `pip install -r requirements.txt` | -r (--requirement) lit le fichier listant les versions figées (==) exactes utilisées par toute l’équipe et par le Runner CI. | `pip install -r requirements.txt` → *Successfully installed tornado-6.4.2 pytest-8.3.4 ruff-0.9.6 bandit-1.8.3* |
-| `pip download -r requirements.txt -d ./wheels` | -r lit requirements.txt ; -d (--dest) télécharge toutes les archives binaires .whl (y compris dépendances transitives) dans ./wheels pour le mode Air-Gap. | `pip download -r requirements.txt -d ./wheels && ls ./wheels \| head -n 3` → *tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl* |
+| `pip install -r requirements.txt` | -r (--requirement) lit le fichier listant les versions figées (==) exactes utilisées par toute l’équipe et par le Runner CI. | `pip install -r requirements.txt` → *Successfully installed tornado-6.6.1 pytest-9.0.3 ruff-0.9.6 bandit-1.8.3* |
+| `pip download -r requirements.txt -d ./wheels` | -r lit requirements.txt ; -d (--dest) télécharge toutes les archives binaires .whl (y compris dépendances transitives) dans ./wheels pour le mode Air-Gap. | `pip download -r requirements.txt -d ./wheels && ls ./wheels \| head -n 3` → *tornado-6.6.1-cp38-abi3-manylinux.whl  pytest-9.0.3-py3-none-any.whl* |
 | `pip install --no-index --find-links=./wheels -r requirements.txt` | --no-index interdit TOUT appel réseau vers PyPI.org ; --find-links pointe vers le dossier local (ou miroir Nexus) pour une installation 100 % hors-ligne. | `pip install --no-index --find-links=./wheels -r requirements.txt` → *Looking in links: ./wheels -> Installation hors-ligne réussie en 0,8s* |
-| `pip freeze > requirements.txt` | Liste tous les paquets installés dans .venv au format exact paquet==version et redirige (>) la sortie vers requirements.txt. | `pip freeze \| grep -E "tornado\|pytest\|ruff\|bandit"` → *bandit==1.8.3   pytest==8.3.4   ruff==0.9.6   tornado==6.4.2* |
+| `pip freeze > requirements.txt` | Liste tous les paquets installés dans .venv au format exact paquet==version et redirige (>) la sortie vers requirements.txt. | `pip freeze \| grep -E "tornado\|pytest\|ruff\|bandit"` → *bandit==1.8.3   pytest==9.0.3   ruff==0.9.6   tornado==6.6.1* |
 
 **Scénario concret — Préparer une installation Python 100 % Air-Gapped (sans Internet) sur Ubuntu :**
 
@@ -314,7 +314,7 @@ Ruff relit tout votre code Python SANS même l'exécuter (en quelques millisecon
 
 ### Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)
 
-Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.4.2, pytest==8.3.4). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !
+Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.6.1, pytest==9.0.3). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !
 
 ### La Couverture de Code (pytest-cov) — et son piège classique !
 
@@ -499,11 +499,11 @@ def test_shipping_fee_override_with_monkeypatch(monkeypatch):
 
 Historiquement, l'audit de sécurité avait lieu une fois par an, juste avant la mise en production — quand corriger une faille d'architecture coûtait des semaines de retard. Le « Shift-Left Security » (ou DevSecOps) renverse cette logique en exécutant des scanners automatisés à chaque Pull Request.
 
-Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.4.2 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !).
+Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.6.1 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !).
 
 | Approche / Outil | Principe | Quand l’utiliser |
 | :--- | :--- | :--- |
-| **1. SCA — Audit des Dépendances (pip-audit)** | Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.4.2) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database). | À chaque PR et chaque nuit (cron) : bloque la CI dès qu’une faille critique est publiée sur une librairie tierce. |
+| **1. SCA — Audit des Dépendances (pip-audit)** | Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.6.1) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database). | À chaque PR et chaque nuit (cron) : bloque la CI dès qu’une faille critique est publiée sur une librairie tierce. |
 | **2. SAST — Analyse Statique Sécurité (bandit -r src/)** | Inspecte l’arbre syntaxique de votre code Python pour repérer injections SQL, eval()/exec(), mots de passe en dur, hashlib.md5() faible ou subprocess(..., shell=True). | À chaque commit dans le portail CI (rapide : < 2 secondes). |
 | **3. Secret Scanning (gitleaks / pre-commit)** | Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant. | En local via .git/hooks/pre-commit ET côté serveur dans la CI. |
 
@@ -609,7 +609,7 @@ flowchart LR
 | Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
 | :--- | :--- | :--- |
 | `pip install tornado ; (globalement hors .venv)` | Pollue le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes impossibles à reproduire sur l'agent CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
-| `requirements.txt sans == ; (ex: tornado au lieu de ==6.4.2)` | Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code ! | `Épingler toutes les versions : ; tornado==6.4.2 ; pytest==8.3.4` |
+| `requirements.txt sans == ; (ex: tornado au lieu de ==6.4.2)` | Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code ! | `Épingler toutes les versions : ; tornado==6.6.1 ; pytest==9.0.3` |
 | `Script Bash CI sans ; set -euo pipefail` | En Bash par défaut, seul le code retour de la DERNIÈRE ligne compte : si ruff échoue à la ligne 3 mais qu'un echo réussit à la ligne 10, le script renvoie exit 0 (FAUX VERT) ! | `#!/usr/bin/env bash ; set -euo pipefail` |
 | `Test sans assert ou avec ; try / except: pass` | Exécute la fonction (ce qui monte la couverture à 100 % !) mais avale les erreurs sans jamais faire échouer Pytest : un test fantôme qui ne protège rien. | `Assertions explicites (assert ...) ; + with pytest.raises(ValueError):` |
 | `Tests dépendant de l’ordre, ; de datetime.now() ou du Web` | Crée des tests « Flaky » (verts à 14h, rouges à minuit ou quand le Wi-Fi coupe). L'équipe finit par ne plus croire au rouge et clique sur Re-run à l'aveugle. | `Fixtures isolées (tmp_path), ; horloge/taux injectés en paramètres` |

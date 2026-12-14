@@ -193,7 +193,7 @@ TMP_VENV="$(mktemp -d)"
 python3 -m venv "${TMP_VENV}"
 "${TMP_VENV}/bin/pip" install --quiet --upgrade pip
 "${TMP_VENV}/bin/pip" download --dest "${HOME}/offline-wheels" \
-  tornado==6.4.2 ruff==0.9.6 bandit==1.8.3 pip-audit==2.7.3 pytest==8.3.4 pytest-cov==6.0.0
+  tornado==6.6.1 ruff==0.9.6 bandit==1.8.3 pip-audit==2.7.3 pytest==9.0.3 pytest-cov==6.0.0
 rm -rf "${TMP_VENV}"
 
 echo "==> [6/6] Bilan de Santé de la Master VM Ubuntu 24.04 :"

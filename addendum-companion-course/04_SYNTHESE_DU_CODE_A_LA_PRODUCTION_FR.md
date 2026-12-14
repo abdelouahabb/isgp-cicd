@@ -146,8 +146,8 @@ touch src/__init__.py tests/__init__.py
 # Ouvrir requirements.txt avec nano :
 nano requirements.txt
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
-tornado==6.4.2
-pytest==8.3.4
+tornado==6.6.1
+pytest==9.0.3
 pytest-cov==6.0.0
 ruff==0.9.6
 bandit==1.8.3
@@ -580,7 +580,7 @@ RUN groupadd --system --gid 10001 appgroup && \
 
 # Couche dépendances mise en cache tant que requirements.txt ne bouge pas :
 COPY requirements.txt ./
-RUN pip install --no-cache-dir tornado==6.4.2
+RUN pip install --no-cache-dir tornado==6.6.1
 
 # Couche code source applicatif uniquement :
 COPY --chown=appuser:appgroup src/ ./src/

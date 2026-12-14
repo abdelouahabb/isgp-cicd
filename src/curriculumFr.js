@@ -2144,7 +2144,7 @@ def test_e2e_customer_checkout_journey(page):
       },
       {
         subtitle: 'Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)',
-        text: "Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.4.2, pytest==8.3.4). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !"
+        text: "Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.6.1, pytest==9.0.3). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !"
       },
       {
         subtitle: 'La Couverture de Code (pytest-cov) — et son piège classique !',
@@ -2323,12 +2323,12 @@ def test_shipping_fee_override_with_monkeypatch(monkeypatch):
     title: '6. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)',
     paragraphs: [
       "Historiquement, l'audit de sécurité avait lieu une fois par an, juste avant la mise en production — quand corriger une faille d'architecture coûtait des semaines de retard. Le « Shift-Left Security » (ou DevSecOps) renverse cette logique en exécutant des scanners automatisés à chaque Pull Request.",
-      "Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.4.2 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !)."
+      "Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.6.1 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !)."
     ],
     comparisonTable: [
       {
         methode: '1. SCA — Audit des Dépendances\n(pip-audit)',
-        principe: 'Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.4.2) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database).',
+        principe: 'Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.6.1) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database).',
         quand: 'À chaque PR et chaque nuit (cron) : bloque la CI dès qu’une faille critique est publiée sur une librairie tierce.'
       },
       {
@@ -2444,7 +2444,7 @@ pip-audit -r requirements.txt`
       {
         aveugle: 'requirements.txt sans ==\n(ex: tornado au lieu de ==6.4.2)',
         danger: "Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code !",
-        ingenieur: 'Épingler toutes les versions :\ntornado==6.4.2\npytest==8.3.4'
+        ingenieur: 'Épingler toutes les versions :\ntornado==6.6.1\npytest==9.0.3'
       },
       {
         aveugle: 'Script Bash CI sans\nset -euo pipefail',
@@ -2635,13 +2635,13 @@ export const CI_COMMAND_GROUPS_FR = [
         cmd: 'pip install -r requirements.txt',
         description: '-r (--requirement) lit le fichier listant les versions figées (==) exactes utilisées par toute l’équipe et par le Runner CI.',
         example: 'pip install -r requirements.txt',
-        output: 'Successfully installed tornado-6.4.2 pytest-8.3.4 ruff-0.9.6 bandit-1.8.3'
+        output: 'Successfully installed tornado-6.6.1 pytest-9.0.3 ruff-0.9.6 bandit-1.8.3'
       },
       {
         cmd: 'pip download -r requirements.txt -d ./wheels',
         description: '-r lit requirements.txt ; -d (--dest) télécharge toutes les archives binaires .whl (y compris dépendances transitives) dans ./wheels pour le mode Air-Gap.',
         example: 'pip download -r requirements.txt -d ./wheels && ls ./wheels | head -n 3',
-        output: 'tornado-6.4.2-cp38-abi3-manylinux.whl  pytest-8.3.4-py3-none-any.whl'
+        output: 'tornado-6.6.1-cp38-abi3-manylinux.whl  pytest-9.0.3-py3-none-any.whl'
       },
       {
         cmd: 'pip install --no-index --find-links=./wheels -r requirements.txt',
@@ -2653,7 +2653,7 @@ export const CI_COMMAND_GROUPS_FR = [
         cmd: 'pip freeze > requirements.txt',
         description: 'Liste tous les paquets installés dans .venv au format exact paquet==version et redirige (>) la sortie vers requirements.txt.',
         example: 'pip freeze | grep -E "tornado|pytest|ruff|bandit"',
-        output: 'bandit==1.8.3   pytest==8.3.4   ruff==0.9.6   tornado==6.4.2'
+        output: 'bandit==1.8.3   pytest==9.0.3   ruff==0.9.6   tornado==6.6.1'
       }
     ],
     sessionTitle: 'Préparer une installation Python 100 % Air-Gapped (sans Internet) sur Ubuntu',
@@ -2899,7 +2899,7 @@ export const DAY3_THEORY_CHAPTERS_FR = [
     paragraphs: [
       "Comment prouver qu'une image ou archive téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, sans aucune altération ?",
       "• L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : C'est une signature mathématique de 64 caractères calculée sur tous les octets du fichier. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.",
-      "• Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Python et chaque paquet embarqué (tornado==6.4.2, etc.). Si une faille publique (CVE) est publiée demain, votre équipe sait en 2 secondes quels services mettre à jour."
+      "• Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Python et chaque paquet embarqué (tornado==6.6.1, etc.). Si une faille publique (CVE) est publiée demain, votre équipe sait en 2 secondes quels services mettre à jour."
     ],
     codeLabel: 'Cycle Registry : 100 % On-Premise / Offline-First (localhost:5000 ou Harbor) & Option Cloud (ghcr.io)',
     codeExample: `# === VOIE 1 (OFFLINE-FIRST / ON-PREMISE) : Registry privé local sur votre VM Ubuntu ===

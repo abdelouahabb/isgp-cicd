@@ -280,12 +280,12 @@ trusted-host = 127.0.0.1
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
 # 2. Tester l'installation de tornado dans un venv temporaire via votre Nexus local :
 python3 -m venv /tmp/venv-nexus-test
-/tmp/venv-nexus-test/bin/pip install --no-cache-dir tornado==6.4.2
+/tmp/venv-nexus-test/bin/pip install --no-cache-dir tornado==6.6.1
 rm -rf /tmp/venv-nexus-test
 
 # 3. (Important) Si vous arrêtez le conteneur Nexus après cet atelier, retirez pip.conf pour ne pas bloquer pip :
 # rm -f ~/.config/pip/pip.conf`,
-        note: 'Retournez dans Nexus -> Browse -> pypi-proxy : le fichier tornado-6.4.2.whl est désormais mis en cache localement pour tous les postes de l’entreprise !',
+        note: 'Retournez dans Nexus -> Browse -> pypi-proxy : le fichier tornado-6.6.1.whl est désormais mis en cache localement pour tous les postes de l’entreprise !',
         expected: 'pip affiche "Looking in indexes: http://127.0.0.1:8081/repository/pypi-proxy/simple" et installe tornado depuis Nexus.'
       },
       {

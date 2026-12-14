@@ -27,7 +27,7 @@ source .venv/bin/activate
 
 # 3. Installer et épingler le serveur Tornado + toute la suite CI/DevSecOps (Linter, SAST, SCA, Tests & Couverture) :
 pip install --upgrade pip
-pip install tornado==6.4.2 ruff==0.9.6 bandit==1.8.3 pip-audit==2.7.3 pytest==8.3.4 pytest-cov==6.0.0
+pip install tornado==6.6.1 ruff==0.9.6 bandit==1.8.3 pip-audit==2.7.3 pytest==9.0.3 pytest-cov==6.0.0
 pip freeze > requirements.txt
 
 # 4. Vérifier que chaque outil CI/DevSecOps est bien installé dans .venv :
@@ -35,7 +35,7 @@ python --version && ruff --version && bandit --version | head -n 1 && pip-audit 
 cat requirements.txt
 ```
 
-**Résultat attendu :** Votre invite affiche (.venv) et requirements.txt liste tornado==6.4.2, ruff==0.9.6, bandit==1.8.3, pip-audit==2.7.3, pytest==8.3.4 et pytest-cov==6.0.0.
+**Résultat attendu :** Votre invite affiche (.venv) et requirements.txt liste tornado==6.6.1, ruff==0.9.6, bandit==1.8.3, pip-audit==2.7.3, pytest==9.0.3 et pytest-cov==6.0.0.
 
 ## Étape 1 — Construire et comprendre l’architecture 2 couches (src/pricing.py + src/app.py)
 
@@ -194,8 +194,8 @@ curl -s -X POST http://127.0.0.1:8888/api/quote \
   -H "Content-Type: application/json" \
   -d '{"items":[{"name":"Livre DevOps","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
 
-# Arrêter le serveur de test manuel (libère le port 8888)
-kill $TORNADO_PID
+# Arrêter proprement le serveur de test manuel (libère le port 8888 ; wait absorbe le message "Terminated")
+kill "$TORNADO_PID" && wait "$TORNADO_PID" 2>/dev/null || true
 ```
 
 **Résultat attendu :** {"status": "ok", "service": "pulse-order"} puis {"ok": true, "quote": {..., "total": 129.6, "applied_promo": "DEVOPS20"}}.
@@ -445,9 +445,11 @@ sed -i '1i import os' src/pricing.py
 ruff check --fix src/pricing.py
 
 # 2. TEST FAIL-FAST N°2 (Sécurité SAST Bandit) : injecter une faille d'exécution arbitraire eval() !
-echo 'DANGEROUS_TEST = eval("1 + 1")' >> src/pricing.py
+#    (On sauvegarde src/pricing.py + on ajoute 2 lignes vides \n\n pour passer Ruff format afin que Bandit B307 bloque !)
+cp src/pricing.py /tmp/pricing.py.bak
+printf '\n\nDANGEROUS_TEST = eval("1 + 1")\n' >> src/pricing.py
 ./scripts/ci-gate.sh || echo "[OK] Bandit SAST (B307) a bloqué la faille de sécurité avant Pytest !"
-git restore src/pricing.py 2>/dev/null || sed -i '$d' src/pricing.py
+mv /tmp/pricing.py.bak src/pricing.py
 
 # 3. TEST FAIL-FAST N°3 (Régression Métier) : casser FREE_SHIPPING_THRESHOLD (100 -> 500) + cibler avec -x --lf
 sed -i 's/FREE_SHIPPING_THRESHOLD = 100.0/FREE_SHIPPING_THRESHOLD = 500.0/' src/pricing.py
