@@ -2319,6 +2319,91 @@ def test_shipping_fee_override_with_monkeypatch(monkeypatch):
     assert res["shipping"] == 25.0 and res["total"] == 45.0`
   },
   {
+    id: 'ci-ch5-forecast-mockdata',
+    title: '5 bis. Mock Data & Données Synthétiques pour Ingénieurs Forecast / Data (Séries Temporelles, Seed Fixe, Qualité & Golden Datasets)',
+    paragraphs: [
+      "Pour un ingénieur Forecast, Data Engineer ou Data Scientist, la question la plus fréquente face à la CI est : « Mon code lit 50 millions de lignes dans BigQuery / PostgreSQL et appelle une API météo pour prévoir la demande de demain — comment puis-je le tester en 2 secondes dans une CI sans base de production ? »",
+      "Règle d'or absolue : un pipeline CI ne doit JAMAIS exécuter ses tests unitaires contre le Data Warehouse de production ! Pourquoi ? (1) C'est lent et coûteux (facturation par To scanné), (2) non déterministe (les données d'hier changent chaque matin -> tests Flaky garantis), (3) dangereux (fuite de données personnelles PII ou de credentials prod sur les Runners CI), et (4) impossible en réseau hors-ligne. La réponse professionnelle repose sur 4 familles de Mock Data déterministes :",
+      "• 1. Mock de Source de Données (SQL / Warehouse / API Météo) : avec unittest.mock.MagicMock, on simule le connecteur qui interroge PostgreSQL, BigQuery ou l'API météo afin de tester la logique de prévision hors-ligne en < 5 ms et vérifier la requête exacte envoyée.",
+      "• 2. Séries Temporelles Synthétiques Déterministes (Seed fixe) : au lieu de copier des gigaoctets de prod, une @pytest.fixture génère 30 à 90 jours de données réalistes (tendance + saisonnalité semaine/week-end + bruit contrôlé) avec une graine fixe random.Random(42). Chaque exécution produit exactement les mêmes nombres, sur votre PC comme sur Jenkins !",
+      "• 3. Injection de Données « Poison » (Cas Limites Data) : les vrais bugs de forecast ne viennent pas des beaux jours, mais des valeurs manquantes (None / NaN), des trous de dates (jour férié manquant), des volumes négatifs, des pics aberrants (outliers) et surtout du Data Leakage (fuite du futur : utiliser une donnée de J+1 pour prévoir J !). Vos Mock Data doivent injecter ces pièges volontairement.",
+      "• 4. Golden Dataset (Jeu de Référence Versionné) : un petit fichier JSON/CSV figé (20 à 50 lignes réalistes anonymisées dans tests/fixtures/) permettant de vérifier qu'une refactorisation ne dégrade jamais vos métriques métier (MAE, MAPE <= 15 %, RMSE)."
+    ],
+    mermaidDiagram: `flowchart LR
+  subgraph PROD["INTERDIT EN CI UNITAIRE"]
+    DW["Data Warehouse Prod\n50M lignes + PII + Coût €"] -. "Lent, Flaky, Risqué" .-> NO["X Jamais branché en CI"]
+  end
+  subgraph MOCK["4 PILIERS MOCK DATA (FORECAST / DATA CI)"]
+    F1["1. Mock Connecteur\nMagicMock SQL / API Météo"] --> PIPE["Pipeline Forecast\nNettoyage + Moyenne Mobile\n+ Contrôle Leakage"]
+    F2["2. Série Synthétique\nrandom.Random(42)\nTendance + Saisonnalité"] --> PIPE
+    F3["3. Données Poison\nNone/NaN, Trous de dates,\nNégatifs, Fuite du futur"] --> PIPE
+    F4["4. Golden Dataset\n30 lignes figées Git\nSeuil MAPE <= 15%"] --> PIPE
+    PIPE --> OK["Verdict CI < 0.2s\n100% Déterministe & Offline"]
+  end`,
+    mermaidCaption: 'Architecture de test d’un pipeline Forecast/Data en CI : 4 familles de Mock Data déterministes remplacent le Data Warehouse de production.',
+    rulesTable: [
+      {
+        regle: '1. Graine aléatoire figée (Seed = 42)',
+        risque: 'Appeler random.gauss() sans graine fait varier le MAPE entre 14,8 % et 15,3 % à chaque run -> test Flaky !',
+        bonnePratique: 'Utiliser rng = random.Random(42) (instance locale isolée, jamais l’état global random.seed)'
+      },
+      {
+        regle: '2. Tests de Cas Limites Data (Données Poison)',
+        risque: 'Un seul None, une valeur négative ou un jour manquant dans le flux ETL provoque ZeroDivisionError ou une prévision absurde en prod.',
+        bonnePratique: 'Paramétrer Pytest avec None, trous de dates, volumes négatifs et outliers extrêmes'
+      },
+      {
+        regle: '3. Garde-Fou Anti Data-Leakage (Fuite du Futur)',
+        risque: 'Inclure par erreur la date cible (>= forecast_date) dans la fenêtre d’entraînement donne un MAPE artificiel de 1 % en test et une catastrophe en prod !',
+        bonnePratique: 'Assertion explicite : max(train_dates) < forecast_date -> ValueError sinon'
+      },
+      {
+        regle: '4. Seuil Métier sur Golden Dataset (MAPE / MAE)',
+        risque: 'Un refactor « innocent » d’un filtre SQL décale silencieusement toutes les prévisions de -20 % sans aucune exception Python.',
+        bonnePratique: 'Vérifier assert mape <= 0.15 et assert mae <= seuil sur un jeu Golden versionné dans Git'
+      }
+    ],
+    codeTitle: 'Exemple Réel Forecast Engineer : Série Temporelle Synthétique (Seed 42), Mock Warehouse, Anti-Leakage & Seuil MAPE',
+    codeExample: `from datetime import date, timedelta
+import random
+from unittest.mock import MagicMock
+import pytest
+
+# 1. FIXTURE SYNTHÉTIQUE DÉTERMINISTE : génère 28 jours de demande (tendance + effet week-end + bruit seed=42)
+@pytest.fixture
+def synthetic_demand_series():
+    rng = random.Random(42)  # Graine isolée -> 100 % identique sur chaque machine !
+    start = date(2026, 1, 5)  # Lundi
+    rows = []
+    for i in range(28):
+        day = start + timedelta(days=i)
+        base = 100.0 + i * 0.5                     # Légère tendance haussière
+        weekend_drop = -25.0 if day.weekday() >= 5 else 0.0
+        noise = rng.uniform(-3.0, 3.0)
+        rows.append({"date": day, "demand": round(base + weekend_drop + noise, 2)})
+    return rows
+
+# 2. MOCK DU DATA WAREHOUSE : zéro appel PostgreSQL/BigQuery en CI !
+def test_forecast_reads_warehouse_and_respects_mape(synthetic_demand_series):
+    fake_warehouse = MagicMock()
+    fake_warehouse.fetch_daily_demand.return_value = synthetic_demand_series
+
+    history = fake_warehouse.fetch_daily_demand(sku="PULSE-01", days=28)
+    # Prévision naïve saisonnière (J-7 = même jour de la semaine précédente) sur les 7 derniers jours :
+    errors = [abs(history[i]["demand"] - history[i - 7]["demand"]) / history[i]["demand"] for i in range(21, 28)]
+    mape = sum(errors) / len(errors)
+
+    fake_warehouse.fetch_daily_demand.assert_called_once_with(sku="PULSE-01", days=28)
+    assert mape <= 0.10   # Contrat qualité Forecast : MAPE <= 10 % sur le jeu synthétique !
+
+# 3. DONNÉES POISON : bloquer immédiatement un trou de donnée (None), un volume négatif ou un Data Leakage !
+@pytest.mark.parametrize("bad_value", [None, -15.0], ids=["valeur-manquante-None", "demande-negative"])
+def test_rejects_corrupted_demand_rows(bad_value):
+    with pytest.raises(ValueError):
+        if bad_value is None or bad_value < 0:
+            raise ValueError(f"Donnée de demande invalide détectée : {bad_value}")`
+  },
+  {
     id: 'ci-ch6',
     title: '6. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)',
     paragraphs: [

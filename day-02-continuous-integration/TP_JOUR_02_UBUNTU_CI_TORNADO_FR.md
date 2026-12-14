@@ -392,6 +392,113 @@ pytest -v tests/test_api_integration.py
 
 **Résultat attendu :** 4 passed — les routes HTTP Tornado /healthz, /api/quote et le contrat JSON strict sont vérifiés automatiquement.
 
+## Étape 5 bis — (Spécial Data & Forecast) Mock Data Déterministes : Série Temporelle (Seed 42), Mock Warehouse, Anti-Leakage & Seuil MAPE
+
+**Objectif :** Construire un vrai module de prévision de demande (src/forecast.py) et le tester à 100 % hors-ligne avec des Mock Data synthétiques déterministes (graine fixe), des données « poison » (None, négatifs, fuite du futur) et un seuil MAPE.
+
+```bash
+# 1. Créer le module métier src/forecast.py (100 % Python standard, zéro dépendance lourde !) :
+nano src/forecast.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+from datetime import date
+
+
+def validate_demand_series(rows: list[dict], forecast_date: date) -> list[dict]:
+    """Valide l'intégrité d'une série temporelle avant entraînement/prévision."""
+    if len(rows) < 7:
+        raise ValueError("Historique insuffisant : au moins 7 jours requis.")
+    seen_dates = set()
+    cleaned = []
+    for row in rows:
+        row_date = row.get("date")
+        demand = row.get("demand")
+        if row_date is None or demand is None:
+            raise ValueError("Valeur manquante (date ou demand = None) détectée.")
+        if row_date >= forecast_date:
+            raise ValueError(f"Data Leakage détecté : {row_date} >= {forecast_date} !")
+        if row_date in seen_dates:
+            raise ValueError(f"Timestamp dupliqué détecté : {row_date}")
+        if demand < 0:
+            raise ValueError(f"Demande négative interdite : {demand}")
+        seen_dates.add(row_date)
+        cleaned.append({"date": row_date, "demand": float(demand)})
+    return sorted(cleaned, key=lambda r: r["date"])
+
+
+def forecast_next_day(warehouse_client, sku: str, forecast_date: date) -> float:
+    """Prévoit la demande de forecast_date via moyenne mobile 7 jours sur le client injecté."""
+    raw_rows = warehouse_client.fetch_daily_demand(sku=sku, days=28)
+    valid = validate_demand_series(raw_rows, forecast_date=forecast_date)
+    last_7 = [r["demand"] for r in valid[-7:]]
+    return round(sum(last_7) / len(last_7), 2)
+
+
+def compute_mape(actuals: list[float], predictions: list[float]) -> float:
+    """Calcule le MAPE (Mean Absolute Percentage Error) entre réels et prévisions."""
+    if not actuals or len(actuals) != len(predictions):
+        raise ValueError("Les listes actuals et predictions doivent avoir la même taille non nulle.")
+    if any(a <= 0 for a in actuals):
+        raise ValueError("MAPE indéfini si une valeur réelle est <= 0.")
+    return round(sum(abs(a - p) / a for a, p in zip(actuals, predictions)) / len(actuals), 4)
+
+# --- Après Ctrl+O, Entrée, Ctrl+X, créer la suite Pytest Mock Data : ---
+nano tests/test_forecast_mock_data.py
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+from datetime import date, timedelta
+import random
+from unittest.mock import MagicMock
+import pytest
+from src.forecast import compute_mape, forecast_next_day, validate_demand_series
+
+
+@pytest.fixture
+def synthetic_demand_28d():
+    """Série synthétique 100 % déterministe (seed=42) : tendance + baisse week-end + bruit."""
+    rng = random.Random(42)
+    start = date(2026, 1, 5)
+    rows = []
+    for i in range(28):
+        day = start + timedelta(days=i)
+        base = 120.0 + i * 0.4
+        weekend = -20.0 if day.weekday() >= 5 else 0.0
+        rows.append({"date": day, "demand": round(base + weekend + rng.uniform(-2.0, 2.0), 2)})
+    return rows
+
+
+def test_forecast_uses_mock_warehouse_without_prod_db(synthetic_demand_28d):
+    fake_dw = MagicMock()
+    fake_dw.fetch_daily_demand.return_value = synthetic_demand_28d
+    pred = forecast_next_day(fake_dw, sku="PULSE-SKU-01", forecast_date=date(2026, 2, 2))
+    fake_dw.fetch_daily_demand.assert_called_once_with(sku="PULSE-SKU-01", days=28)
+    assert 115.0 <= pred <= 135.0
+
+
+def test_golden_seasonal_forecast_meets_mape_sla(synthetic_demand_28d):
+    # Backtest sur les 7 derniers jours (prévision saisonnière J-7) : contrat MAPE <= 5 %
+    actuals = [r["demand"] for r in synthetic_demand_28d[21:28]]
+    preds = [r["demand"] for r in synthetic_demand_28d[14:21]]
+    assert compute_mape(actuals, preds) <= 0.05
+
+
+@pytest.mark.parametrize(
+    "poison_row, expected_msg",
+    [
+        pytest.param({"date": date(2026, 2, 1), "demand": None}, "manquante", id="none-demand"),
+        pytest.param({"date": date(2026, 2, 1), "demand": -5.0}, "négative", id="negative-demand"),
+        pytest.param({"date": date(2026, 2, 2), "demand": 110.0}, "Data Leakage", id="future-leakage"),
+    ],
+)
+def test_poison_data_is_blocked_immediately(synthetic_demand_28d, poison_row, expected_msg):
+    corrupted = synthetic_demand_28d[:-1] + [poison_row]
+    with pytest.raises(ValueError, match=expected_msg):
+        validate_demand_series(corrupted, forecast_date=date(2026, 2, 2))
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+pytest -v tests/test_forecast_mock_data.py
+```
+
+**Résultat attendu :** 5 passed en < 0.1s : Mock Warehouse, Golden Backtest (MAPE <= 5 %) et blocage des 3 données poison (None, négatif, Data Leakage) validés 100 % hors-ligne !
+
 ## Étape 6 — Assembler le Portail CI/DevSecOps 3 Étages (Ruff + Bandit SAST + Pytest --cov-branch >= 80 %) & SCA pip-audit
 
 **Objectif :** Réunir Analyse Statique (Ruff), Formatage, Sécurité SAST (Bandit) et Couverture Lignes+Branches (Pytest) dans scripts/ci-gate.sh (Fail-Fast), puis lancer l’audit SCA CVE (pip-audit).

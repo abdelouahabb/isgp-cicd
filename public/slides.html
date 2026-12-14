@@ -1029,6 +1029,22 @@
         {
           deck: 'day-02',
           targetHash: '#day-02/theory',
+          kicker: 'Jour 2 · Spécial Ingénieurs Forecast & Data',
+          title: 'Mock Data & Données Synthétiques en Data / Forecasting (Seed Fixe, Poison Data & Golden Datasets)',
+          subtitle: 'Comment tester un pipeline de prévision en < 0,2 s dans une CI sans jamais toucher au Data Warehouse de production.',
+          bullets: [
+            '<strong>Pourquoi JAMAIS le Data Warehouse Prod en CI :</strong> trop lent, facturé au To scanné, non déterministe (les données changent chaque matin &rarr; tests Flaky), risque de fuite PII et impossible hors-ligne.',
+            '<strong>1. Mock de Source (<span class="chip">MagicMock</span>) :</strong> remplacer le connecteur PostgreSQL / BigQuery / API météo par une doublure instantanée pour vérifier la requête exacte envoyée.',
+            '<strong>2. Série Temporelle Synthétique (<span class="chip">random.Random(42)</span>) :</strong> générer 28 à 90 jours réalistes (tendance + saisonnalité semaine/week-end + bruit à graine fixe) identiques sur chaque machine.',
+            '<strong>3. Données « Poison » (Cas Limites) :</strong> injecter volontairement <span class="chip">None/NaN</span>, volumes négatifs, timestamps dupliqués et <em>Data Leakage</em> (<span class="chip">train_date &ge; forecast_date</span>) pour prouver que la CI les bloque.',
+            '<strong>4. Golden Dataset &amp; Seuils Métier :</strong> versionner un petit jeu de référence anonymisé dans Git et verrouiller <span class="chip">assert mape &lt;= 0.10</span> pour empêcher toute régression silencieuse.',
+          ],
+          takeaway: '<strong>Mise en pratique immédiate :</strong> bâtissez <span class="chip">src/forecast.py</span> et sa suite Pytest Mock Data à l’<strong>Étape 5 bis du TP Jour 2</strong>.',
+          notes: 'Cette slide parle directement au quotidien des ingénieurs Forecast / Data : insistez sur le Data Leakage et la graine fixe random.Random(42).',
+        },
+        {
+          deck: 'day-02',
+          targetHash: '#day-02/theory',
           kicker: 'Jour 2 · Fiabilité des Contrats & Déterminisme',
           title: 'Contrats d’API (OpenAPI), Éradication des Tests Flaky & Déterminisme CI',
           subtitle: 'Pourquoi 100 % de tests unitaires mockés peuvent laisser passer une panne majeure, et comment préserver la confiance dans la CI.',
