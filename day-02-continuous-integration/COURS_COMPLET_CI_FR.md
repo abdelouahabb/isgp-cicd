@@ -180,6 +180,32 @@ Serveur HTTP Tornado + JSON + Schéma (~50-200 ms)"]
 
 • Unitaires (tests/test_pricing.py — Jour 2) : testent calculate_order_summary() en < 2 ms (normaux, paramétrés, fixtures, erreurs ValueError). • Intégration & Contrat JSON (tests/test_api_integration.py — Jour 2) : démarrent le vrai serveur Tornado en mémoire et vérifient GET /healthz, POST /api/quote (200/400) et le schéma JSON strict. • Smoke Test (Jours 3, 4, 5) : curl -fsS sur le vrai conteneur Docker derrière Nginx avant toute bascule de trafic.
 
+**À quoi ressemble concrètement un vrai Test End-to-End (Playwright) vs un Test Unitaire sur PulseOrder :**
+
+```bash
+# ==============================================================================
+# A. TEST UNITAIRE (< 2 ms) : 1 fonction pure en mémoire, 0 réseau, 0 navigateur
+# ==============================================================================
+from src.pricing import calculate_order_summary
+
+def test_unit_devops20_discount():
+    res = calculate_order_summary([{"name": "Livre", "price": 50, "quantity": 3}], promo_code="DEVOPS20")
+    assert res["total"] == 129.6          # Localise une erreur de formule à la ligne exacte !
+
+# ==============================================================================
+# B. TEST END-TO-END / E2E (5-15 s) : pilote un VRAI navigateur Chromium via Playwright
+#    Traverse toute la chaîne : Navigateur -> Nginx (:80) -> Tornado (:8888) -> Base SQL
+# ==============================================================================
+def test_e2e_customer_checkout_journey(page):
+    page.goto("http://127.0.0.1/checkout")                     # 1. Ouvre la vraie page web
+    page.fill('input[name="item_price"]', "50")                # 2. Saisit un article comme un humain
+    page.fill('input[name="item_qty"]', "3")
+    page.fill('input[name="promo_code"]', "DEVOPS20")
+    page.click('button[type="submit"]')                        # 3. Clique sur "Calculer la commande"
+    # 4. Vérifie le rendu final réel affiché à l'écran du client :
+    assert page.locator('[data-testid="order-total"]').inner_text() == "129.60 EUR"
+```
+
 ## 3. Analyse Statique (AST), Environnement .venv, Couverture (Lignes vs Branches) & Exit Codes UNIX
 
 Comment un outil d'analyse statique comme Ruff peut-il trouver des bugs en 20 millisecondes sans même exécuter votre programme ? Contrairement à une simple recherche texte (grep), un linter moderne lit votre code source et le transforme en AST (Abstract Syntax Tree — Arbre Syntaxique Abstrait) : une représentation structurée de chaque fonction, import, boucle et portée de variable. Il peut ainsi prouver mathématiquement qu'une variable n'est jamais définie ou qu'un import est mort, avant même qu'un seul test ne démarre.
@@ -200,35 +226,67 @@ Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (
 
 L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure exactement quelles lignes de src/ ont été exécutées par vos tests et affiche les numéros de lignes non couvertes (Missing). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient les assertions (assert) ! La couverture sert avant tout à repérer les branches if/else oubliées.
 
-## 4. Écrire des Tests Professionnels : Règle AAA, Cas d’Erreur (pytest.raises) & Test HTTP Tornado
+**3 vrais bugs de production bloqués en 20 ms par l’AST Ruff (sans même lancer Python !) :**
 
-Un bon test automatisé se lit comme une petite histoire en 3 temps (modèle AAA : Arrange, Act, Assert). Pensez toujours à tester à la fois le « chemin heureux » (données valides) ET les cas d'erreur (panier vide, quantité négative, JSON malformé) :
+```python
+# === CODE BUGGÉ (soumis en Pull Request par un développeur pressé) ===
+import os                                          # -> Ruff F401 : import mort qui pollue le module
 
-**Test Unitaire Pytest — Cas nominal + cas d’erreur (tests/test_pricing.py) :**
+def add_to_cart(item, cart=[]):                    # -> Ruff B006 : PIÈGE CRITIQUE ! La liste [] est partagée
+    cart.append(item)                              #    entre TOUS les clients en mémoire (fuite de paniers !)
+    return len(crt)                                # -> Ruff F821 : faute de frappe "crt" (NameError en prod !)
+
+# === SORTIE RÉELLE DE "ruff check src/" (exit code 1 -> CI BLOQUÉE en 0.02s !) ===
+# src/cart.py:1:8: F401 [*] 'os' imported but unused
+# src/cart.py:3:27: B006 Do not use mutable data structures for argument defaults
+# src/cart.py:5:16: F821 Undefined name 'crt'
+
+# === VERSION CORRIGÉE & PROPRE (ruff check -> exit code 0) ===
+def add_to_cart(item: dict, cart: list | None = None) -> int:
+    active_cart = [] if cart is None else cart     # Chaque client obtient bien sa propre liste fraîche !
+    active_cart.append(item)
+    return len(active_cart)
+```
+
+## 4. Écrire des Tests Professionnels : Règle AAA, Cas Limites (pytest.raises) & Intégration HTTP Tornado
+
+Un bon test automatisé se lit comme une spécification vivante en 3 temps (modèle AAA : Arrange, Act, Assert). Pour protéger réellement PulseOrder en production, chaque fonction critique doit être testée sur 3 axes : (1) le chemin nominal, (2) les valeurs limites exactes (ex : panier exactement égal à 100,00 € pour le seuil de livraison gratuite), et (3) les cas d'erreur défensifs (panier vide, prix négatif, JSON corrompu renvoyant HTTP 400 et jamais HTTP 500) :
+
+**Tests Unitaires Complets — Nominal, Valeur Limite (100.00 €) & Erreurs (tests/test_pricing.py) :**
 
 ```python
 import pytest
 from src.pricing import calculate_order_summary
 
-def test_promo_devops20_and_free_shipping():
-    # 1. ARRANGE (Préparer les données d'entrée)
-    items = [{"name": "Livre Cloud", "price": 50, "quantity": 3}]
+def test_standard_order_charges_shipping_below_100_eur():
+    # 1. ARRANGE : panier de 60 € (< seuil 100 € -> frais de port de 12 € obligatoires)
+    items = [{"name": "Clavier Mécanique", "price": 60.0, "quantity": 1}]
+    # 2. ACT : appel direct à la fonction pure (0 réseau, < 1 ms)
+    result = calculate_order_summary(items, promo_code=None, tax_rate=0.10)
+    # 3. ASSERT : chaque composant de la facture est vérifié au centime près
+    assert result["subtotal"] == 60.0
+    assert result["shipping"] == 12.0
+    assert result["tax"] == 6.0
+    assert result["total"] == 78.0
 
-    # 2. ACT (Exécuter exactement la fonction à tester)
-    result = calculate_order_summary(items, promo_code="devops20", tax_rate=0.08)
-
-    # 3. ASSERT (Vérifier que le résultat réel correspond au résultat attendu)
-    assert result["discounted_subtotal"] == 120.0
+def test_exact_boundary_100_eur_unlocks_free_shipping():
+    # Valeur limite critique (off-by-one : > 100 vs >= 100 !)
+    items = [{"name": "Casque Audio", "price": 100.0, "quantity": 1}]
+    result = calculate_order_summary(items, promo_code=None, tax_rate=0.0)
     assert result["shipping"] == 0.0
-    assert result["total"] == 129.6
+    assert result["total"] == 100.0
 
-def test_empty_cart_raises_value_error():
-    # Vérifier qu'une entrée invalide déclenche bien l'exception attendue
+def test_invalid_inputs_raise_explicit_value_error():
+    # Vérifie que les données corrompues sont rejetées proprement avant toute facturation
     with pytest.raises(ValueError, match="au moins un article"):
         calculate_order_summary([])
+    with pytest.raises(ValueError, match="Article invalide"):
+        calculate_order_summary([{"name": "Fraude", "price": -25.0, "quantity": 1}])
+    with pytest.raises(ValueError, match="taux de TVA"):
+        calculate_order_summary([{"name": "Livre", "price": 20.0, "quantity": 1}], tax_rate=0.95)
 ```
 
-**Test d’Intégration HTTP réel Tornado (tests/test_api_integration.py) :**
+**Tests d’Intégration HTTP Tornado Complets : 200 OK, 400 Métier & JSON Malformé (tests/test_api_integration.py) :**
 
 ```python
 import json
@@ -237,12 +295,33 @@ from src.app import make_app
 
 class TestPulseOrderApi(AsyncHTTPTestCase):
     def get_app(self):
-        return make_app()   # Démarre l'application Tornado sur un port éphémère
+        return make_app()   # Démarre le vrai serveur HTTP Tornado en mémoire sur un port libre
 
-    def test_healthz_returns_200(self):
+    def test_healthz_returns_200_json(self):
         response = self.fetch("/healthz")
         assert response.code == 200
+        assert "application/json" in response.headers["Content-Type"]
         assert json.loads(response.body)["status"] == "ok"
+
+    def test_quote_post_computes_real_order_through_http(self):
+        # Vérifie le vrai câblage : URL /api/quote -> décodage JSON -> pricing.py -> réponse HTTP 200
+        payload = json.dumps({
+            "items": [{"name": "Dock USB-C", "price": 60.0, "quantity": 2}],
+            "promo_code": "BOOTCAMP10",
+            "tax_rate": 0.10,
+        })
+        response = self.fetch("/api/quote", method="POST", body=payload)
+        assert response.code == 200
+        body = json.loads(response.body)
+        assert body["ok"] is True
+        assert body["quote"]["discounted_subtotal"] == 108.0
+        assert body["quote"]["total"] == 118.8
+
+    def test_quote_rejects_malformed_json_with_400_not_500(self):
+        # Un client envoie du JSON cassé : l'API DOIT répondre HTTP 400 propre, JAMAIS planter en HTTP 500 !
+        response = self.fetch("/api/quote", method="POST", body="{json-invalide")
+        assert response.code == 400
+        assert json.loads(response.body)["ok"] is False
 ```
 
 ## 5. Tests Avancés en Entreprise : Isolation, Fixtures, Paramétrage & Théorie des Mocks (Doublures)
@@ -261,36 +340,65 @@ Une fixture est une fonction réutilisable injectée par son nom en paramètre d
 
 ### 3. Mocks & Monkeypatch (Doublures) — Isoler les dépendances externes
 
-Un test unitaire ne doit JAMAIS appeler la vraie API bancaire Stripe, envoyer un vrai email ou dépendre d'Internet ! Avec monkeypatch.setenv(...) ou unittest.mock.patch(...), on remplace temporairement une variable d'environnement ou un appel réseau par une réponse simulée instantanée et 100 % déterministe.
+Un test unitaire ne doit JAMAIS appeler la vraie API bancaire Stripe, envoyer un vrai email ou dépendre d'Internet ! Avec unittest.mock.MagicMock ou monkeypatch.setattr(...), on remplace temporairement la passerelle de paiement ou la configuration par une doublure instantanée et 100 % déterministe, et on vérifie que le bon montant exact lui a été transmis.
 
-**Exemple complet : @pytest.fixture + @pytest.mark.parametrize + monkeypatch :**
+**Exemple réaliste PulseOrder : @pytest.fixture + @pytest.mark.parametrize + Vrai Mock Paiement (MagicMock & Timeout) :**
 
 ```python
+from unittest.mock import MagicMock
 import pytest
+import src.pricing as pricing_module
 from src.pricing import calculate_order_summary
 
-@pytest.fixture
-def sample_items():
-    # Fournit un panier propre et indépendant à chaque test qui le demande
-    return [{"name": "Clavier Mécanique", "price": 50.0, "quantity": 2}]
+# Fonction métier réaliste qui encaisse une commande via une passerelle bancaire externe (ex: Stripe) :
+def checkout_and_charge(items, promo_code, payment_gateway):
+    summary = calculate_order_summary(items, promo_code=promo_code, tax_rate=0.08)
+    receipt = payment_gateway.charge(amount_eur=summary["total"], currency="EUR")
+    return {"transaction_id": receipt["id"], "charged_eur": summary["total"]}
 
+# 1. FIXTURE : panier neuf injecté automatiquement et isolé pour chaque test
+@pytest.fixture
+def pro_cart():
+    return [{"name": "Formation DevOps", "price": 50.0, "quantity": 3}]   # 150 € brut
+
+# 2. PARAMÉTRAGE : 1 seule fonction -> 4 scénarios métier nommés (ids lisibles dans pytest -v)
 @pytest.mark.parametrize(
-    "promo_code, expected_subtotal",
+    "promo_code, expected_promo, expected_total",
     [
-        (None, 100.0),
-        ("BOOTCAMP10", 90.0),
-        ("devops20", 80.0),   # Vérifie aussi l'insensibilité à la casse !
+        pytest.param(None, None, 162.0, id="sans-code-promo"),
+        pytest.param("BOOTCAMP10", "BOOTCAMP10", 145.8, id="remise-10-pourcent"),
+        pytest.param(" devops20 ", "DEVOPS20", 129.6, id="insensible-casse-et-espaces"),
+        pytest.param("CODE_EXPIRE", None, 162.0, id="code-inconnu-ignore"),
     ],
 )
-def test_promo_codes_table(sample_items, promo_code, expected_subtotal):
-    result = calculate_order_summary(sample_items, promo_code=promo_code, tax_rate=0.0)
-    assert result["discounted_subtotal"] == expected_subtotal
+def test_promo_matrix(pro_cart, promo_code, expected_promo, expected_total):
+    result = calculate_order_summary(pro_cart, promo_code=promo_code, tax_rate=0.08)
+    assert result["applied_promo"] == expected_promo
+    assert result["total"] == expected_total
 
-def test_env_override_with_monkeypatch(monkeypatch):
-    # Simule une variable d'environnement uniquement pendant la durée de ce test
-    monkeypatch.setenv("APP_VERSION", "2.0.0-test")
-    import os
-    assert os.environ["APP_VERSION"] == "2.0.0-test"
+# 3. VRAI MOCK (MagicMock) : teste l'encaissement SANS carte bancaire ni appel réseau !
+def test_checkout_charges_exact_discounted_total(pro_cart):
+    fake_stripe = MagicMock()
+    fake_stripe.charge.return_value = {"id": "tx_99812", "status": "succeeded"}
+
+    outcome = checkout_and_charge(pro_cart, promo_code="DEVOPS20", payment_gateway=fake_stripe)
+
+    assert outcome == {"transaction_id": "tx_99812", "charged_eur": 129.6}
+    # Prouve que notre code a appelé la banque UNE SEULE FOIS avec le montant EXACT (129.6 €, pas 150 € !) :
+    fake_stripe.charge.assert_called_once_with(amount_eur=129.6, currency="EUR")
+
+# 4. SIMULER UNE PANNE BANCAIRE + MONKEYPATCH D'UNE CONSTANTE MÉTIER :
+def test_checkout_propagates_bank_timeout(pro_cart):
+    broken_bank = MagicMock()
+    broken_bank.charge.side_effect = TimeoutError("Passerelle bancaire injoignable")
+    with pytest.raises(TimeoutError, match="injoignable"):
+        checkout_and_charge(pro_cart, promo_code=None, payment_gateway=broken_bank)
+
+def test_shipping_fee_override_with_monkeypatch(monkeypatch):
+    # Remplace temporairement STANDARD_SHIPPING_FEE (12 -> 25 €) uniquement pour ce test (auto-restauré après !)
+    monkeypatch.setattr(pricing_module, "STANDARD_SHIPPING_FEE", 25.0)
+    res = calculate_order_summary([{"name": "Câble", "price": 20.0, "quantity": 1}], tax_rate=0.0)
+    assert res["shipping"] == 25.0 and res["total"] == 45.0
 ```
 
 ## 6. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)
@@ -305,17 +413,34 @@ Un point théorique souvent ignoré des débutants concerne les dépendances tra
 | **2. SAST — Analyse Statique Sécurité (bandit -r src/)** | Inspecte l’arbre syntaxique de votre code Python pour repérer injections SQL, eval()/exec(), mots de passe en dur, hashlib.md5() faible ou subprocess(..., shell=True). | À chaque commit dans le portail CI (rapide : < 2 secondes). |
 | **3. Secret Scanning (gitleaks / pre-commit)** | Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant. | En local via .git/hooks/pre-commit ET côté serveur dans la CI. |
 
-**Lancer les 2 scanners de sécurité Python directement sur votre VM Ubuntu :**
+**4 failles Python réelles bloquées par Bandit SAST vs leurs corrections sécurisées de production :**
 
 ```python
-# Dans votre environnement virtuel (.venv activé) :
-pip install pip-audit bandit
+# === CODE VULNÉRABLE (Bloqué en ROUGE par "bandit -r src/ -ll" !) ===
+import sqlite3, subprocess
 
-# 1. SCA : vérifier que vos dépendances requirements.txt n'ont aucune CVE connue
-pip-audit -r requirements.txt
+DB_PASSWORD = "prod_password_en_dur"                        # [B105] Secret codé en dur dans Git !
+discount = eval(user_promo_formula)                         # [B307] Exécution arbitraire de code (RCE) !
+cursor.execute(f"SELECT * FROM orders WHERE id={order_id}") # [B608] Injection SQL (ex: "1 OR 1=1") !
+subprocess.run(f"ls {user_dir}", shell=True)                # [B602] Injection de commande Shell !
 
-# 2. SAST : scanner tout le dossier src/ contre les failles Python courantes
+# === CODE DURCI DE PRODUCTION (0 alerte Bandit SAST) ===
+import os, sqlite3, subprocess
+
+DB_PASSWORD = os.environ["DB_PASSWORD"]                     # Injecté en mémoire (Vault / Env, jamais dans Git)
+discount = float(user_promo_rate)                           # Conversion typée stricte (jamais eval())
+cursor.execute("SELECT * FROM orders WHERE id = ?", (order_id,))  # Requête SQL paramétrée (anti-SQLi)
+subprocess.run(["ls", user_dir], shell=False, check=True)   # Liste d'arguments sans interpréteur shell !
+```
+
+**Exécuter les 2 couches SAST (votre code) + SCA (paquets tiers) dans votre .venv Ubuntu :**
+
+```bash
+# 1. SAST : auditer tout src/ (-r récursif, -ll bloque sévérités Moyennes et Hautes uniquement) :
 bandit -r src/ -ll
+
+# 2. SCA : confronter toutes les versions figées de requirements.txt à la base mondiale des CVE :
+pip-audit -r requirements.txt
 ```
 
 ## 7. Culture CI d’Entreprise : Trunk-Based Development, « Stop the Line », Tests Flaky & Quality Gate
