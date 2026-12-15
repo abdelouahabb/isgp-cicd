@@ -151,6 +151,13 @@ flowchart LR
 
 > *Architecture Jenkins On-Premise : le Controller orchestre et délègue le travail réel aux Agents internes.*
 
+| Règle / Point clé | Risque / Pourquoi | Bonne pratique |
+| :--- | :--- | :--- |
+| **agent any / agent { docker ... }** | Oublier que le build tourne sur une machine ouvrière vierge (workspace différent de votre /home). | `Toujours installer ses outils dans .venv ou un conteneur Docker isolé au lieu de supposer qu’ils sont sur l’hôte` |
+| **sh '''...''' (simples) vs sh """...""" (doubles)** | PIÈGE N°1 JENKINS : avec triples guillemets DOUBLES ("""), Groovy interprète ${SECRET} AVANT Bash et expose parfois le secret en clair ou casse les variables Bash ! | `Toujours utiliser sh '''...''' (triples guillemets simples) pour que Bash lise lui-même "$SECRET" de façon sûre` |
+| **Chaque bloc sh / run: = un NOUVEAU sous-shell** | Écrire "cd subdir" ou "export FOO=1" dans un premier sh, puis croire qu’on est encore dans subdir au sh suivant : FAUX ! | `Chaîner dans un même bloc sh '''...''' ou déclarer les variables dans le bloc environment { ... }` |
+| **post { always { ... } } (Nettoyage garanti)** | Si le test échoue au milieu, le conteneur ci-smoke reste actif et bloque le port 18888 pour TOUS les builds suivants ! | `Toujours mettre docker rm -f ... et cleanWs() dans post { always { ... } }` |
+
 **Jenkinsfile complet et commenté pour PulseOrder (Python 3.12 + Tornado + Docker) :**
 
 ```groovy
@@ -216,10 +223,16 @@ Pour passer d'un Jenkins de laboratoire à une vraie chaîne CI/CD bancaire, deu
 
 • Webhooks Gitea -> Jenkins : Au lieu de cliquer manuellement sur « Build Now », votre forge interne Gitea (découverte au Jour 1) envoie un HTTP POST à Jenkins dès qu'un commit ou une Pull Request arrive.
 
-• HashiCorp Vault / OpenBao (Port 8200) : Remplace les fichiers .env en clair et les secrets cloud (AWS Secrets Manager / GitHub Secrets). Vault chiffre vos mots de passe DB et clés API en KV v2, authentifie Jenkins via AppRole (token éphémère 15 min + Policy moindre privilège), et sert même d'Autorité de Certification (PKI) pour vos certificats HTTPS Nginx du Jour 5 !
+• HashiCorp Vault / OpenBao (Port 8200) : Remplace les fichiers .env en clair et les secrets cloud (AWS Secrets Manager / GitHub Secrets). Vault chiffre vos mots de passe DB et clés API en KV v2 (avec historique de versions : v1, v2, rollback instantané !), applique des Policies HCL de moindre privilège (un pipeline ne peut LIRE que son propre chemin, jamais celui d'une autre équipe), authentifie Jenkins via AppRole (token éphémère 15 min) et journalise chaque lecture pour l'audit bancaire.
 
 > **Pratique immédiate & Atelier Dédié (3h30)**
 > Les Étapes 0 à 3 du TP Jour 4 déploient Jenkins LTS + HashiCorp Vault sur votre VM Ubuntu. Pour la session complète (AppRole, API REST, PKI HTTPS), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **KV v2 (Key-Value Versionné)** | Stocke vos secrets chiffrés avec historique (v1, v2, v3) : si une rotation casse la prod, vous relisez v1 en 1 seconde. | Mots de passe DB, clés API externes, tokens Registry (vault kv put / vault kv get). |
+| **Policy HCL (Moindre Privilège)** | Fichier de règles déclarant exactement quels chemins un token a le droit de lire (capabilities = ["read"]). | Obligatoire en entreprise : ne JAMAIS donner le root token à Jenkins ou à une application ! |
+| **AppRole + Token Éphémère (TTL 15m)** | Jenkins s’authentifie avec role_id + secret_id pour recevoir un jeton jetable qui expire automatiquement après 15 min. | Authentification machine-à-machine sécurisée (remplace les mots de passe statiques éternels). |
 
 ## 4. Option Équivalent YAML (GitLab CI / GitHub Actions) : Comprendre YAML en 3 minutes
 

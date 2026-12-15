@@ -2020,7 +2020,9 @@ docker system df`,
         id: 'd4-s0',
         title: 'Étape 0 — (Voie Souveraine On-Premise) Installer Docker (si absent), Java 21 & Jenkins LTS (:8090)',
         goal: 'Installer tous les outils requis du Jour 4 (Git, Python 3.12 venv, jq, yamllint, Docker Engine si vous démarrez sur une VM neuve, OpenJDK 21 et Jenkins LTS en service systemd natif sur le port 8090).',
-        commands: `# 1. Installer les paquets système Ubuntu 24.04 + OpenJDK 21 (requis par Jenkins LTS) :
+        commands: `# 1. Installer les paquets système Ubuntu 24.04 :
+#    - openjdk-21-jre + fontconfig : Jenkins est écrit en Java (Java 21 obligatoire + polices système)
+#    - yamllint : validateur local qui détecte les erreurs d'espaces/tabulations YAML avant tout git push
 sudo apt update
 sudo apt install -y git fontconfig openjdk-21-jre python3 python3-venv python3-pip curl wget jq yamllint gnupg ca-certificates nano
 
@@ -2035,12 +2037,15 @@ if ! command -v docker >/dev/null 2>&1; then
   sudo usermod -aG docker "$USER"
 fi
 
-# 3. Ajouter le dépôt officiel Jenkins LTS et installer le service systemd :
+# 3. Ajouter le dépôt officiel Jenkins LTS (Long Term Support = version stable entreprise) et installer le service :
 sudo wget -qO /usr/share/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
 echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
 sudo apt update && sudo apt install -y jenkins
 
-# 4. Configurer Jenkins sur le port 8090 + autoriser les dépôts Git locaux (file://) + accès Docker :
+# 4. Surcharger la config systemd de Jenkins (override.conf survit aux mises à jour d'APT !) :
+#    - JENKINS_PORT=8090 : évite le conflit avec le port 8080 souvent utilisé par nos apps locales
+#    - -Djava.awt.headless=true : indique à Java qu'il tourne sur serveur sans écran graphique
+#    - ALLOW_LOCAL_CHECKOUT=true : autorise Jenkins à lire votre dépôt Git local file:///home/... (hors-ligne !)
 sudo mkdir -p /etc/systemd/system/jenkins.service.d
 sudo nano /etc/systemd/system/jenkins.service.d/override.conf
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
@@ -2049,14 +2054,16 @@ Environment="JENKINS_PORT=8090"
 Environment="JAVA_OPTS=-Djava.awt.headless=true -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true"
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
-# Donner à l'utilisateur système "jenkins" l'accès à Docker (-aG) et la permission de traverser (o+rx) vers ~/serveur-git,
-# puis recharger la configuration systemd (daemon-reload) avant de redémarrer Jenkins :
+# - usermod -aG docker jenkins : autorise le compte système "jenkins" à lancer "docker build" / "docker run"
+# - chmod o+rx "$HOME" + chmod -R a+rX ~/serveur-git : permet au compte "jenkins" de traverser votre dossier et lire le dépôt bare
+# - systemctl daemon-reload : oblige Linux à relire override.conf avant de redémarrer Jenkins
 sudo usermod -aG docker jenkins
 chmod o+rx "$HOME" && [ -d "$HOME/serveur-git" ] && chmod -R a+rX "$HOME/serveur-git" || true
 sudo systemctl daemon-reload && sudo systemctl restart jenkins
 
-# 5. Vérifier Java/Jenkins/Docker et afficher le mot de passe administrateur initial :
+# 5. Vérifier Java, Docker, l'état du service Jenkins et afficher le mot de passe administrateur initial :
 java -version && docker --version
+sudo systemctl is-active jenkins
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword`,
         note: 'Ouvrez http://127.0.0.1:8090 dans le navigateur de votre VM Ubuntu : collez le mot de passe initial -> cliquez sur "Install suggested plugins" -> créez votre compte administrateur local.',
         expected: 'L’interface web Jenkins LTS répond sur http://127.0.0.1:8090 avec accès direct à Python, Docker et votre dépôt Git local.'
@@ -2081,37 +2088,41 @@ git remote get-url origin >/dev/null 2>&1 || git remote add origin ~/serveur-git
 nano Jenkinsfile
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 pipeline {
-    agent any
+    agent any                                // Exécute sur le premier Agent disponible (ici votre VM Ubuntu)
 
     options {
-        timestamps()
-        timeout(time: 10, unit: 'MINUTES')
-        disableConcurrentBuilds()
+        timestamps()                         // Horodate chaque ligne de log (indispensable pour mesurer les durées)
+        timeout(time: 10, unit: 'MINUTES')   // Coupe automatiquement tout build bloqué > 10 min
+        disableConcurrentBuilds()            // Empêche deux builds simultanés de se disputer le port 18888 !
     }
 
     stages {
-        stage('1. Environnement .venv, Lint Ruff & Sécurité Dockerfile') {
+        stage('1. Environnement .venv, Lint Ruff, Bandit SAST & Audit Dockerfile') {
             steps {
+                // Triples guillemets SIMPLES (''') : Bash interprète lui-même ses variables (évite les pièges Groovy !)
                 sh '''
                     set -euo pipefail
                     python3 -m venv .venv
                     . .venv/bin/activate
                     pip install --quiet -r requirements.txt
                     ruff check .
+                    ruff format --check .
+                    bandit -r src/ -ll
                     grep -qE "^USER appuser" Dockerfile
                     grep -qE "^HEALTHCHECK" Dockerfile
                 '''
             }
         }
-        stage('2. Tests Pytest & Couverture >= 80%') {
+        stage('2. Tests Pytest, Couverture Branches >= 80% & Rapport JUnit') {
             steps {
-                sh '.venv/bin/pytest -v --cov=src --cov-fail-under=80'
+                sh '.venv/bin/pytest -v --cov=src --cov-branch --cov-fail-under=80 --junitxml=junit-report.xml'
             }
         }
         stage('3. Build Docker & Smoke Test') {
             steps {
                 sh 'docker build -t pulse-order-tornado:\${BUILD_NUMBER} .'
                 sh '''
+                    set -euo pipefail
                     docker run -d --name ci-smoke-\${BUILD_NUMBER} -p 127.0.0.1:18888:8888 pulse-order-tornado:\${BUILD_NUMBER}
                     sleep 2
                     curl -fsS http://127.0.0.1:18888/healthz
@@ -2122,6 +2133,7 @@ pipeline {
 
     post {
         always {
+            // Exécuté MÊME EN CAS D'ÉCHEC : libère toujours le port 18888 pour le prochain build !
             sh 'docker rm -f ci-smoke-\${BUILD_NUMBER} 2>/dev/null || true'
         }
     }
@@ -2155,8 +2167,8 @@ git push origin main`,
       },
       {
         id: 'd4-s3',
-        title: 'Étape 3 — (On-Premise Souverain) Installer Vault CLI & Démarrer HashiCorp Vault (:8200)',
-        goal: 'Installer le client officiel vault sur Ubuntu 24.04 (si absent) et démarrer votre propre coffre-fort de secrets HashiCorp Vault local, prêt à être interrogé par Jenkins.',
+        title: 'Étape 3 — (On-Premise Souverain) HashiCorp Vault (:8200) : Rotation KV v2 (v1/v2), Policy Moindre Privilège, Token 15m & API REST',
+        goal: 'Déployer Vault, pratiquer le versionnement des secrets (v1 -> v2 -> lecture v1), créer une vraie Policy HCL lecture seule, prouver le refus 403 en écriture et lire le secret via l’API REST curl + jq.',
         commands: `# 1. Installer le client officiel HashiCorp Vault CLI sur Ubuntu 24.04 (si absent) :
 if ! command -v vault >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y gpg wget lsb-release
@@ -2166,8 +2178,8 @@ if ! command -v vault >/dev/null 2>&1; then
 fi
 vault version
 
-# 2. Démarrer le serveur HashiCorp Vault localement sur le port 8200 (mode labo) :
-#    (--cap-add=IPC_LOCK autorise Vault à verrouiller les secrets en RAM pour qu'ils ne soient jamais écrits sur le swap disque !)
+# 2. Démarrer le serveur HashiCorp Vault localement sur le port 8200 (mode labo dev ; en prod : stockage chiffré + unseal) :
+#    - --cap-add=IPC_LOCK : autorise Vault à verrouiller sa mémoire RAM pour qu'aucun secret ne soit jamais écrit sur le swap disque
 docker rm -f vault 2>/dev/null || true
 docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
   -e VAULT_DEV_ROOT_TOKEN_ID="bootcamp-root" \\
@@ -2175,13 +2187,33 @@ docker run -d --name vault --cap-add=IPC_LOCK -p 8200:8200 \\
   hashicorp/vault:1.18
 sleep 2
 
-# 3. Enregistrer puis relire un secret chiffré PulseOrder dans Vault (-field extrait uniquement la valeur brute sans tableau) :
+# 3. ROTATION & HISTORIQUE KV v2 : enregistrer v1, faire tourner vers v2, puis relire l'ancienne v1 !
 export VAULT_ADDR="http://127.0.0.1:8200"
 export VAULT_TOKEN="bootcamp-root"
 vault kv put secret/pulse-order/prod DB_PASSWORD="BankProdSecret!2026"
-vault kv get -field=DB_PASSWORD secret/pulse-order/prod`,
-        note: 'Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour la session complète (Policy moindre privilège, AppRole Jenkins et PKI HTTPS Nginx), consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.',
-        expected: 'Vault stocke le secret en version 1 et retourne BankProdSecret!2026 à la demande.'
+vault kv put secret/pulse-order/prod DB_PASSWORD="BankRotatedSecret!2027"
+vault kv metadata get secret/pulse-order/prod                     # Affiche l'historique complet (versions 1 et 2) !
+vault kv get -field=DB_PASSWORD secret/pulse-order/prod           # -> Version actuelle (v2)
+vault kv get -version=1 -field=DB_PASSWORD secret/pulse-order/prod # -> Ancienne version (v1) en cas de rollback !
+
+# 4. MOINDRE PRIVILÈGE : créer une Policy HCL qui autorise UNIQUEMENT la lecture sur secret/data/pulse-order/* :
+printf 'path "secret/data/pulse-order/*" {\\n  capabilities = ["read"]\\n}\\n' > /tmp/pulse-read.hcl
+vault policy write pulse-read /tmp/pulse-read.hcl
+
+# Créer un token éphémère de 15 minutes (-ttl=15m) lié à cette seule policy (JAMAIS le root token dans Jenkins !) :
+CI_TOKEN=$(vault token create -policy=pulse-read -ttl=15m -field=token)
+echo "Token CI éphémère (15m) généré avec succès."
+
+# 5. PROUVER LA SÉCURITÉ EN DIRECT (lecture OK sur pulse-order, mais 403 INTERDIT sur écriture ou autre équipe !) :
+VAULT_TOKEN="$CI_TOKEN" vault kv get -field=DB_PASSWORD secret/pulse-order/prod
+VAULT_TOKEN="$CI_TOKEN" vault kv put secret/pulse-order/prod DB_PASSWORD="hack" || echo "[PARFAIT] Écriture bloquée (403 permission denied) !"
+VAULT_TOKEN="$CI_TOKEN" vault kv get secret/autre-equipe/prod || echo "[PARFAIT] Cloisonnement inter-équipes vérifié (403) !"
+
+# 6. Interroger Vault directement en HTTP REST API (exactement comme un script Jenkins ou Python) :
+curl -fsS -H "X-Vault-Token: $CI_TOKEN" \\
+  http://127.0.0.1:8200/v1/secret/data/pulse-order/prod | jq -r '.data.data.DB_PASSWORD'`,
+        note: 'Ouvrez http://127.0.0.1:8200 (Token : bootcamp-root). Pour AppRole Jenkins et la PKI HTTPS Nginx, consultez Addendum -> 5. Stack On-Premise -> 4. HashiCorp Vault.',
+        expected: 'Rotation v1/v2 vérifiée, token éphémère 15m autorisé en lecture sur pulse-order mais rejeté en 403 en écriture et sur autre-equipe, et secret lu via curl + jq !'
       },
       {
         id: 'd4-s4',
@@ -2334,14 +2366,73 @@ sudo ./svc.sh install
 sudo ./svc.sh start
 sudo ./svc.sh status`,
         expected: 'Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.'
+      },
+      {
+        id: 'd4-s7',
+        title: 'Étape 7 — Déclenchement Automatique 100 % Hors-Ligne : Hook Git post-receive -> Webhook Jenkins',
+        goal: 'Comprendre concrètement comment fonctionne un Webhook Git en écrivant vous-même un hook serveur post-receive sur ~/serveur-git/pulse-order.git qui notifie Jenkins à chaque git push !',
+        commands: `# 1. Dans Jenkins (http://127.0.0.1:8090 -> pulse-order-pipeline -> Configure -> Triggers) :
+#    Cochez "Poll SCM" (laissez la case Schedule VIDE : Jenkins attendra alors une notification HTTP push !) -> Save.
+#
+# 2. Créer le hook serveur "post-receive" dans votre dépôt bare local (exécuté automatiquement par Git après CHAQUE git push !) :
+printf '#!/usr/bin/env bash\\necho "[WEBHOOK LOCAL] Nouveau push détecté -> notification de Jenkins (:8090)..."\\ncurl -fsS "http://127.0.0.1:8090/git/notifyCommit?url=file://%s/serveur-git/pulse-order.git" || true\\n' "$HOME" > ~/serveur-git/pulse-order.git/hooks/post-receive
+chmod +x ~/serveur-git/pulse-order.git/hooks/post-receive
+
+# 3. PROUVER LE DÉCLENCHEMENT AUTOMATIQUE SANS CLIQUER SUR "BUILD NOW" :
+cd ~/bootcamp-cicd/pulse-order
+git commit --allow-empty -m "ci: test déclenchement automatique par Webhook local post-receive"
+git push origin main`,
+        expected: 'Le terminal affiche "[WEBHOOK LOCAL] ... Scheduled polling of pulse-order-pipeline", et Jenkins lance immédiatement un nouveau build tout seul sans aucun clic !'
+      },
+      {
+        id: 'd4-s8',
+        title: 'Étape 8 — Laboratoire des 4 Catastrophes Pipeline : Tabulation YAML, Sous-Shells, Bypass Base64 & Port Bloqué',
+        goal: 'Provoquer et réparer en direct les 4 pièges CI/CD qui bloquent les équipes en production (tabulation YAML invisible, état perdu entre 2 steps, secret qui fuit en Base64 et conteneur smoke oublié).',
+        commands: `cd ~/bootcamp-cicd/pulse-order
+
+# ==============================================================================
+# CATASTROPHE 1 — Une seule tabulation (\\t) cachée dans un fichier YAML !
+# ==============================================================================
+printf 'name: Test\\non: [push]\\njobs:\\n\\tbuild:\\n\\t\\truns-on: ubuntu-latest\\n' > /tmp/bad-pipeline.yml
+yamllint -d "{extends: relaxed}" /tmp/bad-pipeline.yml || echo "[VU !] yamllint a bloqué la tabulation YAML AVANT le git push !"
+rm -f /tmp/bad-pipeline.yml
+
+# ==============================================================================
+# CATASTROPHE 2 — Pourquoi "cd /tmp" dans un Step 1 NE PERSISTE PAS au Step 2 (Sous-Shells isolés) !
+# ==============================================================================
+# Chaque directive sh / run: lance un NOUVEAU processus bash indépendant :
+bash -c 'cd /tmp && export MA_VAR="hello" && echo "Step 1 : pwd=$(pwd), MA_VAR=$MA_VAR"'
+bash -c 'echo "Step 2 : pwd=$(pwd), MA_VAR=\${MA_VAR:-VIDE !}"'
+
+# ==============================================================================
+# CATASTROPHE 3 — Pourquoi "echo $SECRET | base64" contourne le masquage des logs CI (***) !
+# ==============================================================================
+# Les orchestrateurs masquent la chaîne exacte du secret dans les logs, mais si un script le transforme en Base64,
+# la chaîne encodée s'affiche en clair dans la console et n'importe qui la décode en 1 seconde :
+FAKE_SECRET="SuperSecretBancaire2026"
+LEAKED=$(printf "%s" "$FAKE_SECRET" | base64)
+echo "Log CI non masqué (Base64) : $LEAKED"
+echo "Décodé en 1 seconde par un attaquant : $(printf "%s" "$LEAKED" | base64 -d)"
+
+# ==============================================================================
+# CATASTROPHE 4 — Le port 18888 reste bloqué quand on oublie "post { always }" !
+# ==============================================================================
+docker rm -f ci-smoke-orphan 2>/dev/null || true
+docker run -d --name ci-smoke-orphan -p 127.0.0.1:18888:8888 pulse-order-tornado:1.0.0
+# Le build suivant tente d'utiliser le même port 18888 -> CRASH immédiat ("port is already allocated") :
+docker run -d --name ci-smoke-next -p 127.0.0.1:18888:8888 pulse-order-tornado:1.0.0 || echo "[VU !] Port 18888 bloqué par le conteneur orphelin !"
+# Nettoyage (ce que garantit automatiquement post { always { ... } } dans Jenkins / if: always() dans YAML) :
+docker rm -f ci-smoke-orphan ci-smoke-next 2>/dev/null || true`,
+        expected: 'Vous avez vu yamllint bloquer une tabulation, prouvé l’isolation des sous-shells, compris le piège Base64 sur les secrets, et vécu le blocage de port sans post { always } !'
       }
     ],
     checklist: [
       'Serveur Jenkins LTS démarré en local sur la VM Ubuntu (http://127.0.0.1:8090, 100 % Offline-First).',
       'Jenkinsfile déclaratif versionné dans Git et exécuté depuis votre dépôt local ~/serveur-git/pulse-order.git.',
       'Blocage Fail-Fast vérifié en direct dans Jenkins (erreur Ruff -> ROUGE, correction -> VERT).',
-      'Coffre-fort HashiCorp Vault (:8200) démarré en local avec stockage/lecture KV v2.',
-      'Équivalent YAML (.github/workflows/ci-pipeline.yml) créé et validé localement avec yamllint.'
+      'Coffre-fort HashiCorp Vault (:8200) démarré en local : rotation KV v2 (v1/v2), Policy moindre privilège (refus 403 prouvé), token 15m et lecture REST API.',
+      'Équivalent YAML (.github/workflows/ci-pipeline.yml) créé et validé localement avec yamllint.',
+      'Webhook 100 % local (hook Git post-receive -> Jenkins) et 4 catastrophes pipeline (tab YAML, sous-shells, Base64, port bloqué) pratiqués en direct.'
     ]
   },
 

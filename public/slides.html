@@ -1241,6 +1241,22 @@
         },
         {
           deck: 'day-04',
+          targetHash: '#day-04/practical',
+          kicker: 'Jour 4 · Zéro Supposition · Lire un Jenkinsfile & Vault',
+          title: 'Décoder un Jenkinsfile & Vault : sh \'\'\' vs sh """, post { always }, Policy HCL & Webhook Local',
+          subtitle: 'Les 5 mécanismes concrets que vous allez pratiquer dans le terminal au TP Jour 4 (9 étapes).',
+          bullets: [
+            '<strong><span class="chip">sh \'\'\'...\'\'\'</span> (simples) vs <span class="chip">sh """..."""</span> (doubles) :</strong> avec des guillemets simples, c’est <em>Bash</em> qui lit <span class="chip">$SECRET</span> en sécurité ; avec des doubles, <em>Groovy</em> l’interpole trop tôt (piège n°1 Jenkins !).',
+            '<strong><span class="chip">post { always { ... } }</span> &amp; <span class="chip">disableConcurrentBuilds()</span> :</strong> garantissent que le conteneur de test est toujours supprimé même en cas d’échec, évitant le blocage du port 18888 au build suivant.',
+            '<strong>Vault KV v2 (v1 &rarr; v2) &amp; Policy HCL :</strong> chaque rotation conserve l’historique (<span class="chip">vault kv get -version=1</span>), et une Policy lecture seule + token 15 min renvoie <span class="chip">403 permission denied</span> sur toute écriture ou équipe voisine.',
+            '<strong>Comment marche un Webhook sous le capot :</strong> un simple script <span class="chip">hooks/post-receive</span> sur votre serveur Git bare qui appelle <span class="chip">curl .../git/notifyCommit</span> déclenche Jenkins automatiquement sans clic !',
+            '<strong>Le Piège Base64 :</strong> les logs CI masquent le texte brut (<span class="chip">****</span>), mais <span class="chip">echo "$SECRET" | base64</span> contourne le filtre — d’où le verrouillage par branches protégées et tokens courts.',
+          ],
+          takeaway: '<strong>Pratique immédiate :</strong> vous testez Vault Policy 403, Webhook local <span class="chip">post-receive</span> et les <strong>4 Catastrophes Pipeline</strong> aux Étapes 3, 7 &amp; 8 du TP Jour 4.',
+          notes: 'Faites observer le 403 Vault et le déclenchement sans clic par post-receive : c’est le moment où la magie des Webhooks et des Policies devient 100 % concrète.',
+        },
+        {
+          deck: 'day-04',
           kicker: 'Jour 4 · Déconstruire les Fausses Croyances',
           title: 'Idées Reçues & Erreurs de Débutant dans les Pipelines (Jenkins & YAML)',
           subtitle: 'Comprendre l’isolation réelle des sous-shells, des espaces de travail et des secrets dans un orchestrateur.',
