@@ -165,10 +165,10 @@ docker run -d --name pulse-order-test --memory=256m --cpus=0.5 \
 
 # 1. Preuve d'isolation sécurité & PID 1 :
 #    - docker exec lance une commande DANS le conteneur actif -> whoami doit afficher "appuser" (JAMAIS root !)
-#    - Sous Linux, /proc/1/cmdline est le fichier virtuel du noyau donnant la commande exacte du processus n°1 (PID 1) :
-#      les arguments y sont séparés par des octets nuls (\0) que "tr" remplace par des espaces lisibles -> on prouve que Python est PID 1 !
+#    - Sous Linux, /proc/1/cmdline est le fichier virtuel du noyau donnant la commande exacte du processus n°1 (PID 1)
+#      À L'INTÉRIEUR du conteneur (séparée par des octets nuls \x00 remplacés par des espaces -> affiche "python -m src.app") :
 docker exec pulse-order-test whoami
-docker exec pulse-order-test tr '\0' ' ' < /proc/1/cmdline 2>/dev/null || docker exec pulse-order-test python -c "print(open('/proc/1/cmdline').read().replace('\x00', ' '))"
+docker exec pulse-order-test python -c "print(open('/proc/1/cmdline').read().replace('\x00', ' '))"
 
 # 2. Test HTTP en direct sur le conteneur Tornado (-X POST = méthode HTTP, -H = en-tête JSON, -d = corps JSON) :
 curl -s http://127.0.0.1:8888/healthz && echo ""
@@ -307,6 +307,14 @@ fi
 # Scanner le Dockerfile (règles sécurité) PUIS l'image (--severity HIGH,CRITICAL cible les failles bloquantes) :
 trivy config Dockerfile
 trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
+
+# 3 bis. Générer un VRAI SBOM standard CycloneDX (OS Debian + Python + PURL) et le ré-auditer sans toucher à l'image !
+#        (Observez : contrairement à requirements.txt qui n'a que 5 lignes, CycloneDX recense ~95 composants OS + Python !)
+trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
+jq '.components | length' dist/sbom.cdx.json
+jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl' | head -n 5
+# Scénario "Vendredi 22h" : ré-analyser le seul fichier SBOM JSON quand une nouvelle CVE sort 6 mois plus tard :
+trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
 
 # 4. Installer Cosign puis SIGNER et VÉRIFIER votre image 100 % HORS-LIGNE (paire cosign.key / cosign.pub) :
 if ! command -v cosign >/dev/null 2>&1; then

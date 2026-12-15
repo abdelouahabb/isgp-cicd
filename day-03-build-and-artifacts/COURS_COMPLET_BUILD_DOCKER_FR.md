@@ -170,34 +170,64 @@ Un Dockerfile mal écrit peut transformer une petite faille applicative en prise
 | **5. Fichier .dockerignore complet** | Sans .dockerignore, COPY . embarque votre fichier .env (secrets), .venv/ et tout votre dossier .git/ dans l’image ! | `Lister .git, .env, .venv et __pycache__ dans .dockerignore` |
 | **6. Zéro secret dans ENV ou ARG** | Toute personne qui inspecte l’image (docker history) peut lire en clair les variables ENV gravées dans le Dockerfile. | `Injecter les secrets uniquement au démarrage (docker run -e ... ou --env-file)` |
 
-## 4. Empreinte Cryptographique SHA-256, SBOM & Cycle Registry (tag / push / pull)
+## 4. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry
 
-Comment prouver qu'une image ou archive téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, sans aucune altération ?
+Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?
 
-• L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : C'est une signature mathématique de 64 caractères calculée sur tous les octets du fichier. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.
+• 1. L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : c'est une signature mathématique de 64 caractères calculée sur tous les octets de l'artefact. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.
 
-• Le SBOM (Software Bill of Materials — sbom.json) : Voyez-le comme la liste des ingrédients sur un paquet alimentaire. Il recense automatiquement la version exacte de Python et chaque paquet embarqué (tornado==6.6.1, etc.). Si une faille publique (CVE) est publiée demain, votre équipe sait en 2 secondes quels services mettre à jour.
+• 2. Le Scénario « Vendredi 22h » qui explique POURQUOI le SBOM existe : imaginez qu'une faille critique (comme Log4Shell ou OpenSSL) soit annoncée ce soir, et que votre entreprise exploite 150 microservices Docker. Sans SBOM, vos ingénieurs doivent ouvrir 150 dépôts, inspecter 150 Dockerfiles et deviner quelles librairies système Debian (libssl3, zlib, glibc) ou sous-dépendances Python cachées tournent en production : cela prend des JOURS ! Avec un SBOM (Software Bill of Materials) généré et archivé à chaque build, vous lancez UNE SEULE recherche (« libssl3 < 3.0.13 ») et en 2 secondes vous connaissez les 7 services exacts à patcher !
 
-**Cycle Registry : 100 % On-Premise / Offline-First (localhost:5000 ou Harbor) & Option Cloud (ghcr.io) :**
+• 3. Pourquoi requirements.txt N'EST PAS un SBOM : requirements.txt ne liste que vos dépendances Python directes (ex : tornado==6.6.1). Il ignore totalement (a) les ~90 paquets système Debian OS embarqués dans python:3.12.8-slim (openssl, glibc, zlib, ca-certificates), (b) les sous-dépendances transitives, (c) les licences légales (MIT vs GPL), et (d) les identifiants universels PURL (ex : pkg:pypi/tornado@6.6.1, pkg:deb/debian/openssl@3.0.15).
 
-```bash
-# === VOIE 1 (OFFLINE-FIRST / ON-PREMISE) : Registry privé local sur votre VM Ubuntu ===
-# 1. Démarrer un Registry Docker privé interne sur le port 5000 (zéro cloud, zéro GitHub) :
+• 4. Les 2 Standards Mondiaux (CycloneDX & SPDX) + Ré-analyse Sans Rebuilder : en entreprise, un outil comme Trivy ou Syft génère un fichier normalisé CycloneDX (sbom.cdx.json) ou SPDX. Magie opérationnelle : 6 mois plus tard, quand une nouvelle CVE est découverte, vous exécutez simplement 'trivy sbom dist/sbom.cdx.json' pour savoir si l'image est vulnérable SANS même télécharger ni démarrer le conteneur !
+
+```mermaid
+flowchart LR
+  IMG["Image Docker
+pulse-order-tornado:1.0.0
+(OS Debian + Python)"] --> GEN["1. Génération SBOM
+trivy image --format cyclonedx
+-> sbom.cdx.json"]
+  GEN --> CAT["2. Inventaire Complet
+~90 paquets OS (openssl, glibc)
++ Paquets Python + Licences + PURL"]
+  CAT --> STORE["3. Archivage
+Harbor / Dependency-Track"]
+  CVE["4. Vendredi 22h :
+Nouvelle CVE Mondiale !"] --> SCAN["trivy sbom sbom.cdx.json
+(Sans rebuilder l'image !)"]
+  STORE --> SCAN
+  SCAN --> LIST["En 2s : liste exacte
+des 7 services à patcher !"]
+```
+
+> *Cycle de vie d’un SBOM standardisé (CycloneDX) : de l’inventaire complet OS + Python au build jusqu’à la réponse en 2 secondes lors d’une alerte CVE.*
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **requirements.txt (Liste dev directe)** | Ne contient que les 5 paquets Python écrits à la main par le développeur. | Indispensable pour pip install, mais aveugle sur les 90 paquets OS Debian et les licences. |
+| **SBOM Python artisanal (pip freeze -> JSON)** | Capture les dépendances Python directes + transitives à l’intérieur du conteneur. | Bon 1er exercice pédagogique (Étape 4 du TP), mais ne couvre pas les couches OS Debian/Alpine. |
+| **SBOM Standard CycloneDX / SPDX (trivy image --format cyclonedx)** | Format ISO/OWASP recensant 100 % des paquets OS + Python + PURL + licences + empreintes. | Obligatoire en entreprise (banque, santé, réglementation EU CRA) et ré-analysable hors-ligne via trivy sbom. |
+
+**Cycle Registry + Génération d’un vrai SBOM CycloneDX (OS + Python) & Ré-audit CVE instantané :**
+
+```python
+# === 1. GÉNÉRER UN VRAI SBOM STANDARD CYCLONEDX (paquets OS Debian + Python + PURL + Licences) ===
+trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
+# Compter le nombre réel de composants recensés (~95 composants OS + Python !) :
+jq '.components | length' dist/sbom.cdx.json
+# Afficher quelques identifiants universels PURL (pkg:deb/... et pkg:pypi/...) :
+jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl'
+
+# === 2. SCÉNARIO VENDREDI 22H : Ré-auditer le SBOM sans toucher au conteneur ===
+trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
+
+# === 3. CYCLE REGISTRY 100 % ON-PREMISE (localhost:5000 / Harbor) ===
 docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
-
-# 2. Étiqueter (tag) et pousser l'image vers votre Registry privé (en entreprise : harbor.interne.local) :
 docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
-
-# 3. Télécharger l'image depuis le Registry privé (ou transfert air-gapped sans réseau : docker save / docker load) :
 docker pull localhost:5000/pulse-order-tornado:1.0.0
-# Transfert 100 % hors-ligne (clé USB / réseau air-gapped) :
-# docker save pulse-order-tornado:1.0.0 -o pulse-order-1.0.0.tar && docker load -i pulse-order-1.0.0.tar
-
-# === VOIE 2 (OPTION CLOUD) : GitHub Container Registry (ghcr.io) ===
-# echo "$GHCR_TOKEN" | docker login ghcr.io -u VOTRE_PSEUDO --password-stdin
-# docker tag pulse-order-tornado:1.0.0 ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
-# docker push ghcr.io/VOTRE_PSEUDO/pulse-order-tornado:1.0.0
 ```
 
 ## 5. Sous le Capot de Docker : Conteneur vs VM, Namespaces, cgroups, OverlayFS & Volumes

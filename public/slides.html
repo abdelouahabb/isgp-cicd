@@ -1159,7 +1159,22 @@
             '<strong>SBOM (Software Bill of Materials) :</strong> liste officielle et exhaustive de tous les « ingrédients » logiciels embarqués dans l’artefact livré, indispensable en cas d’alerte sécurité mondiale.',
           ],
           takeaway: '<strong>Place à la pratique :</strong> passez au Cours &amp; TP Jour 3 pour construire, auditer et publier votre image souveraine.',
-          notes: 'Complétez avec le durcissement Supply-Chain avancé (Distroless, Cosign & SLSA) sur la diapositive suivante.',
+          notes: 'Enchaînez sur le Deep Dive SBOM puis sur le durcissement Supply-Chain (Distroless, Cosign & SLSA).',
+        },
+        {
+          deck: 'day-03',
+          targetHash: '#day-03/theory',
+          kicker: 'Jour 3 · Comprendre le SBOM Sans Jargon',
+          title: 'Deep Dive SBOM (CycloneDX / SPDX) : Pourquoi requirements.txt Ne Suffit Pas (Scénario Vendredi 22h)',
+          subtitle: 'À quoi sert concrètement un SBOM en entreprise et comment il fait gagner des jours entiers lors d’une alerte sécurité mondiale.',
+          bullets: [
+            '<strong>Le Scénario « Vendredi 22h » (ex : Log4Shell / OpenSSL) :</strong> une faille critique mondiale tombe sur 150 microservices en prod. Sans SBOM, il faut inspecter 150 dépôts et Dockerfiles pendant des jours ; avec des SBOM archivés, 1 requête liste les 7 services touchés en <strong>2 secondes</strong> !',
+            '<strong>Pourquoi <span class="chip">requirements.txt</span> n’est PAS un SBOM :</strong> il liste seulement vos 5 paquets Python directs, mais ignore les <strong>~90 paquets OS Debian</strong> cachés dans l’image (<span class="chip">openssl</span>, <span class="chip">glibc</span>, <span class="chip">zlib</span>), les sous-dépendances transitives et les licences (MIT vs GPL).',
+            '<strong>Les 2 Standards Mondiaux :</strong> <span class="chip">CycloneDX</span> (OWASP, adopté par Trivy/Harbor) et <span class="chip">SPDX</span> (Linux Foundation / ISO), qui attribuent un identifiant universel <em>PURL</em> à chaque brique (<span class="chip">pkg:pypi/tornado@6.6.1</span>, <span class="chip">pkg:deb/debian/openssl@...</span>).',
+            '<strong>Ré-audit sans rebuilder :</strong> 6 mois après la livraison, <span class="chip">trivy sbom dist/sbom.cdx.json</span> vérifie instantanément si une vieille image est touchée par une CVE publiée aujourd’hui, sans même la télécharger !',
+          ],
+          takeaway: '<strong>Mise en pratique :</strong> comparez le SBOM Python (<span class="chip">Étape 4</span>) avec le vrai SBOM CycloneDX (~95 composants OS + Python) et <span class="chip">trivy sbom</span> à l’<strong>Étape 7 du TP Jour 3</strong>.',
+          notes: 'Racontez l’histoire de Log4Shell (vendredi soir, 150 services) : c’est le déclic qui fait comprendre le SBOM en 30 secondes à n’importe quel public.',
         },
         {
           deck: 'day-03',
