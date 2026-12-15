@@ -1548,28 +1548,35 @@ ls -lh coverage.xml junit-report.xml`,
 sudo apt update
 sudo apt install -y ca-certificates curl wget gnupg git python3 python3-venv jq nano
 
-# 2. Enregistrer la clé cryptographique GPG officielle de Docker :
-#    (install -m 0755 -d crée le dossier avec droits rwxr-xr-x ; chmod a+r permet à APT de lire la clé publique)
+# 2. Ajouter le dépôt officiel de Docker (le dépôt Ubuntu standard propose souvent une version ancienne) :
+#    - install -m 0755 -d : crée le dossier des clés APT avec droits lecture/exécution pour tous (rwxr-xr-x)
+#    - curl -fsSL ... -o docker.asc : télécharge la clé publique cryptographique de Docker (prouve que les paquets ne sont pas falsifiés)
+#    - chmod a+r : autorise APT (tous les utilisateurs "a") à lire cette clé publique
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-# 3. Ajouter le dépôt APT officiel Docker correspondant à votre version Ubuntu (noble = 24.04) :
-#    - $(. /etc/os-release && echo "$VERSION_CODENAME") : lit le nom de code Ubuntu ("noble") depuis /etc/os-release
+# 3. Enregistrer l'adresse du dépôt APT Docker correspondant exactement à votre Ubuntu :
+#    - $(. /etc/os-release && echo "$VERSION_CODENAME") lit le nom de code Ubuntu ("noble" pour 24.04)
 echo \\
   "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \\
   $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \\
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
-# 4. Installer Docker Engine (docker-ce = moteur, containerd.io = runtime, buildx = multi-arch, compose-plugin = v2)
-#    et l'activer (enable --now = lancer au démarrage Ubuntu ET démarrer tout de suite) :
+# 4. Installer les 5 paquets officiels de Docker (rôle concret de chacun) :
+#    - docker-ce             : le service principal (dockerd) qui tourne en arrière-plan et gère images, réseaux et conteneurs
+#    - docker-ce-cli         : la commande "docker" que vous tapez dans le terminal pour parler au service dockerd
+#    - containerd.io         : le moteur bas-niveau qui crée et isole concrètement les processus conteneurs sur le noyau Linux
+#    - docker-buildx-plugin  : l'extension moderne de "docker build" (builds plus rapides + compatibilité PC Intel amd64 & serveurs ARM arm64)
+#    - docker-compose-plugin : ajoute la commande "docker compose" pour lancer plusieurs conteneurs liés (ex: API + Redis) via compose.yaml
+#    - systemctl enable --now docker : active le démarrage automatique au boot Ubuntu (enable) ET démarre le service tout de suite (--now)
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo systemctl enable --now docker
 
-# 5. Ajouter votre utilisateur au groupe docker :
-#    - -aG = Append Group (-a est VITAL pour ne pas perdre votre groupe sudo !)
-#    - newgrp docker : applique immédiatement ce nouveau groupe dans ce terminal sans redémarrer la session !
+# 5. Autoriser votre utilisateur Ubuntu à lancer "docker" sans taper "sudo" à chaque commande :
+#    - usermod -aG docker "$USER" : ajoute (-a = append, VITAL pour ne pas perdre vos autres groupes comme sudo !) votre compte au groupe docker
+#    - newgrp docker : recharge vos groupes dans ce terminal immédiatement (sinon il faudrait fermer/rouvrir la session Ubuntu)
 sudo usermod -aG docker "$USER"
 newgrp docker
 
@@ -1620,7 +1627,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \\
 # Dossier de travail interne au conteneur
 WORKDIR /app
 
-# 3. Sécurité : créer un utilisateur système non-root dédié (évite de tourner en root !)
+# 3. Sécurité : créer un compte technique non-root dédié (évite de tourner en administrateur root !)
+#    - --system : compte de service sans mot de passe ni dossier /home  |  --gid appgroup : rattache appuser à appgroup
 RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 
 # 4. Optimisation du Cache par Couches : copier requirements.txt AVANT src/
@@ -1637,8 +1645,10 @@ EXPOSE 8888
 # Basculer définitivement sur l'utilisateur non-root avant le démarrage
 USER appuser
 
-# 6. Sonde de santé intégrée : --interval=15s (toutes les 15s), --timeout=3s, --start-period=5s (grâce au boot), --retries=3
-#    ("|| exit 1" renvoie le code d'erreur 1 si /healthz échoue -> Docker passe le conteneur en statut "unhealthy")
+# 6. Sonde de santé intégrée (interroge /healthz toutes les 15s ; pourquoi Python au lieu de curl ?
+#    Parce que python:3.12.8-slim n'a PAS curl installé : on utilise urllib déjà présent -> 0 paquet en plus !)
+#    --interval=15s (fréquence) | --timeout=3s (délai max) | --start-period=5s (grâce au boot) | --retries=3 (3 échecs = unhealthy)
+#    "|| exit 1" renvoie le code d'erreur 1 si /healthz échoue
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \\
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
 
@@ -1651,7 +1661,9 @@ CMD ["python", "-m", "src.app"]`,
         id: 'd3-s2',
         title: 'Étape 2 — Construire l’image Docker et observer le Cache par Couches',
         goal: 'Construire pulse-order-tornado:1.0.0, inspecter sa taille et ses couches, puis relancer le build pour constater la vitesse du cache.',
-        commands: `# -t (--tag) donne un nom:version lisible à l'image ; le point final "." désigne le dossier courant (contexte de build)
+        commands: `# -t (--tag) donne un nom:version lisible à l'image ; le point final "." désigne le dossier courant envoyé à Docker
+# docker images  : liste vos images locales et leur taille totale sur disque
+# docker history : détaille chaque couche créée par chaque ligne du Dockerfile et son poids exact
 docker build -t pulse-order-tornado:1.0.0 .
 docker images pulse-order-tornado
 docker history pulse-order-tornado:1.0.0
@@ -1673,7 +1685,8 @@ docker run -d --name pulse-order-test --memory=256m --cpus=0.5 \\
 
 # 1. Preuve d'isolation sécurité & PID 1 :
 #    - docker exec lance une commande DANS le conteneur actif -> whoami doit afficher "appuser" (JAMAIS root !)
-#    - /proc/1/cmdline prouve que Python (et non /bin/sh) est bien PID 1 grâce au format JSON CMD [...]
+#    - Sous Linux, /proc/1/cmdline est le fichier virtuel du noyau donnant la commande exacte du processus n°1 (PID 1) :
+#      les arguments y sont séparés par des octets nuls (\\0) que "tr" remplace par des espaces lisibles -> on prouve que Python est PID 1 !
 docker exec pulse-order-test whoami
 docker exec pulse-order-test tr '\\0' ' ' < /proc/1/cmdline 2>/dev/null || docker exec pulse-order-test python -c "print(open('/proc/1/cmdline').read().replace('\\x00', ' '))"
 
@@ -1693,6 +1706,7 @@ docker inspect --format='{{.State.Health.Status}}' pulse-order-test
 docker rm -f pulse-order-test
 
 # 5. PREUVE PERSISTANCE : Couche éphémère (PERDUE après docker rm) vs Volume nommé (-v pulse_demo_vol:/data) :
+#    (alpine = mini image Linux de 7 Mo idéale pour un test rapide ; sh -c '...' exécute les commandes dans le conteneur)
 docker volume create pulse_demo_vol
 docker run --rm -v pulse_demo_vol:/data alpine sh -c 'echo "survit_au_rm" > /data/persistant.txt && echo "perdu" > /tmp/ephemere.txt'
 docker run --rm -v pulse_demo_vol:/data alpine sh -c 'cat /data/persistant.txt && (cat /tmp/ephemere.txt 2>/dev/null || echo "[PROUVÉ] /tmp/ephemere.txt a disparu !")'
@@ -1741,7 +1755,9 @@ cat dist/sbom.json`,
         id: 'd3-s5',
         title: 'Étape 5 — Expérience d’Intégrité : détecter 1 octet corrompu avec sha256sum',
         goal: 'Constater en direct qu’un seul octet modifié après le build invalide immédiatement la signature cryptographique.',
-        commands: `cp dist/pulse-order-tornado-1.0.0.tar.gz dist/tampered.tar.gz
+        commands: `# 1. Copier l'archive (cp), injecter 1 seul caractère "X" à la fin (printf "X" >>) pour simuler une corruption/piratage,
+#    et adapter le nom du fichier dans la copie de l'empreinte (sed 's/ANCIEN/NOUVEAU/') :
+cp dist/pulse-order-tornado-1.0.0.tar.gz dist/tampered.tar.gz
 printf "X" >> dist/tampered.tar.gz
 sed 's/pulse-order-tornado-1.0.0.tar.gz/tampered.tar.gz/' dist/sha256sums.txt > dist/tampered.sha256
 
@@ -1776,13 +1792,15 @@ fi`,
         id: 'd3-s7',
         title: 'Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (:5000), Scan CVE Trivy & Signature Cryptographique Cosign en Direct',
         goal: 'Pousser votre image vers votre Registry interne (:5000), auditer le Dockerfile + l’image avec Trivy, puis SIGNER et VÉRIFIER cryptographiquement votre image hors-ligne avec Cosign !',
-        commands: `# 1. Démarrer votre Registry Docker privé interne sur le port 5000
-#    (--restart unless-stopped = redémarre tout seul avec la VM | -v nom:/chemin = volume persistant Docker)
+        commands: `# 1. Démarrer votre Registry Docker privé interne sur le port 5000 (mini Docker Hub local 100 % privé) :
+#    - registry:2 = serveur Registry officiel léger  |  --restart unless-stopped = redémarre tout seul avec la VM
+#    - -v registry_data:/var/lib/registry = volume Docker persistant qui conserve vos images poussées
 docker rm -f registry-local 2>/dev/null || true
 docker run -d --name registry-local --restart unless-stopped \\
   -p 5000:5000 -v registry_data:/var/lib/registry registry:2
 
 # 2. Étiqueter et pousser pulse-order-tornado:1.0.0 dans votre Registry interne
+#    (/v2/_catalog est la route API standard d'un Registry Docker listant tous les dépôts stockés)
 docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog
@@ -1804,7 +1822,8 @@ if ! command -v cosign >/dev/null 2>&1; then
   curl -fsSL -o /tmp/cosign.deb "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign_2.4.1_\${COSIGN_ARCH}.deb"
   sudo dpkg -i /tmp/cosign.deb && rm -f /tmp/cosign.deb
 fi
-# Génère cosign.key (privée -> coffre CI, JAMAIS dans Git !) et cosign.pub (publique -> serveurs de prod) :
+# Génère une paire de clés asymétriques : cosign.key (privée -> coffre CI pour SIGNER, JAMAIS dans Git !)
+# et cosign.pub (publique -> serveurs de prod pour VÉRIFIER). COSIGN_PASSWORD="" évite le prompt en TP (en prod : mot de passe Vault !).
 COSIGN_PASSWORD="" cosign generate-key-pair
 # --tlog-upload=false + --insecure-ignore-tlog = mode souverain 100 % offline (sans journal public Rekor sur Internet) :
 COSIGN_PASSWORD="" cosign sign --key cosign.key --tlog-upload=false -y localhost:5000/pulse-order-tornado:1.0.0
@@ -1835,10 +1854,10 @@ services:
     volumes:
       - ./data:/app/data:ro          # :ro = Read-Only (le conteneur peut lire les modèles/CSV mais JAMAIS les corrompre !)
     depends_on:
-      - redis
+      - redis                        # Démarre le conteneur redis avant api
     restart: unless-stopped
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine            # Serveur de cache mémoire Redis officiel (version 7 légère)
     restart: unless-stopped
 
 # --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
@@ -1846,7 +1865,9 @@ services:
 docker compose up -d
 docker compose ps
 
-# 4. Prouver le DNS interne Docker (api joint "redis:6379" par son NOM DE SERVICE) + lecture seule (:ro) :
+# 4. Prouver le DNS interne Docker + lecture seule (:ro) :
+#    - socket.create_connection(('redis', 6379), 2) ouvre une vraie connexion TCP vers le port 6379 de Redis (timeout 2s)
+#      en utilisant le NOM DE SERVICE "redis" (sans aucune IP codée en dur !)
 docker compose exec api python -c "import socket; s=socket.create_connection(('redis', 6379), 2); print('[OK] Connecté à redis:6379 via DNS interne Docker !'); s.close()"
 docker compose exec api cat /app/data/model_meta.json
 docker compose exec api sh -c 'touch /app/data/pirate.txt 2>&1 || echo "[OK] Écriture bloquée par :ro (Read-Only) !"'
@@ -1862,13 +1883,14 @@ docker compose down`,
         commands: `# 1. Ouvrir Dockerfile.multistage avec nano :
 nano Dockerfile.multistage
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
-# --- STAGE 1 : BUILDER (prépare les paquets .whl isolés, jeté à la fin du build !) ---
+# --- STAGE 1 : BUILDER ("AS builder" donne un surnom à cette 1re étape temporaire, jetée à la fin du build !) ---
 FROM python:3.12.8-slim AS builder
 WORKDIR /build
 COPY requirements.txt ./
+# pip wheel télécharge/compile tous les paquets Python en archives .whl prêtes à installer dans /wheels :
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 
-# --- STAGE 2 : RUNTIME FINAL (image légère, zéro outil de build, non-root) ---
+# --- STAGE 2 : RUNTIME FINAL (image propre, zéro outil de compilation, non-root) ---
 FROM python:3.12.8-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \\
     PYTHONUNBUFFERED=1 \\
@@ -1877,7 +1899,8 @@ WORKDIR /app
 RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 # COPY --from=builder récupère UNIQUEMENT le dossier /wheels depuis le Stage 1 :
 COPY --from=builder /wheels /wheels
-# --no-index --find-links=/wheels : installe 100 % hors-ligne depuis /wheels puis supprime /wheels dans le MÊME RUN !
+# --no-index interdit à pip d'accéder à Internet ; --find-links=/wheels installe uniquement depuis nos .whl locaux,
+# puis "&& rm -rf /wheels" efface les archives dans le MÊME RUN pour ne pas alourdir la couche !
 RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -rf /wheels
 COPY --chown=appuser:appgroup src/ ./src/
 EXPOSE 8888
@@ -1905,7 +1928,9 @@ docker rm -f pulse-multi-test`,
         commands: `# ==============================================================================
 # CATASTROPHE 1 — OOMKilled (Exit Code 137) : le conteneur dépasse sa RAM cgroup !
 # ==============================================================================
-# --memory=32m --memory-swap=32m : plafond strict 32 Mo RAM (0 swap) ; Python tente d'allouer 80 Mo -> noyau Linux tue (SIGKILL = 137) !
+# - --memory=32m --memory-swap=32m : plafond strict 32 Mo RAM (0 Mo de swap disque)
+# - bytearray(80 * 1024 * 1024) : demande 80 Mo d'un coup (1024*1024 octets = 1 Mo) -> le noyau Linux tue le conteneur !
+# - Pourquoi 137 ? En Linux, 128 + 9 (signal SIGKILL n°9) = 137 -> signature universelle d'un manque de RAM (OOMKill) !
 docker rm -f demo-oom 2>/dev/null || true
 docker run --name demo-oom --memory=32m --memory-swap=32m python:3.12.8-slim \\
   python -c "x = bytearray(80 * 1024 * 1024); print(len(x))" || echo "[VU !] Tué par le noyau Linux (OOMKill) !"
@@ -1949,11 +1974,12 @@ ss -tulpn | grep -E ':(5000|8888)' || true
 # ==============================================================================
 # CATASTROPHE 5 — Restauration 100 % Air-Gap (sans réseau !) + Hygiène Disque Docker
 # ==============================================================================
-# Prouver que l'archive dist/pulse-order-tornado-1.0.0.tar.gz suffit à restaurer l'image hors-ligne :
+# - docker rmi : supprime l'image locale ; gunzip -c décompresse le .tar.gz vers la sortie standard (-c) sans effacer le fichier,
+#   puis le pipe "|" envoie le flux directement dans "docker load" pour recharger l'image 100 % hors-ligne !
 docker rmi pulse-order-tornado:1.0.0
 gunzip -c dist/pulse-order-tornado-1.0.0.tar.gz | docker load
 docker images pulse-order-tornado
-# Surveiller l'espace disque consommé par les images, volumes et cache de build (évite "No space left on device") :
+# docker system df ("disk free") : affiche l'espace disque occupé par images, conteneurs, volumes et cache de build (évite "No space left on device") :
 docker system df`,
         expected: 'Vous avez diagnostiqué OOMKilled=true (ExitCode=137), prouvé 127.0.0.1 vs 0.0.0.0, lu un crash Python dans docker logs, restauré une image 100 % hors-ligne via docker load et inspecté docker system df !'
       }
