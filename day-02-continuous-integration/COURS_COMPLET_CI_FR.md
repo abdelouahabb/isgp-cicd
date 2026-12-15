@@ -513,7 +513,7 @@ def test_shipping_fee_override_with_monkeypatch(monkeypatch):
     assert res["shipping"] == 25.0 and res["total"] == 45.0
 ```
 
-## 5 bis. Mock Data & Données Synthétiques pour Ingénieurs Forecast / Data (Séries Temporelles, Seed Fixe, Qualité & Golden Datasets)
+## 6. Mock Data & Données Synthétiques pour Ingénieurs Forecast / Data (Séries Temporelles, Seed Fixe, Qualité & Golden Datasets)
 
 Pour un ingénieur Forecast, Data Engineer ou Data Scientist, la question la plus fréquente face à la CI est : « Mon code lit 50 millions de lignes dans BigQuery / PostgreSQL et appelle une API météo pour prévoir la demande de demain — comment puis-je le tester en 2 secondes dans une CI sans base de production ? »
 
@@ -602,188 +602,7 @@ def test_rejects_corrupted_demand_rows(bad_value):
             raise ValueError(f"Donnée de demande invalide détectée : {bad_value}")
 ```
 
-## 6. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)
-
-Historiquement, l'audit de sécurité avait lieu une fois par an, juste avant la mise en production — quand corriger une faille d'architecture coûtait des semaines de retard. Le « Shift-Left Security » (ou DevSecOps) renverse cette logique en exécutant des scanners automatisés à chaque Pull Request.
-
-Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.6.1 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !).
-
-| Approche / Outil | Principe | Quand l’utiliser |
-| :--- | :--- | :--- |
-| **1. SCA — Audit des Dépendances (pip-audit)** | Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.6.1) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database). | À chaque PR et chaque nuit (cron) : bloque la CI dès qu’une faille critique est publiée sur une librairie tierce. |
-| **2. SAST — Analyse Statique Sécurité (bandit -r src/)** | Inspecte l’arbre syntaxique de votre code Python pour repérer injections SQL, eval()/exec(), mots de passe en dur, hashlib.md5() faible ou subprocess(..., shell=True). | À chaque commit dans le portail CI (rapide : < 2 secondes). |
-| **3. Secret Scanning (gitleaks / pre-commit)** | Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant. | En local via .git/hooks/pre-commit ET côté serveur dans la CI. |
-
-**4 failles Python réelles bloquées par Bandit SAST vs leurs corrections sécurisées de production :**
-
-```python
-# === CODE VULNÉRABLE (Bloqué en ROUGE par "bandit -r src/ -ll" !) ===
-import sqlite3, subprocess
-
-DB_PASSWORD = "prod_password_en_dur"                        # [B105] Secret codé en dur dans Git !
-discount = eval(user_promo_formula)                         # [B307] Exécution arbitraire de code (RCE) !
-cursor.execute(f"SELECT * FROM orders WHERE id={order_id}") # [B608] Injection SQL (ex: "1 OR 1=1") !
-subprocess.run(f"ls {user_dir}", shell=True)                # [B602] Injection de commande Shell !
-
-# === CODE DURCI DE PRODUCTION (0 alerte Bandit SAST) ===
-import os, sqlite3, subprocess
-
-DB_PASSWORD = os.environ["DB_PASSWORD"]                     # Injecté en mémoire (Vault / Env, jamais dans Git)
-discount = float(user_promo_rate)                           # Conversion typée stricte (jamais eval())
-cursor.execute("SELECT * FROM orders WHERE id = ?", (order_id,))  # Requête SQL paramétrée (anti-SQLi)
-subprocess.run(["ls", user_dir], shell=False, check=True)   # Liste d'arguments sans interpréteur shell !
-```
-
-**Exécuter les 2 couches SAST (votre code) + SCA (paquets tiers) dans votre .venv Ubuntu :**
-
-```bash
-# 1. SAST : auditer tout src/ (-r récursif, -ll bloque sévérités Moyennes et Hautes uniquement) :
-bandit -r src/ -ll
-
-# 2. SCA : confronter toutes les versions figées de requirements.txt à la base mondiale des CVE :
-pip-audit -r requirements.txt
-```
-
-## 7. Culture CI d’Entreprise : Trunk-Based Development, « Stop the Line », Tests Flaky & Quality Gate
-
-L'Intégration Continue n'est pas seulement un outil technique (Pytest ou GitHub Actions) : c'est d'abord une discipline d'équipe héritée du Lean Manufacturing (Toyota). Deux principes culturels font toute la différence entre une équipe qui livre sereinement 10 fois par jour et une équipe bloquée en permanence :
-
-• Trunk-Based Development (petits lots fréquents) : Plutôt que de travailler 3 semaines sur une branche géante de 4 000 lignes (qui provoquera des conflits massifs et des revues impossibles), chaque développeur découpe son travail en petites Pull Requests fusionnées chaque jour sur main (le « tronc »). Si une fonctionnalité n'est pas finie, on la masque derrière un Feature Flag (variable booléenne) plutôt que de la laisser diverger hors de main.
-
-• Le principe « Stop the Line » (la corde Andon) & Tolérance zéro aux tests Flaky : Si un build casse sur main, réparer la CI (ou faire git revert) devient la priorité N°1 de toute l'équipe avant d'ajouter la moindre nouvelle fonctionnalité. De même, un test « flaky » (qui échoue 1 fois sur 5 sans raison apparente) détruit la confiance dans la CI car les développeurs prennent l'habitude d'ignorer le rouge et de cliquer sur « Re-run » : un test flaky doit être immédiatement mis en quarantaine et rendu déterministe.
-
-• Budgets de temps (< 5 minutes) : En plaçant les contrôles par ordre croissant de lenteur (Ruff 0.2s -> Bandit 1s -> Unitaires 0.5s -> Intégration Tornado 2s) dans un script strict (set -euo pipefail) relié aux Branch Protection Rules de main, le Quality Gate protège la production sans jamais ralentir les développeurs.
-
-```mermaid
-flowchart LR
-  PR["Pull Request"] --> G1["1. Ruff Lint
-(0.2s)"]
-  G1 -->|"exit 0"| G2["2. Sécurité
-Bandit + pip-audit"]
-  G2 -->|"exit 0"| G3["3. Tests Unitaires
-Pytest (< 1s)"]
-  G3 -->|"exit 0"| G4["4. Intégration Tornado
-+ Couverture >= 80%"]
-  G4 -->|"exit 0"| MERGE["Quality Gate VERT
-PR fusionnable !"]
-  G1 -.->|"exit != 0"| RED["BLOQUÉ (Fail-Fast)"]
-  G2 -.->|"exit != 0"| RED
-  G3 -.->|"exit != 0"| RED
-  G4 -.->|"exit != 0"| RED
-```
-
-> *Portail CI complet (Quality Gate) : les vérifications les plus rapides tournent en premier pour un retour immédiat.*
-
-## 8. Idées Reçues & Erreurs Classiques de Débutant en CI, Tests, Mocks & Couverture
-
-En Intégration Continue, le piège le plus dangereux n'est pas un pipeline ROUGE (qui vous avertit honnêtement d'un problème), mais un pipeline « FAUX VERT » : tous les voyants sont verts alors que la logique métier, les dépendances ou la sécurité sont percées de toutes parts.
-
-Clarifions les 8 grandes idées reçues conceptuelles sur la CI, les tests, les mocks et la couverture de code, puis les 8 erreurs pratiques de débutant à bannir dès aujourd'hui :
-
-> **Règle d’Or d’un Test Automatisé Fiable : « Si je casse le code, le test DOIT rougir »**
-> Vous doutez de l'efficacité d'un test unitaire que vous venez d'écrire ? Faites l'expérience du saboteur pendant 10 secondes : inversez volontairement un signe (+ au lieu de -) dans src/pricing.py et relancez pytest. Si pytest reste VERT malgré votre sabotage, votre test est une coquille vide !
-
-```mermaid
-flowchart LR
-  TRAP["Pourquoi un build « FAUX VERT » arrive en prod ?"] --> C1["Piège 1 : Bash sans set -euo pipefail
-(ruff échoue -> script renvoie quand même exit 0)"]
-  TRAP --> C2["Piège 2 : Fonction appelée sans assert
-(couverture 95% mais 0 vérification métier)"]
-  TRAP --> C3["Piège 3 : Tout est Mocké
-(le vrai serveur HTTP Tornado n'a jamais démarré)"]
-  C1 --> FIX["Parade : set -euo pipefail + --cov-branch + Tests d'intégration réels AsyncHTTPTestCase"]
-  C2 --> FIX
-  C3 --> FIX
-```
-
-> *Les 3 causes majeures d’un pipeline « Faux Vert » en entreprise et la triple parade appliquée sur PulseOrder.*
-
-### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
-
-| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
-| :--- | :--- | :--- |
-| **« Faire de la CI, c’est simplement avoir installé Jenkins ou GitHub Actions »** | La CI est d’abord une pratique d’équipe : fusionner son travail sur main au moins une fois par jour. Faire tourner Jenkins sur une branche isolée pendant 3 semaines, c’est de l’isolation continue — le carnage des conflits aura quand même lieu à la fin ! | Découpez vos tâches en petites Pull Requests quotidiennes (< 200 lignes) protégées par des Feature Flags. |
-| **« Pytest affiche 100 % de tests VERTS, donc mon application n’a pas de bug »** | Comme l’a formulé Dijkstra : « Les tests prouvent la présence de bugs, jamais leur absence ». Si vos tests ne vérifient que le cas idéal (2 + 2 == 4), votre code plantera dès le premier panier vide, prix négatif ou timeout réseau. | Pour chaque fonction, testez systématiquement : cas nominal + valeurs limites (0, vide) + cas d’erreur attendus (pytest.raises). |
-| **« 90 % de couverture de code (coverage) prouve que 90 % des fonctionnalités sont justes »** | La couverture de lignes mesure uniquement quelles lignes Python ont été traversées, PAS si leur résultat a été vérifié par un assert ! Une fonction exécutée sans assert (ou un if sans else testé) gonfle le score artificiellement. | Activez la couverture de branches (--cov-branch), inspectez les lignes manquantes (term-missing) et exigez de vraies assertions métier. |
-| **« Plus on met de Mocks partout, plus les tests sont professionnels »** | Abuser des Mocks finit par tester que vos Mocks renvoient bien ce que vous leur avez programmé de renvoyer ! Si la vraie route HTTP Tornado ou le vrai schéma SQL change, 100 % des tests mockés restent VERTS alors que la prod crashe. | Mockez uniquement l’extérieur imprévisible (API bancaire tierce, horloge), mais gardez de vrais tests d’intégration AsyncHTTPTestCase. |
-| **« Les tests End-to-End (navigateur complet) suffisent puisqu’ils testent comme un vrai client »** | C’est l’anti-pattern du Cône de Glace : une suite composée à 90 % de tests E2E met 45 minutes, casse au moindre changement de texte CSS et dit « échec » sans indiquer quelle fonction Python est fautive. | Respectez la Pyramide : ~70 % d’unitaires (< 5 ms), ~20 % d’intégration API (~100 ms), ~10 % d’E2E sur les parcours vitaux. |
-| **« Un Linter (Ruff) ne sert qu’à faire joli sur les espaces et les guillemets »** | Le formatage (ruff format) est esthétique, mais l’analyse statique AST (ruff check + bandit) parse l’arbre syntaxique pour attraper de vrais crashes avant exécution : variable non définie (F821), argument mutable piégé (B006) ou eval() dangereux. | Placez ruff check et bandit en toute première étape Fail-Fast (0,2 seconde) avant même de lancer Pytest. |
-| **« Bandit (SAST) est vert, donc notre application Python n’a aucune faille de sécurité »** | Bandit (SAST) ne lit que VOTRE code dans src/. Or 80 à 90 % du code réellement exécuté en mémoire provient des bibliothèques tierces installées via pip, qui peuvent contenir une CVE critique publiée hier ! | Combinez toujours les deux : SAST sur votre code (bandit -r src/) + SCA sur vos dépendances (pip-audit -r requirements.txt). |
-| **« Un environnement virtuel .venv est une mini machine virtuelle qui ralentit Python »** | .venv n’émule aucun matériel ni système d’exploitation (0 % de surcoût CPU ou RAM). C’est un simple dossier contenant un lien vers python3 et son propre répertoire site-packages/ isolé du système Ubuntu. | Un projet = un .venv dédié hors de Git (listé dans .gitignore), alimenté par un requirements.txt aux versions figées (==). |
-
-### Erreurs classiques de débutant en pratique
-
-| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
-| :--- | :--- | :--- |
-| `pip install tornado ; (globalement hors .venv)` | Pollue le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes impossibles à reproduire sur l'agent CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
-| `requirements.txt sans == ; (ex: tornado au lieu de ==6.4.2)` | Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code ! | `Épingler toutes les versions : ; tornado==6.6.1 ; pytest==9.0.3` |
-| `Script Bash CI sans ; set -euo pipefail` | En Bash par défaut, seul le code retour de la DERNIÈRE ligne compte : si ruff échoue à la ligne 3 mais qu'un echo réussit à la ligne 10, le script renvoie exit 0 (FAUX VERT) ! | `#!/usr/bin/env bash ; set -euo pipefail` |
-| `Test sans assert ou avec ; try / except: pass` | Exécute la fonction (ce qui monte la couverture à 100 % !) mais avale les erreurs sans jamais faire échouer Pytest : un test fantôme qui ne protège rien. | `Assertions explicites (assert ...) ; + with pytest.raises(ValueError):` |
-| `Tests dépendant de l’ordre, ; de datetime.now() ou du Web` | Crée des tests « Flaky » (verts à 14h, rouges à minuit ou quand le Wi-Fi coupe). L'équipe finit par ne plus croire au rouge et clique sur Re-run à l'aveugle. | `Fixtures isolées (tmp_path), ; horloge/taux injectés en paramètres` |
-| `Commiter le dossier .venv/ ; ou __pycache__/ dans Git` | Envoie 4 000 fichiers binaires compilés pour votre chemin local (/home/alice/...) dans Git : alourdit le dépôt de 150 Mo et casse chez tous vos collègues. | `Mettre .venv/ et __pycache__/ ; dans .gitignore dès la minute 1` |
-| `Ajouter # noqa ou # nosec ; pour faire taire le linter` | Débrancher le détecteur de fumée n'éteint pas l'incendie : vous masquez une variable non initialisée ou un mot de passe en dur qui explosera en production. | `Lire la règle exacte (ruff rule F821) ; et corriger le vrai défaut` |
-| `Corriger un bug sans écrire ; de Test de Régression` | Vous réparez le bug à la main aujourd'hui ; trois semaines plus tard, un refactoring réintroduit exactement le même bug en production sans que la CI ne bronche. | `1) Écrire le test qui reproduit (ROUGE) ; 2) Corriger le code (VERT garanti à vie)` |
-
-**Vérifier qu’un portail CI ne laisse passer aucun « Faux Vert » (Branches + Sabotage + Dépendances) :**
-
-```bash
-# 1. Mesurer la vraie couverture de BRANCHES (if/else) et afficher les lignes non testées :
-pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
-
-# 2. Vérifier que votre script CI propage bien un code de sortie non-nul (exit != 0) en cas d'erreur :
-bash -n scripts/ci-gate.sh                 # Vérifie la syntaxe Bash
-head -n 3 scripts/ci-gate.sh               # Doit contenir : set -euo pipefail
-
-# 3. Combiner analyse de VOTRE code (SAST) + analyse des PAQUETS TIERS (SCA) :
-bandit -r src/ -ll && pip-audit -r requirements.txt
-```
-
-## 9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate, Métriques A–E, Clean as You Code) & Nexus (Proxy PyPI)
-
-Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions majeures arrivent dès le Jour 2 : comment gouverner la qualité et la sécurité du code sur la durée pour 50 développeurs (au-delà des outils locaux Ruff/Bandit), et comment exécuter pip install sans accès à pypi.org ?
-
-• Pourquoi SonarQube en PLUS de Ruff et Bandit ? Ruff et Bandit sont des garde-fous rapides (< 1 s) sur un commit isolé, mais ils n'ont aucune mémoire historique. SonarQube Community (On-Premise :9000) est le tour de contrôle centralisée qui agrège sur des mois : (1) la Fiabilité (Bugs : erreurs de logique, divisions par zéro, ressources non fermées), (2) la Sécurité (Vulnérabilités OWASP avérées + Security Hotspots à auditer par un humain), (3) la Maintenabilité (Code Smells, dette technique estimée en heures/jours, Complexité Cognitive), (4) la Couverture de tests (importée depuis Pytest coverage.xml), et (5) les Duplications de code (% de blocs copiés-collés). Chaque axe reçoit une note claire de A (irréprochable) à E (critique).
-
-• Quality Profile vs Quality Gate (ne jamais les confondre !) : le « Quality Profile » est la LISTE DES RÈGLES actives pour un langage (ex : les 250 règles Python du profil « Sonar Way »). Le « Quality Gate » est le CONTRAT PASS/FAIL qui bloque la Pull Request si un seuil est franchi (ex : couverture < 80 %, duplication > 3 %, ou note Fiabilité/Sécurité pire que A).
-
-• L'approche « Clean as You Code » (New Code vs Overall Code) : sur un projet vieux de 8 ans contenant 1 500 avertissements hérités, exiger 0 avertissement partout bloquerait toute l'entreprise. SonarQube distingue l'Overall Code (tout l'historique) du New Code (uniquement les lignes ajoutées ou modifiées depuis la dernière release ou sur la Pull Request) et applique le Quality Gate strictement sur le New Code : chaque sprint laisse la base de code plus propre qu'il ne l'a trouvée !
-
-• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf et protège contre la Dependency Confusion. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !
-
-> **Pratique immédiate & Ateliers Dédiés (3h30)**
-> L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer les rapports coverage.xml + junit-report.xml attendus par SonarQube. Pour déployer le serveur SonarQube (:9000), provoquer un vrai Quality Gate ROUGE puis repasser au VERT, ouvrez Addendum -> 5. Stack On-Premise -> 3. SonarQube & Trivy.
-
-```mermaid
-flowchart LR
-  DEV["1. Code Python +
-pytest --cov-report=xml"] --> SCAN["2. SonarScanner CLI
-(lit sonar-project.properties
-+ coverage.xml)"]
-  SCAN -->|"Upload rapport"| SQ["3. SonarQube Server :9000
-(Compute Engine +
-Elasticsearch / DB)"]
-  SQ -->|"Quality Gate
-(-Dsonar.qualitygate.wait=true)"| GATE{"4. Verdict New Code
-0 Bug, 0 Faille,
-Cov >= 80%, Dup < 3%"}
-  GATE -->|"PASSED (Exit 0)"| OK["CI VERTE :
-Merge PR autorisé"]
-  GATE -->|"FAILED (Exit != 0)"| KO["CI ROUGE :
-Merge PR bloqué"]
-```
-
-> *Cycle complet SonarQube en CI : Pytest génère coverage.xml, SonarScanner envoie l’analyse au serveur (:9000) et attend le verdict bloquant du Quality Gate.*
-
-| Règle / Point clé | Risque / Pourquoi | Bonne pratique |
-| :--- | :--- | :--- |
-| **Reliability (Bugs) — Note A à E** | Code qui va planter ou produire un résultat faux en production (NoneType, boucle infinie, fuite de descripteur). | `Seuil Sonar Way (New Code) : 0 nouveau Bug (Note A obligatoire)` |
-| **Security (Vulnerabilities & Hotspots)** | Failles OWASP Top 10 exploitables (injection SQL, eval(), secret en dur) ou zones sensibles (regex ReDoS, crypto, subprocess). | `0 Vulnérabilité (Note A) + 100 % des Security Hotspots audités sur le New Code` |
-| **Maintainability (Code Smells & Complexité Cognitive)** | Fonctions « plat de spaghettis » impossibles à relire (if/for imbriqués sur 6 niveaux) faisant exploser le temps de maintenance. | `Ratio de Dette Technique <= 5 % (Note A) et découpage des fonctions > 15 de complexité cognitive` |
-| **Coverage (Pytest coverage.xml) & Duplications** | Nouveau code livré sans filet de tests ou logique métier copiée-collée dans 4 fichiers (un correctif oublie les 3 autres copies). | `Couverture >= 80 % et Duplications <= 3 % sur le New Code` |
-| **Piège n°1 : Oublier -Dsonar.qualitygate.wait=true** | Par défaut, sonar-scanner envoie le rapport et rend la main avec Exit 0 AVANT que SonarQube ait calculé le verdict : la CI reste VERTE sur un Quality Gate ROUGE ! | `Toujours passer -Dsonar.qualitygate.wait=true (ou waitForQualityGate dans Jenkins)` |
-| **Piège n°2 : Shallow Clone (fetch-depth: 1) en CI** | Sans historique Git complet, SonarQube ne peut pas lancer git blame ni identifier quelles lignes font partie du « New Code » ! | `Toujours cloner avec fetch-depth: 0 (historique complet) dans le job SonarQube` |
-
-## 10. Contrats d’API (OpenAPI / Schema), Éradication des Tests Flaky & Pyramide vs Trophée de Tests
+## 7. Contrats d’API (OpenAPI / Schema), Éradication des Tests Flaky & Pyramide vs Trophée de Tests
 
 Lorsque PulseOrder grandit en entreprise, deux fléaux silencieux menacent la crédibilité de votre pipeline CI même avec 90 % de couverture : les Tests Flaky (instables) et les Ruptures de Contrat d'API. Un test « Flaky » est un test qui passe au vert 9 fois sur 10 et échoue au rouge 1 fois sur 10 sur exactement le même commit Git — presque toujours à cause d'une source non déterministe cachée dans le code : lecture directe de l'horloge système (datetime.now() qui échoue le dimanche ou à 23h59), génération aléatoire (uuid4, random), attente arbitraire (time.sleep(0.5) trop courte quand l'agent CI est chargé) ou état global partagé entre deux tests.
 
@@ -867,6 +686,187 @@ def test_quote_contract_blocks_breaking_rename():
     broken_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total_ttc": 86.4}
     with pytest.raises(AssertionError, match="Rupture de contrat API"):
         assert_quote_contract(broken_response)
+```
+
+## 8. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)
+
+Historiquement, l'audit de sécurité avait lieu une fois par an, juste avant la mise en production — quand corriger une faille d'architecture coûtait des semaines de retard. Le « Shift-Left Security » (ou DevSecOps) renverse cette logique en exécutant des scanners automatisés à chaque Pull Request.
+
+Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.6.1 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !).
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **1. SCA — Audit des Dépendances (pip-audit)** | Compare chaque paquet épinglé dans requirements.txt (ex: tornado==6.6.1) contre la base mondiale des vulnérabilités publiques (CVE / PyPA Advisory Database). | À chaque PR et chaque nuit (cron) : bloque la CI dès qu’une faille critique est publiée sur une librairie tierce. |
+| **2. SAST — Analyse Statique Sécurité (bandit -r src/)** | Inspecte l’arbre syntaxique de votre code Python pour repérer injections SQL, eval()/exec(), mots de passe en dur, hashlib.md5() faible ou subprocess(..., shell=True). | À chaque commit dans le portail CI (rapide : < 2 secondes). |
+| **3. Secret Scanning (gitleaks / pre-commit)** | Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant. | En local via .git/hooks/pre-commit ET côté serveur dans la CI. |
+
+**4 failles Python réelles bloquées par Bandit SAST vs leurs corrections sécurisées de production :**
+
+```python
+# === CODE VULNÉRABLE (Bloqué en ROUGE par "bandit -r src/ -ll" !) ===
+import sqlite3, subprocess
+
+DB_PASSWORD = "prod_password_en_dur"                        # [B105] Secret codé en dur dans Git !
+discount = eval(user_promo_formula)                         # [B307] Exécution arbitraire de code (RCE) !
+cursor.execute(f"SELECT * FROM orders WHERE id={order_id}") # [B608] Injection SQL (ex: "1 OR 1=1") !
+subprocess.run(f"ls {user_dir}", shell=True)                # [B602] Injection de commande Shell !
+
+# === CODE DURCI DE PRODUCTION (0 alerte Bandit SAST) ===
+import os, sqlite3, subprocess
+
+DB_PASSWORD = os.environ["DB_PASSWORD"]                     # Injecté en mémoire (Vault / Env, jamais dans Git)
+discount = float(user_promo_rate)                           # Conversion typée stricte (jamais eval())
+cursor.execute("SELECT * FROM orders WHERE id = ?", (order_id,))  # Requête SQL paramétrée (anti-SQLi)
+subprocess.run(["ls", user_dir], shell=False, check=True)   # Liste d'arguments sans interpréteur shell !
+```
+
+**Exécuter les 2 couches SAST (votre code) + SCA (paquets tiers) dans votre .venv Ubuntu :**
+
+```bash
+# 1. SAST : auditer tout src/ (-r récursif, -ll bloque sévérités Moyennes et Hautes uniquement) :
+bandit -r src/ -ll
+
+# 2. SCA : confronter toutes les versions figées de requirements.txt à la base mondiale des CVE :
+pip-audit -r requirements.txt
+```
+
+## 9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate, Métriques A–E, Clean as You Code) & Nexus (Proxy PyPI)
+
+Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions majeures arrivent dès le Jour 2 : comment gouverner la qualité et la sécurité du code sur la durée pour 50 développeurs (au-delà des outils locaux Ruff/Bandit), et comment exécuter pip install sans accès à pypi.org ?
+
+• Pourquoi SonarQube en PLUS de Ruff et Bandit ? Ruff et Bandit sont des garde-fous rapides (< 1 s) sur un commit isolé, mais ils n'ont aucune mémoire historique. SonarQube Community (On-Premise :9000) est le tour de contrôle centralisée qui agrège sur des mois : (1) la Fiabilité (Bugs : erreurs de logique, divisions par zéro, ressources non fermées), (2) la Sécurité (Vulnérabilités OWASP avérées + Security Hotspots à auditer par un humain), (3) la Maintenabilité (Code Smells, dette technique estimée en heures/jours, Complexité Cognitive), (4) la Couverture de tests (importée depuis Pytest coverage.xml), et (5) les Duplications de code (% de blocs copiés-collés). Chaque axe reçoit une note claire de A (irréprochable) à E (critique).
+
+• Quality Profile vs Quality Gate (ne jamais les confondre !) : le « Quality Profile » est la LISTE DES RÈGLES actives pour un langage (ex : les 250 règles Python du profil « Sonar Way »). Le « Quality Gate » est le CONTRAT PASS/FAIL qui bloque la Pull Request si un seuil est franchi (ex : couverture < 80 %, duplication > 3 %, ou note Fiabilité/Sécurité pire que A).
+
+• L'approche « Clean as You Code » (New Code vs Overall Code) : sur un projet vieux de 8 ans contenant 1 500 avertissements hérités, exiger 0 avertissement partout bloquerait toute l'entreprise. SonarQube distingue l'Overall Code (tout l'historique) du New Code (uniquement les lignes ajoutées ou modifiées depuis la dernière release ou sur la Pull Request) et applique le Quality Gate strictement sur le New Code : chaque sprint laisse la base de code plus propre qu'il ne l'a trouvée !
+
+• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf et protège contre la Dependency Confusion. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !
+
+> **Pratique immédiate & Ateliers Dédiés (3h30)**
+> L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer les rapports coverage.xml + junit-report.xml attendus par SonarQube. Pour déployer le serveur SonarQube (:9000), provoquer un vrai Quality Gate ROUGE puis repasser au VERT, ouvrez Addendum -> 5. Stack On-Premise -> 3. SonarQube & Trivy.
+
+```mermaid
+flowchart LR
+  DEV["1. Code Python +
+pytest --cov-report=xml"] --> SCAN["2. SonarScanner CLI
+(lit sonar-project.properties
++ coverage.xml)"]
+  SCAN -->|"Upload rapport"| SQ["3. SonarQube Server :9000
+(Compute Engine +
+Elasticsearch / DB)"]
+  SQ -->|"Quality Gate
+(-Dsonar.qualitygate.wait=true)"| GATE{"4. Verdict New Code
+0 Bug, 0 Faille,
+Cov >= 80%, Dup < 3%"}
+  GATE -->|"PASSED (Exit 0)"| OK["CI VERTE :
+Merge PR autorisé"]
+  GATE -->|"FAILED (Exit != 0)"| KO["CI ROUGE :
+Merge PR bloqué"]
+```
+
+> *Cycle complet SonarQube en CI : Pytest génère coverage.xml, SonarScanner envoie l’analyse au serveur (:9000) et attend le verdict bloquant du Quality Gate.*
+
+| Règle / Point clé | Risque / Pourquoi | Bonne pratique |
+| :--- | :--- | :--- |
+| **Reliability (Bugs) — Note A à E** | Code qui va planter ou produire un résultat faux en production (NoneType, boucle infinie, fuite de descripteur). | `Seuil Sonar Way (New Code) : 0 nouveau Bug (Note A obligatoire)` |
+| **Security (Vulnerabilities & Hotspots)** | Failles OWASP Top 10 exploitables (injection SQL, eval(), secret en dur) ou zones sensibles (regex ReDoS, crypto, subprocess). | `0 Vulnérabilité (Note A) + 100 % des Security Hotspots audités sur le New Code` |
+| **Maintainability (Code Smells & Complexité Cognitive)** | Fonctions « plat de spaghettis » impossibles à relire (if/for imbriqués sur 6 niveaux) faisant exploser le temps de maintenance. | `Ratio de Dette Technique <= 5 % (Note A) et découpage des fonctions > 15 de complexité cognitive` |
+| **Coverage (Pytest coverage.xml) & Duplications** | Nouveau code livré sans filet de tests ou logique métier copiée-collée dans 4 fichiers (un correctif oublie les 3 autres copies). | `Couverture >= 80 % et Duplications <= 3 % sur le New Code` |
+| **Piège n°1 : Oublier -Dsonar.qualitygate.wait=true** | Par défaut, sonar-scanner envoie le rapport et rend la main avec Exit 0 AVANT que SonarQube ait calculé le verdict : la CI reste VERTE sur un Quality Gate ROUGE ! | `Toujours passer -Dsonar.qualitygate.wait=true (ou waitForQualityGate dans Jenkins)` |
+| **Piège n°2 : Shallow Clone (fetch-depth: 1) en CI** | Sans historique Git complet, SonarQube ne peut pas lancer git blame ni identifier quelles lignes font partie du « New Code » ! | `Toujours cloner avec fetch-depth: 0 (historique complet) dans le job SonarQube` |
+
+## 10. Culture CI d’Entreprise : Trunk-Based Development, « Stop the Line », Tests Flaky & Quality Gate
+
+L'Intégration Continue n'est pas seulement un outil technique (Pytest ou GitHub Actions) : c'est d'abord une discipline d'équipe héritée du Lean Manufacturing (Toyota). Deux principes culturels font toute la différence entre une équipe qui livre sereinement 10 fois par jour et une équipe bloquée en permanence :
+
+• Trunk-Based Development (petits lots fréquents) : Plutôt que de travailler 3 semaines sur une branche géante de 4 000 lignes (qui provoquera des conflits massifs et des revues impossibles), chaque développeur découpe son travail en petites Pull Requests fusionnées chaque jour sur main (le « tronc »). Si une fonctionnalité n'est pas finie, on la masque derrière un Feature Flag (variable booléenne) plutôt que de la laisser diverger hors de main.
+
+• Le principe « Stop the Line » (la corde Andon) & Tolérance zéro aux tests Flaky : Si un build casse sur main, réparer la CI (ou faire git revert) devient la priorité N°1 de toute l'équipe avant d'ajouter la moindre nouvelle fonctionnalité. De même, un test « flaky » (qui échoue 1 fois sur 5 sans raison apparente) détruit la confiance dans la CI car les développeurs prennent l'habitude d'ignorer le rouge et de cliquer sur « Re-run » : un test flaky doit être immédiatement mis en quarantaine et rendu déterministe.
+
+• Budgets de temps (< 5 minutes) : En plaçant les contrôles par ordre croissant de lenteur (Ruff 0.2s -> Bandit 1s -> Unitaires 0.5s -> Intégration Tornado 2s) dans un script strict (set -euo pipefail) relié aux Branch Protection Rules de main, le Quality Gate protège la production sans jamais ralentir les développeurs.
+
+```mermaid
+flowchart LR
+  PR["Pull Request"] --> G1["1. Ruff Lint
+(0.2s)"]
+  G1 -->|"exit 0"| G2["2. Sécurité
+Bandit + pip-audit"]
+  G2 -->|"exit 0"| G3["3. Tests Unitaires
+Pytest (< 1s)"]
+  G3 -->|"exit 0"| G4["4. Intégration Tornado
++ Couverture >= 80%"]
+  G4 -->|"exit 0"| MERGE["Quality Gate VERT
+PR fusionnable !"]
+  G1 -.->|"exit != 0"| RED["BLOQUÉ (Fail-Fast)"]
+  G2 -.->|"exit != 0"| RED
+  G3 -.->|"exit != 0"| RED
+  G4 -.->|"exit != 0"| RED
+```
+
+> *Portail CI complet (Quality Gate) : les vérifications les plus rapides tournent en premier pour un retour immédiat.*
+
+## 11. Idées Reçues & Erreurs Classiques de Débutant en CI, Tests, Mocks & Couverture
+
+En Intégration Continue, le piège le plus dangereux n'est pas un pipeline ROUGE (qui vous avertit honnêtement d'un problème), mais un pipeline « FAUX VERT » : tous les voyants sont verts alors que la logique métier, les dépendances ou la sécurité sont percées de toutes parts.
+
+Clarifions les 8 grandes idées reçues conceptuelles sur la CI, les tests, les mocks et la couverture de code, puis les 8 erreurs pratiques de débutant à bannir dès aujourd'hui :
+
+> **Règle d’Or d’un Test Automatisé Fiable : « Si je casse le code, le test DOIT rougir »**
+> Vous doutez de l'efficacité d'un test unitaire que vous venez d'écrire ? Faites l'expérience du saboteur pendant 10 secondes : inversez volontairement un signe (+ au lieu de -) dans src/pricing.py et relancez pytest. Si pytest reste VERT malgré votre sabotage, votre test est une coquille vide !
+
+```mermaid
+flowchart LR
+  TRAP["Pourquoi un build « FAUX VERT » arrive en prod ?"] --> C1["Piège 1 : Bash sans set -euo pipefail
+(ruff échoue -> script renvoie quand même exit 0)"]
+  TRAP --> C2["Piège 2 : Fonction appelée sans assert
+(couverture 95% mais 0 vérification métier)"]
+  TRAP --> C3["Piège 3 : Tout est Mocké
+(le vrai serveur HTTP Tornado n'a jamais démarré)"]
+  C1 --> FIX["Parade : set -euo pipefail + --cov-branch + Tests d'intégration réels AsyncHTTPTestCase"]
+  C2 --> FIX
+  C3 --> FIX
+```
+
+> *Les 3 causes majeures d’un pipeline « Faux Vert » en entreprise et la triple parade appliquée sur PulseOrder.*
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Faire de la CI, c’est simplement avoir installé Jenkins ou GitHub Actions »** | La CI est d’abord une pratique d’équipe : fusionner son travail sur main au moins une fois par jour. Faire tourner Jenkins sur une branche isolée pendant 3 semaines, c’est de l’isolation continue — le carnage des conflits aura quand même lieu à la fin ! | Découpez vos tâches en petites Pull Requests quotidiennes (< 200 lignes) protégées par des Feature Flags. |
+| **« Pytest affiche 100 % de tests VERTS, donc mon application n’a pas de bug »** | Comme l’a formulé Dijkstra : « Les tests prouvent la présence de bugs, jamais leur absence ». Si vos tests ne vérifient que le cas idéal (2 + 2 == 4), votre code plantera dès le premier panier vide, prix négatif ou timeout réseau. | Pour chaque fonction, testez systématiquement : cas nominal + valeurs limites (0, vide) + cas d’erreur attendus (pytest.raises). |
+| **« 90 % de couverture de code (coverage) prouve que 90 % des fonctionnalités sont justes »** | La couverture de lignes mesure uniquement quelles lignes Python ont été traversées, PAS si leur résultat a été vérifié par un assert ! Une fonction exécutée sans assert (ou un if sans else testé) gonfle le score artificiellement. | Activez la couverture de branches (--cov-branch), inspectez les lignes manquantes (term-missing) et exigez de vraies assertions métier. |
+| **« Plus on met de Mocks partout, plus les tests sont professionnels »** | Abuser des Mocks finit par tester que vos Mocks renvoient bien ce que vous leur avez programmé de renvoyer ! Si la vraie route HTTP Tornado ou le vrai schéma SQL change, 100 % des tests mockés restent VERTS alors que la prod crashe. | Mockez uniquement l’extérieur imprévisible (API bancaire tierce, horloge), mais gardez de vrais tests d’intégration AsyncHTTPTestCase. |
+| **« Les tests End-to-End (navigateur complet) suffisent puisqu’ils testent comme un vrai client »** | C’est l’anti-pattern du Cône de Glace : une suite composée à 90 % de tests E2E met 45 minutes, casse au moindre changement de texte CSS et dit « échec » sans indiquer quelle fonction Python est fautive. | Respectez la Pyramide : ~70 % d’unitaires (< 5 ms), ~20 % d’intégration API (~100 ms), ~10 % d’E2E sur les parcours vitaux. |
+| **« Un Linter (Ruff) ne sert qu’à faire joli sur les espaces et les guillemets »** | Le formatage (ruff format) est esthétique, mais l’analyse statique AST (ruff check + bandit) parse l’arbre syntaxique pour attraper de vrais crashes avant exécution : variable non définie (F821), argument mutable piégé (B006) ou eval() dangereux. | Placez ruff check et bandit en toute première étape Fail-Fast (0,2 seconde) avant même de lancer Pytest. |
+| **« Bandit (SAST) est vert, donc notre application Python n’a aucune faille de sécurité »** | Bandit (SAST) ne lit que VOTRE code dans src/. Or 80 à 90 % du code réellement exécuté en mémoire provient des bibliothèques tierces installées via pip, qui peuvent contenir une CVE critique publiée hier ! | Combinez toujours les deux : SAST sur votre code (bandit -r src/) + SCA sur vos dépendances (pip-audit -r requirements.txt). |
+| **« Un environnement virtuel .venv est une mini machine virtuelle qui ralentit Python »** | .venv n’émule aucun matériel ni système d’exploitation (0 % de surcoût CPU ou RAM). C’est un simple dossier contenant un lien vers python3 et son propre répertoire site-packages/ isolé du système Ubuntu. | Un projet = un .venv dédié hors de Git (listé dans .gitignore), alimenté par un requirements.txt aux versions figées (==). |
+
+### Erreurs classiques de débutant en pratique
+
+| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `pip install tornado ; (globalement hors .venv)` | Pollue le Python système d'Ubuntu (bloqué par PEP 668 sur Ubuntu 24.04) et installe des versions flottantes impossibles à reproduire sur l'agent CI. | `python3 -m venv .venv ; source .venv/bin/activate ; pip install -r requirements.txt` |
+| `requirements.txt sans == ; (ex: tornado au lieu de ==6.4.2)` | Vendredi tout passe en v6.4 ; dimanche soir une v7.0 incompatible sort sur PyPI : lundi matin votre pipeline CI casse alors que personne n'a touché au code ! | `Épingler toutes les versions : ; tornado==6.6.1 ; pytest==9.0.3` |
+| `Script Bash CI sans ; set -euo pipefail` | En Bash par défaut, seul le code retour de la DERNIÈRE ligne compte : si ruff échoue à la ligne 3 mais qu'un echo réussit à la ligne 10, le script renvoie exit 0 (FAUX VERT) ! | `#!/usr/bin/env bash ; set -euo pipefail` |
+| `Test sans assert ou avec ; try / except: pass` | Exécute la fonction (ce qui monte la couverture à 100 % !) mais avale les erreurs sans jamais faire échouer Pytest : un test fantôme qui ne protège rien. | `Assertions explicites (assert ...) ; + with pytest.raises(ValueError):` |
+| `Tests dépendant de l’ordre, ; de datetime.now() ou du Web` | Crée des tests « Flaky » (verts à 14h, rouges à minuit ou quand le Wi-Fi coupe). L'équipe finit par ne plus croire au rouge et clique sur Re-run à l'aveugle. | `Fixtures isolées (tmp_path), ; horloge/taux injectés en paramètres` |
+| `Commiter le dossier .venv/ ; ou __pycache__/ dans Git` | Envoie 4 000 fichiers binaires compilés pour votre chemin local (/home/alice/...) dans Git : alourdit le dépôt de 150 Mo et casse chez tous vos collègues. | `Mettre .venv/ et __pycache__/ ; dans .gitignore dès la minute 1` |
+| `Ajouter # noqa ou # nosec ; pour faire taire le linter` | Débrancher le détecteur de fumée n'éteint pas l'incendie : vous masquez une variable non initialisée ou un mot de passe en dur qui explosera en production. | `Lire la règle exacte (ruff rule F821) ; et corriger le vrai défaut` |
+| `Corriger un bug sans écrire ; de Test de Régression` | Vous réparez le bug à la main aujourd'hui ; trois semaines plus tard, un refactoring réintroduit exactement le même bug en production sans que la CI ne bronche. | `1) Écrire le test qui reproduit (ROUGE) ; 2) Corriger le code (VERT garanti à vie)` |
+
+**Vérifier qu’un portail CI ne laisse passer aucun « Faux Vert » (Branches + Sabotage + Dépendances) :**
+
+```bash
+# 1. Mesurer la vraie couverture de BRANCHES (if/else) et afficher les lignes non testées :
+pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
+
+# 2. Vérifier que votre script CI propage bien un code de sortie non-nul (exit != 0) en cas d'erreur :
+bash -n scripts/ci-gate.sh                 # Vérifie la syntaxe Bash
+head -n 3 scripts/ci-gate.sh               # Doit contenir : set -euo pipefail
+
+# 3. Combiner analyse de VOTRE code (SAST) + analyse des PAQUETS TIERS (SCA) :
+bandit -r src/ -ll && pip-audit -r requirements.txt
 ```
 
 ## Matrice de Diagnostic & Dépannage

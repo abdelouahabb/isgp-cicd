@@ -123,7 +123,25 @@ pulse-order-tornado:1.0.0"]
 
 > *Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.*
 
-## 2. Conteneurs Docker, Images, Réseau (-p), Multi-Stage & Cache par Couches
+## 2. Sous le Capot de Docker : Conteneur vs VM, Namespaces, cgroups, OverlayFS & Volumes
+
+Beaucoup de débutants pensent qu'un conteneur Docker est « une petite machine virtuelle ». C'est faux — et comprendre la vraie différence change tout pour le débogage sur Ubuntu ! Un conteneur est en réalité un simple processus Linux normal (ici python -m src.app) isolé par deux mécanismes du noyau Linux :
+
+• Linux Namespaces (l'isolation) : donne au conteneur l'illusion d'avoir sa propre table de processus (PID 1), son propre réseau IP virtuel (NET) et son propre système de fichiers racine / (MNT) — il ne peut ni voir ni tuer les processus de votre VM Ubuntu.
+
+• Linux cgroups (les limites matérielles) : empêche un conteneur buggé de consommer 100 % du CPU ou toute la RAM de la VM (ex : docker run --memory=256m --cpus=0.5 ...).
+
+• OverlayFS & Persistance (Volumes vs Bind Mounts) : une Image Docker est un empilement de couches en lecture seule. Quand vous lancez un conteneur, Docker pose une fine couche d'écriture éphémère par-dessus — dès que vous faites docker rm, cette couche disparaît ! Pour conserver des données (base de données, uploads) ou partager un dossier local, utilisez un Volume géré par Docker (-v pgdata:/var/lib/postgresql/data) ou un Bind Mount (-v $(pwd):/app).
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **Machine Virtuelle (VMware / Hyper-V)** | Émule du matériel complet et démarre un noyau OS invité entier (Ubuntu/Windows) par VM. | Isolation maximale (multi-OS, noyau différent), mais lourd (2–4 Go RAM, 30s de boot). |
+| **Conteneur Docker (Namespaces + cgroups)** | Partage le noyau Linux de l’hôte ; isole uniquement processus, réseau et fichiers. | Microservices et CI/CD : démarre en < 0,5s, consomme ~30 Mo RAM, identique du laptop à la prod. |
+| **Volume Docker (-v nom:/chemin)** | Stockage persistant géré par Docker dans /var/lib/docker/volumes/ (survit à docker rm). | Indispensable en production pour toute base de données (PostgreSQL, Redis, fichiers clients). |
+| **Bind Mount (-v ./dossier:/app)** | Monte directement un dossier de votre VM Ubuntu à l’intérieur du conteneur en temps réel. | Uniquement en développement local (hot-reload) ou pour injecter un fichier de config / modèle ML en lecture seule (:ro). |
+| **Docker Compose (compose.yaml)** | Déclare et démarre en 1 commande (docker compose up -d) plusieurs conteneurs (API + Redis/PostgreSQL) sur un réseau virtuel privé. | Indispensable dès que votre app parle à une base ou un cache : les services se joignent par leur NOM DNS (ex: redis:6379, jamais localhost !). |
+
+## 3. Conteneurs Docker, Images, Réseau (-p), Multi-Stage & Cache par Couches
 
 Avant les années 1950, charger un cargo prenait une semaine car les sacs de blé, les caisses en bois et les tonneaux avaient tous des tailles différentes. L'invention du conteneur maritime standardisé a révolutionné le commerce mondial : peu importe ce qu'il y a à l'intérieur, n'importe quel bateau, train ou camion sait le transporter.
 
@@ -161,7 +179,7 @@ Si votre projet Python ou Go/Rust a besoin de compilateurs lourds (gcc, build-es
 
 Une image Docker doit contenir le CODE et les DÉPENDANCES (~150 Mo), jamais vos jeux de données historiques (CSV/Parquet) ni vos gros modèles entraînés (.onnx/.pkl). Montez-les en volume lecture seule (-v /data/models:/app/models:ro) au démarrage : votre image reste légère, le build prend 2 secondes et vous mettez à jour le modèle sans rebuilder l'image !
 
-## 3. Les 6 Règles d’Or d’un Dockerfile de Production
+## 4. Les 6 Règles d’Or d’un Dockerfile de Production
 
 Un Dockerfile mal écrit peut transformer une petite faille applicative en prise de contrôle totale du serveur ou faire fuiter vos mots de passe dans le Registry. Voici les 6 règles vérifiées en entreprise (et dans notre pipeline du Jour 4) :
 
@@ -174,87 +192,7 @@ Un Dockerfile mal écrit peut transformer une petite faille applicative en prise
 | **5. Fichier .dockerignore complet** | Sans .dockerignore, COPY . embarque votre fichier .env (secrets), .venv/ et tout votre dossier .git/ dans l’image ! | `Lister .git, .env, .venv et __pycache__ dans .dockerignore` |
 | **6. Zéro secret dans ENV ou ARG** | Toute personne qui inspecte l’image (docker history) peut lire en clair les variables ENV gravées dans le Dockerfile. | `Injecter les secrets uniquement au démarrage (docker run -e ... ou --env-file)` |
 
-## 4. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry
-
-Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?
-
-• 1. L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : c'est une signature mathématique de 64 caractères calculée sur tous les octets de l'artefact. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.
-
-• 2. La vraie question : « POURQUOI créer un SBOM si j'ai DÉJÀ scanné mon image avec Trivy au build ? » — Voici les 3 vraies raisons métier qui changent tout :
-
-  (a) POURQUOI N°1 — LES FAILLES FUTURES (Zéro-Day 6 mois plus tard) : le 10 janvier, vous buildez pulse-order:1.0.0 et Trivy affiche 0 CVE (VERT) car aucune faille n'est encore connue dans openssl 3.0.15. Le 15 juin (5 mois plus tard !), une faille critique mondiale est découverte dans openssl 3.0.15 ! Personne ne rebuilde vos 150 services en production ce soir-là : sans SBOM archivé, personne ne sait quels conteneurs tournent avec cette vieille version ! Avec le SBOM (radiographie permanente), votre plateforme (Dependency-Track / Harbor) croise la nouvelle CVE avec tous vos SBOM en 2 secondes et vous donne la liste exacte des 7 services à patcher SANS toucher aux serveurs de prod.
-
-  (b) POURQUOI N°2 — CONFORMITÉ LÉGALE & LICENCES (Banques, Santé, EU CRA) : avant d'accepter un logiciel en production, un client bancaire ou un régulateur (directive européenne Cyber Resilience Act, US EO 14028) exige la preuve vérifiable qu'aucune bibliothèque sous licence virale interdite (ex : AGPL/GPL dans un produit propriétaire) ni composant compromis n'a été embarqué par erreur.
-
-  (c) POURQUOI N°3 — ÉCLAIRER LES BOÎTES NOIRES (90 paquets invisibles) : requirements.txt ne liste que vos 5 paquets Python directs, mais cache ~90 paquets système Debian (openssl, glibc, zlib, ca-certificates) et toutes les sous-dépendances transitives. Un SBOM standard CycloneDX / SPDX recense 100 % de cette matière invisible avec un identifiant universel PURL (pkg:pypi/tornado@6.6.1, pkg:deb/debian/openssl@3.0.15), et se ré-analyse hors-ligne des mois plus tard avec 'trivy sbom dist/sbom.cdx.json' !
-
-```mermaid
-flowchart LR
-  IMG["Image Docker
-pulse-order-tornado:1.0.0
-(OS Debian + Python)"] --> GEN["1. Génération SBOM
-trivy image --format cyclonedx
--> sbom.cdx.json"]
-  GEN --> CAT["2. Inventaire Complet
-~90 paquets OS (openssl, glibc)
-+ Paquets Python + Licences + PURL"]
-  CAT --> STORE["3. Archivage
-Harbor / Dependency-Track"]
-  CVE["4. Vendredi 22h :
-Nouvelle CVE Mondiale !"] --> SCAN["trivy sbom sbom.cdx.json
-(Sans rebuilder l'image !)"]
-  STORE --> SCAN
-  SCAN --> LIST["En 2s : liste exacte
-des 7 services à patcher !"]
-```
-
-> *Cycle de vie d’un SBOM standardisé (CycloneDX) : de l’inventaire complet OS + Python au build jusqu’à la réponse en 2 secondes lors d’une alerte CVE.*
-
-| Approche / Outil | Principe | Quand l’utiliser |
-| :--- | :--- | :--- |
-| **requirements.txt (Liste dev directe)** | Ne contient que les 5 paquets Python écrits à la main par le développeur. | Indispensable pour pip install, mais aveugle sur les 90 paquets OS Debian et les licences. |
-| **SBOM Python artisanal (pip freeze -> JSON)** | Capture les dépendances Python directes + transitives à l’intérieur du conteneur. | Bon 1er exercice pédagogique (Étape 4 du TP), mais ne couvre pas les couches OS Debian/Alpine. |
-| **SBOM Standard CycloneDX / SPDX (trivy image --format cyclonedx)** | Format ISO/OWASP recensant 100 % des paquets OS + Python + PURL + licences + empreintes. | Obligatoire en entreprise (banque, santé, réglementation EU CRA) et ré-analysable hors-ligne via trivy sbom. |
-
-**Cycle Registry + Génération d’un vrai SBOM CycloneDX (OS + Python) & Ré-audit CVE instantané :**
-
-```python
-# === 1. GÉNÉRER UN VRAI SBOM STANDARD CYCLONEDX (paquets OS Debian + Python + PURL + Licences) ===
-trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
-# Compter le nombre réel de composants recensés (~95 composants OS + Python !) :
-jq '.components | length' dist/sbom.cdx.json
-# Afficher quelques identifiants universels PURL (pkg:deb/... et pkg:pypi/...) :
-jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl'
-
-# === 2. SCÉNARIO VENDREDI 22H : Ré-auditer le SBOM sans toucher au conteneur ===
-trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
-
-# === 3. CYCLE REGISTRY 100 % ON-PREMISE (localhost:5000 / Harbor) ===
-docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
-docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
-docker push localhost:5000/pulse-order-tornado:1.0.0
-docker pull localhost:5000/pulse-order-tornado:1.0.0
-```
-
-## 5. Sous le Capot de Docker : Conteneur vs VM, Namespaces, cgroups, OverlayFS & Volumes
-
-Beaucoup de débutants pensent qu'un conteneur Docker est « une petite machine virtuelle ». C'est faux — et comprendre la vraie différence change tout pour le débogage sur Ubuntu ! Un conteneur est en réalité un simple processus Linux normal (ici python -m src.app) isolé par deux mécanismes du noyau Linux :
-
-• Linux Namespaces (l'isolation) : donne au conteneur l'illusion d'avoir sa propre table de processus (PID 1), son propre réseau IP virtuel (NET) et son propre système de fichiers racine / (MNT) — il ne peut ni voir ni tuer les processus de votre VM Ubuntu.
-
-• Linux cgroups (les limites matérielles) : empêche un conteneur buggé de consommer 100 % du CPU ou toute la RAM de la VM (ex : docker run --memory=256m --cpus=0.5 ...).
-
-• OverlayFS & Persistance (Volumes vs Bind Mounts) : une Image Docker est un empilement de couches en lecture seule. Quand vous lancez un conteneur, Docker pose une fine couche d'écriture éphémère par-dessus — dès que vous faites docker rm, cette couche disparaît ! Pour conserver des données (base de données, uploads) ou partager un dossier local, utilisez un Volume géré par Docker (-v pgdata:/var/lib/postgresql/data) ou un Bind Mount (-v $(pwd):/app).
-
-| Approche / Outil | Principe | Quand l’utiliser |
-| :--- | :--- | :--- |
-| **Machine Virtuelle (VMware / Hyper-V)** | Émule du matériel complet et démarre un noyau OS invité entier (Ubuntu/Windows) par VM. | Isolation maximale (multi-OS, noyau différent), mais lourd (2–4 Go RAM, 30s de boot). |
-| **Conteneur Docker (Namespaces + cgroups)** | Partage le noyau Linux de l’hôte ; isole uniquement processus, réseau et fichiers. | Microservices et CI/CD : démarre en < 0,5s, consomme ~30 Mo RAM, identique du laptop à la prod. |
-| **Volume Docker (-v nom:/chemin)** | Stockage persistant géré par Docker dans /var/lib/docker/volumes/ (survit à docker rm). | Indispensable en production pour toute base de données (PostgreSQL, Redis, fichiers clients). |
-| **Bind Mount (-v ./dossier:/app)** | Monte directement un dossier de votre VM Ubuntu à l’intérieur du conteneur en temps réel. | Uniquement en développement local (hot-reload) ou pour injecter un fichier de config / modèle ML en lecture seule (:ro). |
-| **Docker Compose (compose.yaml)** | Déclare et démarre en 1 commande (docker compose up -d) plusieurs conteneurs (API + Redis/PostgreSQL) sur un réseau virtuel privé. | Indispensable dès que votre app parle à une base ou un cache : les services se joignent par leur NOM DNS (ex: redis:6379, jamais localhost !). |
-
-## 6. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité
+## 5. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité
 
 Docker paraît magique au premier abord (« je lance docker run et ça marche ! »), ce qui engendre énormément de fausses croyances : confondre un conteneur avec une VM, croire que EXPOSE ouvre un port, penser que supprimer un secret à la ligne suivante du Dockerfile l'efface de l'image, ou ignorer que Docker contourne le pare-feu UFW d'Ubuntu !
 
@@ -316,6 +254,68 @@ docker run --rm pulse-order-tornado:1.0.0 id
 
 # 3. Vérifier sur la VM Ubuntu que le port est bien lié à 127.0.0.1 et NON exposé sur 0.0.0.0 :
 ss -tulpn | grep 8881
+```
+
+## 6. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry
+
+Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?
+
+• 1. L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : c'est une signature mathématique de 64 caractères calculée sur tous les octets de l'artefact. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.
+
+• 2. La vraie question : « POURQUOI créer un SBOM si j'ai DÉJÀ scanné mon image avec Trivy au build ? » — Voici les 3 vraies raisons métier qui changent tout :
+
+  (a) POURQUOI N°1 — LES FAILLES FUTURES (Zéro-Day 6 mois plus tard) : le 10 janvier, vous buildez pulse-order:1.0.0 et Trivy affiche 0 CVE (VERT) car aucune faille n'est encore connue dans openssl 3.0.15. Le 15 juin (5 mois plus tard !), une faille critique mondiale est découverte dans openssl 3.0.15 ! Personne ne rebuilde vos 150 services en production ce soir-là : sans SBOM archivé, personne ne sait quels conteneurs tournent avec cette vieille version ! Avec le SBOM (radiographie permanente), votre plateforme (Dependency-Track / Harbor) croise la nouvelle CVE avec tous vos SBOM en 2 secondes et vous donne la liste exacte des 7 services à patcher SANS toucher aux serveurs de prod.
+
+  (b) POURQUOI N°2 — CONFORMITÉ LÉGALE & LICENCES (Banques, Santé, EU CRA) : avant d'accepter un logiciel en production, un client bancaire ou un régulateur (directive européenne Cyber Resilience Act, US EO 14028) exige la preuve vérifiable qu'aucune bibliothèque sous licence virale interdite (ex : AGPL/GPL dans un produit propriétaire) ni composant compromis n'a été embarqué par erreur.
+
+  (c) POURQUOI N°3 — ÉCLAIRER LES BOÎTES NOIRES (90 paquets invisibles) : requirements.txt ne liste que vos 5 paquets Python directs, mais cache ~90 paquets système Debian (openssl, glibc, zlib, ca-certificates) et toutes les sous-dépendances transitives. Un SBOM standard CycloneDX / SPDX recense 100 % de cette matière invisible avec un identifiant universel PURL (pkg:pypi/tornado@6.6.1, pkg:deb/debian/openssl@3.0.15), et se ré-analyse hors-ligne des mois plus tard avec 'trivy sbom dist/sbom.cdx.json' !
+
+```mermaid
+flowchart LR
+  IMG["Image Docker
+pulse-order-tornado:1.0.0
+(OS Debian + Python)"] --> GEN["1. Génération SBOM
+trivy image --format cyclonedx
+-> sbom.cdx.json"]
+  GEN --> CAT["2. Inventaire Complet
+~90 paquets OS (openssl, glibc)
++ Paquets Python + Licences + PURL"]
+  CAT --> STORE["3. Archivage
+Harbor / Dependency-Track"]
+  CVE["4. Vendredi 22h :
+Nouvelle CVE Mondiale !"] --> SCAN["trivy sbom sbom.cdx.json
+(Sans rebuilder l'image !)"]
+  STORE --> SCAN
+  SCAN --> LIST["En 2s : liste exacte
+des 7 services à patcher !"]
+```
+
+> *Cycle de vie d’un SBOM standardisé (CycloneDX) : de l’inventaire complet OS + Python au build jusqu’à la réponse en 2 secondes lors d’une alerte CVE.*
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **requirements.txt (Liste dev directe)** | Ne contient que les 5 paquets Python écrits à la main par le développeur. | Indispensable pour pip install, mais aveugle sur les 90 paquets OS Debian et les licences. |
+| **SBOM Python artisanal (pip freeze -> JSON)** | Capture les dépendances Python directes + transitives à l’intérieur du conteneur. | Bon 1er exercice pédagogique (Étape 4 du TP), mais ne couvre pas les couches OS Debian/Alpine. |
+| **SBOM Standard CycloneDX / SPDX (trivy image --format cyclonedx)** | Format ISO/OWASP recensant 100 % des paquets OS + Python + PURL + licences + empreintes. | Obligatoire en entreprise (banque, santé, réglementation EU CRA) et ré-analysable hors-ligne via trivy sbom. |
+
+**Cycle Registry + Génération d’un vrai SBOM CycloneDX (OS + Python) & Ré-audit CVE instantané :**
+
+```python
+# === 1. GÉNÉRER UN VRAI SBOM STANDARD CYCLONEDX (paquets OS Debian + Python + PURL + Licences) ===
+trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
+# Compter le nombre réel de composants recensés (~95 composants OS + Python !) :
+jq '.components | length' dist/sbom.cdx.json
+# Afficher quelques identifiants universels PURL (pkg:deb/... et pkg:pypi/...) :
+jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl'
+
+# === 2. SCÉNARIO VENDREDI 22H : Ré-auditer le SBOM sans toucher au conteneur ===
+trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
+
+# === 3. CYCLE REGISTRY 100 % ON-PREMISE (localhost:5000 / Harbor) ===
+docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
+docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
+docker push localhost:5000/pulse-order-tornado:1.0.0
+docker pull localhost:5000/pulse-order-tornado:1.0.0
 ```
 
 ## 7. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline

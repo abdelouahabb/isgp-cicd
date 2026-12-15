@@ -2346,7 +2346,7 @@ def test_shipping_fee_override_with_monkeypatch(monkeypatch):
   },
   {
     id: 'ci-ch5-forecast-mockdata',
-    title: '5 bis. Mock Data & Données Synthétiques pour Ingénieurs Forecast / Data (Séries Temporelles, Seed Fixe, Qualité & Golden Datasets)',
+    title: '6. Mock Data & Données Synthétiques pour Ingénieurs Forecast / Data (Séries Temporelles, Seed Fixe, Qualité & Golden Datasets)',
     paragraphs: [
       "Pour un ingénieur Forecast, Data Engineer ou Data Scientist, la question la plus fréquente face à la CI est : « Mon code lit 50 millions de lignes dans BigQuery / PostgreSQL et appelle une API météo pour prévoir la demande de demain — comment puis-je le tester en 2 secondes dans une CI sans base de production ? »",
       "Règle d'or absolue : un pipeline CI ne doit JAMAIS exécuter ses tests unitaires contre le Data Warehouse de production ! Pourquoi ? (1) C'est lent et coûteux (facturation par To scanné), (2) non déterministe (les données d'hier changent chaque matin -> tests Flaky garantis), (3) dangereux (fuite de données personnelles PII ou de credentials prod sur les Runners CI), et (4) impossible en réseau hors-ligne. La réponse professionnelle repose sur 4 familles de Mock Data déterministes :",
@@ -2430,8 +2430,114 @@ def test_rejects_corrupted_demand_rows(bad_value):
             raise ValueError(f"Donnée de demande invalide détectée : {bad_value}")`
   },
   {
+    id: 'ci-ch9-contracts-flaky',
+    title: '7. Contrats d’API (OpenAPI / Schema), Éradication des Tests Flaky & Pyramide vs Trophée de Tests',
+    paragraphs: [
+      "Lorsque PulseOrder grandit en entreprise, deux fléaux silencieux menacent la crédibilité de votre pipeline CI même avec 90 % de couverture : les Tests Flaky (instables) et les Ruptures de Contrat d'API. Un test « Flaky » est un test qui passe au vert 9 fois sur 10 et échoue au rouge 1 fois sur 10 sur exactement le même commit Git — presque toujours à cause d'une source non déterministe cachée dans le code : lecture directe de l'horloge système (datetime.now() qui échoue le dimanche ou à 23h59), génération aléatoire (uuid4, random), attente arbitraire (time.sleep(0.5) trop courte quand l'agent CI est chargé) ou état global partagé entre deux tests.",
+      "Pourquoi un seul test flaky à 2 % d'échec est-il mortel ? Sur une suite de 100 tests, la probabilité qu'au moins un test plante au hasard dépasse vite 80 % : les développeurs cessent de faire confiance au signal rouge et cliquent machinalement sur « Re-run » jusqu'à ce qu'un vrai bug passe en production ! La parade d'ingénierie s'appelle l'Injection de Dépendances Déterministe : au lieu d'appeler datetime.now() en dur au fond d'une fonction métier, on passe une fonction d'horloge (clock=...) en paramètre afin d'injecter une date UTC figée pendant Pytest.",
+      "Le second angle mort survient entre microservices : vos tests unitaires de PulseOrder sont 100 % verts, ceux du service Facturation (qui a mocké la réponse de PulseOrder) sont 100 % verts aussi... mais un développeur a renommé le champ JSON \"total\" en \"total_ttc\" dans POST /api/quote ! En production, Facturation plante immédiatement avec KeyError: 'total'. Les Tests de Contrat d'API (validation stricte OpenAPI / JSON Schema côté producteur et Consumer-Driven Contracts type Pact) verrouillent la structure exacte, les types et les champs obligatoires échangés sur le réseau. C'est d'ailleurs le cœur du « Trophée des Tests » (popularisé par Kent C. Dodds en complément de la Pyramide de Mike Cohn) : s'appuyer sur un socle d'analyse statique (Ruff/typage) et donner la part belle aux tests d'intégration et de contrat HTTP réels en mémoire (AsyncHTTPTestCase Tornado) qui vérifient le vrai câblage JSON sans la lenteur d'un navigateur E2E."
+    ],
+    callout: {
+      title: 'Politique « Tolérance Zéro Flaky » : Quarantaine immédiate & SLA de réparation sous 48h',
+      body: "Ne cliquez jamais sur « Relancer le job » pour faire passer une Pull Request en espérant un coup de chance ! Si un test échoue de façon intermittente : (1) isolez-le immédiatement en quarantaine explicite (@pytest.mark.flaky) avec un ticket prioritaire, (2) remplacez tout time.sleep() ou datetime.now() par une horloge injectée ou une boucle d'attente bornée (polling), et (3) prouvez sa stabilité en l'exécutant 50 fois d'affilée avant de le réintégrer au Quality Gate bloquant."
+    },
+    mermaidDiagram: `flowchart LR
+  subgraph PYR["Pyramide vs Trophée des Tests sur PulseOrder"]
+    ST["Socle Statique : Ruff AST + Schémas JSON (< 0.2s)"] --> UT["Tests Unitaires Purs : Formules pricing.py + Horloge injectée (< 5ms)"]
+    UT --> CT["Cœur du Trophée : Intégration Tornado AsyncHTTPTestCase + Contrat OpenAPI (~40ms)"]
+    CT --> E2E["Sommet E2E : Parcours critique complet (Pré-prod)"]
+  end
+  subgraph CONTRACT["Garde-Fou Contrat API (POST /api/quote)"]
+    PROD["Producteur PulseOrder\nRéponse JSON réelle"] --> VAL{"Validation Schéma\nChamps & Types requis"}
+    VAL -->|"total: number présent"| PASS["Contrat Honoré : Consommateurs protégés"]
+    VAL -->|"total renommé en total_ttc"| BLOCK["CI ROUGE : Breaking Change bloqué avant Merge"]
+  end`,
+    mermaidCaption: 'Alliance du Trophée des Tests et de la validation de Contrat d’API : toute rupture de schéma JSON ou dépendance horaire non déterministe est bloquée en CI.',
+    rulesTable: [
+      {
+        regle: '1. Bannir datetime.now() en dur\ndans la logique métier',
+        risque: 'Une promo « Happy Hour » ou d’expiration échoue aléatoirement selon l’heure ou le fuseau horaire (UTC vs Europe/Paris) du Runner CI.',
+        bonnePratique: 'Injecter clock=lambda: datetime.now(timezone.utc) et passer une date fixe dans Pytest'
+      },
+      {
+        regle: '2. Zéro time.sleep() arbitraire\ndans les suites de tests',
+        risque: 'sleep(0.2) réussit sur un PC rapide mais échoue 1 fois sur 4 sur un Agent Jenkins mutualisé sous forte charge CPU.',
+        bonnePratique: 'Utiliser AsyncHTTPTestCase en mémoire ou une boucle de polling à timeout court (ex: pas de 20ms max 2s)'
+      },
+      {
+        regle: '3. Valider le Contrat JSON / OpenAPI\nsur les vraies routes HTTP',
+        risque: 'Renommer une clé JSON ou renvoyer "129.6" (str) au lieu de 129.6 (float) casse tous les clients mobiles et services aval malgré des mocks verts.',
+        bonnePratique: 'Valider json.loads(response.body) contre le JSON Schema contractuel dans test_api_integration.py'
+      },
+      {
+        regle: '4. Évolution d’API rétro-compatible\n(Additive Changes Only)',
+        risque: 'Supprimer ou renommer brutalement un champ dans v1 oblige à déployer tous les microservices de l’entreprise à la même seconde (monolithe distribué).',
+        bonnePratique: 'Ajouter le nouveau champ en gardant l’ancien (ou créer une route /api/v2/quote) avant dépréciation'
+      },
+      {
+        regle: '5. Ordre d’exécution indépendant\n(Zéro état global muté)',
+        risque: 'Le test B ne réussit que parce que le test A a rempli un dictionnaire global en mémoire juste avant lui.',
+        bonnePratique: 'Réinitialiser chaque état via @pytest.fixture et vérifier l’indépendance en ordre aléatoire'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Si le pipeline redevient VERT au 2e clic sur Re-run, c’était juste un caprice réseau sans gravité »',
+        realite: 'Un échec intermittent révèle soit un test mal isolé (horloge, concurrence, ordre), soit une vraie Race Condition applicative qui frappera vos clients sous fort trafic en production !',
+        reflexe: 'Traitez chaque échec intermittent comme un bug de première classe : reproduisez-le en boucle locale et éliminez la source non déterministe.'
+      },
+      {
+        croyance: '« Puisque le service A et le service B ont chacun 100 % de tests unitaires mockés au vert, leur intégration fonctionnera »',
+        realite: 'Un Mock côté service B ne reflète que ce que le développeur B CROYAIT que le service A renvoyait il y a 6 mois. Si A a changé son format JSON sans test de contrat partagé, les deux CI restent vertes et la production crashe.',
+        reflexe: 'Verrouillez chaque frontière HTTP par un schéma JSON / OpenAPI vérifié automatiquement sur la vraie réponse Tornado.'
+      },
+      {
+        croyance: '« Le Trophée des Tests remplace et supprime complètement les tests unitaires »',
+        realite: 'Faux : le Trophée critique uniquement les tests unitaires sur-mockés de plomberie triviale, mais conserve des tests unitaires purs ultra-rapides pour toute l’algorithmique métier (remises, TVA, arrondis dans pricing.py).',
+        reflexe: 'Testez les calculs complexes en unitaire pur (< 5 ms) et les contrats d’API en intégration Tornado réelle (~40 ms).'
+      }
+    ],
+    codeLabel: 'Test Pytest 100 % déterministe : Horloge UTC injectée + Validation stricte de Contrat JSON API',
+    codeExample: `from datetime import datetime, timezone
+import pytest
+
+# 1. Fonction métier pure avec injection d'horloge (0 appel caché au système -> 0 test flaky !)
+def is_flash_promo_active(now_fn=lambda: datetime.now(timezone.utc)) -> bool:
+    current = now_fn()
+    return current.weekday() < 5 and 8 <= current.hour < 20
+
+# 2. Validateur léger de Contrat d'API (garantit types + champs obligatoires pour les clients aval)
+QUOTE_CONTRACT_REQUIRED = {
+    "subtotal": (int, float),
+    "discounted_subtotal": (int, float),
+    "shipping": (int, float),
+    "total": (int, float),
+}
+
+def assert_quote_contract(payload: dict) -> None:
+    for field, expected_types in QUOTE_CONTRACT_REQUIRED.items():
+        assert field in payload, f"Rupture de contrat API : champ obligatoire '{field}' supprimé !"
+        assert isinstance(payload[field], expected_types) and not isinstance(payload[field], bool), (
+            f"Rupture de contrat API : '{field}' doit être numérique, reçu {type(payload[field]).__name__}"
+        )
+
+def test_flash_promo_deterministic_at_midnight_sunday():
+    # Même lancé un mardi à 14h, ce test fige dimanche 23h59 UTC de façon 100 % reproductible :
+    fixed_sunday_night = lambda: datetime(2026, 5, 17, 23, 59, tzinfo=timezone.utc)
+    assert is_flash_promo_active(now_fn=fixed_sunday_night) is False
+
+def test_quote_contract_blocks_breaking_rename():
+    valid_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total": 86.4}
+    assert_quote_contract(valid_response)
+
+    # Si un développeur renomme "total" en "total_ttc", le contrat rougit immédiatement en CI :
+    broken_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total_ttc": 86.4}
+    with pytest.raises(AssertionError, match="Rupture de contrat API"):
+        assert_quote_contract(broken_response)`
+  },
+  {
     id: 'ci-ch6',
-    title: '6. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)',
+    title: '8. Sécurité dans la CI (Shift-Left Security : Dépendances Transitives, SAST, SCA & Secrets)',
     paragraphs: [
       "Historiquement, l'audit de sécurité avait lieu une fois par an, juste avant la mise en production — quand corriger une faille d'architecture coûtait des semaines de retard. Le « Shift-Left Security » (ou DevSecOps) renverse cette logique en exécutant des scanners automatisés à chaque Pull Request.",
       "Un point théorique souvent ignoré des débutants concerne les dépendances transitives : lorsque vous écrivez simplement « tornado==6.6.1 » ou « requests » dans requirements.txt, pip installe en réalité tout un arbre de sous-dépendances invisibles (urllib3, certifi, idna...). Plus de 80 % du code qui tourne en production provient de ces bibliothèques tierces ! Chaque vulnérabilité publique reçoit un identifiant CVE et un score de gravité CVSS (de 0 à 10 : Low, Medium, High, Critical). C'est pourquoi une CI professionnelle combine 3 couches de défense complémentaires (et rappelle la règle absolue sur les secrets : si une clé API ou un token est poussé même 10 secondes sur GitHub, le supprimer dans un commit suivant NE SUFFIT PAS — il faut le révoquer immédiatement !)."
@@ -2477,8 +2583,86 @@ bandit -r src/ -ll
 pip-audit -r requirements.txt`
   },
   {
+    id: 'ci-ch8',
+    title: '9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate, Métriques A–E, Clean as You Code) & Nexus (Proxy PyPI)',
+    paragraphs: [
+      "Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions majeures arrivent dès le Jour 2 : comment gouverner la qualité et la sécurité du code sur la durée pour 50 développeurs (au-delà des outils locaux Ruff/Bandit), et comment exécuter pip install sans accès à pypi.org ?",
+      "• Pourquoi SonarQube en PLUS de Ruff et Bandit ? Ruff et Bandit sont des garde-fous rapides (< 1 s) sur un commit isolé, mais ils n'ont aucune mémoire historique. SonarQube Community (On-Premise :9000) est le tour de contrôle centralisée qui agrège sur des mois : (1) la Fiabilité (Bugs : erreurs de logique, divisions par zéro, ressources non fermées), (2) la Sécurité (Vulnérabilités OWASP avérées + Security Hotspots à auditer par un humain), (3) la Maintenabilité (Code Smells, dette technique estimée en heures/jours, Complexité Cognitive), (4) la Couverture de tests (importée depuis Pytest coverage.xml), et (5) les Duplications de code (% de blocs copiés-collés). Chaque axe reçoit une note claire de A (irréprochable) à E (critique).",
+      "• Quality Profile vs Quality Gate (ne jamais les confondre !) : le « Quality Profile » est la LISTE DES RÈGLES actives pour un langage (ex : les 250 règles Python du profil « Sonar Way »). Le « Quality Gate » est le CONTRAT PASS/FAIL qui bloque la Pull Request si un seuil est franchi (ex : couverture < 80 %, duplication > 3 %, ou note Fiabilité/Sécurité pire que A).",
+      "• L'approche « Clean as You Code » (New Code vs Overall Code) : sur un projet vieux de 8 ans contenant 1 500 avertissements hérités, exiger 0 avertissement partout bloquerait toute l'entreprise. SonarQube distingue l'Overall Code (tout l'historique) du New Code (uniquement les lignes ajoutées ou modifiées depuis la dernière release ou sur la Pull Request) et applique le Quality Gate strictement sur le New Code : chaque sprint laisse la base de code plus propre qu'il ne l'a trouvée !",
+      "• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf et protège contre la Dependency Confusion. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !"
+    ],
+    mermaidDiagram: `flowchart LR
+  DEV["1. Code Python +\npytest --cov-report=xml"] --> SCAN["2. SonarScanner CLI\n(lit sonar-project.properties\n+ coverage.xml)"]
+  SCAN -->|"Upload rapport"| SQ["3. SonarQube Server :9000\n(Compute Engine +\nElasticsearch / DB)"]
+  SQ -->|"Quality Gate\n(-Dsonar.qualitygate.wait=true)"| GATE{"4. Verdict New Code\n0 Bug, 0 Faille,\nCov >= 80%, Dup < 3%"}
+  GATE -->|"PASSED (Exit 0)"| OK["CI VERTE :\nMerge PR autorisé"]
+  GATE -->|"FAILED (Exit != 0)"| KO["CI ROUGE :\nMerge PR bloqué"]`,
+    mermaidCaption: 'Cycle complet SonarQube en CI : Pytest génère coverage.xml, SonarScanner envoie l’analyse au serveur (:9000) et attend le verdict bloquant du Quality Gate.',
+    rulesTable: [
+      {
+        regle: 'Reliability (Bugs) — Note A à E',
+        risque: 'Code qui va planter ou produire un résultat faux en production (NoneType, boucle infinie, fuite de descripteur).',
+        bonnePratique: 'Seuil Sonar Way (New Code) : 0 nouveau Bug (Note A obligatoire)'
+      },
+      {
+        regle: 'Security (Vulnerabilities & Hotspots)',
+        risque: 'Failles OWASP Top 10 exploitables (injection SQL, eval(), secret en dur) ou zones sensibles (regex ReDoS, crypto, subprocess).',
+        bonnePratique: '0 Vulnérabilité (Note A) + 100 % des Security Hotspots audités sur le New Code'
+      },
+      {
+        regle: 'Maintainability (Code Smells & Complexité Cognitive)',
+        risque: 'Fonctions « plat de spaghettis » impossibles à relire (if/for imbriqués sur 6 niveaux) faisant exploser le temps de maintenance.',
+        bonnePratique: 'Ratio de Dette Technique <= 5 % (Note A) et découpage des fonctions > 15 de complexité cognitive'
+      },
+      {
+        regle: 'Coverage (Pytest coverage.xml) & Duplications',
+        risque: 'Nouveau code livré sans filet de tests ou logique métier copiée-collée dans 4 fichiers (un correctif oublie les 3 autres copies).',
+        bonnePratique: 'Couverture >= 80 % et Duplications <= 3 % sur le New Code'
+      },
+      {
+        regle: 'Piège n°1 : Oublier -Dsonar.qualitygate.wait=true',
+        risque: 'Par défaut, sonar-scanner envoie le rapport et rend la main avec Exit 0 AVANT que SonarQube ait calculé le verdict : la CI reste VERTE sur un Quality Gate ROUGE !',
+        bonnePratique: 'Toujours passer -Dsonar.qualitygate.wait=true (ou waitForQualityGate dans Jenkins)'
+      },
+      {
+        regle: 'Piège n°2 : Shallow Clone (fetch-depth: 1) en CI',
+        risque: 'Sans historique Git complet, SonarQube ne peut pas lancer git blame ni identifier quelles lignes font partie du « New Code » !',
+        bonnePratique: 'Toujours cloner avec fetch-depth: 0 (historique complet) dans le job SonarQube'
+      }
+    ],
+    codeTitle: 'Configuration réelle sonar-project.properties + Scan bloquant & Audit API REST SonarQube',
+    code: `# 1. Fichier sonar-project.properties (à la racine du dépôt PulseOrder) :
+sonar.projectKey=pulse-order
+sonar.projectName=PulseOrder API (Python + Tornado)
+sonar.sources=src
+sonar.tests=tests
+sonar.python.version=3.12
+sonar.python.coverage.reportPaths=coverage.xml
+sonar.python.xunit.reportPath=junit-report.xml
+sonar.exclusions=**/.venv/**,**/__pycache__/**,**/tests/**
+
+# 2. En CI : générer coverage.xml + junit-report.xml puis lancer un scan BLOQUANT :
+pytest --cov=src --cov-branch --cov-report=xml:coverage.xml --junitxml=junit-report.xml
+
+# -Dsonar.qualitygate.wait=true : ATTEND le verdict du serveur et échoue (exit != 0) si Quality Gate ROUGE !
+# SONAR_TOKEN : Project Token dédié (sqp_...) — JAMAIS le mot de passe admin !
+sonar-scanner \\
+  -Dsonar.host.url=http://127.0.0.1:9000 \\
+  -Dsonar.token="$SONAR_TOKEN" \\
+  -Dsonar.qualitygate.wait=true
+
+# 3. Interroger le verdict du Quality Gate en script (API REST officielle SonarQube) :
+curl -fsS -u "$SONAR_TOKEN:" \\
+  "http://127.0.0.1:9000/api/qualitygates/project_status?projectKey=pulse-order" | jq '.projectStatus.status'`,
+    callout: {
+      title: 'Pratique immédiate & Ateliers Dédiés (3h30)',
+      body: "L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer les rapports coverage.xml + junit-report.xml attendus par SonarQube. Pour déployer le serveur SonarQube (:9000), provoquer un vrai Quality Gate ROUGE puis repasser au VERT, ouvrez Addendum -> 5. Stack On-Premise -> 3. SonarQube & Trivy."
+    }
+  },
+  {
     id: 'ci-ch7',
-    title: '7. Culture CI d’Entreprise : Trunk-Based Development, « Stop the Line », Tests Flaky & Quality Gate',
+    title: '10. Culture CI d’Entreprise : Trunk-Based Development, « Stop the Line », Tests Flaky & Quality Gate',
     paragraphs: [
       "L'Intégration Continue n'est pas seulement un outil technique (Pytest ou GitHub Actions) : c'est d'abord une discipline d'équipe héritée du Lean Manufacturing (Toyota). Deux principes culturels font toute la différence entre une équipe qui livre sereinement 10 fois par jour et une équipe bloquée en permanence :",
       "• Trunk-Based Development (petits lots fréquents) : Plutôt que de travailler 3 semaines sur une branche géante de 4 000 lignes (qui provoquera des conflits massifs et des revues impossibles), chaque développeur découpe son travail en petites Pull Requests fusionnées chaque jour sur main (le « tronc »). Si une fonctionnalité n'est pas finie, on la masque derrière un Feature Flag (variable booléenne) plutôt que de la laisser diverger hors de main.",
@@ -2499,7 +2683,7 @@ pip-audit -r requirements.txt`
   },
   {
     id: 'ci-ch-traps',
-    title: '8. Idées Reçues & Erreurs Classiques de Débutant en CI, Tests, Mocks & Couverture',
+    title: '11. Idées Reçues & Erreurs Classiques de Débutant en CI, Tests, Mocks & Couverture',
     paragraphs: [
       "En Intégration Continue, le piège le plus dangereux n'est pas un pipeline ROUGE (qui vous avertit honnêtement d'un problème), mais un pipeline « FAUX VERT » : tous les voyants sont verts alors que la logique métier, les dépendances ou la sécurité sont percées de toutes parts.",
       "Clarifions les 8 grandes idées reçues conceptuelles sur la CI, les tests, les mocks et la couverture de code, puis les 8 erreurs pratiques de débutant à bannir dès aujourd'hui :"
@@ -2610,190 +2794,6 @@ head -n 3 scripts/ci-gate.sh               # Doit contenir : set -euo pipefail
 
 # 3. Combiner analyse de VOTRE code (SAST) + analyse des PAQUETS TIERS (SCA) :
 bandit -r src/ -ll && pip-audit -r requirements.txt`
-  },
-  {
-    id: 'ci-ch8',
-    title: '9. Industrialiser la CI en Réseau Privé : SonarQube (Quality Gate, Métriques A–E, Clean as You Code) & Nexus (Proxy PyPI)',
-    paragraphs: [
-      "Dans une banque ou un réseau industriel déconnecté d'Internet, deux questions majeures arrivent dès le Jour 2 : comment gouverner la qualité et la sécurité du code sur la durée pour 50 développeurs (au-delà des outils locaux Ruff/Bandit), et comment exécuter pip install sans accès à pypi.org ?",
-      "• Pourquoi SonarQube en PLUS de Ruff et Bandit ? Ruff et Bandit sont des garde-fous rapides (< 1 s) sur un commit isolé, mais ils n'ont aucune mémoire historique. SonarQube Community (On-Premise :9000) est le tour de contrôle centralisée qui agrège sur des mois : (1) la Fiabilité (Bugs : erreurs de logique, divisions par zéro, ressources non fermées), (2) la Sécurité (Vulnérabilités OWASP avérées + Security Hotspots à auditer par un humain), (3) la Maintenabilité (Code Smells, dette technique estimée en heures/jours, Complexité Cognitive), (4) la Couverture de tests (importée depuis Pytest coverage.xml), et (5) les Duplications de code (% de blocs copiés-collés). Chaque axe reçoit une note claire de A (irréprochable) à E (critique).",
-      "• Quality Profile vs Quality Gate (ne jamais les confondre !) : le « Quality Profile » est la LISTE DES RÈGLES actives pour un langage (ex : les 250 règles Python du profil « Sonar Way »). Le « Quality Gate » est le CONTRAT PASS/FAIL qui bloque la Pull Request si un seuil est franchi (ex : couverture < 80 %, duplication > 3 %, ou note Fiabilité/Sécurité pire que A).",
-      "• L'approche « Clean as You Code » (New Code vs Overall Code) : sur un projet vieux de 8 ans contenant 1 500 avertissements hérités, exiger 0 avertissement partout bloquerait toute l'entreprise. SonarQube distingue l'Overall Code (tout l'historique) du New Code (uniquement les lignes ajoutées ou modifiées depuis la dernière release ou sur la Pull Request) et applique le Quality Gate strictement sur le New Code : chaque sprint laisse la base de code plus propre qu'il ne l'a trouvée !",
-      "• Sonatype Nexus OSS / Artifactory (Proxy PyPI :8081) & Bundles Air-Gap : met en cache interne tous vos paquets Python (.whl) via /etc/pip.conf et protège contre la Dependency Confusion. En mode Air-Gap strict (zéro réseau), pip download + pip install --no-index permet d'installer requirements.txt 100 % hors-ligne !"
-    ],
-    mermaidDiagram: `flowchart LR
-  DEV["1. Code Python +\npytest --cov-report=xml"] --> SCAN["2. SonarScanner CLI\n(lit sonar-project.properties\n+ coverage.xml)"]
-  SCAN -->|"Upload rapport"| SQ["3. SonarQube Server :9000\n(Compute Engine +\nElasticsearch / DB)"]
-  SQ -->|"Quality Gate\n(-Dsonar.qualitygate.wait=true)"| GATE{"4. Verdict New Code\n0 Bug, 0 Faille,\nCov >= 80%, Dup < 3%"}
-  GATE -->|"PASSED (Exit 0)"| OK["CI VERTE :\nMerge PR autorisé"]
-  GATE -->|"FAILED (Exit != 0)"| KO["CI ROUGE :\nMerge PR bloqué"]`,
-    mermaidCaption: 'Cycle complet SonarQube en CI : Pytest génère coverage.xml, SonarScanner envoie l’analyse au serveur (:9000) et attend le verdict bloquant du Quality Gate.',
-    rulesTable: [
-      {
-        regle: 'Reliability (Bugs) — Note A à E',
-        risque: 'Code qui va planter ou produire un résultat faux en production (NoneType, boucle infinie, fuite de descripteur).',
-        bonnePratique: 'Seuil Sonar Way (New Code) : 0 nouveau Bug (Note A obligatoire)'
-      },
-      {
-        regle: 'Security (Vulnerabilities & Hotspots)',
-        risque: 'Failles OWASP Top 10 exploitables (injection SQL, eval(), secret en dur) ou zones sensibles (regex ReDoS, crypto, subprocess).',
-        bonnePratique: '0 Vulnérabilité (Note A) + 100 % des Security Hotspots audités sur le New Code'
-      },
-      {
-        regle: 'Maintainability (Code Smells & Complexité Cognitive)',
-        risque: 'Fonctions « plat de spaghettis » impossibles à relire (if/for imbriqués sur 6 niveaux) faisant exploser le temps de maintenance.',
-        bonnePratique: 'Ratio de Dette Technique <= 5 % (Note A) et découpage des fonctions > 15 de complexité cognitive'
-      },
-      {
-        regle: 'Coverage (Pytest coverage.xml) & Duplications',
-        risque: 'Nouveau code livré sans filet de tests ou logique métier copiée-collée dans 4 fichiers (un correctif oublie les 3 autres copies).',
-        bonnePratique: 'Couverture >= 80 % et Duplications <= 3 % sur le New Code'
-      },
-      {
-        regle: 'Piège n°1 : Oublier -Dsonar.qualitygate.wait=true',
-        risque: 'Par défaut, sonar-scanner envoie le rapport et rend la main avec Exit 0 AVANT que SonarQube ait calculé le verdict : la CI reste VERTE sur un Quality Gate ROUGE !',
-        bonnePratique: 'Toujours passer -Dsonar.qualitygate.wait=true (ou waitForQualityGate dans Jenkins)'
-      },
-      {
-        regle: 'Piège n°2 : Shallow Clone (fetch-depth: 1) en CI',
-        risque: 'Sans historique Git complet, SonarQube ne peut pas lancer git blame ni identifier quelles lignes font partie du « New Code » !',
-        bonnePratique: 'Toujours cloner avec fetch-depth: 0 (historique complet) dans le job SonarQube'
-      }
-    ],
-    codeTitle: 'Configuration réelle sonar-project.properties + Scan bloquant & Audit API REST SonarQube',
-    code: `# 1. Fichier sonar-project.properties (à la racine du dépôt PulseOrder) :
-sonar.projectKey=pulse-order
-sonar.projectName=PulseOrder API (Python + Tornado)
-sonar.sources=src
-sonar.tests=tests
-sonar.python.version=3.12
-sonar.python.coverage.reportPaths=coverage.xml
-sonar.python.xunit.reportPath=junit-report.xml
-sonar.exclusions=**/.venv/**,**/__pycache__/**,**/tests/**
-
-# 2. En CI : générer coverage.xml + junit-report.xml puis lancer un scan BLOQUANT :
-pytest --cov=src --cov-branch --cov-report=xml:coverage.xml --junitxml=junit-report.xml
-
-# -Dsonar.qualitygate.wait=true : ATTEND le verdict du serveur et échoue (exit != 0) si Quality Gate ROUGE !
-# SONAR_TOKEN : Project Token dédié (sqp_...) — JAMAIS le mot de passe admin !
-sonar-scanner \\
-  -Dsonar.host.url=http://127.0.0.1:9000 \\
-  -Dsonar.token="$SONAR_TOKEN" \\
-  -Dsonar.qualitygate.wait=true
-
-# 3. Interroger le verdict du Quality Gate en script (API REST officielle SonarQube) :
-curl -fsS -u "$SONAR_TOKEN:" \\
-  "http://127.0.0.1:9000/api/qualitygates/project_status?projectKey=pulse-order" | jq '.projectStatus.status'`,
-    callout: {
-      title: 'Pratique immédiate & Ateliers Dédiés (3h30)',
-      body: "L'Étape 8 du TP Jour 2 vous fait créer votre premier bundle Python 100 % hors-ligne (pip download / --no-index) et générer les rapports coverage.xml + junit-report.xml attendus par SonarQube. Pour déployer le serveur SonarQube (:9000), provoquer un vrai Quality Gate ROUGE puis repasser au VERT, ouvrez Addendum -> 5. Stack On-Premise -> 3. SonarQube & Trivy."
-    }
-  },
-  {
-    id: 'ci-ch9-contracts-flaky',
-    title: '10. Contrats d’API (OpenAPI / Schema), Éradication des Tests Flaky & Pyramide vs Trophée de Tests',
-    paragraphs: [
-      "Lorsque PulseOrder grandit en entreprise, deux fléaux silencieux menacent la crédibilité de votre pipeline CI même avec 90 % de couverture : les Tests Flaky (instables) et les Ruptures de Contrat d'API. Un test « Flaky » est un test qui passe au vert 9 fois sur 10 et échoue au rouge 1 fois sur 10 sur exactement le même commit Git — presque toujours à cause d'une source non déterministe cachée dans le code : lecture directe de l'horloge système (datetime.now() qui échoue le dimanche ou à 23h59), génération aléatoire (uuid4, random), attente arbitraire (time.sleep(0.5) trop courte quand l'agent CI est chargé) ou état global partagé entre deux tests.",
-      "Pourquoi un seul test flaky à 2 % d'échec est-il mortel ? Sur une suite de 100 tests, la probabilité qu'au moins un test plante au hasard dépasse vite 80 % : les développeurs cessent de faire confiance au signal rouge et cliquent machinalement sur « Re-run » jusqu'à ce qu'un vrai bug passe en production ! La parade d'ingénierie s'appelle l'Injection de Dépendances Déterministe : au lieu d'appeler datetime.now() en dur au fond d'une fonction métier, on passe une fonction d'horloge (clock=...) en paramètre afin d'injecter une date UTC figée pendant Pytest.",
-      "Le second angle mort survient entre microservices : vos tests unitaires de PulseOrder sont 100 % verts, ceux du service Facturation (qui a mocké la réponse de PulseOrder) sont 100 % verts aussi... mais un développeur a renommé le champ JSON \"total\" en \"total_ttc\" dans POST /api/quote ! En production, Facturation plante immédiatement avec KeyError: 'total'. Les Tests de Contrat d'API (validation stricte OpenAPI / JSON Schema côté producteur et Consumer-Driven Contracts type Pact) verrouillent la structure exacte, les types et les champs obligatoires échangés sur le réseau. C'est d'ailleurs le cœur du « Trophée des Tests » (popularisé par Kent C. Dodds en complément de la Pyramide de Mike Cohn) : s'appuyer sur un socle d'analyse statique (Ruff/typage) et donner la part belle aux tests d'intégration et de contrat HTTP réels en mémoire (AsyncHTTPTestCase Tornado) qui vérifient le vrai câblage JSON sans la lenteur d'un navigateur E2E."
-    ],
-    callout: {
-      title: 'Politique « Tolérance Zéro Flaky » : Quarantaine immédiate & SLA de réparation sous 48h',
-      body: "Ne cliquez jamais sur « Relancer le job » pour faire passer une Pull Request en espérant un coup de chance ! Si un test échoue de façon intermittente : (1) isolez-le immédiatement en quarantaine explicite (@pytest.mark.flaky) avec un ticket prioritaire, (2) remplacez tout time.sleep() ou datetime.now() par une horloge injectée ou une boucle d'attente bornée (polling), et (3) prouvez sa stabilité en l'exécutant 50 fois d'affilée avant de le réintégrer au Quality Gate bloquant."
-    },
-    mermaidDiagram: `flowchart LR
-  subgraph PYR["Pyramide vs Trophée des Tests sur PulseOrder"]
-    ST["Socle Statique : Ruff AST + Schémas JSON (< 0.2s)"] --> UT["Tests Unitaires Purs : Formules pricing.py + Horloge injectée (< 5ms)"]
-    UT --> CT["Cœur du Trophée : Intégration Tornado AsyncHTTPTestCase + Contrat OpenAPI (~40ms)"]
-    CT --> E2E["Sommet E2E : Parcours critique complet (Pré-prod)"]
-  end
-  subgraph CONTRACT["Garde-Fou Contrat API (POST /api/quote)"]
-    PROD["Producteur PulseOrder\nRéponse JSON réelle"] --> VAL{"Validation Schéma\nChamps & Types requis"}
-    VAL -->|"total: number présent"| PASS["Contrat Honoré : Consommateurs protégés"]
-    VAL -->|"total renommé en total_ttc"| BLOCK["CI ROUGE : Breaking Change bloqué avant Merge"]
-  end`,
-    mermaidCaption: 'Alliance du Trophée des Tests et de la validation de Contrat d’API : toute rupture de schéma JSON ou dépendance horaire non déterministe est bloquée en CI.',
-    rulesTable: [
-      {
-        regle: '1. Bannir datetime.now() en dur\ndans la logique métier',
-        risque: 'Une promo « Happy Hour » ou d’expiration échoue aléatoirement selon l’heure ou le fuseau horaire (UTC vs Europe/Paris) du Runner CI.',
-        bonnePratique: 'Injecter clock=lambda: datetime.now(timezone.utc) et passer une date fixe dans Pytest'
-      },
-      {
-        regle: '2. Zéro time.sleep() arbitraire\ndans les suites de tests',
-        risque: 'sleep(0.2) réussit sur un PC rapide mais échoue 1 fois sur 4 sur un Agent Jenkins mutualisé sous forte charge CPU.',
-        bonnePratique: 'Utiliser AsyncHTTPTestCase en mémoire ou une boucle de polling à timeout court (ex: pas de 20ms max 2s)'
-      },
-      {
-        regle: '3. Valider le Contrat JSON / OpenAPI\nsur les vraies routes HTTP',
-        risque: 'Renommer une clé JSON ou renvoyer "129.6" (str) au lieu de 129.6 (float) casse tous les clients mobiles et services aval malgré des mocks verts.',
-        bonnePratique: 'Valider json.loads(response.body) contre le JSON Schema contractuel dans test_api_integration.py'
-      },
-      {
-        regle: '4. Évolution d’API rétro-compatible\n(Additive Changes Only)',
-        risque: 'Supprimer ou renommer brutalement un champ dans v1 oblige à déployer tous les microservices de l’entreprise à la même seconde (monolithe distribué).',
-        bonnePratique: 'Ajouter le nouveau champ en gardant l’ancien (ou créer une route /api/v2/quote) avant dépréciation'
-      },
-      {
-        regle: '5. Ordre d’exécution indépendant\n(Zéro état global muté)',
-        risque: 'Le test B ne réussit que parce que le test A a rempli un dictionnaire global en mémoire juste avant lui.',
-        bonnePratique: 'Réinitialiser chaque état via @pytest.fixture et vérifier l’indépendance en ordre aléatoire'
-      }
-    ],
-    misconceptionsTable: [
-      {
-        croyance: '« Si le pipeline redevient VERT au 2e clic sur Re-run, c’était juste un caprice réseau sans gravité »',
-        realite: 'Un échec intermittent révèle soit un test mal isolé (horloge, concurrence, ordre), soit une vraie Race Condition applicative qui frappera vos clients sous fort trafic en production !',
-        reflexe: 'Traitez chaque échec intermittent comme un bug de première classe : reproduisez-le en boucle locale et éliminez la source non déterministe.'
-      },
-      {
-        croyance: '« Puisque le service A et le service B ont chacun 100 % de tests unitaires mockés au vert, leur intégration fonctionnera »',
-        realite: 'Un Mock côté service B ne reflète que ce que le développeur B CROYAIT que le service A renvoyait il y a 6 mois. Si A a changé son format JSON sans test de contrat partagé, les deux CI restent vertes et la production crashe.',
-        reflexe: 'Verrouillez chaque frontière HTTP par un schéma JSON / OpenAPI vérifié automatiquement sur la vraie réponse Tornado.'
-      },
-      {
-        croyance: '« Le Trophée des Tests remplace et supprime complètement les tests unitaires »',
-        realite: 'Faux : le Trophée critique uniquement les tests unitaires sur-mockés de plomberie triviale, mais conserve des tests unitaires purs ultra-rapides pour toute l’algorithmique métier (remises, TVA, arrondis dans pricing.py).',
-        reflexe: 'Testez les calculs complexes en unitaire pur (< 5 ms) et les contrats d’API en intégration Tornado réelle (~40 ms).'
-      }
-    ],
-    codeLabel: 'Test Pytest 100 % déterministe : Horloge UTC injectée + Validation stricte de Contrat JSON API',
-    codeExample: `from datetime import datetime, timezone
-import pytest
-
-# 1. Fonction métier pure avec injection d'horloge (0 appel caché au système -> 0 test flaky !)
-def is_flash_promo_active(now_fn=lambda: datetime.now(timezone.utc)) -> bool:
-    current = now_fn()
-    return current.weekday() < 5 and 8 <= current.hour < 20
-
-# 2. Validateur léger de Contrat d'API (garantit types + champs obligatoires pour les clients aval)
-QUOTE_CONTRACT_REQUIRED = {
-    "subtotal": (int, float),
-    "discounted_subtotal": (int, float),
-    "shipping": (int, float),
-    "total": (int, float),
-}
-
-def assert_quote_contract(payload: dict) -> None:
-    for field, expected_types in QUOTE_CONTRACT_REQUIRED.items():
-        assert field in payload, f"Rupture de contrat API : champ obligatoire '{field}' supprimé !"
-        assert isinstance(payload[field], expected_types) and not isinstance(payload[field], bool), (
-            f"Rupture de contrat API : '{field}' doit être numérique, reçu {type(payload[field]).__name__}"
-        )
-
-def test_flash_promo_deterministic_at_midnight_sunday():
-    # Même lancé un mardi à 14h, ce test fige dimanche 23h59 UTC de façon 100 % reproductible :
-    fixed_sunday_night = lambda: datetime(2026, 5, 17, 23, 59, tzinfo=timezone.utc)
-    assert is_flash_promo_active(now_fn=fixed_sunday_night) is False
-
-def test_quote_contract_blocks_breaking_rename():
-    valid_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total": 86.4}
-    assert_quote_contract(valid_response)
-
-    # Si un développeur renomme "total" en "total_ttc", le contrat rougit immédiatement en CI :
-    broken_response = {"subtotal": 100.0, "discounted_subtotal": 80.0, "shipping": 0.0, "total_ttc": 86.4}
-    with pytest.raises(AssertionError, match="Rupture de contrat API"):
-        assert_quote_contract(broken_response)`
   }
 ];
 
@@ -3007,8 +3007,45 @@ export const DAY3_THEORY_CHAPTERS_FR = [
     mermaidCaption: 'Principe Build Once, Deploy Anywhere : les mêmes octets vérifiés sont déployés partout.'
   },
   {
+    id: 'd3-ch5',
+    title: '2. Sous le Capot de Docker : Conteneur vs VM, Namespaces, cgroups, OverlayFS & Volumes',
+    paragraphs: [
+      "Beaucoup de débutants pensent qu'un conteneur Docker est « une petite machine virtuelle ». C'est faux — et comprendre la vraie différence change tout pour le débogage sur Ubuntu ! Un conteneur est en réalité un simple processus Linux normal (ici python -m src.app) isolé par deux mécanismes du noyau Linux :",
+      "• Linux Namespaces (l'isolation) : donne au conteneur l'illusion d'avoir sa propre table de processus (PID 1), son propre réseau IP virtuel (NET) et son propre système de fichiers racine / (MNT) — il ne peut ni voir ni tuer les processus de votre VM Ubuntu.",
+      "• Linux cgroups (les limites matérielles) : empêche un conteneur buggé de consommer 100 % du CPU ou toute la RAM de la VM (ex : docker run --memory=256m --cpus=0.5 ...).",
+      "• OverlayFS & Persistance (Volumes vs Bind Mounts) : une Image Docker est un empilement de couches en lecture seule. Quand vous lancez un conteneur, Docker pose une fine couche d'écriture éphémère par-dessus — dès que vous faites docker rm, cette couche disparaît ! Pour conserver des données (base de données, uploads) ou partager un dossier local, utilisez un Volume géré par Docker (-v pgdata:/var/lib/postgresql/data) ou un Bind Mount (-v $(pwd):/app)."
+    ],
+    comparisonTable: [
+      {
+        methode: 'Machine Virtuelle (VMware / Hyper-V)',
+        principe: 'Émule du matériel complet et démarre un noyau OS invité entier (Ubuntu/Windows) par VM.',
+        quand: 'Isolation maximale (multi-OS, noyau différent), mais lourd (2–4 Go RAM, 30s de boot).'
+      },
+      {
+        methode: 'Conteneur Docker (Namespaces + cgroups)',
+        principe: 'Partage le noyau Linux de l’hôte ; isole uniquement processus, réseau et fichiers.',
+        quand: 'Microservices et CI/CD : démarre en < 0,5s, consomme ~30 Mo RAM, identique du laptop à la prod.'
+      },
+      {
+        methode: 'Volume Docker (-v nom:/chemin)',
+        principe: 'Stockage persistant géré par Docker dans /var/lib/docker/volumes/ (survit à docker rm).',
+        quand: 'Indispensable en production pour toute base de données (PostgreSQL, Redis, fichiers clients).'
+      },
+      {
+        methode: 'Bind Mount (-v ./dossier:/app)',
+        principe: 'Monte directement un dossier de votre VM Ubuntu à l’intérieur du conteneur en temps réel.',
+        quand: 'Uniquement en développement local (hot-reload) ou pour injecter un fichier de config / modèle ML en lecture seule (:ro).'
+      },
+      {
+        methode: 'Docker Compose (compose.yaml)',
+        principe: 'Déclare et démarre en 1 commande (docker compose up -d) plusieurs conteneurs (API + Redis/PostgreSQL) sur un réseau virtuel privé.',
+        quand: 'Indispensable dès que votre app parle à une base ou un cache : les services se joignent par leur NOM DNS (ex: redis:6379, jamais localhost !).'
+      }
+    ]
+  },
+  {
     id: 'd3-ch2',
-    title: '2. Conteneurs Docker, Images, Réseau (-p), Multi-Stage & Cache par Couches',
+    title: '3. Conteneurs Docker, Images, Réseau (-p), Multi-Stage & Cache par Couches',
     paragraphs: [
       "Avant les années 1950, charger un cargo prenait une semaine car les sacs de blé, les caisses en bois et les tonneaux avaient tous des tailles différentes. L'invention du conteneur maritime standardisé a révolutionné le commerce mondial : peu importe ce qu'il y a à l'intérieur, n'importe quel bateau, train ou camion sait le transporter.",
       "Un Conteneur Docker applique exactement cette idée au logiciel : il enferme dans une boîte standardisée votre application + Python 3.12.8 exact + Tornado + ses dépendances système. Que vous lanciez ce conteneur sur votre VM Ubuntu, sur un serveur d'entreprise ou sur Kubernetes/Cloud Run, il se comporte au millimètre près de la même façon."
@@ -3042,7 +3079,7 @@ export const DAY3_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'd3-ch3',
-    title: '3. Les 6 Règles d’Or d’un Dockerfile de Production',
+    title: '4. Les 6 Règles d’Or d’un Dockerfile de Production',
     paragraphs: [
       "Un Dockerfile mal écrit peut transformer une petite faille applicative en prise de contrôle totale du serveur ou faire fuiter vos mots de passe dans le Registry. Voici les 6 règles vérifiées en entreprise (et dans notre pipeline du Jour 4) :"
     ],
@@ -3080,98 +3117,8 @@ export const DAY3_THEORY_CHAPTERS_FR = [
     ]
   },
   {
-    id: 'd3-ch4',
-    title: '4. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry',
-    paragraphs: [
-      "Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?",
-      "• 1. L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : c'est une signature mathématique de 64 caractères calculée sur tous les octets de l'artefact. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.",
-      "• 2. La vraie question : « POURQUOI créer un SBOM si j'ai DÉJÀ scanné mon image avec Trivy au build ? » — Voici les 3 vraies raisons métier qui changent tout :",
-      "  (a) POURQUOI N°1 — LES FAILLES FUTURES (Zéro-Day 6 mois plus tard) : le 10 janvier, vous buildez pulse-order:1.0.0 et Trivy affiche 0 CVE (VERT) car aucune faille n'est encore connue dans openssl 3.0.15. Le 15 juin (5 mois plus tard !), une faille critique mondiale est découverte dans openssl 3.0.15 ! Personne ne rebuilde vos 150 services en production ce soir-là : sans SBOM archivé, personne ne sait quels conteneurs tournent avec cette vieille version ! Avec le SBOM (radiographie permanente), votre plateforme (Dependency-Track / Harbor) croise la nouvelle CVE avec tous vos SBOM en 2 secondes et vous donne la liste exacte des 7 services à patcher SANS toucher aux serveurs de prod.",
-      "  (b) POURQUOI N°2 — CONFORMITÉ LÉGALE & LICENCES (Banques, Santé, EU CRA) : avant d'accepter un logiciel en production, un client bancaire ou un régulateur (directive européenne Cyber Resilience Act, US EO 14028) exige la preuve vérifiable qu'aucune bibliothèque sous licence virale interdite (ex : AGPL/GPL dans un produit propriétaire) ni composant compromis n'a été embarqué par erreur.",
-      "  (c) POURQUOI N°3 — ÉCLAIRER LES BOÎTES NOIRES (90 paquets invisibles) : requirements.txt ne liste que vos 5 paquets Python directs, mais cache ~90 paquets système Debian (openssl, glibc, zlib, ca-certificates) et toutes les sous-dépendances transitives. Un SBOM standard CycloneDX / SPDX recense 100 % de cette matière invisible avec un identifiant universel PURL (pkg:pypi/tornado@6.6.1, pkg:deb/debian/openssl@3.0.15), et se ré-analyse hors-ligne des mois plus tard avec 'trivy sbom dist/sbom.cdx.json' !"
-    ],
-    mermaidDiagram: `flowchart LR
-  IMG["Image Docker\npulse-order-tornado:1.0.0\n(OS Debian + Python)"] --> GEN["1. Génération SBOM\ntrivy image --format cyclonedx\n-> sbom.cdx.json"]
-  GEN --> CAT["2. Inventaire Complet\n~90 paquets OS (openssl, glibc)\n+ Paquets Python + Licences + PURL"]
-  CAT --> STORE["3. Archivage\nHarbor / Dependency-Track"]
-  CVE["4. Vendredi 22h :\nNouvelle CVE Mondiale !"] --> SCAN["trivy sbom sbom.cdx.json\n(Sans rebuilder l'image !)"]
-  STORE --> SCAN
-  SCAN --> LIST["En 2s : liste exacte\ndes 7 services à patcher !"]`,
-    mermaidCaption: 'Cycle de vie d’un SBOM standardisé (CycloneDX) : de l’inventaire complet OS + Python au build jusqu’à la réponse en 2 secondes lors d’une alerte CVE.',
-    comparisonTable: [
-      {
-        methode: 'requirements.txt\n(Liste dev directe)',
-        principe: 'Ne contient que les 5 paquets Python écrits à la main par le développeur.',
-        quand: 'Indispensable pour pip install, mais aveugle sur les 90 paquets OS Debian et les licences.'
-      },
-      {
-        methode: 'SBOM Python artisanal\n(pip freeze -> JSON)',
-        principe: 'Capture les dépendances Python directes + transitives à l’intérieur du conteneur.',
-        quand: 'Bon 1er exercice pédagogique (Étape 4 du TP), mais ne couvre pas les couches OS Debian/Alpine.'
-      },
-      {
-        methode: 'SBOM Standard CycloneDX / SPDX\n(trivy image --format cyclonedx)',
-        principe: 'Format ISO/OWASP recensant 100 % des paquets OS + Python + PURL + licences + empreintes.',
-        quand: 'Obligatoire en entreprise (banque, santé, réglementation EU CRA) et ré-analysable hors-ligne via trivy sbom.'
-      }
-    ],
-    codeLabel: 'Cycle Registry + Génération d’un vrai SBOM CycloneDX (OS + Python) & Ré-audit CVE instantané',
-    codeExample: `# === 1. GÉNÉRER UN VRAI SBOM STANDARD CYCLONEDX (paquets OS Debian + Python + PURL + Licences) ===
-trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
-# Compter le nombre réel de composants recensés (~95 composants OS + Python !) :
-jq '.components | length' dist/sbom.cdx.json
-# Afficher quelques identifiants universels PURL (pkg:deb/... et pkg:pypi/...) :
-jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl'
-
-# === 2. SCÉNARIO VENDREDI 22H : Ré-auditer le SBOM sans toucher au conteneur ===
-trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
-
-# === 3. CYCLE REGISTRY 100 % ON-PREMISE (localhost:5000 / Harbor) ===
-docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
-docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
-docker push localhost:5000/pulse-order-tornado:1.0.0
-docker pull localhost:5000/pulse-order-tornado:1.0.0`
-  },
-  {
-    id: 'd3-ch5',
-    title: '5. Sous le Capot de Docker : Conteneur vs VM, Namespaces, cgroups, OverlayFS & Volumes',
-    paragraphs: [
-      "Beaucoup de débutants pensent qu'un conteneur Docker est « une petite machine virtuelle ». C'est faux — et comprendre la vraie différence change tout pour le débogage sur Ubuntu ! Un conteneur est en réalité un simple processus Linux normal (ici python -m src.app) isolé par deux mécanismes du noyau Linux :",
-      "• Linux Namespaces (l'isolation) : donne au conteneur l'illusion d'avoir sa propre table de processus (PID 1), son propre réseau IP virtuel (NET) et son propre système de fichiers racine / (MNT) — il ne peut ni voir ni tuer les processus de votre VM Ubuntu.",
-      "• Linux cgroups (les limites matérielles) : empêche un conteneur buggé de consommer 100 % du CPU ou toute la RAM de la VM (ex : docker run --memory=256m --cpus=0.5 ...).",
-      "• OverlayFS & Persistance (Volumes vs Bind Mounts) : une Image Docker est un empilement de couches en lecture seule. Quand vous lancez un conteneur, Docker pose une fine couche d'écriture éphémère par-dessus — dès que vous faites docker rm, cette couche disparaît ! Pour conserver des données (base de données, uploads) ou partager un dossier local, utilisez un Volume géré par Docker (-v pgdata:/var/lib/postgresql/data) ou un Bind Mount (-v $(pwd):/app)."
-    ],
-    comparisonTable: [
-      {
-        methode: 'Machine Virtuelle (VMware / Hyper-V)',
-        principe: 'Émule du matériel complet et démarre un noyau OS invité entier (Ubuntu/Windows) par VM.',
-        quand: 'Isolation maximale (multi-OS, noyau différent), mais lourd (2–4 Go RAM, 30s de boot).'
-      },
-      {
-        methode: 'Conteneur Docker (Namespaces + cgroups)',
-        principe: 'Partage le noyau Linux de l’hôte ; isole uniquement processus, réseau et fichiers.',
-        quand: 'Microservices et CI/CD : démarre en < 0,5s, consomme ~30 Mo RAM, identique du laptop à la prod.'
-      },
-      {
-        methode: 'Volume Docker (-v nom:/chemin)',
-        principe: 'Stockage persistant géré par Docker dans /var/lib/docker/volumes/ (survit à docker rm).',
-        quand: 'Indispensable en production pour toute base de données (PostgreSQL, Redis, fichiers clients).'
-      },
-      {
-        methode: 'Bind Mount (-v ./dossier:/app)',
-        principe: 'Monte directement un dossier de votre VM Ubuntu à l’intérieur du conteneur en temps réel.',
-        quand: 'Uniquement en développement local (hot-reload) ou pour injecter un fichier de config / modèle ML en lecture seule (:ro).'
-      },
-      {
-        methode: 'Docker Compose (compose.yaml)',
-        principe: 'Déclare et démarre en 1 commande (docker compose up -d) plusieurs conteneurs (API + Redis/PostgreSQL) sur un réseau virtuel privé.',
-        quand: 'Indispensable dès que votre app parle à une base ou un cache : les services se joignent par leur NOM DNS (ex: redis:6379, jamais localhost !).'
-      }
-    ]
-  },
-  {
     id: 'd3-ch-traps',
-    title: '6. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité',
+    title: '5. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité',
     paragraphs: [
       "Docker paraît magique au premier abord (« je lance docker run et ça marche ! »), ce qui engendre énormément de fausses croyances : confondre un conteneur avec une VM, croire que EXPOSE ouvre un port, penser que supprimer un secret à la ligne suivante du Dockerfile l'efface de l'image, ou ignorer que Docker contourne le pare-feu UFW d'Ubuntu !",
       "Voici les 8 idées reçues fondamentales à déconstruire sur les conteneurs et les 8 erreurs classiques de débutant à éviter absolument avant la production :"
@@ -3281,6 +3228,59 @@ docker run --rm pulse-order-tornado:1.0.0 id
 
 # 3. Vérifier sur la VM Ubuntu que le port est bien lié à 127.0.0.1 et NON exposé sur 0.0.0.0 :
 ss -tulpn | grep 8881`
+  },
+  {
+    id: 'd3-ch4',
+    title: '6. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry',
+    paragraphs: [
+      "Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?",
+      "• 1. L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : c'est une signature mathématique de 64 caractères calculée sur tous les octets de l'artefact. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.",
+      "• 2. La vraie question : « POURQUOI créer un SBOM si j'ai DÉJÀ scanné mon image avec Trivy au build ? » — Voici les 3 vraies raisons métier qui changent tout :",
+      "  (a) POURQUOI N°1 — LES FAILLES FUTURES (Zéro-Day 6 mois plus tard) : le 10 janvier, vous buildez pulse-order:1.0.0 et Trivy affiche 0 CVE (VERT) car aucune faille n'est encore connue dans openssl 3.0.15. Le 15 juin (5 mois plus tard !), une faille critique mondiale est découverte dans openssl 3.0.15 ! Personne ne rebuilde vos 150 services en production ce soir-là : sans SBOM archivé, personne ne sait quels conteneurs tournent avec cette vieille version ! Avec le SBOM (radiographie permanente), votre plateforme (Dependency-Track / Harbor) croise la nouvelle CVE avec tous vos SBOM en 2 secondes et vous donne la liste exacte des 7 services à patcher SANS toucher aux serveurs de prod.",
+      "  (b) POURQUOI N°2 — CONFORMITÉ LÉGALE & LICENCES (Banques, Santé, EU CRA) : avant d'accepter un logiciel en production, un client bancaire ou un régulateur (directive européenne Cyber Resilience Act, US EO 14028) exige la preuve vérifiable qu'aucune bibliothèque sous licence virale interdite (ex : AGPL/GPL dans un produit propriétaire) ni composant compromis n'a été embarqué par erreur.",
+      "  (c) POURQUOI N°3 — ÉCLAIRER LES BOÎTES NOIRES (90 paquets invisibles) : requirements.txt ne liste que vos 5 paquets Python directs, mais cache ~90 paquets système Debian (openssl, glibc, zlib, ca-certificates) et toutes les sous-dépendances transitives. Un SBOM standard CycloneDX / SPDX recense 100 % de cette matière invisible avec un identifiant universel PURL (pkg:pypi/tornado@6.6.1, pkg:deb/debian/openssl@3.0.15), et se ré-analyse hors-ligne des mois plus tard avec 'trivy sbom dist/sbom.cdx.json' !"
+    ],
+    mermaidDiagram: `flowchart LR
+  IMG["Image Docker\npulse-order-tornado:1.0.0\n(OS Debian + Python)"] --> GEN["1. Génération SBOM\ntrivy image --format cyclonedx\n-> sbom.cdx.json"]
+  GEN --> CAT["2. Inventaire Complet\n~90 paquets OS (openssl, glibc)\n+ Paquets Python + Licences + PURL"]
+  CAT --> STORE["3. Archivage\nHarbor / Dependency-Track"]
+  CVE["4. Vendredi 22h :\nNouvelle CVE Mondiale !"] --> SCAN["trivy sbom sbom.cdx.json\n(Sans rebuilder l'image !)"]
+  STORE --> SCAN
+  SCAN --> LIST["En 2s : liste exacte\ndes 7 services à patcher !"]`,
+    mermaidCaption: 'Cycle de vie d’un SBOM standardisé (CycloneDX) : de l’inventaire complet OS + Python au build jusqu’à la réponse en 2 secondes lors d’une alerte CVE.',
+    comparisonTable: [
+      {
+        methode: 'requirements.txt\n(Liste dev directe)',
+        principe: 'Ne contient que les 5 paquets Python écrits à la main par le développeur.',
+        quand: 'Indispensable pour pip install, mais aveugle sur les 90 paquets OS Debian et les licences.'
+      },
+      {
+        methode: 'SBOM Python artisanal\n(pip freeze -> JSON)',
+        principe: 'Capture les dépendances Python directes + transitives à l’intérieur du conteneur.',
+        quand: 'Bon 1er exercice pédagogique (Étape 4 du TP), mais ne couvre pas les couches OS Debian/Alpine.'
+      },
+      {
+        methode: 'SBOM Standard CycloneDX / SPDX\n(trivy image --format cyclonedx)',
+        principe: 'Format ISO/OWASP recensant 100 % des paquets OS + Python + PURL + licences + empreintes.',
+        quand: 'Obligatoire en entreprise (banque, santé, réglementation EU CRA) et ré-analysable hors-ligne via trivy sbom.'
+      }
+    ],
+    codeLabel: 'Cycle Registry + Génération d’un vrai SBOM CycloneDX (OS + Python) & Ré-audit CVE instantané',
+    codeExample: `# === 1. GÉNÉRER UN VRAI SBOM STANDARD CYCLONEDX (paquets OS Debian + Python + PURL + Licences) ===
+trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
+# Compter le nombre réel de composants recensés (~95 composants OS + Python !) :
+jq '.components | length' dist/sbom.cdx.json
+# Afficher quelques identifiants universels PURL (pkg:deb/... et pkg:pypi/...) :
+jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl'
+
+# === 2. SCÉNARIO VENDREDI 22H : Ré-auditer le SBOM sans toucher au conteneur ===
+trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
+
+# === 3. CYCLE REGISTRY 100 % ON-PREMISE (localhost:5000 / Harbor) ===
+docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
+docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
+docker push localhost:5000/pulse-order-tornado:1.0.0
+docker pull localhost:5000/pulse-order-tornado:1.0.0`
   },
   {
     id: 'd3-ch6',
