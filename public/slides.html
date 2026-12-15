@@ -938,6 +938,20 @@
         },
         {
           deck: 'day-02',
+          targetHash: '#day-02/theory',
+          kicker: 'Jour 2 · Choisir le Bon Outil (Zéro Confusion)',
+          title: 'Ruff vs Pytest vs Bandit : Qui Attrape Quoi ? (Quand Ruff, Quand Pytest, Quand les Deux ?)',
+          subtitle: 'Pourquoi Ruff ne remplace jamais Pytest, pourquoi Pytest ne remplace jamais Ruff, et pourquoi on exécute TOUJOURS les deux dans l’ordre.',
+          bullets: [
+            '<strong>Quand <span class="chip">Ruff</span> attrape ce que <span class="chip">Pytest</span> RATE :</strong> une faute de frappe (<span class="chip">len(crt)</span>) dans une branche <span class="chip">if</span> rarement testée, un import mort (<span class="chip">F401</span>), ou une liste mutable par défaut (<span class="chip">cart=[]</span>) &rarr; Pytest reste VERT, Ruff bloque en <strong>0,02 s</strong> !',
+            '<strong>Quand <span class="chip">Pytest</span> attrape ce que <span class="chip">Ruff</span> RATE :</strong> écrire <span class="chip">remise * 0.20</span> au lieu de <span class="chip">0.10</span>, <span class="chip">&gt; 100</span> au lieu de <span class="chip">&gt;= 100</span>, ou renvoyer HTTP 500 au lieu de 400 &rarr; Ruff reste VERT (Python valide !), seul Pytest bloque le bug métier.',
+            '<strong>Pourquoi <span class="chip">Pytest</span> (et pas <span class="chip">print()</span>) :</strong> simples fonctions <span class="chip">assert</span>, fixtures isolées, <span class="chip">@parametrize</span>, couverture branches (<span class="chip">--cov-branch</span>) et code retour UNIX <span class="chip">0 / 1</span> lisible par Jenkins.',
+            '<strong>Quand les DEUX ? TOUJOURS ensemble en ordre Fail-Fast :</strong> <span class="chip">1. Ruff (0,02s)</span> &rarr; <span class="chip">2. Bandit SAST</span> &rarr; <span class="chip">3. Pytest (logique)</span> &rarr; <span class="chip">4. pip-audit (CVE)</span>.',
+          ],
+          notes: 'Insistez sur l’exemple concret : Ruff = correcteur orthographique & grammatical en 20ms ; Pytest = vérificateur mathématique qui recalcule la facture !',
+        },
+        {
+          deck: 'day-02',
           kicker: 'Jour 2 · Fondamentaux du Test Logiciel',
           title: 'Définitions : Assertion, Déterminisme, Fixture, Mock & Test Flaky',
           subtitle: 'Le vocabulaire précis indispensable pour concevoir des tests automatisés dignes de confiance.',

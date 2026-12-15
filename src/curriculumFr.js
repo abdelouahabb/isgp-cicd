@@ -2137,11 +2137,30 @@ def test_e2e_customer_checkout_journey(page):
   },
   {
     id: 'ci-ch3',
-    title: '3. Analyse Statique (AST), Environnement .venv, Couverture (Lignes vs Branches) & Exit Codes UNIX',
+    title: '3. Pourquoi Ruff vs Pourquoi Pytest ? (AST, Quand Utiliser Qui, .venv, Couverture Lignes vs Branches & Exit Codes)',
     paragraphs: [
-      "Comment un outil d'analyse statique comme Ruff peut-il trouver des bugs en 20 millisecondes sans même exécuter votre programme ? Contrairement à une simple recherche texte (grep), un linter moderne lit votre code source et le transforme en AST (Abstract Syntax Tree — Arbre Syntaxique Abstrait) : une représentation structurée de chaque fonction, import, boucle et portée de variable. Il peut ainsi prouver mathématiquement qu'une variable n'est jamais définie ou qu'un import est mort, avant même qu'un seul test ne démarre.",
-      "De la même manière, la couverture de code (Code Coverage) possède deux niveaux qu'il faut distinguer : la couverture de LIGNES (Line Coverage : cette ligne a-t-elle été exécutée au moins une fois ?) et la couverture de BRANCHES (Branch Coverage, activée avec --cov-branch : pour un « if promo_code: », avons-nous testé le cas Vrai ET le cas Faux ?). Viser 80 %+ sur la logique métier (src/pricing.py) tout en gardant des assertions strictes est l'équilibre standard de l'industrie.",
-      "Enfin, comment le Runner CI sait-il si une étape a réussi ou échoué ? Il s'appuie sur le contrat des processus UNIX/Linux : tout programme écrit ses logs normaux sur stdout (flux 1), ses erreurs sur stderr (flux 2), et renvoie au noyau un entier entre 0 et 255 appelé Exit Code (consultable via echo $?). Par convention universelle : 0 = SUCCÈS, 1 = erreur applicative/test échoué, 2 = erreur d'argument, 127 = binaire introuvable. En mode strict Bash (set -euo pipefail), le moindre code != 0 interrompt immédiatement la chaîne (Fail-Fast)."
+      "Question essentielle des débutants : « Pourquoi installer Ruff ET Pytest ? Si mes tests Pytest passent, à quoi sert Ruff ? Et si Ruff ne trouve aucune erreur, pourquoi écrire des tests Pytest ? » — La réponse tient en une phrase : Ruff inspecte la FORME et la STRUCTURE du code SANS l'exécuter (en 20 ms via un AST — Arbre Syntaxique Abstrait), tandis que Pytest EXÉCUTE réellement votre code avec des données pour vérifier la LOGIQUE MÉTIER !",
+      "• Pourquoi Ruff (et pas seulement Pytest) ? Si une faute de frappe (return len(crt)) se cache dans un bloc 'if erreur_rare:' qu'aucun test n'a encore exécuté, Pytest reste 100 % VERT mais la production plantera ! Ruff lit 100 % des lignes de tous vos fichiers en 0,02 s et bloque immédiatement F821 (variable inconnue), B006 (liste mutable par défaut partagée entre clients), F401 (import mort) et le formatage d'équipe.",
+      "• Pourquoi Pytest (et pas seulement Ruff) ? Si vous écrivez 'discount = subtotal * 0.20' au lieu de '0.10', ou 'if total > 100' au lieu de '>= 100', votre Python est syntaxiquement parfait : Ruff affiche 100 % VERT ! Seul Pytest (en exécutant le calcul et en comparant le résultat avec assert) attrape les bugs métier.",
+      "• Quand les DEUX ? TOUJOURS les deux, dans l'ordre Fail-Fast (1. Ruff en 0,02 s -> 2. Bandit SAST -> 3. Pytest + Couverture) : Ruff rejette les fautes triviales instantanément avant de dépenser des secondes à lancer les tests !",
+      "• Couverture Lignes vs Branches & Exit Codes UNIX : la couverture de LIGNES vérifie si une ligne a tourné ; la couverture de BRANCHES (--cov-branch) vérifie que le Vrai ET le Faux de chaque 'if' ont été testés. Enfin, chaque outil communique son verdict au Runner CI via un entier appelé Exit Code ($?) : 0 = SUCCÈS, != 0 = ÉCHEC qui coupe immédiatement le pipeline (set -euo pipefail)."
+    ],
+    comparisonTable: [
+      {
+        methode: 'Ruff seul (Analyse Statique AST)\n~0,02 s · Sans exécuter le code',
+        principe: 'Attrape : fautes de frappe dans branches non testées (F821), imports morts (F401), pièges Python (B006 cart=[]), style/formatage.',
+        quand: 'EN PREMIER dans le portail CI (et à chaque sauvegarde dans l’éditeur) — mais AVEUGLE aux erreurs de calcul métier !'
+      },
+      {
+        methode: 'Pytest seul (Analyse Dynamique)\n~0,1–2 s · Exécute le code réel',
+        principe: 'Attrape : mauvaises formules (TVA, remises, arrondis), seuils off-by-one (> vs >=), contrats HTTP/JSON cassés, Data Leakage Forecast.',
+        quand: 'Pour prouver le comportement métier réel — mais AVEUGLE au code mort, au formatage et aux branches non exécutées !'
+      },
+      {
+        methode: 'Ruff + Bandit + Pytest + pip-audit\n(Combinaison Obligatoire Fail-Fast)',
+        principe: '4 filets complémentaires : Forme/AST (Ruff) -> Failles code (Bandit) -> Logique métier (Pytest) -> CVE librairies (pip-audit).',
+        quand: 'TOUJOURS ensemble dans ./scripts/ci-gate.sh et Jenkins : chaque outil couvre les angles morts exacts des trois autres.'
+      }
     ],
     subTopics: [
       {
@@ -2178,8 +2197,9 @@ def add_to_cart(item: dict, cart: list | None = None) -> int:
   },
   {
     id: 'ci-ch4',
-    title: '4. Écrire des Tests Professionnels : Règle AAA, Cas Limites (pytest.raises) & Intégration HTTP Tornado',
+    title: '4. Pourquoi Pytest (vs print / unittest) & Écrire des Tests Pros : Règle AAA, Cas Limites & Intégration Tornado',
     paragraphs: [
+      "Pourquoi utiliser Pytest plutôt que des print() manuels ou le module standard unittest ? Avec print(), vous devez relire vous-même des dizaines de lignes à l'œil nu (impossible en CI !). Avec unittest, il faut écrire des classes lourdes et self.assertEqual(...). Pytest s'est imposé comme le standard mondial Python grâce à 4 atouts : (1) de simples fonctions def test_...() avec le mot-clé natif assert (et un diff ultra-lisible en cas d'échec), (2) la découverte automatique des fichiers tests/test_*.py, (3) les @pytest.fixture et @pytest.mark.parametrize pour tester 20 scénarios sans copier-coller, et (4) un code de sortie UNIX clair (0 = tout vert, 1 = au moins un échec) lu directement par Jenkins.",
       "Un bon test automatisé se lit comme une spécification vivante en 3 temps (modèle AAA : Arrange, Act, Assert). Pour protéger réellement PulseOrder en production, chaque fonction critique doit être testée sur 3 axes : (1) le chemin nominal, (2) les valeurs limites exactes (ex : panier exactement égal à 100,00 € pour le seuil de livraison gratuite), et (3) les cas d'erreur défensifs (panier vide, prix négatif, JSON corrompu renvoyant HTTP 400 et jamais HTTP 500) :"
     ],
     codeLabel: 'Tests Unitaires Complets — Nominal, Valeur Limite (100.00 €) & Erreurs (tests/test_pricing.py)',
