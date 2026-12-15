@@ -273,13 +273,19 @@ gh pr create --base main --head feature/fix-tva --fill
 gh pr checks
 ```
 
-## 1. C'est quoi Git ? (Et pourquoi on ne peut plus s'en passer)
+## 1. Pourquoi Git si je peux juste copier mon dossier sur une clé USB ou Google Drive ? — Les 5 Vrais « Pourquoi »
 
-Imaginez que vous rédigiez un dossier important ou une application à plusieurs sans outil dédié. Au bout de trois jours, votre ordinateur déborde de fichiers nommés projet_v1.zip, projet_modifs_sarah.zip, projet_FINAL.zip et projet_VRAIMENT_FINAL_mardi_soir.zip. Puis survient l'inévitable : deux personnes modifient le même fichier en même temps, l'une écrase le travail de l'autre, plus rien ne marche, et impossible de savoir quelle ligne a causé la panne.
+Avant de taper votre première commande, posons LA question honnête : « Pourquoi apprendre Git alors que je peux simplement dupliquer mon dossier (projet_v1.zip, projet_FINAL_mardi.zip) ou le partager sur Google Drive ? »
 
-Git résout ce problème à la racine. Créé en 2005 par Linus Torvalds (le créateur de Linux), Git est une machine à remonter le temps pour votre code, comparable aux points de sauvegarde d'un jeu vidéo. À chaque étape clé, vous prenez une photo instantanée complète du projet appelée un « commit ». Chaque photo reçoit une empreinte unique (un code court comme a4f92c1, appelé hash SHA) et enregistre qui a fait le changement, quand, et pourquoi.
+• POURQUOI N°1 — Travailler à 10 sur le MÊME fichier sans jamais s'écraser : sur Google Drive ou une clé USB, le dernier qui enregistre écrase le travail des autres. Git fusionne intelligemment ligne par ligne et bloque immédiatement sur un conflit explicite si deux personnes modifient exactement la même ligne.
 
-Mieux encore, Git est dit « distribué » : chaque développeur possède l'intégralité de l'historique sur son propre ordinateur. Vous pouvez coder dans le train sans Internet, tester une idée risquée à part, et revenir en arrière en une seconde si l'idée était mauvaise.
+• POURQUOI N°2 — Remonter le temps à la seconde près & trouver le coupable d'un bug : chaque sauvegarde (« commit ») prend une photo complète numérotée par une empreinte SHA unique (ex : a4f92c1). Quand un bug apparaît 3 semaines plus tard, git blame, git log -S et git bisect isolent le commit exact en quelques secondes.
+
+• POURQUOI N°3 — Expérimenter sans JAMAIS casser la version qui marche : grâce aux branches isolées (feature/...), vous testez une nouvelle fonctionnalité pendant que la branche officielle (main) reste 100 % stable pour les clients.
+
+• POURQUOI N°4 — Prouver qui a changé quelle ligne et pourquoi (Audit & Code Review) : chaque commit grave l'auteur, la date et le message, et toute modification passe par une Pull Request relue par un pair.
+
+• POURQUOI N°5 — Travailler 100 % hors-ligne sans point de panne unique : créé en 2005 par Linus Torvalds, Git est distribué — chaque développeur possède tout l'historique complet sur son ordinateur, même sans Internet.
 
 > **Ne confondez pas Git et GitHub / GitLab ! (Approche Offline-First)**
 > Git est le logiciel libre installé sur votre VM Ubuntu (la commande git dans le terminal) : il fonctionne 100 % hors-ligne, y compris avec un serveur Git local (git init --bare) ou une forge interne d'entreprise (GitLab CE, Gitea, Bitbucket Server) dans une banque où le code ne doit jamais sortir du réseau privé. GitHub est un hébergeur en ligne optionnel : nous ne l'utilisons dans ce bootcamp que lorsque le travail collaboratif en ligne est indispensable (Pull Requests et conflits à 2 développeurs).

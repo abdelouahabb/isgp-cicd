@@ -129,13 +129,17 @@ curl -fsSG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="pu
 # -> [ 1733500000, "1" ]  (1 = cible vivante et scrutée avec succès par Prometheus !)
 ```
 
-## 1. Livraison Continue vs Déploiement Continu & Les 3 Environnements
+## 1. Pourquoi Blue/Green, Nginx & Observabilité si je peux juste faire docker stop puis docker run en Prod ? — Les 4 Vrais « Pourquoi »
 
-Arrivé au Jour 5, le code est testé et empaqueté automatiquement. Il reste l'étape la plus sensible : mettre l'application entre les mains des vrais utilisateurs sans jamais provoquer de panne visible.
+Arrivé au Jour 5, votre image Docker est construite, signée et prête dans le Registry. Question directe : « Pourquoi installer Nginx en Blue/Green, un Auto-Rollback et Prometheus/Grafana au lieu de simplement taper docker stop app && docker run app:2.0.0 sur le serveur de prod ? »
 
-Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Delivery (Livraison Continue), chaque version verte est prête à être livrée à tout moment mais un humain clique sur le bouton final de mise en production ; en Continuous Deployment (Déploiement Continu), même ce clic disparaît et chaque changement validé part automatiquement en production.
+• POURQUOI N°1 — Zéro Coupure Utilisateur (Zero-Downtime) : faire docker stop puis docker run coupe votre service pendant 10 à 60 secondes (erreurs 502 Bad Gateway, paniers perdus, paiements interrompus). Avec Blue/Green + nginx -s reload, la bascule se fait sans perdre une seule requête HTTP !
 
-Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients).
+• POURQUOI N°2 — Valider la v2 EN PRODUCTION Avant d'y Envoyer les Clients : le slot Vert (:8882) démarre et subit les vraies sondes /healthz et Smoke Tests pendant que 100 % des utilisateurs restent sereinement sur le slot Bleu (:8881). Si la v2 échoue ses sondes, aucun client ne l'aura jamais vue !
+
+• POURQUOI N°3 — Revenir en Arrière en 1 Seconde (Rollback Instantané) : si un bug critique surgit 30 secondes après la bascule, rebuilder l'ancienne version prend 10 minutes de panique. Avec Blue/Green, l'ancien slot Bleu est déjà chaud en veille : 1 commande remet tout le trafic dessus en < 1 seconde !
+
+• POURQUOI N°4 — Voir les Pannes AVANT vos Clients (Observabilité) : sans logs structurés, métriques Prometheus ni alertes Grafana, ce sont vos clients en colère qui vous apprennent que le site est lent ou saturé. En pratique, on distingue aussi Continuous Delivery (validation humaine avant bascule) et Continuous Deployment (bascule 100 % automatique), en séparant toujours Développement, Pré-production (Staging) et Production.
 
 ## 2. Architecture Réelle d’un Serveur Ubuntu de Production (Nginx + TLS + systemd/Docker)
 

@@ -3,11 +3,14 @@
 export const GIT_THEORY_CHAPTERS_FR = [
   {
     id: 'ch1',
-    title: "1. C'est quoi Git ? (Et pourquoi on ne peut plus s'en passer)",
+    title: "1. Pourquoi Git si je peux juste copier mon dossier sur une clé USB ou Google Drive ? — Les 5 Vrais « Pourquoi »",
     paragraphs: [
-      "Imaginez que vous rédigiez un dossier important ou une application à plusieurs sans outil dédié. Au bout de trois jours, votre ordinateur déborde de fichiers nommés projet_v1.zip, projet_modifs_sarah.zip, projet_FINAL.zip et projet_VRAIMENT_FINAL_mardi_soir.zip. Puis survient l'inévitable : deux personnes modifient le même fichier en même temps, l'une écrase le travail de l'autre, plus rien ne marche, et impossible de savoir quelle ligne a causé la panne.",
-      "Git résout ce problème à la racine. Créé en 2005 par Linus Torvalds (le créateur de Linux), Git est une machine à remonter le temps pour votre code, comparable aux points de sauvegarde d'un jeu vidéo. À chaque étape clé, vous prenez une photo instantanée complète du projet appelée un « commit ». Chaque photo reçoit une empreinte unique (un code court comme a4f92c1, appelé hash SHA) et enregistre qui a fait le changement, quand, et pourquoi.",
-      "Mieux encore, Git est dit « distribué » : chaque développeur possède l'intégralité de l'historique sur son propre ordinateur. Vous pouvez coder dans le train sans Internet, tester une idée risquée à part, et revenir en arrière en une seconde si l'idée était mauvaise."
+      "Avant de taper votre première commande, posons LA question honnête : « Pourquoi apprendre Git alors que je peux simplement dupliquer mon dossier (projet_v1.zip, projet_FINAL_mardi.zip) ou le partager sur Google Drive ? »",
+      "• POURQUOI N°1 — Travailler à 10 sur le MÊME fichier sans jamais s'écraser : sur Google Drive ou une clé USB, le dernier qui enregistre écrase le travail des autres. Git fusionne intelligemment ligne par ligne et bloque immédiatement sur un conflit explicite si deux personnes modifient exactement la même ligne.",
+      "• POURQUOI N°2 — Remonter le temps à la seconde près & trouver le coupable d'un bug : chaque sauvegarde (« commit ») prend une photo complète numérotée par une empreinte SHA unique (ex : a4f92c1). Quand un bug apparaît 3 semaines plus tard, git blame, git log -S et git bisect isolent le commit exact en quelques secondes.",
+      "• POURQUOI N°3 — Expérimenter sans JAMAIS casser la version qui marche : grâce aux branches isolées (feature/...), vous testez une nouvelle fonctionnalité pendant que la branche officielle (main) reste 100 % stable pour les clients.",
+      "• POURQUOI N°4 — Prouver qui a changé quelle ligne et pourquoi (Audit & Code Review) : chaque commit grave l'auteur, la date et le message, et toute modification passe par une Pull Request relue par un pair.",
+      "• POURQUOI N°5 — Travailler 100 % hors-ligne sans point de panne unique : créé en 2005 par Linus Torvalds, Git est distribué — chaque développeur possède tout l'historique complet sur son ordinateur, même sans Internet."
     ],
     callout: {
       title: 'Ne confondez pas Git et GitHub / GitLab ! (Approche Offline-First)',
@@ -1938,11 +1941,14 @@ git cherry-pick --abort                     # Si un cherry-pick est en cours`,
 export const CI_THEORY_CHAPTERS_FR = [
   {
     id: 'ci-ch1',
-    title: "1. C'est quoi l'Intégration Continue (CI) ? (La fin du « ça marche sur mon PC »)",
+    title: "1. Pourquoi l’Intégration Continue (Ruff + Bandit + Pytest) si j’ai Déjà Testé à la Main ? — Les 5 Vrais « Pourquoi »",
     paragraphs: [
-      "Imaginez une usine automobile où 5 équipes fabriquent chacune une pièce dans leur atelier fermé pendant deux mois (moteur, freins, direction, phares, électronique). La veille du salon de l'auto, on essaie d'assembler la voiture pour la première fois : rien ne s'emboîte, les câbles sont trop courts, les freins bloquent le moteur. En informatique, on appelle ce cauchemar « l'enfer de l'intégration ».",
-      "L'Intégration Continue (CI) applique exactement l'inverse : dès qu'un développeur propose un petit changement sur Git, un robot démarre automatiquement dans une machine vierge et neutre (le Runner CI). Il télécharge le code, vérifie la qualité d'écriture, lance toute la batterie de tests et rend un verdict indiscutable en quelques secondes : VERT (fusion autorisée) ou ROUGE (fusion bloquée).",
-      "Grâce à ce banc d'essai neutre, l'excuse « pourtant ça marchait sur mon ordinateur ! » disparaît : si un fichier manque ou qu'un réglage local était oublié, le Runner CI le détecte immédiatement."
+      "Question légitime au début du Jour 2 : « J'ai lancé mon serveur Python, j'ai cliqué sur mon navigateur, ça marche ! Pourquoi perdre du temps à écrire des tests Pytest, configurer Ruff, Bandit et un portail CI ? »",
+      "• POURQUOI N°1 — Stopper les Régressions Silencieuses (« Je répare A, je casse B sans le voir ») : un humain ne peut pas re-tester manuellement 40 cas métier (codes promo, TVA, paniers vides, erreurs 400) après chaque petit changement. Pytest rejoue 500 vérifications en 0,2 seconde à chaque commit.",
+      "• POURQUOI N°2 — Le Coût Exponentiel des Bugs (1x en dev vs 100x en production) : bloquer une division par zéro ou une TVA négative en 1 seconde avant la fusion coûte 1 minute ; la découvrir après facturation de 10 000 clients coûte des jours de crise.",
+      "• POURQUOI N°3 — Éliminer l'Enfer de l'Intégration & le « Ça marche sur mon PC » : au lieu de fusionner 2 mois de travail de 5 équipes d'un coup, chaque petit commit est vérifié automatiquement sur un Runner vierge et neutre (VERT = fusion autorisée, ROUGE = fusion bloquée).",
+      "• POURQUOI N°4 — La Sécurité Shift-Left Automatisée : aucun humain ne mémorise 200 000 failles CVE ni ne repère chaque eval() ou mot de passe oublié ; Ruff, Bandit (SAST), pip-audit (SCA) et SonarQube veillent en permanence.",
+      "• POURQUOI N°5 — Spécial Ingénieurs Data & Forecast : prouver en 0,1 s sur des Mock Data synthétiques à graine fixe (seed=42) qu'un refactor ne casse ni le MAPE ni ne crée de Data Leakage (fuite du futur), sans jamais toucher au Data Warehouse de production."
     ],
     mermaidDiagram: `flowchart LR
   PUSH["git push / PR"] --> S1["1. Linter Statique"]
@@ -2964,11 +2970,13 @@ export const CI_DIAGNOSTIC_MATRIX_FR = [
 export const DAY3_THEORY_CHAPTERS_FR = [
   {
     id: 'd3-ch1',
-    title: '1. Le principe « Build Once, Deploy Anywhere » (Construire une fois, déployer partout)',
+    title: '1. Pourquoi Docker si je peux juste copier mes fichiers .py sur le serveur et lancer pip install ? — Les 4 Vrais « Pourquoi »',
     paragraphs: [
-      "Maintenant que votre code est proprement versionné (Jour 1) et validé par des tests automatisés (Jour 2), une question cruciale se pose : comment transporter cette application jusqu'aux serveurs de pré-production puis de production sans mauvaise surprise ?",
-      "L'erreur classique consiste à copier les fichiers source bruts sur chaque serveur puis à relancer pip install sur place. Si un serveur a une version différente de Python (ex : 3.10 au lieu de 3.12), si un paquet PyPI a changé entre-temps ou si le réseau coupe à moitié, la production tombe en panne.",
-      "En DevOps, on fabrique un seul paquet scellé, numéroté et immuable appelé un Artefact (une Image de Conteneur Docker ou une archive .tar.gz scellée en SHA-256). Ce paquet exact traverse tous les environnements sans jamais être reconstruit : seules les variables d'environnement (URL de base de données, port, clés API) changent selon qu'il tourne en Staging ou en Production."
+      "Maintenant que votre code est versionné (Jour 1) et testé (Jour 2), posons la question que tout le monde a en tête au Jour 3 : « Pourquoi apprendre Docker au lieu de simplement copier mes fichiers src/*.py en SSH sur le serveur de production et taper pip install -r requirements.txt ? »",
+      "• POURQUOI N°1 — Tuer définitivement « Ça marche sur ma VM, pas sur le serveur ! » : le serveur de prod a souvent un autre Python (3.10 au lieu de 3.12), d'autres librairies C système (glibc, libssl) ou des conflits avec une autre appli déjà installée dessus. Un conteneur embarque votre code ET son environnement exact (Python 3.12.8 + Tornado 6.6.1) dans une boîte scellée.",
+      "• POURQUOI N°2 — « Build Once, Deploy Anywhere » (Zéro Reconstruction en Prod) : relancer pip install sur le serveur de prod peut planter si Internet coupe ou si une dépendance change entre-temps. Avec Docker, on fabrique UNE SEULE image immuable scellée en SHA-256 : les mêmes octets exacts passent de votre PC au Staging puis à la Production (seules les variables d'environnement changent).",
+      "• POURQUOI N°3 — Isolation & Densité (10x plus léger qu'une Machine Virtuelle) : faire cohabiter 15 services différents (Python 3.12, Redis, PostgreSQL, Nginx) sur un seul serveur avec des quotas CPU/RAM stricts (cgroups) et un démarrage en 0,3 seconde.",
+      "• POURQUOI N°4 — Sécurité & Chaîne Logistique Vérifiable : exécution non-root, scan CVE avant déploiement (Trivy), inventaire permanent des ~90 paquets OS + Python (SBOM CycloneDX) et signature cryptographique (Cosign)."
     ],
     mermaidDiagram: `flowchart LR
   SRC["Code validé (CI Verte)"] --> AUDIT["1. Audit Sécurité\nDockerfile (6 règles)"]
@@ -4245,11 +4253,13 @@ export const DAY4_DIAGNOSTIC_MATRIX_FR = [
 export const DAY5_THEORY_CHAPTERS_FR = [
   {
     id: 'd5-ch1',
-    title: '1. Livraison Continue vs Déploiement Continu & Les 3 Environnements',
+    title: '1. Pourquoi Blue/Green, Nginx & Observabilité si je peux juste faire docker stop puis docker run en Prod ? — Les 4 Vrais « Pourquoi »',
     paragraphs: [
-      "Arrivé au Jour 5, le code est testé et empaqueté automatiquement. Il reste l'étape la plus sensible : mettre l'application entre les mains des vrais utilisateurs sans jamais provoquer de panne visible.",
-      "Le sigle « CD » regroupe deux pratiques complémentaires : en Continuous Delivery (Livraison Continue), chaque version verte est prête à être livrée à tout moment mais un humain clique sur le bouton final de mise en production ; en Continuous Deployment (Déploiement Continu), même ce clic disparaît et chaque changement validé part automatiquement en production.",
-      "Pour sécuriser ce voyage, les équipes séparent toujours 3 environnements : Développement (la VM Ubuntu locale du développeur), Pré-production / Staging (le sosie exact de la production pour tester en conditions réelles) et Production (les vrais clients)."
+      "Arrivé au Jour 5, votre image Docker est construite, signée et prête dans le Registry. Question directe : « Pourquoi installer Nginx en Blue/Green, un Auto-Rollback et Prometheus/Grafana au lieu de simplement taper docker stop app && docker run app:2.0.0 sur le serveur de prod ? »",
+      "• POURQUOI N°1 — Zéro Coupure Utilisateur (Zero-Downtime) : faire docker stop puis docker run coupe votre service pendant 10 à 60 secondes (erreurs 502 Bad Gateway, paniers perdus, paiements interrompus). Avec Blue/Green + nginx -s reload, la bascule se fait sans perdre une seule requête HTTP !",
+      "• POURQUOI N°2 — Valider la v2 EN PRODUCTION Avant d'y Envoyer les Clients : le slot Vert (:8882) démarre et subit les vraies sondes /healthz et Smoke Tests pendant que 100 % des utilisateurs restent sereinement sur le slot Bleu (:8881). Si la v2 échoue ses sondes, aucun client ne l'aura jamais vue !",
+      "• POURQUOI N°3 — Revenir en Arrière en 1 Seconde (Rollback Instantané) : si un bug critique surgit 30 secondes après la bascule, rebuilder l'ancienne version prend 10 minutes de panique. Avec Blue/Green, l'ancien slot Bleu est déjà chaud en veille : 1 commande remet tout le trafic dessus en < 1 seconde !",
+      "• POURQUOI N°4 — Voir les Pannes AVANT vos Clients (Observabilité) : sans logs structurés, métriques Prometheus ni alertes Grafana, ce sont vos clients en colère qui vous apprennent que le site est lent ou saturé. En pratique, on distingue aussi Continuous Delivery (validation humaine avant bascule) et Continuous Deployment (bascule 100 % automatique), en séparant toujours Développement, Pré-production (Staging) et Production."
     ]
   },
   {

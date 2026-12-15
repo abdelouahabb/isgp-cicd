@@ -116,13 +116,19 @@ pytest -v --cov=src --cov-branch --cov-report=term-missing --cov-fail-under=80
 echo "Verdict final CI : $?"       # -> 0 (prêt pour git push !)
 ```
 
-## 1. C'est quoi l'Intégration Continue (CI) ? (La fin du « ça marche sur mon PC »)
+## 1. Pourquoi l’Intégration Continue (Ruff + Bandit + Pytest) si j’ai Déjà Testé à la Main ? — Les 5 Vrais « Pourquoi »
 
-Imaginez une usine automobile où 5 équipes fabriquent chacune une pièce dans leur atelier fermé pendant deux mois (moteur, freins, direction, phares, électronique). La veille du salon de l'auto, on essaie d'assembler la voiture pour la première fois : rien ne s'emboîte, les câbles sont trop courts, les freins bloquent le moteur. En informatique, on appelle ce cauchemar « l'enfer de l'intégration ».
+Question légitime au début du Jour 2 : « J'ai lancé mon serveur Python, j'ai cliqué sur mon navigateur, ça marche ! Pourquoi perdre du temps à écrire des tests Pytest, configurer Ruff, Bandit et un portail CI ? »
 
-L'Intégration Continue (CI) applique exactement l'inverse : dès qu'un développeur propose un petit changement sur Git, un robot démarre automatiquement dans une machine vierge et neutre (le Runner CI). Il télécharge le code, vérifie la qualité d'écriture, lance toute la batterie de tests et rend un verdict indiscutable en quelques secondes : VERT (fusion autorisée) ou ROUGE (fusion bloquée).
+• POURQUOI N°1 — Stopper les Régressions Silencieuses (« Je répare A, je casse B sans le voir ») : un humain ne peut pas re-tester manuellement 40 cas métier (codes promo, TVA, paniers vides, erreurs 400) après chaque petit changement. Pytest rejoue 500 vérifications en 0,2 seconde à chaque commit.
 
-Grâce à ce banc d'essai neutre, l'excuse « pourtant ça marchait sur mon ordinateur ! » disparaît : si un fichier manque ou qu'un réglage local était oublié, le Runner CI le détecte immédiatement.
+• POURQUOI N°2 — Le Coût Exponentiel des Bugs (1x en dev vs 100x en production) : bloquer une division par zéro ou une TVA négative en 1 seconde avant la fusion coûte 1 minute ; la découvrir après facturation de 10 000 clients coûte des jours de crise.
+
+• POURQUOI N°3 — Éliminer l'Enfer de l'Intégration & le « Ça marche sur mon PC » : au lieu de fusionner 2 mois de travail de 5 équipes d'un coup, chaque petit commit est vérifié automatiquement sur un Runner vierge et neutre (VERT = fusion autorisée, ROUGE = fusion bloquée).
+
+• POURQUOI N°4 — La Sécurité Shift-Left Automatisée : aucun humain ne mémorise 200 000 failles CVE ni ne repère chaque eval() ou mot de passe oublié ; Ruff, Bandit (SAST), pip-audit (SCA) et SonarQube veillent en permanence.
+
+• POURQUOI N°5 — Spécial Ingénieurs Data & Forecast : prouver en 0,1 s sur des Mock Data synthétiques à graine fixe (seed=42) qu'un refactor ne casse ni le MAPE ni ne crée de Data Leakage (fuite du futur), sans jamais toucher au Data Warehouse de production.
 
 > **Notre application autonome du Jour 2 : PulseOrder (src/config.py + src/pricing.py + src/app.py)**
 > Ce Jour 2 est 100 % autonome : aucune dépendance à un fichier d'un autre jour ! Vous créez ces trois fichiers directement à l'Étape 1 du TP Ubuntu (et ils sont aussi disponibles dans l'onglet « 3. Fichiers & Scripts »). Voici le code exact que tous les tests de ce cours importent :

@@ -95,13 +95,17 @@ docker push 127.0.0.1:5000/pulse-order:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog    # -> {"repositories":["pulse-order"]}
 ```
 
-## 1. Le principe « Build Once, Deploy Anywhere » (Construire une fois, déployer partout)
+## 1. Pourquoi Docker si je peux juste copier mes fichiers .py sur le serveur et lancer pip install ? — Les 4 Vrais « Pourquoi »
 
-Maintenant que votre code est proprement versionné (Jour 1) et validé par des tests automatisés (Jour 2), une question cruciale se pose : comment transporter cette application jusqu'aux serveurs de pré-production puis de production sans mauvaise surprise ?
+Maintenant que votre code est versionné (Jour 1) et testé (Jour 2), posons la question que tout le monde a en tête au Jour 3 : « Pourquoi apprendre Docker au lieu de simplement copier mes fichiers src/*.py en SSH sur le serveur de production et taper pip install -r requirements.txt ? »
 
-L'erreur classique consiste à copier les fichiers source bruts sur chaque serveur puis à relancer pip install sur place. Si un serveur a une version différente de Python (ex : 3.10 au lieu de 3.12), si un paquet PyPI a changé entre-temps ou si le réseau coupe à moitié, la production tombe en panne.
+• POURQUOI N°1 — Tuer définitivement « Ça marche sur ma VM, pas sur le serveur ! » : le serveur de prod a souvent un autre Python (3.10 au lieu de 3.12), d'autres librairies C système (glibc, libssl) ou des conflits avec une autre appli déjà installée dessus. Un conteneur embarque votre code ET son environnement exact (Python 3.12.8 + Tornado 6.6.1) dans une boîte scellée.
 
-En DevOps, on fabrique un seul paquet scellé, numéroté et immuable appelé un Artefact (une Image de Conteneur Docker ou une archive .tar.gz scellée en SHA-256). Ce paquet exact traverse tous les environnements sans jamais être reconstruit : seules les variables d'environnement (URL de base de données, port, clés API) changent selon qu'il tourne en Staging ou en Production.
+• POURQUOI N°2 — « Build Once, Deploy Anywhere » (Zéro Reconstruction en Prod) : relancer pip install sur le serveur de prod peut planter si Internet coupe ou si une dépendance change entre-temps. Avec Docker, on fabrique UNE SEULE image immuable scellée en SHA-256 : les mêmes octets exacts passent de votre PC au Staging puis à la Production (seules les variables d'environnement changent).
+
+• POURQUOI N°3 — Isolation & Densité (10x plus léger qu'une Machine Virtuelle) : faire cohabiter 15 services différents (Python 3.12, Redis, PostgreSQL, Nginx) sur un seul serveur avec des quotas CPU/RAM stricts (cgroups) et un démarrage en 0,3 seconde.
+
+• POURQUOI N°4 — Sécurité & Chaîne Logistique Vérifiable : exécution non-root, scan CVE avant déploiement (Trivy), inventaire permanent des ~90 paquets OS + Python (SBOM CycloneDX) et signature cryptographique (Cosign).
 
 ```mermaid
 flowchart LR
