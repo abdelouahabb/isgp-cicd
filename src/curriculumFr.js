@@ -348,7 +348,7 @@ git restore --source=v0.1.0 src/config.py
 # 4. Annuler un commit de fusion (Merge Commit) déjà poussé sur main (-m 1 indique de garder la lignée main) :
 # git revert -m 1 <SHA_DU_MERGE_COMMIT> --no-edit
 
-# 5. Exploiter toute la puissance de git reflog (par indice, par branche ou par horodatage !) :
+# 5. Exploiter toute la puissance de git reflog (par indice, par branche ou par date/heure !) :
 git reflog -n 10                            # Journal de HEAD : HEAD@{0}, HEAD@{1}, HEAD@{2}...
 git reflog show origin/main -n 5            # Voir où pointait origin/main AVANT le force-push d'un collègue !
 git diff HEAD@{30.minutes.ago}..HEAD        # Qu'ai-je changé dans mon dépôt depuis 30 minutes ?
@@ -3546,7 +3546,7 @@ export const DAY4_THEORY_CHAPTERS_FR = [
       "• POURQUOI N°1 — Le Facteur Humain & le Juge Impartial : un script local repose sur la bonne volonté de chaque développeur. Un vendredi à 18h55 en urgence, quelqu'un pousse sans lancer pytest (ou tape git commit --no-verify pour contourner les hooks locaux !). Jenkins est un arbitre automatique côté serveur qu'AUCUN humain ne peut contourner.",
       "• POURQUOI N°2 — L'Environnement Vierge (Tuer « Ça marche sur ma machine ») : sur votre PC, pytest peut réussir grâce à un paquet oublié installé il y a 6 mois ou un fichier .env local. Jenkins clone votre dépôt dans un Agent neuf et vide, recrée .venv depuis zéro, lance pytest, construit le conteneur Docker et le teste : si c'est VERT sur Jenkins, c'est prouvé reproductible !",
       "• POURQUOI N°3 — La Séparation des Pouvoirs (Zéro Clé de Prod sur les PC des Développeurs !) : si les développeurs poussaient vers la prod depuis leurs laptops, il faudrait distribuer les mots de passe DB, les clés Cosign et les tokens Registry à 30 personnes (un laptop volé = toute la prod compromise !). Avec Jenkins + HashiCorp Vault, aucun humain ne détient les secrets de prod : seul le pipeline audité reçoit un jeton éphémère de 15 minutes après validation des tests.",
-      "• POURQUOI N°4 — La Traçabilité Médico-Légale & l'Audit : un script lancé dans un terminal personnel ne laisse aucune preuve. Jenkins archive de façon horodatée pour chaque build (#42) : le SHA Git exact, l'auteur, les logs complets, le rapport JUnit, le SBOM CycloneDX et le digest Docker exact livré en prod.",
+      "• POURQUOI N°4 — La Traçabilité Médico-Légale & l'Audit : un script lancé dans un terminal personnel ne laisse aucune preuve. Jenkins archive avec date et heure pour chaque build (#42) : le SHA Git exact, l'auteur, les logs complets, le rapport JUnit, le SBOM CycloneDX et le digest Docker exact livré en prod.",
       "• POURQUOI N°5 — L'Échelle & le Parallélisme (Git → Tests → Conteneur → Registry) : quand 20 développeurs poussent en même temps, un orchestrateur distribue les étapes en parallèle sur plusieurs Agents (Ruff + Bandit + Matrice Python 3.11/3.12 + Build Docker + Trivy) et verrouille automatiquement la Pull Request tant que tout n'est pas VERT.",
       "• Stratégie Offline-First de ce Bootcamp : dans une banque ou un réseau privé fermé, on déploie Jenkins LTS en interne (relié au dépôt Git local ou Gitea) sans jamais envoyer le code sur Internet — et nous voyons aussi son équivalent YAML (GitHub Actions / GitLab CI) qui applique strictement les mêmes principes !"
     ],

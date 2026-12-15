@@ -275,7 +275,7 @@ echo "[ERREUR] Le service sur ${URL} n'a pas répondu après ${MAX_RETRIES} tent
 exit 1
 ```
 
-### Script Pratique 2 — Sauvegarde horodatée avec rotation automatique (backup-rotate.sh)
+### Script Pratique 2 — Sauvegarde datée avec rotation automatique (backup-rotate.sh)
 
 Compresse un dossier en .tar.gz daté et ne conserve que les 5 sauvegardes les plus récentes (planifiable avec cron).
 

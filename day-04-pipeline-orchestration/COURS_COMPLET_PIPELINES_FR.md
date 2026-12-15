@@ -109,7 +109,7 @@ Clarification capitale : Jenkins (ou GitLab CI / GitHub Actions) NE REMPLACE PAS
 
 • POURQUOI N°3 — La Séparation des Pouvoirs (Zéro Clé de Prod sur les PC des Développeurs !) : si les développeurs poussaient vers la prod depuis leurs laptops, il faudrait distribuer les mots de passe DB, les clés Cosign et les tokens Registry à 30 personnes (un laptop volé = toute la prod compromise !). Avec Jenkins + HashiCorp Vault, aucun humain ne détient les secrets de prod : seul le pipeline audité reçoit un jeton éphémère de 15 minutes après validation des tests.
 
-• POURQUOI N°4 — La Traçabilité Médico-Légale & l'Audit : un script lancé dans un terminal personnel ne laisse aucune preuve. Jenkins archive de façon horodatée pour chaque build (#42) : le SHA Git exact, l'auteur, les logs complets, le rapport JUnit, le SBOM CycloneDX et le digest Docker exact livré en prod.
+• POURQUOI N°4 — La Traçabilité Médico-Légale & l'Audit : un script lancé dans un terminal personnel ne laisse aucune preuve. Jenkins archive avec date et heure pour chaque build (#42) : le SHA Git exact, l'auteur, les logs complets, le rapport JUnit, le SBOM CycloneDX et le digest Docker exact livré en prod.
 
 • POURQUOI N°5 — L'Échelle & le Parallélisme (Git → Tests → Conteneur → Registry) : quand 20 développeurs poussent en même temps, un orchestrateur distribue les étapes en parallèle sur plusieurs Agents (Ruff + Bandit + Matrice Python 3.11/3.12 + Build Docker + Trivy) et verrouille automatiquement la Pull Request tant que tout n'est pas VERT.
 

@@ -401,7 +401,7 @@ echo "[ERREUR] Le service sur \${URL} n'a pas répondu après \${MAX_RETRIES} te
 exit 1`
     },
     {
-      title: 'Script Pratique 2 — Sauvegarde horodatée avec rotation automatique (backup-rotate.sh)',
+      title: 'Script Pratique 2 — Sauvegarde datée avec rotation automatique (backup-rotate.sh)',
       description: 'Compresse un dossier en .tar.gz daté et ne conserve que les 5 sauvegardes les plus récentes (planifiable avec cron).',
       code: `#!/usr/bin/env bash
 set -euo pipefail

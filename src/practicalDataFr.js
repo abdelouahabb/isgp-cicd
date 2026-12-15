@@ -2091,7 +2091,7 @@ pipeline {
     agent any                                // Exécute sur le premier Agent disponible (ici votre VM Ubuntu)
 
     options {
-        timestamps()                         // Horodate chaque ligne de log (indispensable pour mesurer les durées)
+        timestamps()                         // Affiche la date et l'heure exacte sur chaque ligne de log (pratique pour mesurer les durées)
         timeout(time: 10, unit: 'MINUTES')   // Coupe automatiquement tout build bloqué > 10 min
         disableConcurrentBuilds()            // Empêche deux builds simultanés de se disputer le port 18888 !
     }

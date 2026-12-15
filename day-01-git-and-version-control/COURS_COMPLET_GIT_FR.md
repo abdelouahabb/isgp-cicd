@@ -527,7 +527,7 @@ git restore --source=v0.1.0 src/config.py
 # 4. Annuler un commit de fusion (Merge Commit) déjà poussé sur main (-m 1 indique de garder la lignée main) :
 # git revert -m 1 <SHA_DU_MERGE_COMMIT> --no-edit
 
-# 5. Exploiter toute la puissance de git reflog (par indice, par branche ou par horodatage !) :
+# 5. Exploiter toute la puissance de git reflog (par indice, par branche ou par date/heure !) :
 git reflog -n 10                            # Journal de HEAD : HEAD@{0}, HEAD@{1}, HEAD@{2}...
 git reflog show origin/main -n 5            # Voir où pointait origin/main AVANT le force-push d'un collègue !
 git diff HEAD@{30.minutes.ago}..HEAD        # Qu'ai-je changé dans mon dépôt depuis 30 minutes ?

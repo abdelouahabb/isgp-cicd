@@ -732,7 +732,7 @@
           title: 'Définitions : Commit Atomique, Branche, Pointeur HEAD & Tag',
           subtitle: 'Les quatre briques élémentaires qui structurent la chronologie d’un projet logiciel.',
           bullets: [
-            '<strong>Commit :</strong> point de sauvegarde immuable contenant une photographie du projet, l’identité de l’auteur, l’horodatage, un message explicatif et le lien vers le commit parent.',
+            '<strong>Commit :</strong> point de sauvegarde immuable contenant une photographie du projet, l’identité de l’auteur, la date et l’heure exactes, un message explicatif et le lien vers le commit parent.',
             '<strong>Commit Atomique :</strong> bonne pratique exigeant qu’un commit représente <em>une seule</em> intention logique cohérente, afin de pouvoir l’analyser ou l’annuler isolément.',
             '<strong>Branche :</strong> simple étiquette mobile ultra-légère pointant sur le dernier commit d’une piste de travail indépendante (créer une branche ne duplique aucun fichier).',
             '<strong>Pointeur HEAD :</strong> curseur indiquant « la version actuellement ouverte sous vos yeux » (pointe normalement sur une branche ; s’il pointe sur un vieux commit isolé, on parle de <em>HEAD détaché</em>).',
@@ -1220,7 +1220,7 @@
             '<strong>1. Éliminer l’Oubli Humain :</strong> un script local <span class="chip">ci-gate.sh</span> peut être oublié vendredi à 18h55 ou contourné (<span class="chip">--no-verify</span>) ; Jenkins est un juge serveur automatique incontournable.',
             '<strong>2. Tuer « Ça marche sur ma machine » :</strong> Jenkins repart d’un <em>Agent vierge</em> (<span class="chip">git clone</span> &rarr; <span class="chip">venv</span> &rarr; <span class="chip">pytest</span> &rarr; <span class="chip">docker build</span>) sans aucun paquet caché de votre PC.',
             '<strong>3. Zéro Secret de Prod sur les PC des Devs :</strong> aucun développeur ne détient les mots de passe prod ou la clé Cosign — seul le pipeline audité reçoit un token Vault éphémère (15 min).',
-            '<strong>4. Traçabilité &amp; Audit Bancaire :</strong> chaque build (<span class="chip">#42</span>) archive de façon horodatée le SHA Git exact, les logs, le rapport JUnit, le SBOM CycloneDX et le digest Docker.',
+            '<strong>4. Traçabilité &amp; Audit Bancaire :</strong> chaque build (<span class="chip">#42</span>) archive avec date et heure le SHA Git exact, les logs, le rapport JUnit, le SBOM CycloneDX et le digest Docker.',
             '<strong>5. Parallélisme &amp; Chaîne Complète :</strong> <span class="chip">Git (J1)</span> &rarr; <span class="chip">Ruff/Pytest (J2)</span> &rarr; <span class="chip">Docker/Trivy/SBOM (J3)</span> &rarr; <span class="chip">Registry Privé</span>, en parallèle pour toute l’équipe !',
           ],
           notes: 'Posez cette question à la salle dès la 1re minute du Jour 4 : « Pourquoi ne pas juste lancer ./scripts/ci-gate.sh en local ? » — c’est le déclic qui donne tout son sens à Jenkins !',
