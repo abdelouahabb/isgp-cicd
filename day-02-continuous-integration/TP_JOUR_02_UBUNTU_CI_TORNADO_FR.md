@@ -392,7 +392,7 @@ pytest -v tests/test_api_integration.py
 
 **Résultat attendu :** 4 passed — les routes HTTP Tornado /healthz, /api/quote et le contrat JSON strict sont vérifiés automatiquement.
 
-## Étape 5 bis — (Spécial Data & Forecast) Mock Data Déterministes : Série Temporelle (Seed 42), Mock Warehouse, Anti-Leakage & Seuil MAPE
+## Étape 6 — (Spécial Data & Forecast) Mock Data Déterministes : Série Temporelle (Seed 42), Mock Warehouse, Anti-Leakage & Seuil MAPE
 
 **Objectif :** Construire un vrai module de prévision de demande (src/forecast.py) et le tester à 100 % hors-ligne avec des Mock Data synthétiques déterministes (graine fixe), des données « poison » (None, négatifs, fuite du futur) et un seuil MAPE.
 
@@ -512,7 +512,7 @@ pytest -v tests/test_forecast_mock_data.py
 
 **Résultat attendu :** 7 passed en < 0.1s (couverture branches 100 % sur src/forecast.py !) : Mock Warehouse, Golden Backtest (MAPE <= 5 %), 4 données poison (None, négatif, doublon, Data Leakage) et garde-fous validés hors-ligne !
 
-## Étape 6 — Assembler le Portail CI/DevSecOps 3 Étages (Ruff + Bandit SAST + Pytest --cov-branch >= 80 %) & SCA pip-audit
+## Étape 7 — Assembler le Portail CI/DevSecOps 3 Étages (Ruff + Bandit SAST + Pytest --cov-branch >= 80 %) & SCA pip-audit
 
 **Objectif :** Réunir Analyse Statique (Ruff), Formatage, Sécurité SAST (Bandit) et Couverture Lignes+Branches (Pytest) dans scripts/ci-gate.sh (Fail-Fast), puis lancer l’audit SCA CVE (pip-audit).
 
@@ -554,7 +554,7 @@ pip-audit -r requirements.txt
 
 **Résultat attendu :** 11 passed, Bandit 0 issue (Medium/High), couverture Lignes+Branches >= 80 %, exit code 0, et pip-audit sans vulnérabilité critique.
 
-## Étape 7 — Expérience « Casser & Réparer » (Linter Ruff + Faille SAST Bandit + Régression Pytest -x --lf) & Push
+## Étape 8 — Expérience « Casser & Réparer » (Linter Ruff + Faille SAST Bandit + Régression Pytest -x --lf) & Push
 
 **Objectif :** Prouver en direct que votre portail CI/DevSecOps bloque 3 classes d’incidents différentes (lint, faille sécurité eval, régression métier) et pratiquer ruff check --fix et pytest -x --lf.
 
@@ -590,7 +590,7 @@ git push -u origin main
 
 **Résultat attendu :** Chacune des 3 pannes (Ruff, Bandit B307, Pytest) est bloquée avec exit != 0, pytest --lf valide la réparation, puis tout passe au vert et est poussé sur origin.
 
-## Étape 8 — (Cap On-Premise Air-Gap) Bundle PyPI Hors-Ligne (wheels) & Rapport coverage.xml (SonarQube)
+## Étape 9 — (Cap On-Premise Air-Gap) Bundle PyPI Hors-Ligne (wheels) & Rapport coverage.xml (SonarQube)
 
 **Objectif :** Prouver que vous pouvez installer les dépendances Python sans Internet (mode Air-Gap / Nexus) et générer le rapport XML de couverture attendu par SonarQube.
 

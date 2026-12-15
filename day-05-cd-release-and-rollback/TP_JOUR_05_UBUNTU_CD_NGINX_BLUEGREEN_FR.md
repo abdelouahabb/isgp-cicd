@@ -14,7 +14,13 @@ Vous transformez votre VM Ubuntu en serveur de production : Nginx (port 80) rout
 **Objectif :** Installer tous les outils de mise en production du Jour 5 (Reverse Proxy Nginx, Ansible, jq, openssl, git) et installer automatiquement Docker Engine si vous démarrez sur une VM neuve au Jour 5.
 
 ```bash
-# 1. Installer Nginx Reverse Proxy, Ansible, jq (analyse JSON), openssl (TLS) et les utilitaires :
+# 1. Installer les outils de production Ubuntu (rôle exact de chaque paquet) :
+#    - nginx           : serveur web Reverse Proxy frontal qui écoute le port 80 et redirige vers Bleu ou Vert
+#    - ansible         : outil d'automatisation (Configuration as Code) pour piloter 1 à 100 serveurs via SSH
+#    - curl            : client HTTP en ligne de commande pour tester nos sondes /healthz et /api/quote
+#    - jq              : filtre JSON en ligne de commande pour lire proprement les réponses API
+#    - openssl         : boîte à outils cryptographique pour générer/inspecter des certificats HTTPS (TLS)
+#    - ca-certificates + gnupg : certificats racines HTTPS + vérification de la clé cryptographique Docker
 sudo apt update
 sudo apt install -y nginx ansible curl jq git openssl python3 ca-certificates gnupg nano
 
@@ -27,9 +33,11 @@ if ! command -v docker >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   sudo systemctl enable --now docker
   sudo usermod -aG docker "$USER"
+  echo "Docker vient d'être installé : lancez 'newgrp docker' (ou rouvrez un terminal) avant l'Étape 1."
 fi
 
-# 3. Activer Nginx au démarrage via systemd (--no-pager affiche le statut directement sans bloquer dans la liseuse less) :
+# 3. Activer Nginx au démarrage via systemd (--no-pager affiche le statut directement sans bloquer dans less) :
+#    curl -I envoie une requête HEAD qui affiche uniquement les en-têtes HTTP (ex: HTTP/1.1 200 OK)
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
 nginx -v && ansible --version | head -n 1 && docker --version && jq --version
@@ -135,15 +143,22 @@ docker build -t pulse-order-tornado:2.0.0 .
 **Objectif :** Relier le port public 80 de Nginx au conteneur Tornado Bleu sur 127.0.0.1:8881 avec redémarrage automatique (--restart unless-stopped).
 
 ```bash
+# 1. Nettoyer d'éventuels anciens slots (2>/dev/null || true = ne pas planter s'ils n'existent pas encore)
 docker rm -f pulse-blue pulse-green 2>/dev/null || true
+
+# 2. Démarrer le Slot Bleu en arrière-plan (-d) :
+#    --restart unless-stopped = Docker redémarre automatiquement le conteneur s'il plante ou après un reboot VM
+#    -p 127.0.0.1:8881:8888   = n'expose le port 8881 QU'EN LOCAL (seul Nginx peut lui parler, jamais Internet !)
 docker run -d --name pulse-blue --restart unless-stopped \
   -p 127.0.0.1:8881:8888 \
   -e APP_VERSION=1.0.0 \
   pulse-order-tornado:1.0.0
 
+# 3. Écrire le fichier d'aiguillage (1 seule ligne que le script Blue/Green modifiera pour basculer 8881 <-> 8882) :
 echo "proxy_pass http://127.0.0.1:8881;" | sudo tee /etc/nginx/conf.d/pulse-upstream.inc > /dev/null
 
-# Ouvrir /etc/nginx/sites-available/pulse-order avec sudo nano :
+# 4. Déclarer le Virtual Host Nginx dans sites-available/ (les sites actifs sont des liens dans sites-enabled/) :
+#    proxy_set_header transmet à Tornado le vrai nom de domaine et la vraie IP du client (pas 127.0.0.1)
 sudo nano /etc/nginx/sites-available/pulse-order
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 server {
@@ -383,6 +398,53 @@ curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {jo
 
 **Résultat attendu :** Target ubuntu-vm en état "up" dans Prometheus et Grafana accessible sur http://127.0.0.1:3001 !
 
+## Étape 8 — Laboratoire des 4 Catastrophes Production : Syntaxe Nginx, 502 Bad Gateway, Certificat TLS & Audit Ports
+
+**Objectif :** Provoquer et diagnostiquer en toute sécurité 4 incidents réels de production (erreur de config Nginx, conteneur arrêté -> HTTP 502, certificat TLS auto-signé OpenSSL et contrôle des ports ouverts ss -tlnp).
+
+```bash
+# === CATASTROPHE 1 : Erreur de syntaxe Nginx (pourquoi "sudo nginx -t" AVANT reload sauve la production) ===
+# On simule un point-virgule oublié dans un fichier de test temporaire :
+echo "proxy_pass http://127.0.0.1:8881" | sudo tee /etc/nginx/conf.d/zz-test-broken.conf >/dev/null
+# nginx -t détecte immédiatement l'erreur SANS toucher au trafic client en cours !
+sudo nginx -t || echo "-> [SAUVÉ] nginx -t a bloqué la faute AVANT reload : 0 seconde de coupure client !"
+# Nettoyer le fichier cassé et vérifier que Nginx est de nouveau valide :
+sudo rm -f /etc/nginx/conf.d/zz-test-broken.conf && sudo nginx -t
+
+# === CATASTROPHE 2 : Crash du conteneur actif -> Observer le vrai HTTP 502 Bad Gateway dans Nginx ===
+# Identifier quel slot (pulse-blue ou pulse-green) reçoit actuellement le trafic Nginx :
+ACTIVE_PORT=$(grep -oE '888[12]' /etc/nginx/conf.d/pulse-upstream.inc)
+ACTIVE_NAME=$([ "$ACTIVE_PORT" = "8881" ] && echo "pulse-blue" || echo "pulse-green")
+echo "Arrêt volontaire du slot actif ($ACTIVE_NAME sur :$ACTIVE_PORT)..."
+docker stop "$ACTIVE_NAME" >/dev/null
+# Le client reçoit 502 Bad Gateway car Nginx tourne, mais le backend derrière lui est mort :
+curl -s -o /dev/null -w "Code HTTP reçu par le client : %{http_code}\n" http://127.0.0.1/healthz
+# Diagnostic réflexe d'astreinte : lire les 3 dernières lignes du journal d'erreur Nginx :
+sudo tail -n 3 /var/log/nginx/error.log
+# Réparation immédiate : redémarrer le conteneur (ou basculer via rollback-blue-green.sh) :
+docker start "$ACTIVE_NAME" >/dev/null && sleep 2
+curl -fsS http://127.0.0.1/healthz && echo ""
+
+# === CATASTROPHE 3 : Générer et inspecter un certificat TLS HTTPS auto-signé (OpenSSL) ===
+mkdir -p ~/tls-demo && cd ~/tls-demo
+# -x509 = certificat auto-signé ; -newkey rsa:2048 = clé privée 2048 bits ; -nodes = sans mot de passe ; -days 30 = valable 30 jours
+openssl req -x509 -newkey rsa:2048 -nodes \
+  -keyout server.key -out server.crt -days 30 \
+  -subj "/CN=pulse-order.local/O=BootcampCICD" 2>/dev/null
+chmod 600 server.key
+# Vérifier les dates d'expiration (réflexe anti-panne "certificat expiré en production" !) :
+openssl x509 -in server.crt -noout -subject -dates
+
+# === CATASTROPHE 4 : Vérifier la surface d'attaque réseau (ss -tlnp = sockets TCP en écoute) ===
+# -t = TCP, -l = listening (en écoute), -n = ports numériques, -p = processus
+# Vérifiez que 8881/8882 n'écoutent QUE sur 127.0.0.1 (privé) et que seul Nginx écoute sur 0.0.0.0:80 !
+sudo ss -tlnp | grep -E ":80 |:8881 |:8882 " || true
+```
+
+> **Note :** Ces 4 réflexes (nginx -t avant reload, corréler un HTTP 502 avec /var/log/nginx/error.log, auditer la date d’expiration TLS avec openssl x509 -dates, et vérifier 127.0.0.1 vs 0.0.0.0 avec ss -tlnp) couvrent 80 % des incidents réels d’un serveur web Linux en production !
+
+**Résultat attendu :** nginx -t bloque la faute, le 502 apparaît puis disparaît après docker start, le certificat affiche ses dates notBefore/notAfter et ss -tlnp confirme que 8881/8882 sont bien isolés sur 127.0.0.1.
+
 ## Checklist de Validation de Fin de Journée
 
 - [ ] Nginx installé, activé via systemd et configuré en Reverse Proxy sur le port 80.
@@ -391,3 +453,4 @@ curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {jo
 - [ ] Auto-Rollback avant bascule (HTTP 503) et Rollback Manuel instantané (< 1s) vérifiés.
 - [ ] Logs Tornado/Nginx, métriques docker stats et permissions chmod 600 .env maîtrisés.
 - [ ] (On-Premise) Playbook Ansible + stack Prometheus (:9090) / Grafana (:3001) validés en local.
+- [ ] Laboratoire des 4 Catastrophes Production réussi (nginx -t, 502 Bad Gateway, certificat TLS OpenSSL & ss -tlnp).

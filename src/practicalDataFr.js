@@ -1307,7 +1307,7 @@ pytest -v tests/test_api_integration.py`,
       },
       {
         id: 'd2-s5b',
-        title: 'Étape 5 bis — (Spécial Data & Forecast) Mock Data Déterministes : Série Temporelle (Seed 42), Mock Warehouse, Anti-Leakage & Seuil MAPE',
+        title: 'Étape 6 — (Spécial Data & Forecast) Mock Data Déterministes : Série Temporelle (Seed 42), Mock Warehouse, Anti-Leakage & Seuil MAPE',
         goal: 'Construire un vrai module de prévision de demande (src/forecast.py) et le tester à 100 % hors-ligne avec des Mock Data synthétiques déterministes (graine fixe), des données « poison » (None, négatifs, fuite du futur) et un seuil MAPE.',
         commands: `# 1. Créer le module métier src/forecast.py (100 % Python standard, zéro dépendance lourde !) :
 nano src/forecast.py
@@ -1424,7 +1424,7 @@ pytest -v tests/test_forecast_mock_data.py`,
       },
       {
         id: 'd2-s6',
-        title: 'Étape 6 — Assembler le Portail CI/DevSecOps 3 Étages (Ruff + Bandit SAST + Pytest --cov-branch >= 80 %) & SCA pip-audit',
+        title: 'Étape 7 — Assembler le Portail CI/DevSecOps 3 Étages (Ruff + Bandit SAST + Pytest --cov-branch >= 80 %) & SCA pip-audit',
         goal: 'Réunir Analyse Statique (Ruff), Formatage, Sécurité SAST (Bandit) et Couverture Lignes+Branches (Pytest) dans scripts/ci-gate.sh (Fail-Fast), puis lancer l’audit SCA CVE (pip-audit).',
         commands: `# Ouvrir scripts/ci-gate.sh avec nano :
 nano scripts/ci-gate.sh
@@ -1463,7 +1463,7 @@ pip-audit -r requirements.txt`,
       },
       {
         id: 'd2-s7',
-        title: 'Étape 7 — Expérience « Casser & Réparer » (Linter Ruff + Faille SAST Bandit + Régression Pytest -x --lf) & Push',
+        title: 'Étape 8 — Expérience « Casser & Réparer » (Linter Ruff + Faille SAST Bandit + Régression Pytest -x --lf) & Push',
         goal: 'Prouver en direct que votre portail CI/DevSecOps bloque 3 classes d’incidents différentes (lint, faille sécurité eval, régression métier) et pratiquer ruff check --fix et pytest -x --lf.',
         commands: `# 1. TEST FAIL-FAST N°1 (Linter Ruff) : injecter un import inutilisé puis réparer auto avec "ruff check --fix" !
 sed -i '1i import os' src/pricing.py
@@ -1496,7 +1496,7 @@ git push -u origin main`,
       },
       {
         id: 'd2-s8',
-        title: 'Étape 8 — (Cap On-Premise Air-Gap) Bundle PyPI Hors-Ligne (wheels) & Rapport coverage.xml (SonarQube)',
+        title: 'Étape 9 — (Cap On-Premise Air-Gap) Bundle PyPI Hors-Ligne (wheels) & Rapport coverage.xml (SonarQube)',
         goal: 'Prouver que vous pouvez installer les dépendances Python sans Internet (mode Air-Gap / Nexus) et générer le rapport XML de couverture attendu par SonarQube.',
         commands: `cd ~/bootcamp-cicd/pulse-order
 source .venv/bin/activate
@@ -2216,8 +2216,25 @@ curl -fsS -H "X-Vault-Token: $CI_TOKEN" \\
         expected: 'Rotation v1/v2 vérifiée, token éphémère 15m autorisé en lecture sur pulse-order mais rejeté en 403 en écriture et sur autre-equipe, et secret lu via curl + jq !'
       },
       {
+        id: 'd4-s7',
+        title: 'Étape 4 — Déclenchement Automatique 100 % Hors-Ligne : Hook Git post-receive -> Webhook Jenkins',
+        goal: 'Comprendre concrètement comment fonctionne un Webhook Git en écrivant vous-même un hook serveur post-receive sur ~/serveur-git/pulse-order.git qui notifie Jenkins à chaque git push !',
+        commands: `# 1. Dans Jenkins (http://127.0.0.1:8090 -> pulse-order-pipeline -> Configure -> Triggers) :
+#    Cochez "Poll SCM" (laissez la case Schedule VIDE : Jenkins attendra alors une notification HTTP push !) -> Save.
+#
+# 2. Créer le hook serveur "post-receive" dans votre dépôt bare local (exécuté automatiquement par Git après CHAQUE git push !) :
+printf '#!/usr/bin/env bash\\necho "[WEBHOOK LOCAL] Nouveau push détecté -> notification de Jenkins (:8090)..."\\ncurl -fsS "http://127.0.0.1:8090/git/notifyCommit?url=file://%s/serveur-git/pulse-order.git" || true\\n' "$HOME" > ~/serveur-git/pulse-order.git/hooks/post-receive
+chmod +x ~/serveur-git/pulse-order.git/hooks/post-receive
+
+# 3. PROUVER LE DÉCLENCHEMENT AUTOMATIQUE SANS CLIQUER SUR "BUILD NOW" :
+cd ~/bootcamp-cicd/pulse-order
+git commit --allow-empty -m "ci: test déclenchement automatique par Webhook local post-receive"
+git push origin main`,
+        expected: 'Le terminal affiche "[WEBHOOK LOCAL] ... Scheduled polling of pulse-order-pipeline", et Jenkins lance immédiatement un nouveau build tout seul sans aucun clic !'
+      },
+      {
         id: 'd4-s4',
-        title: 'Étape 4 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml',
+        title: 'Étape 5 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml',
         goal: 'Savoir aussi traduire exactement le même pipeline en YAML déclaratif (GitLab CI / GitHub Actions) et le valider 100 % en local avec yamllint sans même avoir besoin d’Internet.',
         commands: `# 1. Installer le validateur YAML local sur Ubuntu
 sudo apt update && sudo apt install -y yamllint jq
@@ -2316,7 +2333,7 @@ yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workf
       },
       {
         id: 'd4-s5',
-        title: 'Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow, utiliser l’UI ou gh (GitHub CLI) et tester une PR',
+        title: 'Étape 6 — (Option Cloud GitHub uniquement) Pousser le workflow, utiliser l’UI ou gh (GitHub CLI) et tester une PR',
         goal: 'Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) via le navigateur ou l’outil optionnel gh (GitHub CLI — binaire distinct de git).',
         commands: `cd ~/bootcamp-cicd/pulse-order
 git add .github/workflows/ci-pipeline.yml
@@ -2350,7 +2367,7 @@ git switch main`,
       },
       {
         id: 'd4-s6',
-        title: 'Étape 6 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
+        title: 'Étape 7 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu',
         goal: 'Pour les entreprises qui utilisent GitHub en ligne tout en gardant l’exécution des builds sur leurs serveurs internes (HTTPS sortant uniquement, zéro port pare-feu ouvert).',
         commands: `mkdir -p ~/actions-runner && cd ~/actions-runner
 curl -fsSL -o actions-runner-linux-x64.tar.gz \\
@@ -2366,23 +2383,6 @@ sudo ./svc.sh install
 sudo ./svc.sh start
 sudo ./svc.sh status`,
         expected: 'Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.'
-      },
-      {
-        id: 'd4-s7',
-        title: 'Étape 7 — Déclenchement Automatique 100 % Hors-Ligne : Hook Git post-receive -> Webhook Jenkins',
-        goal: 'Comprendre concrètement comment fonctionne un Webhook Git en écrivant vous-même un hook serveur post-receive sur ~/serveur-git/pulse-order.git qui notifie Jenkins à chaque git push !',
-        commands: `# 1. Dans Jenkins (http://127.0.0.1:8090 -> pulse-order-pipeline -> Configure -> Triggers) :
-#    Cochez "Poll SCM" (laissez la case Schedule VIDE : Jenkins attendra alors une notification HTTP push !) -> Save.
-#
-# 2. Créer le hook serveur "post-receive" dans votre dépôt bare local (exécuté automatiquement par Git après CHAQUE git push !) :
-printf '#!/usr/bin/env bash\\necho "[WEBHOOK LOCAL] Nouveau push détecté -> notification de Jenkins (:8090)..."\\ncurl -fsS "http://127.0.0.1:8090/git/notifyCommit?url=file://%s/serveur-git/pulse-order.git" || true\\n' "$HOME" > ~/serveur-git/pulse-order.git/hooks/post-receive
-chmod +x ~/serveur-git/pulse-order.git/hooks/post-receive
-
-# 3. PROUVER LE DÉCLENCHEMENT AUTOMATIQUE SANS CLIQUER SUR "BUILD NOW" :
-cd ~/bootcamp-cicd/pulse-order
-git commit --allow-empty -m "ci: test déclenchement automatique par Webhook local post-receive"
-git push origin main`,
-        expected: 'Le terminal affiche "[WEBHOOK LOCAL] ... Scheduled polling of pulse-order-pipeline", et Jenkins lance immédiatement un nouveau build tout seul sans aucun clic !'
       },
       {
         id: 'd4-s8',
@@ -2450,7 +2450,13 @@ docker rm -f ci-smoke-orphan ci-smoke-next 2>/dev/null || true`,
         id: 'd5-s0',
         title: 'Étape 0 — Installer Nginx, Ansible, jq, openssl & vérifier Docker Engine sur Ubuntu 24.04 LTS',
         goal: 'Installer tous les outils de mise en production du Jour 5 (Reverse Proxy Nginx, Ansible, jq, openssl, git) et installer automatiquement Docker Engine si vous démarrez sur une VM neuve au Jour 5.',
-        commands: `# 1. Installer Nginx Reverse Proxy, Ansible, jq (analyse JSON), openssl (TLS) et les utilitaires :
+        commands: `# 1. Installer les outils de production Ubuntu (rôle exact de chaque paquet) :
+#    - nginx           : serveur web Reverse Proxy frontal qui écoute le port 80 et redirige vers Bleu ou Vert
+#    - ansible         : outil d'automatisation (Configuration as Code) pour piloter 1 à 100 serveurs via SSH
+#    - curl            : client HTTP en ligne de commande pour tester nos sondes /healthz et /api/quote
+#    - jq              : filtre JSON en ligne de commande pour lire proprement les réponses API
+#    - openssl         : boîte à outils cryptographique pour générer/inspecter des certificats HTTPS (TLS)
+#    - ca-certificates + gnupg : certificats racines HTTPS + vérification de la clé cryptographique Docker
 sudo apt update
 sudo apt install -y nginx ansible curl jq git openssl python3 ca-certificates gnupg nano
 
@@ -2463,9 +2469,11 @@ if ! command -v docker >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   sudo systemctl enable --now docker
   sudo usermod -aG docker "$USER"
+  echo "Docker vient d'être installé : lancez 'newgrp docker' (ou rouvrez un terminal) avant l'Étape 1."
 fi
 
-# 3. Activer Nginx au démarrage via systemd (--no-pager affiche le statut directement sans bloquer dans la liseuse less) :
+# 3. Activer Nginx au démarrage via systemd (--no-pager affiche le statut directement sans bloquer dans less) :
+#    curl -I envoie une requête HEAD qui affiche uniquement les en-têtes HTTP (ex: HTTP/1.1 200 OK)
 sudo systemctl enable --now nginx
 sudo systemctl status nginx --no-pager
 nginx -v && ansible --version | head -n 1 && docker --version && jq --version
@@ -2564,15 +2572,22 @@ docker build -t pulse-order-tornado:2.0.0 .`,
         id: 'd5-s2',
         title: 'Étape 2 — Démarrer le Slot Bleu (:8881) et configurer Nginx Reverse Proxy',
         goal: 'Relier le port public 80 de Nginx au conteneur Tornado Bleu sur 127.0.0.1:8881 avec redémarrage automatique (--restart unless-stopped).',
-        commands: `docker rm -f pulse-blue pulse-green 2>/dev/null || true
+        commands: `# 1. Nettoyer d'éventuels anciens slots (2>/dev/null || true = ne pas planter s'ils n'existent pas encore)
+docker rm -f pulse-blue pulse-green 2>/dev/null || true
+
+# 2. Démarrer le Slot Bleu en arrière-plan (-d) :
+#    --restart unless-stopped = Docker redémarre automatiquement le conteneur s'il plante ou après un reboot VM
+#    -p 127.0.0.1:8881:8888   = n'expose le port 8881 QU'EN LOCAL (seul Nginx peut lui parler, jamais Internet !)
 docker run -d --name pulse-blue --restart unless-stopped \\
   -p 127.0.0.1:8881:8888 \\
   -e APP_VERSION=1.0.0 \\
   pulse-order-tornado:1.0.0
 
+# 3. Écrire le fichier d'aiguillage (1 seule ligne que le script Blue/Green modifiera pour basculer 8881 <-> 8882) :
 echo "proxy_pass http://127.0.0.1:8881;" | sudo tee /etc/nginx/conf.d/pulse-upstream.inc > /dev/null
 
-# Ouvrir /etc/nginx/sites-available/pulse-order avec sudo nano :
+# 4. Déclarer le Virtual Host Nginx dans sites-available/ (les sites actifs sont des liens dans sites-enabled/) :
+#    proxy_set_header transmet à Tornado le vrai nom de domaine et la vraie IP du client (pas 127.0.0.1)
 sudo nano /etc/nginx/sites-available/pulse-order
 # Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
 server {
@@ -2792,6 +2807,49 @@ sleep 5
 curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'`,
         note: 'Ouvrez Prometheus (http://127.0.0.1:9090) et Grafana (http://127.0.0.1:3001, login admin/admin). Pour les règles d’alerte FIRING et l’instrumentation /metrics Tornado, ouvrez Addendum -> 5. Stack On-Premise -> 6. Prometheus & Grafana.',
         expected: 'Target ubuntu-vm en état "up" dans Prometheus et Grafana accessible sur http://127.0.0.1:3001 !'
+      },
+      {
+        id: 'd5-s8',
+        title: 'Étape 8 — Laboratoire des 4 Catastrophes Production : Syntaxe Nginx, 502 Bad Gateway, Certificat TLS & Audit Ports',
+        goal: 'Provoquer et diagnostiquer en toute sécurité 4 incidents réels de production (erreur de config Nginx, conteneur arrêté -> HTTP 502, certificat TLS auto-signé OpenSSL et contrôle des ports ouverts ss -tlnp).',
+        commands: `# === CATASTROPHE 1 : Erreur de syntaxe Nginx (pourquoi "sudo nginx -t" AVANT reload sauve la production) ===
+# On simule un point-virgule oublié dans un fichier de test temporaire :
+echo "proxy_pass http://127.0.0.1:8881" | sudo tee /etc/nginx/conf.d/zz-test-broken.conf >/dev/null
+# nginx -t détecte immédiatement l'erreur SANS toucher au trafic client en cours !
+sudo nginx -t || echo "-> [SAUVÉ] nginx -t a bloqué la faute AVANT reload : 0 seconde de coupure client !"
+# Nettoyer le fichier cassé et vérifier que Nginx est de nouveau valide :
+sudo rm -f /etc/nginx/conf.d/zz-test-broken.conf && sudo nginx -t
+
+# === CATASTROPHE 2 : Crash du conteneur actif -> Observer le vrai HTTP 502 Bad Gateway dans Nginx ===
+# Identifier quel slot (pulse-blue ou pulse-green) reçoit actuellement le trafic Nginx :
+ACTIVE_PORT=$(grep -oE '888[12]' /etc/nginx/conf.d/pulse-upstream.inc)
+ACTIVE_NAME=$([ "$ACTIVE_PORT" = "8881" ] && echo "pulse-blue" || echo "pulse-green")
+echo "Arrêt volontaire du slot actif ($ACTIVE_NAME sur :$ACTIVE_PORT)..."
+docker stop "$ACTIVE_NAME" >/dev/null
+# Le client reçoit 502 Bad Gateway car Nginx tourne, mais le backend derrière lui est mort :
+curl -s -o /dev/null -w "Code HTTP reçu par le client : %{http_code}\\n" http://127.0.0.1/healthz
+# Diagnostic réflexe d'astreinte : lire les 3 dernières lignes du journal d'erreur Nginx :
+sudo tail -n 3 /var/log/nginx/error.log
+# Réparation immédiate : redémarrer le conteneur (ou basculer via rollback-blue-green.sh) :
+docker start "$ACTIVE_NAME" >/dev/null && sleep 2
+curl -fsS http://127.0.0.1/healthz && echo ""
+
+# === CATASTROPHE 3 : Générer et inspecter un certificat TLS HTTPS auto-signé (OpenSSL) ===
+mkdir -p ~/tls-demo && cd ~/tls-demo
+# -x509 = certificat auto-signé ; -newkey rsa:2048 = clé privée 2048 bits ; -nodes = sans mot de passe ; -days 30 = valable 30 jours
+openssl req -x509 -newkey rsa:2048 -nodes \\
+  -keyout server.key -out server.crt -days 30 \\
+  -subj "/CN=pulse-order.local/O=BootcampCICD" 2>/dev/null
+chmod 600 server.key
+# Vérifier les dates d'expiration (réflexe anti-panne "certificat expiré en production" !) :
+openssl x509 -in server.crt -noout -subject -dates
+
+# === CATASTROPHE 4 : Vérifier la surface d'attaque réseau (ss -tlnp = sockets TCP en écoute) ===
+# -t = TCP, -l = listening (en écoute), -n = ports numériques, -p = processus
+# Vérifiez que 8881/8882 n'écoutent QUE sur 127.0.0.1 (privé) et que seul Nginx écoute sur 0.0.0.0:80 !
+sudo ss -tlnp | grep -E ":80 |:8881 |:8882 " || true`,
+        note: 'Ces 4 réflexes (nginx -t avant reload, corréler un HTTP 502 avec /var/log/nginx/error.log, auditer la date d’expiration TLS avec openssl x509 -dates, et vérifier 127.0.0.1 vs 0.0.0.0 avec ss -tlnp) couvrent 80 % des incidents réels d’un serveur web Linux en production !',
+        expected: 'nginx -t bloque la faute, le 502 apparaît puis disparaît après docker start, le certificat affiche ses dates notBefore/notAfter et ss -tlnp confirme que 8881/8882 sont bien isolés sur 127.0.0.1.'
       }
     ],
     checklist: [
@@ -2800,7 +2858,8 @@ curl -fsS http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {jo
       'Script Blue/Green avec Warm Standby + rollback-blue-green.sh écrits et testés.',
       'Auto-Rollback avant bascule (HTTP 503) et Rollback Manuel instantané (< 1s) vérifiés.',
       'Logs Tornado/Nginx, métriques docker stats et permissions chmod 600 .env maîtrisés.',
-      '(On-Premise) Playbook Ansible + stack Prometheus (:9090) / Grafana (:3001) validés en local.'
+      '(On-Premise) Playbook Ansible + stack Prometheus (:9090) / Grafana (:3001) validés en local.',
+      'Laboratoire des 4 Catastrophes Production réussi (nginx -t, 502 Bad Gateway, certificat TLS OpenSSL & ss -tlnp).'
     ]
   }
 };

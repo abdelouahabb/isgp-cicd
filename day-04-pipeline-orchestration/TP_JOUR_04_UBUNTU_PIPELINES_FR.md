@@ -228,7 +228,27 @@ curl -fsS -H "X-Vault-Token: $CI_TOKEN" \
 
 **Résultat attendu :** Rotation v1/v2 vérifiée, token éphémère 15m autorisé en lecture sur pulse-order mais rejeté en 403 en écriture et sur autre-equipe, et secret lu via curl + jq !
 
-## Étape 4 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml
+## Étape 4 — Déclenchement Automatique 100 % Hors-Ligne : Hook Git post-receive -> Webhook Jenkins
+
+**Objectif :** Comprendre concrètement comment fonctionne un Webhook Git en écrivant vous-même un hook serveur post-receive sur ~/serveur-git/pulse-order.git qui notifie Jenkins à chaque git push !
+
+```bash
+# 1. Dans Jenkins (http://127.0.0.1:8090 -> pulse-order-pipeline -> Configure -> Triggers) :
+#    Cochez "Poll SCM" (laissez la case Schedule VIDE : Jenkins attendra alors une notification HTTP push !) -> Save.
+#
+# 2. Créer le hook serveur "post-receive" dans votre dépôt bare local (exécuté automatiquement par Git après CHAQUE git push !) :
+printf '#!/usr/bin/env bash\necho "[WEBHOOK LOCAL] Nouveau push détecté -> notification de Jenkins (:8090)..."\ncurl -fsS "http://127.0.0.1:8090/git/notifyCommit?url=file://%s/serveur-git/pulse-order.git" || true\n' "$HOME" > ~/serveur-git/pulse-order.git/hooks/post-receive
+chmod +x ~/serveur-git/pulse-order.git/hooks/post-receive
+
+# 3. PROUVER LE DÉCLENCHEMENT AUTOMATIQUE SANS CLIQUER SUR "BUILD NOW" :
+cd ~/bootcamp-cicd/pulse-order
+git commit --allow-empty -m "ci: test déclenchement automatique par Webhook local post-receive"
+git push origin main
+```
+
+**Résultat attendu :** Le terminal affiche "[WEBHOOK LOCAL] ... Scheduled polling of pulse-order-pipeline", et Jenkins lance immédiatement un nouveau build tout seul sans aucun clic !
+
+## Étape 5 — (Équivalent YAML / Option Cloud) Installer yamllint et créer .github/workflows/ci-pipeline.yml
 
 **Objectif :** Savoir aussi traduire exactement le même pipeline en YAML déclaratif (GitLab CI / GitHub Actions) et le valider 100 % en local avec yamllint sans même avoir besoin d’Internet.
 
@@ -330,7 +350,7 @@ yamllint -d "{extends: relaxed, rules: {line-length: {max: 120}}}" .github/workf
 
 **Résultat attendu :** yamllint ne renvoie aucune erreur (code 0) : votre workflow YAML déclaratif est valide.
 
-## Étape 5 — (Option Cloud GitHub uniquement) Pousser le workflow, utiliser l’UI ou gh (GitHub CLI) et tester une PR
+## Étape 6 — (Option Cloud GitHub uniquement) Pousser le workflow, utiliser l’UI ou gh (GitHub CLI) et tester une PR
 
 **Objectif :** Si votre entreprise autorise GitHub, observer l’exécution des 2 jobs parallèles (Ruff + Matrice Python 3.11/3.12) via le navigateur ou l’outil optionnel gh (GitHub CLI — binaire distinct de git).
 
@@ -371,7 +391,7 @@ git switch main
 
 **Résultat attendu :** La PR repasse immédiatement au VERT sur GitHub Actions dès que le correctif est poussé.
 
-## Étape 6 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu
+## Étape 7 — (Option Hybride Avancée) Installer un GitHub Self-Hosted Runner sur votre VM Ubuntu
 
 **Objectif :** Pour les entreprises qui utilisent GitHub en ligne tout en gardant l’exécution des builds sur leurs serveurs internes (HTTPS sortant uniquement, zéro port pare-feu ouvert).
 
@@ -392,26 +412,6 @@ sudo ./svc.sh status
 ```
 
 **Résultat attendu :** Le runner apparaît "Idle" (vert) dans GitHub -> Settings -> Actions -> Runners.
-
-## Étape 7 — Déclenchement Automatique 100 % Hors-Ligne : Hook Git post-receive -> Webhook Jenkins
-
-**Objectif :** Comprendre concrètement comment fonctionne un Webhook Git en écrivant vous-même un hook serveur post-receive sur ~/serveur-git/pulse-order.git qui notifie Jenkins à chaque git push !
-
-```bash
-# 1. Dans Jenkins (http://127.0.0.1:8090 -> pulse-order-pipeline -> Configure -> Triggers) :
-#    Cochez "Poll SCM" (laissez la case Schedule VIDE : Jenkins attendra alors une notification HTTP push !) -> Save.
-#
-# 2. Créer le hook serveur "post-receive" dans votre dépôt bare local (exécuté automatiquement par Git après CHAQUE git push !) :
-printf '#!/usr/bin/env bash\necho "[WEBHOOK LOCAL] Nouveau push détecté -> notification de Jenkins (:8090)..."\ncurl -fsS "http://127.0.0.1:8090/git/notifyCommit?url=file://%s/serveur-git/pulse-order.git" || true\n' "$HOME" > ~/serveur-git/pulse-order.git/hooks/post-receive
-chmod +x ~/serveur-git/pulse-order.git/hooks/post-receive
-
-# 3. PROUVER LE DÉCLENCHEMENT AUTOMATIQUE SANS CLIQUER SUR "BUILD NOW" :
-cd ~/bootcamp-cicd/pulse-order
-git commit --allow-empty -m "ci: test déclenchement automatique par Webhook local post-receive"
-git push origin main
-```
-
-**Résultat attendu :** Le terminal affiche "[WEBHOOK LOCAL] ... Scheduled polling of pulse-order-pipeline", et Jenkins lance immédiatement un nouveau build tout seul sans aucun clic !
 
 ## Étape 8 — Laboratoire des 4 Catastrophes Pipeline : Tabulation YAML, Sous-Shells, Bypass Base64 & Port Bloqué
 
