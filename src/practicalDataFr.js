@@ -1854,6 +1854,108 @@ docker compose exec api sh -c 'touch /app/data/pirate.txt 2>&1 || echo "[OK] Éc
 # 5. Arrêter et nettoyer proprement les conteneurs + réseau virtuel (down) :
 docker compose down`,
         expected: 'api joint redis:6379 par DNS interne, lit /app/data/model_meta.json, mais toute tentative d’écriture dans /app/data est bloquée par :ro (Read-Only).'
+      },
+      {
+        id: 'd3-s9',
+        title: 'Étape 9 — Atelier Multi-Stage Build en Direct : Builder des Wheels puis Runtime Minimal (COPY --from=builder)',
+        goal: 'Construire un vrai Dockerfile.multistage à 2 étapes (Stage 1 compile les wheels .whl, Stage 2 n’embarque QUE le runtime final), comparer les tailles et valider le démarrage en non-root.',
+        commands: `# 1. Ouvrir Dockerfile.multistage avec nano :
+nano Dockerfile.multistage
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+# --- STAGE 1 : BUILDER (prépare les paquets .whl isolés, jeté à la fin du build !) ---
+FROM python:3.12.8-slim AS builder
+WORKDIR /build
+COPY requirements.txt ./
+RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
+
+# --- STAGE 2 : RUNTIME FINAL (image légère, zéro outil de build, non-root) ---
+FROM python:3.12.8-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \\
+    PYTHONUNBUFFERED=1 \\
+    PORT=8888
+WORKDIR /app
+RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
+# COPY --from=builder récupère UNIQUEMENT le dossier /wheels depuis le Stage 1 :
+COPY --from=builder /wheels /wheels
+# --no-index --find-links=/wheels : installe 100 % hors-ligne depuis /wheels puis supprime /wheels dans le MÊME RUN !
+RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -rf /wheels
+COPY --chown=appuser:appgroup src/ ./src/
+EXPOSE 8888
+USER appuser
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \\
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
+CMD ["python", "-m", "src.app"]
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# 2. Construire avec -f (--file) pour cibler Dockerfile.multistage :
+docker build -f Dockerfile.multistage -t pulse-order-tornado:1.0.0-multi .
+
+# 3. Comparer la taille et vérifier l'utilisateur non-root + l'API :
+docker images pulse-order-tornado
+docker run --rm pulse-order-tornado:1.0.0-multi id
+docker run -d --name pulse-multi-test -p 127.0.0.1:8889:8888 pulse-order-tornado:1.0.0-multi
+sleep 2 && curl -fsS http://127.0.0.1:8889/healthz && echo ""
+docker rm -f pulse-multi-test`,
+        expected: 'Image pulse-order-tornado:1.0.0-multi construite en 2 étapes, exécutée sous appuser (jamais root) et répondant {"status":"ok"} sur /healthz.'
+      },
+      {
+        id: 'd3-s10',
+        title: 'Étape 10 — Laboratoire des 5 Catastrophes Docker : Provoquer & Diagnostiquer (OOMKill 137, 127.0.0.1, Crash Exit 1, Fuite ENV & Air-Gap Load)',
+        goal: 'Vivre et diagnostiquer en direct les 5 pannes Docker les plus fréquentes en production afin de reconnaître chaque code de sortie et chaque symptôme en 5 secondes.',
+        commands: `# ==============================================================================
+# CATASTROPHE 1 — OOMKilled (Exit Code 137) : le conteneur dépasse sa RAM cgroup !
+# ==============================================================================
+# --memory=32m --memory-swap=32m : plafond strict 32 Mo RAM (0 swap) ; Python tente d'allouer 80 Mo -> noyau Linux tue (SIGKILL = 137) !
+docker rm -f demo-oom 2>/dev/null || true
+docker run --name demo-oom --memory=32m --memory-swap=32m python:3.12.8-slim \\
+  python -c "x = bytearray(80 * 1024 * 1024); print(len(x))" || echo "[VU !] Tué par le noyau Linux (OOMKill) !"
+docker inspect --format='OOMKilled={{.State.OOMKilled}} ExitCode={{.State.ExitCode}}' demo-oom
+docker rm -f demo-oom
+
+# ==============================================================================
+# CATASTROPHE 2 — Le Piège 127.0.0.1 à l'intérieur du conteneur ("Empty reply from server") !
+# ==============================================================================
+# A) MAUVAIS : serveur écoutant sur 127.0.0.1 DANS le conteneur -> injoignable depuis l'hôte !
+docker rm -f demo-net 2>/dev/null || true
+docker run -d --name demo-net -p 127.0.0.1:18888:8888 python:3.12.8-slim \\
+  python -m http.server 8888 --bind 127.0.0.1
+sleep 2
+curl -fsS http://127.0.0.1:18888 || echo "[VU !] Empty reply / Reset car le serveur écoute sur 127.0.0.1 interne !"
+docker rm -f demo-net
+
+# B) BON : écouter sur 0.0.0.0 DANS le conteneur + restreindre à 127.0.0.1 sur l'hôte (-p 127.0.0.1:18888:8888) :
+docker run -d --name demo-net -p 127.0.0.1:18888:8888 python:3.12.8-slim \\
+  python -m http.server 8888 --bind 0.0.0.0
+sleep 2
+curl -fsS -I http://127.0.0.1:18888 | head -n 3
+docker rm -f demo-net
+
+# ==============================================================================
+# CATASTROPHE 3 — Crash immédiat au démarrage (Exit Code 1) -> réflexe "docker ps -a" + "docker logs" !
+# ==============================================================================
+docker rm -f demo-crash 2>/dev/null || true
+docker run --name demo-crash -e PORT=pas_un_nombre pulse-order-tornado:1.0.0 || echo "[VU !] Conteneur crashé au boot !"
+docker ps -a --filter "name=demo-crash" --format "table {{.Names}}\\t{{.Status}}"
+docker logs demo-crash | tail -n 10
+docker rm -f demo-crash
+
+# ==============================================================================
+# CATASTROPHE 4 — Audit de couches (docker history --no-trunc) & Ports réels (ss -tulpn)
+# ==============================================================================
+docker history --no-trunc pulse-order-tornado:1.0.0 | head -n 8
+# Vérifie quels ports sont réellement ouverts sur la VM Ubuntu (5000 = Registry local) :
+ss -tulpn | grep -E ':(5000|8888)' || true
+
+# ==============================================================================
+# CATASTROPHE 5 — Restauration 100 % Air-Gap (sans réseau !) + Hygiène Disque Docker
+# ==============================================================================
+# Prouver que l'archive dist/pulse-order-tornado-1.0.0.tar.gz suffit à restaurer l'image hors-ligne :
+docker rmi pulse-order-tornado:1.0.0
+gunzip -c dist/pulse-order-tornado-1.0.0.tar.gz | docker load
+docker images pulse-order-tornado
+# Surveiller l'espace disque consommé par les images, volumes et cache de build (évite "No space left on device") :
+docker system df`,
+        expected: 'Vous avez diagnostiqué OOMKilled=true (ExitCode=137), prouvé 127.0.0.1 vs 0.0.0.0, lu un crash Python dans docker logs, restauré une image 100 % hors-ligne via docker load et inspecté docker system df !'
       }
     ],
     checklist: [
@@ -1864,7 +1966,8 @@ docker compose down`,
       'Artefact .tar.gz exporté avec sha256sums.txt, SBOM généré et test d’altération détecté.',
       'Dockerfile et .dockerignore commités et taggés v1.0.0 dans Git.',
       '(On-Premise) Image poussée sur le Registry privé local (localhost:5000), scannée par Trivy et signée/vérifiée par Cosign hors-ligne.',
-      'Stack Docker Compose (API Tornado + Redis) validée avec DNS interne (redis:6379) et volume données en lecture seule (:ro).'
+      'Stack Docker Compose (API Tornado + Redis) validée avec DNS interne (redis:6379) et volume données en lecture seule (:ro).',
+      'Image Multi-Stage construite (Dockerfile.multistage) et 5 catastrophes Docker diagnostiquées en direct (OOMKill 137, 127.0.0.1 vs 0.0.0.0, crash Exit 1, history et Air-Gap docker load).'
     ]
   },
 
