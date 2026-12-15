@@ -3599,20 +3599,28 @@ export const DAY4_THEORY_CHAPTERS_FR = [
   },
   {
     id: 'd4-ch2',
-    title: '2. Voie Souveraine On-Premise : Jenkins LTS, Architecture Controller/Agent & Jenkinsfile Déclaratif',
+    title: '2. Comprendre l’Anatomie d’un Jenkinsfile en 5 Blocs Simples (& Architecture Controller / Agent)',
     paragraphs: [
-      "Dans les grandes entreprises (banques, télécoms, industrie, défense) où le code ne quitte jamais le réseau interne, Jenkins LTS reste l'orchestrateur CI/CD open-source de référence. Savoir lire et écrire un Jenkinsfile est l'une des compétences les plus recherchées sur le marché.",
-      "• Architecture Controller / Agent : Le Jenkins Controller (interface web sur le port 8090) gère les webhooks Git, le coffre-fort de secrets (Credentials), les plugins et l'affichage des logs, mais en production il délègue les builds lourds à des machines ouvrières appelées Agents (VMs Linux, conteneurs Docker ou Pods Kubernetes).",
-      "• Jenkinsfile Déclaratif vs Freestyle : Autrefois, on configurait Jenkins en cliquant dans des formulaires web (jobs « Freestyle ») — impossible à versionner dans Git ! Aujourd'hui, on écrit un fichier texte nommé « Jenkinsfile » (syntaxe Groovy déclarative : pipeline, agent, stages, steps, post) commité à la racine du dépôt aux côtés du code.",
-      "• Gestion des secrets (withCredentials) : Les tokens et clés SSH sont stockés chiffrés dans Manage Jenkins -> Credentials (ou HashiCorp Vault), puis injectés temporairement dans un bloc withCredentials(...) sans jamais apparaître en clair dans le Jenkinsfile ni dans la console."
+      "Au premier coup d'œil, les accolades imbriquées d'un Jenkinsfile impressionnent les débutants. En réalité, TOUT Jenkinsfile déclaratif suit toujours exactement le même plan en 5 boîtes simples (comme une recette de cuisine versionnée dans Git) :",
+      "• 1. pipeline { ... } et agent any (OÙ tourner ?) : le cadre principal du fichier ; « agent any » indique à Jenkins de confier le travail à n'importe quelle machine ouvrière (Agent) disponible, séparée du serveur web principal (Controller :8090).",
+      "• 2. options { ... } (LES GARDE-FOUS) : coupe automatiquement le build s'il bloque plus de 10 minutes (timeout), empêche deux builds de tourner en même temps sur le même port (disableConcurrentBuilds) et affiche l'heure sur chaque ligne (timestamps).",
+      "• 3. environment { ... } (LES VARIABLES COMMUNES) : définit une seule fois des noms réutilisés dans toutes les étapes (ex : APP_NAME, IMAGE_TAG) — jamais de secret en clair ici (pour les secrets, on utilise withCredentials ou Vault).",
+      "• 4. stages { stage(...) { steps { sh '...' } } } (LES ÉTAPES DANS L'ORDRE) : chaque « stage » est une colonne dans l'interface Jenkins (1. Qualité -> 2. Tests -> 3. Docker), et « steps » contient les commandes bash réelles. Si le stage 1 échoue, les stages 2 et 3 ne démarrent jamais (Fail-Fast) ; « when { branch 'main' } » restreint une étape à la seule branche main.",
+      "• 5. post { always { ... } } (LE MÉNAGE GARANTI À LA FIN) : s'exécute TOUJOURS à la fin du pipeline — même si un test a planté en plein milieu — pour supprimer le conteneur temporaire (docker rm -f) et libérer le disque (cleanWs)."
     ],
-    mermaidDiagram: `flowchart LR
-  GIT["Dépôt Git Interne\n(Bare / Gitea + Jenkinsfile)"] -->|"Webhook HTTP"| CTRL["Jenkins Controller (:8090)\n(UI Web · Credentials · Orchestrateur)"]
-  CTRL -->|"Délègue les stages"| A1["Agent Linux 1\n(Ruff + Pytest)"]
-  CTRL -->|"Délègue le build"| A2["Agent Docker 2\n(Build + Smoke Test)"]
-  A1 -->|"Statut + Logs"| CTRL
-  A2 -->|"Image Push Registry"| REG["Registry Privé\n(localhost:5000 / Harbor)"]`,
-    mermaidCaption: 'Architecture Jenkins On-Premise : le Controller orchestre et délègue le travail réel aux Agents internes.',
+    mermaidDiagram: `flowchart TB
+  subgraph P["pipeline { ... } — Le fichier Jenkinsfile complet"]
+    A["1. agent any\nOÙ exécuter ? (machine ouvrière isolée)"]
+    O["2. options { ... }\nGarde-fous : timeout 10 min · 1 build à la fois · date/heure"]
+    E["3. environment { ... }\nVariables partagées : APP_NAME · IMAGE_TAG"]
+    subgraph S["4. stages { ... } — Les étapes exécutées dans l'ordre (Fail-Fast)"]
+      S1["stage('1. Qualité')\nsteps { sh 'ruff + bandit' }"] -->|"Exit 0"| S2["stage('2. Tests')\nsteps { sh 'pytest >= 80%' }"]
+      S2 -->|"Exit 0"| S3["stage('3. Docker')\nwhen { branch 'main' }\nsteps { sh 'docker build + curl /healthz' }"]
+    end
+    POST["5. post { always { ... } }\nMénage GARANTI (VERT ou ROUGE) : docker rm -f + cleanWs()"]
+  end
+  A --> O --> E --> S --> POST`,
+    mermaidCaption: 'Anatomie visuelle d’un Jenkinsfile déclaratif : 5 blocs toujours dans le même ordre, du choix de la machine ouvrière jusqu’au nettoyage garanti.',
     rulesTable: [
       {
         regle: 'agent any / agent { docker ... }',
