@@ -241,7 +241,59 @@ if __name__ == "__main__":
     tornado.ioloop.IOLoop.current().start()
 ```
 
-## 2. Deep Dive sur tous les Types de Tests (Unitaire, Intégration, E2E, Contrat, Smoke, Régression) & La Pyramide
+## 2. Pourquoi Ruff vs Pourquoi Pytest ? (AST, Quand Utiliser Qui, .venv, Couverture Lignes vs Branches & Exit Codes)
+
+Question essentielle des débutants : « Pourquoi installer Ruff ET Pytest ? Si mes tests Pytest passent, à quoi sert Ruff ? Et si Ruff ne trouve aucune erreur, pourquoi écrire des tests Pytest ? » — La réponse tient en une phrase : Ruff inspecte la FORME et la STRUCTURE du code SANS l'exécuter (en 20 ms via un AST — Arbre Syntaxique Abstrait), tandis que Pytest EXÉCUTE réellement votre code avec des données pour vérifier la LOGIQUE MÉTIER !
+
+• Pourquoi Ruff (et pas seulement Pytest) ? Si une faute de frappe (return len(crt)) se cache dans un bloc 'if erreur_rare:' qu'aucun test n'a encore exécuté, Pytest reste 100 % VERT mais la production plantera ! Ruff lit 100 % des lignes de tous vos fichiers en 0,02 s et bloque immédiatement F821 (variable inconnue), B006 (liste mutable par défaut partagée entre clients), F401 (import mort) et le formatage d'équipe.
+
+• Pourquoi Pytest (et pas seulement Ruff) ? Si vous écrivez 'discount = subtotal * 0.20' au lieu de '0.10', ou 'if total > 100' au lieu de '>= 100', votre Python est syntaxiquement parfait : Ruff affiche 100 % VERT ! Seul Pytest (en exécutant le calcul et en comparant le résultat avec assert) attrape les bugs métier.
+
+• Quand les DEUX ? TOUJOURS les deux, dans l'ordre Fail-Fast (1. Ruff en 0,02 s -> 2. Bandit SAST -> 3. Pytest + Couverture) : Ruff rejette les fautes triviales instantanément avant de dépenser des secondes à lancer les tests !
+
+• Couverture Lignes vs Branches & Exit Codes UNIX : la couverture de LIGNES vérifie si une ligne a tourné ; la couverture de BRANCHES (--cov-branch) vérifie que le Vrai ET le Faux de chaque 'if' ont été testés. Enfin, chaque outil communique son verdict au Runner CI via un entier appelé Exit Code ($?) : 0 = SUCCÈS, != 0 = ÉCHEC qui coupe immédiatement le pipeline (set -euo pipefail).
+
+| Approche / Outil | Principe | Quand l’utiliser |
+| :--- | :--- | :--- |
+| **Ruff seul (Analyse Statique AST) ~0,02 s · Sans exécuter le code** | Attrape : fautes de frappe dans branches non testées (F821), imports morts (F401), pièges Python (B006 cart=[]), style/formatage. | EN PREMIER dans le portail CI (et à chaque sauvegarde dans l’éditeur) — mais AVEUGLE aux erreurs de calcul métier ! |
+| **Pytest seul (Analyse Dynamique) ~0,1–2 s · Exécute le code réel** | Attrape : mauvaises formules (TVA, remises, arrondis), seuils off-by-one (> vs >=), contrats HTTP/JSON cassés, Data Leakage Forecast. | Pour prouver le comportement métier réel — mais AVEUGLE au code mort, au formatage et aux branches non exécutées ! |
+| **Ruff + Bandit + Pytest + pip-audit (Combinaison Obligatoire Fail-Fast)** | 4 filets complémentaires : Forme/AST (Ruff) -> Failles code (Bandit) -> Logique métier (Pytest) -> CVE librairies (pip-audit). | TOUJOURS ensemble dans ./scripts/ci-gate.sh et Jenkins : chaque outil couvre les angles morts exacts des trois autres. |
+
+### Définition explicite : qu’est-ce que Ruff ? (Linter AST + Formateur Python écrit en Rust)
+
+Ruff est un outil open-source écrit en Rust qui réunit en un seul binaire ultra-rapide (quelques millisecondes, 10 à 100× plus rapide que les anciens outils Python Flake8 + isort + Black + pyupgrade) deux rôles bien distincts : (1) le Linter statique (ruff check .) qui parse l’Arbre Syntaxique Abstrait (AST) de tous vos fichiers SANS exécuter Python pour bloquer fautes de frappe (F821), imports morts (F401), imports mal triés (I001) et pièges Python comme une liste mutable par défaut (B006), avec correction automatique possible (--fix) ; (2) le Formateur (ruff format --check . / ruff format .) qui impose exactement les mêmes espaces, guillemets et longueurs de ligne à toute l’équipe. Limite assumée : Ruff contrôle la qualité et la forme du code, jamais la sécurité (rôle de Bandit) ni la justesse des calculs métier (rôle de Pytest).
+
+### Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)
+
+Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.6.1, pytest==9.0.3). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !
+
+### La Couverture de Code (pytest-cov) — et son piège classique !
+
+L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure exactement quelles lignes de src/ ont été exécutées par vos tests et affiche les numéros de lignes non couvertes (Missing). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient les assertions (assert) ! La couverture sert avant tout à repérer les branches if/else oubliées.
+
+**3 vrais bugs de production bloqués en 20 ms par l’AST Ruff (sans même lancer Python !) :**
+
+```python
+# === CODE BUGGÉ (soumis en Pull Request par un développeur pressé) ===
+import os                                          # -> Ruff F401 : import mort qui pollue le module
+
+def add_to_cart(item, cart=[]):                    # -> Ruff B006 : PIÈGE CRITIQUE ! La liste [] est partagée
+    cart.append(item)                              #    entre TOUS les clients en mémoire (fuite de paniers !)
+    return len(crt)                                # -> Ruff F821 : faute de frappe "crt" (NameError en prod !)
+
+# === SORTIE RÉELLE DE "ruff check src/" (exit code 1 -> CI BLOQUÉE en 0.02s !) ===
+# src/cart.py:1:8: F401 [*] 'os' imported but unused
+# src/cart.py:3:27: B006 Do not use mutable data structures for argument defaults
+# src/cart.py:5:16: F821 Undefined name 'crt'
+
+# === VERSION CORRIGÉE & PROPRE (ruff check -> exit code 0) ===
+def add_to_cart(item: dict, cart: list | None = None) -> int:
+    active_cart = [] if cart is None else cart     # Chaque client obtient bien sa propre liste fraîche !
+    active_cart.append(item)
+    return len(active_cart)
+```
+
+## 3. Deep Dive sur tous les Types de Tests (Unitaire, Intégration, E2E, Contrat, Smoke, Régression) & La Pyramide
 
 Tous les tests automatisés ne vérifient pas la même chose, ne tournent pas à la même vitesse et ne coûtent pas le même prix. Avant d'écrire une seule ligne de Pytest, il est indispensable de comprendre exactement ce que fait chaque famille de test, ce qu'elle utilise de RÉEL vs SIMULÉ, et quels bugs elle est capable (ou incapable !) d'attraper.
 
@@ -306,58 +358,6 @@ def test_e2e_customer_checkout_journey(page):
     page.click('button[type="submit"]')                        # 3. Clique sur "Calculer la commande"
     # 4. Vérifie le rendu final réel affiché à l'écran du client :
     assert page.locator('[data-testid="order-total"]').inner_text() == "129.60 EUR"
-```
-
-## 3. Pourquoi Ruff vs Pourquoi Pytest ? (AST, Quand Utiliser Qui, .venv, Couverture Lignes vs Branches & Exit Codes)
-
-Question essentielle des débutants : « Pourquoi installer Ruff ET Pytest ? Si mes tests Pytest passent, à quoi sert Ruff ? Et si Ruff ne trouve aucune erreur, pourquoi écrire des tests Pytest ? » — La réponse tient en une phrase : Ruff inspecte la FORME et la STRUCTURE du code SANS l'exécuter (en 20 ms via un AST — Arbre Syntaxique Abstrait), tandis que Pytest EXÉCUTE réellement votre code avec des données pour vérifier la LOGIQUE MÉTIER !
-
-• Pourquoi Ruff (et pas seulement Pytest) ? Si une faute de frappe (return len(crt)) se cache dans un bloc 'if erreur_rare:' qu'aucun test n'a encore exécuté, Pytest reste 100 % VERT mais la production plantera ! Ruff lit 100 % des lignes de tous vos fichiers en 0,02 s et bloque immédiatement F821 (variable inconnue), B006 (liste mutable par défaut partagée entre clients), F401 (import mort) et le formatage d'équipe.
-
-• Pourquoi Pytest (et pas seulement Ruff) ? Si vous écrivez 'discount = subtotal * 0.20' au lieu de '0.10', ou 'if total > 100' au lieu de '>= 100', votre Python est syntaxiquement parfait : Ruff affiche 100 % VERT ! Seul Pytest (en exécutant le calcul et en comparant le résultat avec assert) attrape les bugs métier.
-
-• Quand les DEUX ? TOUJOURS les deux, dans l'ordre Fail-Fast (1. Ruff en 0,02 s -> 2. Bandit SAST -> 3. Pytest + Couverture) : Ruff rejette les fautes triviales instantanément avant de dépenser des secondes à lancer les tests !
-
-• Couverture Lignes vs Branches & Exit Codes UNIX : la couverture de LIGNES vérifie si une ligne a tourné ; la couverture de BRANCHES (--cov-branch) vérifie que le Vrai ET le Faux de chaque 'if' ont été testés. Enfin, chaque outil communique son verdict au Runner CI via un entier appelé Exit Code ($?) : 0 = SUCCÈS, != 0 = ÉCHEC qui coupe immédiatement le pipeline (set -euo pipefail).
-
-| Approche / Outil | Principe | Quand l’utiliser |
-| :--- | :--- | :--- |
-| **Ruff seul (Analyse Statique AST) ~0,02 s · Sans exécuter le code** | Attrape : fautes de frappe dans branches non testées (F821), imports morts (F401), pièges Python (B006 cart=[]), style/formatage. | EN PREMIER dans le portail CI (et à chaque sauvegarde dans l’éditeur) — mais AVEUGLE aux erreurs de calcul métier ! |
-| **Pytest seul (Analyse Dynamique) ~0,1–2 s · Exécute le code réel** | Attrape : mauvaises formules (TVA, remises, arrondis), seuils off-by-one (> vs >=), contrats HTTP/JSON cassés, Data Leakage Forecast. | Pour prouver le comportement métier réel — mais AVEUGLE au code mort, au formatage et aux branches non exécutées ! |
-| **Ruff + Bandit + Pytest + pip-audit (Combinaison Obligatoire Fail-Fast)** | 4 filets complémentaires : Forme/AST (Ruff) -> Failles code (Bandit) -> Logique métier (Pytest) -> CVE librairies (pip-audit). | TOUJOURS ensemble dans ./scripts/ci-gate.sh et Jenkins : chaque outil couvre les angles morts exacts des trois autres. |
-
-### Définition explicite : qu’est-ce que Ruff ? (Linter AST + Formateur Python écrit en Rust)
-
-Ruff est un outil open-source écrit en Rust qui réunit en un seul binaire ultra-rapide (quelques millisecondes, 10 à 100× plus rapide que les anciens outils Python Flake8 + isort + Black + pyupgrade) deux rôles bien distincts : (1) le Linter statique (ruff check .) qui parse l’Arbre Syntaxique Abstrait (AST) de tous vos fichiers SANS exécuter Python pour bloquer fautes de frappe (F821), imports morts (F401), imports mal triés (I001) et pièges Python comme une liste mutable par défaut (B006), avec correction automatique possible (--fix) ; (2) le Formateur (ruff format --check . / ruff format .) qui impose exactement les mêmes espaces, guillemets et longueurs de ligne à toute l’équipe. Limite assumée : Ruff contrôle la qualité et la forme du code, jamais la sécurité (rôle de Bandit) ni la justesse des calculs métier (rôle de Pytest).
-
-### Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)
-
-Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.6.1, pytest==9.0.3). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !
-
-### La Couverture de Code (pytest-cov) — et son piège classique !
-
-L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure exactement quelles lignes de src/ ont été exécutées par vos tests et affiche les numéros de lignes non couvertes (Missing). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient les assertions (assert) ! La couverture sert avant tout à repérer les branches if/else oubliées.
-
-**3 vrais bugs de production bloqués en 20 ms par l’AST Ruff (sans même lancer Python !) :**
-
-```python
-# === CODE BUGGÉ (soumis en Pull Request par un développeur pressé) ===
-import os                                          # -> Ruff F401 : import mort qui pollue le module
-
-def add_to_cart(item, cart=[]):                    # -> Ruff B006 : PIÈGE CRITIQUE ! La liste [] est partagée
-    cart.append(item)                              #    entre TOUS les clients en mémoire (fuite de paniers !)
-    return len(crt)                                # -> Ruff F821 : faute de frappe "crt" (NameError en prod !)
-
-# === SORTIE RÉELLE DE "ruff check src/" (exit code 1 -> CI BLOQUÉE en 0.02s !) ===
-# src/cart.py:1:8: F401 [*] 'os' imported but unused
-# src/cart.py:3:27: B006 Do not use mutable data structures for argument defaults
-# src/cart.py:5:16: F821 Undefined name 'crt'
-
-# === VERSION CORRIGÉE & PROPRE (ruff check -> exit code 0) ===
-def add_to_cart(item: dict, cart: list | None = None) -> int:
-    active_cart = [] if cart is None else cart     # Chaque client obtient bien sa propre liste fraîche !
-    active_cart.append(item)
-    return len(active_cart)
 ```
 
 ## 4. Pourquoi Pytest (vs print / unittest) & Écrire des Tests Pros : Règle AAA, Cas Limites & Intégration Tornado

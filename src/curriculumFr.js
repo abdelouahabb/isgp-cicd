@@ -123,519 +123,10 @@ export const GIT_THEORY_CHAPTERS_FR = [
     }
   },
   {
-    id: 'ch3',
-    title: '4. Branches, Pull Requests (PR) et travail en équipe DevOps',
-    paragraphs: [
-      "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
-      "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
-      "Dans une vraie équipe DevOps, personne n'envoie son code directement sur main (la branche est verrouillée). On pousse d'abord sa branche sur le serveur (git push -u origin feature/paiement-carte), puis on ouvre une Pull Request (sur GitHub) ou Merge Request (sur GitLab) : c'est une salle d'attente officielle où les robots de tests automatiques vérifient votre code et où un collègue le relit avant d'autoriser la fusion dans main."
-    ],
-    mermaidDiagram: `gitGraph
-  commit id: "init"
-  commit id: "v0.1"
-  branch feature/promo
-  checkout feature/promo
-  commit id: "code-promo"
-  commit id: "tests-ok"
-  checkout main
-  merge feature/promo id: "PR-merge" tag: "v0.2.0"`,
-    mermaidCaption: 'Cycle quotidien : création d’une branche isolée, commits, Pull Request, puis fusion dans main.',
-  },
-  {
-    id: 'ch4',
-    title: '5. Fusionner & Réécrire l’Historique : git merge vs git rebase (Mécanique Interne & Tous leurs Arguments)',
-    paragraphs: [
-      "Pendant que vous développiez votre fonctionnalité sur une branche isolée pendant deux jours, vos collègues ont fusionné des correctifs dans main : les deux pistes ont divergé. Beaucoup de cours résument git merge et git rebase en une phrase floue, alors que comprendre leur mécanique réelle sur les objets .git/objects/ et maîtriser leurs arguments change radicalement votre aisance au quotidien.",
-      "La différence fondamentale tient au sort réservé à vos numéros de commits (empreintes SHA) : git merge ne modifie JAMAIS aucun commit existant (il ajoute simplement un nouveau « commit carrefour » possédant deux parents, préservant la chronologie exacte). À l'inverse, git rebase détache vos commits personnels un par un, avance votre branche tout au bout du dernier main, puis RECRÉE de tout nouveaux commits (C1 devient C1', C2 devient C2' avec de nouvelles empreintes SHA !) en rejouant vos modifications une à une.",
-      "C'est précisément cette recréation de SHA qui explique à la fois la puissance de git rebase (historique 100 % linéaire, nettoyage de vos brouillons avant Pull Request grâce au mode interactif -i) et sa Règle d'Or absolue : on ne lance JAMAIS git rebase sur une branche publique partagée (main ou branche où deux personnes poussent), sous peine de forcer toute l'équipe à réconcilier d'anciens SHA avec des SHA réécrits."
-    ],
-    mermaidDiagram: `flowchart LR
-  subgraph MERGE["Option A : git merge --no-ff (Conserve les vrais SHA)"]
-    M1["main : M1"] --> M2["M2"] --> MM["Commit de Fusion M3\n(2 parents : M2 + F2)"]
-    M1 --> F1["feature : F1 (SHA intact)"] --> F2["F2 (SHA intact)"] --> MM
-  end
-  subgraph REBASE["Option B : git rebase main (Recrée C' avec nouveaux SHA !)"]
-    R1["main : M1"] --> R2["M2 (Nouveau socle)"] --> RF1["F1' (Nouveau SHA !)"] --> RF2["F2' (Nouveau SHA !)"]
-  end`,
-    mermaidCaption: 'Mécanique réelle sous le capot : merge relie les lignées existantes par un commit à 2 parents, tandis que rebase fabrique de nouveaux commits F1’ et F2’ au sommet de M2.',
-    comparisonTable: [
-      {
-        methode: 'git merge --ff-only <branche>\n(Fast-Forward strict)',
-        principe: 'Avance simplement l’étiquette de la branche en ligne droite SANS créer de commit de fusion — et échoue proprement si les branches ont divergé.',
-        quand: 'Idéal avec git pull --ff-only pour mettre à jour main localement sans jamais créer de commit de merge parasite par surprise.'
-      },
-      {
-        methode: 'git merge --no-ff <branche>\n(Fusion explicite à 2 parents)',
-        principe: 'Force la création d’un commit de fusion même si un Fast-Forward était possible, conservant visible l’arc de la branche fonctionnalité.',
-        quand: 'Pour intégrer une fonctionnalité complète dans main en gardant la trace groupée de la branche et pouvoir l’annuler d’un bloc.'
-      },
-      {
-        methode: 'git merge --squash <branche>\n(Condensation Trunk-Based)',
-        principe: 'Rassemble les changements de tous les petits commits de la branche dans la Zone de préparation (Staging) pour n’en faire qu’UN SEUL commit propre (sans lien de parenté merge).',
-        quand: 'Standard des Pull Requests (« Squash and merge ») : transforme 8 brouillons « wip / typo / fix » en 1 seul commit atomique sur main.'
-      },
-      {
-        methode: 'git merge -X ours / -X theirs\n& git merge --abort',
-        principe: '-X ours (ou -X theirs) fusionne normalement mais tranche automatiquement les lignes en conflit en faveur d’un côté ; --abort annule tout et remet l’établi à zéro.',
-        quand: '--abort est votre siège éjectable dès qu’une fusion tourne mal ; -X est réservé aux fichiers générés dont on connaît la version gagnante.'
-      },
-      {
-        methode: 'git rebase <base>\n& --autostash',
-        principe: 'Rejoue vos commits personnels un par un au sommet de <base> (ex: main). Avec --autostash, Git range automatiquement vos fichiers modifiés non commités avant le rebase et les remet après !',
-        quand: 'Sur VOTRE branche personnelle pour récupérer les dernières avancées de main et vérifier que votre code compile dessus avant d’ouvrir la PR.'
-      },
-      {
-        methode: 'git rebase -i HEAD~N\n(--interactive & --autosquash)',
-        principe: 'Ouvre un éditeur listant vos N derniers commits locaux pour les réordonner, renommer (reword), fusionner (squash/fixup), supprimer (drop) ou tester chacun (exec pytest).',
-        quand: 'Juste avant de partager votre branche en revue de code : vous nettoyez votre historique personnel pour ne présenter que 2 ou 3 commits limpides.'
-      },
-      {
-        methode: 'git rebase --onto <cible>\n<ancienne-base> <branche>',
-        principe: 'Transplante chirurgicalement une sous-branche : prend uniquement les commits après <ancienne-base> jusqu’à <branche> et les greffe directement sur <cible>.',
-        quand: 'Vous aviez créé feature-B à partir de feature-A (pas encore prête), et le Tech Lead vous demande de livrer feature-B tout de suite sur main !'
-      },
-      {
-        methode: 'git rebase --continue\n/ --skip / --abort',
-        principe: 'Lors d’un conflit pendant le rejeu du commit k/N : --continue reprend après votre git add ; --skip saute un commit devenu vide ; --abort annule tout et restaure ORIG_HEAD.',
-        quand: 'À noter : pendant un rebase, on résout le fichier puis on tape git add <fichier> + git rebase --continue (PAS git commit !).'
-      }
-    ],
-    subTopics: [
-      {
-        subtitle: 'Les 6 verbes du Rebase Interactif (git rebase -i HEAD~4) expliqués simplement',
-        text: "Quand nano s'ouvre sur vos 4 derniers commits (du plus ancien en haut au plus récent en bas), chaque ligne commence par le mot « pick » : (1) pick (p) garde le commit tel quel ; (2) reword (r) garde le code mais ouvre l'éditeur pour corriger le message ; (3) edit (e) met le rebase en pause sur ce commit pour modifier/découper un fichier ; (4) squash (s) fusionne ce commit DANS celui juste au-dessus et concatène leurs deux messages ; (5) fixup (f) fusionne ce commit dans celui du dessus en JETANT son message de brouillon (le plus utilisé !) ; (6) drop (d) supprime purement et simplement un commit raté ; (7) exec <cmd> exécute une commande (ex: exec pytest -q) après chaque commit pour garantir qu'aucune étape intermédiaire ne casse la CI !"
-      },
-      {
-        subtitle: 'PIÈGE SUBTIL en cas de conflit pendant un git rebase : inversion de HEAD (« ours ») et « theirs » !',
-        text: "Lors d'un git merge classique sur votre branche, HEAD (« ours ») représente VOTRE branche et « theirs » représente main. Mais lors d'un git rebase main, Git se place D'ABORD sur main, puis ré-applique vos commits un par un par-dessus ! Conséquence : pendant un conflit de rebase, <<<<<<< HEAD (« ours ») est le code de MAIN, et >>>>>>> (« theirs ») est VOTRE commit en train d'être rejoué ! Relisez toujours le nom affiché à côté des chevrons plutôt que de lancer --ours / --theirs à l'aveugle."
-      }
-    ],
-    codeLabel: 'Pratique complète : Rebase interactif (-i), Fixup automatique (--autosquash) & Transplantation (--onto)',
-    codeExample: `# 1. Vous êtes sur votre branche perso et avez fait un petit correctif pour réparer le commit a4f92c1 :
-git commit --fixup=a4f92c1
-# Git range et fusionne automatiquement le correctif au bon endroit sans même déplacer les lignes à la main :
-git rebase -i --autosquash main
-
-# 2. Nettoyer manuellement vos 3 derniers commits locaux avant d'ouvrir la Pull Request :
-git rebase -i HEAD~3
-# Dans nano, remplacez "pick" sur les lignes 2 et 3 par "fixup" (f) ou "reword" (r) :
-#   pick   81c02a1 feat(pricing): calcul remise VIP
-#   fixup  94e1b09 wip: oubli import math
-#   reword c03d772 fix typo -> réécrire le message proprement
-
-# 3. Si un conflit survient à l'étape 2/3 du rebase :
-#    -> éditer le fichier dans nano -> git add src/pricing.py -> reprendre (SANS git commit !) :
-git rebase --continue
-#    -> ou tout annuler immédiatement et revenir exactement comme avant :
-# git rebase --abort
-
-# 4. Pousser votre branche perso rebasée en toute sécurité (échoue si un collègue a poussé dessus) :
-git push --force-with-lease origin feature/ma-branche-solo
-
-# 5. Chirurgie --onto : détacher feature/sous-tache de feature/parent-lent pour la greffer directement sur main
-git rebase --onto main feature/parent-lent feature/sous-tache`
-  },
-  {
-    id: 'ch5',
-    title: '6. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
-    paragraphs: [
-      "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
-    ],
-    subTopics: [
-      {
-        subtitle: 'Le fichier .gitignore (et le piège du fichier .env déjà commité !)',
-        text: "On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 8 du TP Ubuntu !)."
-      },
-      {
-        subtitle: "L'état « HEAD détaché » (Detached HEAD)",
-        text: "Dans Git, HEAD est simplement la flèche « Vous êtes ici ». Normalement, HEAD pointe sur une branche (ex. main). Si vous inspectez une vieille sauvegarde précise avec git checkout <numero-sha>, la flèche se pose directement sur cette ancienne photo hors de toute branche : c'est le mode HEAD détaché. Rien de grave ! Pour revenir au présent : git switch main. Pour garder des essais faits à cet endroit : git switch -c nouvelle-branche."
-      },
-      {
-        subtitle: 'Les Commits conventionnels (feat:, fix:, docs:, chore:)',
-        text: "Écrire « modifs » ou « truc » comme message de commit rend l'historique inutilisable. En DevOps, on commence ses messages par un mot-clé clair : feat: (nouvelle fonctionnalité), fix: (correction de bug), docs: (documentation), chore: (maintenance). Les outils CI/CD lisent ces préfixes pour générer automatiquement les notes de version !"
-      },
-      {
-        subtitle: 'Les Tags de version (v1.0.0, v1.1.0)',
-        text: "Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m \"Première version\" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !"
-      }
-    ]
-  },
-  {
-    id: 'ch-stash-reflog',
-    title: '7. Sous la Loupe : git stash, git reset (--soft / --mixed / --hard), git restore, git revert & git reflog (Tous leurs Arguments)',
-    paragraphs: [
-      "Trois familles de commandes sauvent quotidiennement les ingénieurs DevOps mais restent mal comprises parce qu'on les apprend sans leurs arguments : git stash (mettre un chantier en pause), le trio d'annulation git reset / git restore / git revert, et la boîte noire git reflog.",
-      "Sous le capot, git stash n'est ni une branche ni un fichier temporaire fragile : quand vous lancez git stash push, Git fabrique en réalité 2 (ou 3 avec -u) vrais objets Commit hors-branche pointés par .git/refs/stash (un commit pour votre Index, un commit pour votre Dossier de travail, et un 3e parent optionnel pour vos fichiers non suivis) et empile chaque sauvegarde dans une pile LIFO (stash@{0}, stash@{1}...) ! Mais son piège d'usine N°1 est qu'un simple « git stash » sans argument IGNORE totalement vos nouveaux fichiers non suivis (Untracked) : d'où l'importance vitale du drapeau -u (--include-untracked).",
-      "De même, la confusion autour de git reset disparaît instantanément dès qu'on observe sur quelles zones parmi les 3 arbres locaux (1. HEAD, 2. Index / Staging, 3. Dossier de travail) agissent ses trois modes --soft, --mixed (le mode par défaut !) et --hard — tandis que git reflog enregistre localement dans .git/logs/HEAD chaque déplacement de pointeur pendant 90 jours."
-    ],
-    mermaidDiagram: `flowchart TD
-  subgraph RESET["Que déplace réellement git reset <cible> sur vos 3 zones locales ?"]
-    SOFT["git reset --soft HEAD~1\n1. Recule HEAD uniquement\n-> Index (Carton) : CONSERVÉ\n-> Établi (Fichiers) : CONSERVÉ"]
-    MIX["git reset --mixed HEAD~1 (Défaut)\n1. Recule HEAD + 2. Vide le Carton\n-> Établi (Fichiers) : CONSERVÉ intact !"]
-    HARD["git reset --hard HEAD~1\n1. Recule HEAD + 2. Vide le Carton\n+ 3. ÉCRASE les fichiers suivis sur l'établi !"]
-  end
-  HARD -->|"Sauvetage pendant 90 jours\n(.git/logs/HEAD)"| REFLOG["git reflog\nRepérer HEAD@{1} ou SHA\n-> git reset --hard <SHA>"]`,
-    mermaidCaption: 'Impact exact des 3 modes de git reset sur les zones Git, et filet de sécurité local assuré par .git/logs/HEAD (git reflog).',
-    comparisonTable: [
-      {
-        methode: 'git stash push -m "..."\navec -u / -a / -p / --keep-index',
-        principe: 'Sans option : ne range QUE les fichiers déjà suivis ! -u (--include-untracked) inclut vos fichiers neufs ; -a (--all) inclut même les fichiers ignorés (.gitignore) ; -p choisit bloc par bloc ; --keep-index garde le Staging en place.',
-        quand: 'Toujours préférer git stash push -u -m "raison claire" pour ne jamais laisser traîner un fichier neuf sur la mauvaise branche.'
-      },
-      {
-        methode: 'git stash list\n& git stash show -p stash@{N}',
-        principe: 'list affiche tous vos tiroirs empilés (stash@{0} = le plus récent) ; show -p (patch) affiche le diff exact ligne par ligne contenu dans un tiroir AVANT de le rouvrir.',
-        quand: 'Quand vous retrouvez 4 vieux stashs du mois dernier et voulez vérifier ce que contient stash@{2} sans toucher à vos fichiers.'
-      },
-      {
-        methode: 'git stash apply vs pop\nvs git stash branch <nom>',
-        principe: 'apply ré-applique le tiroir en GARDANT une copie de secours dans la pile ; pop ré-applique ET supprime le tiroir (sauf s’il y a conflit) ; branch crée une nouvelle branche à partir du commit exact où le stash avait été pris !',
-        quand: 'Utilisez apply si vous craignez un conflit, pop pour un aller-retour rapide, et stash branch si main a trop divergé depuis.'
-      },
-      {
-        methode: 'git stash drop stash@{N}\n& git stash clear',
-        principe: 'drop supprime un seul tiroir précis de la pile ; clear détruit DÉFINITIVEMENT tous les tiroirs d’un coup.',
-        quand: 'Nettoyez un par un avec drop après vérification avec show -p ; évitez clear qui vide toute la pile sans confirmation.'
-      },
-      {
-        methode: 'git reset --soft / --mixed\n/ --hard <cible>',
-        principe: '--soft défait le commit mais garde tout prêt dans git diff --staged ; --mixed (défaut) défait commit + git add mais garde votre code dans l’éditeur ; --hard écrase aussi vos fichiers suivis.',
-        quand: '--soft pour regrouper 3 petits commits locaux en 1 seul ; --mixed pour refaire son découpage git add ; --hard uniquement pour s’aligner sur origin/main.'
-      },
-      {
-        methode: 'git restore <fichier>\n--staged / --source=<sha> / -p',
-        principe: 'Remplace de façon chirurgicale l’ancien checkout sur un fichier : sans flag = annule les modifs de l’éditeur ; --staged = sort du carton (annule git add) ; --source=v0.1.0 = récupère la version d’un ancien commit précis !',
-        quand: 'Idéal pour restaurer un seul fichier tel qu’il était hier (git restore --source=HEAD~3 src/config.py) sans toucher au reste du projet.'
-      },
-      {
-        methode: 'git revert <sha>\n--no-edit / -n / -m 1',
-        principe: 'Crée un NOUVEAU commit qui applique le patch exactement inverse de <sha>. -n (--no-commit) cumule plusieurs reverts en un seul commit ; -m 1 est OBLIGATOIRE pour annuler un commit de fusion (désigne main comme parent n°1).',
-        quand: 'LA SEULE méthode autorisée pour annuler un commit déjà poussé sur main ou une branche partagée.'
-      },
-      {
-        methode: 'git reflog [show <ref>]\nHEAD@{N} / main@{yesterday}',
-        principe: 'Lit le journal chronologique local (.git/logs/) de TOUS les déplacements de HEAD ou d’une branche (commit, reset, rebase, amend, checkout), avec sélecteurs par indice (@{2}) ou par date (@{1.hour.ago}).',
-        quand: 'Pour ressusciter instantanément un commit écrasé par reset --hard, un rebase raté ou une branche supprimée par git branch -D.'
-      }
-    ],
-    subTopics: [
-      {
-        subtitle: 'Les 3 vérités techniques indispensables sur git reflog (Ce qu’il sauve et ses limites réelles)',
-        text: "(1) STRICTEMENT LOCAL : .git/logs/ vit uniquement sur le disque dur de VOTRE machine Ubuntu — un git push ou git clone n'envoie JAMAIS votre reflog sur GitHub ou Gitea (chaque développeur possède sa propre boîte noire). (2) RÉTENTION DE 90 / 30 JOURS : Git conserve par défaut les entrées accessibles pendant 90 jours (gc.reflogExpire=90.days) et les commits devenus orphelins après un reset --hard ou rebase pendant 30 jours (gc.reflogExpireUnreachable=30.days) avant que git gc ne les purge. (3) FRONTIÈRE ABSOLUE : reflog ne connaît que ce qui a été enregistré dans .git/objects/ (commits). Un fichier modifié dans nano qui n'a jamais reçu ni git add ni git commit n'apparaîtra jamais dans reflog !"
-      },
-      {
-        subtitle: 'Astuce Pro : tester votre commit proprement avec git stash push --keep-index',
-        text: "Vous avez modifié 5 fichiers, vous n'en avez préparé que 2 avec git add pour un commit propre, et vous lancez pytest : problème, pytest teste tout votre dossier de travail (les 5 fichiers mélangés) ! En tapant git stash push --keep-index -u, Git range temporairement les 3 fichiers non préparés et ne laisse sur disque QUE le contenu exact de votre futur commit : lancez pytest, commitez en toute certitude, puis récupérez le reste avec git stash pop !"
-      }
-    ],
-    codeLabel: 'Usage avancé en situation réelle : Stash (-u / show -p / branch), Reset (--soft/--mixed) & Sélecteurs Reflog',
-    codeExample: `# 1. Mettre de côté TOUT son chantier (y compris nouveaux fichiers -u) avec une étiquette lisible :
-git stash push -u -m "wip(pricing): refonte TVA avant hotfix urgent"
-git stash list
-git stash show -p stash@{0}                 # Inspecter le diff complet du tiroir sans l'appliquer !
-git stash apply stash@{0}                   # Ré-applique en gardant une copie de sécurité (puis git stash drop stash@{0})
-# Ou créer directement une branche dédiée sur le commit d'origine du stash (0 conflit garanti) :
-# git stash branch feature/reprise-tva stash@{0}
-
-# 2. Regrouper vos 3 derniers petits commits locaux en UN SEUL sans perdre une ligne de code (--soft) :
-git reset --soft HEAD~3                     # Défait les 3 commits, garde les 3 changements prêts dans le Staging !
-git status -s                               # -> Tous vos fichiers sont verts (prêts à commiter)
-git commit -m "feat(pricing): moteur complet de calcul TVA et remises"
-
-# 3. Récupérer un seul fichier tel qu'il existait au tag v0.1.0 (--source) :
-git restore --source=v0.1.0 src/config.py
-
-# 4. Annuler un commit de fusion (Merge Commit) déjà poussé sur main (-m 1 indique de garder la lignée main) :
-# git revert -m 1 <SHA_DU_MERGE_COMMIT> --no-edit
-
-# 5. Exploiter toute la puissance de git reflog (par indice, par branche ou par date/heure !) :
-git reflog -n 10                            # Journal de HEAD : HEAD@{0}, HEAD@{1}, HEAD@{2}...
-git reflog show origin/main -n 5            # Voir où pointait origin/main AVANT le force-push d'un collègue !
-git diff HEAD@{30.minutes.ago}..HEAD        # Qu'ai-je changé dans mon dépôt depuis 30 minutes ?
-# Ressusciter une branche supprimée par erreur ou revenir avant un rebase raté :
-# git branch feature/sauvee HEAD@{4}
-# git reset --hard main@{10.minutes.ago}`
-  },
-  {
-    id: 'ch-essential-args',
-    title: '8. Décortiquer les Arguments Essentiels au Quotidien : add, commit, diff (.. vs ...), log (-S / -L), push, cherry-pick & bisect',
-    paragraphs: [
-      "Au-delà de rebase, stash et reflog, la différence entre un utilisateur qui subit Git et un ingénieur DevOps autonome réside dans une quinzaine d'arguments précis sur les commandes de tous les jours. Par exemple : savez-vous pourquoi « git diff main..feature » et « git diff main...feature » (2 points vs 3 points) affichent des résultats très différents sur une Pull Request ? Ou comment retrouver en 1 seconde quel commit d'il y a 8 mois a supprimé une fonction Python grâce à l'argument Pickaxe « git log -S » ?",
-      "Ce chapitre de référence décortique le rôle exact de chaque drapeau important afin que vous ne tapiez plus jamais une option sans comprendre ce qu'elle ordonne au moteur Git :"
-    ],
-    comparisonTable: [
-      {
-        methode: 'git add -p vs -u vs -A\n(Préparation chirurgicale)',
-        principe: '-p (--patch) découpe chaque fichier modifié en blocs interactifs (y=oui, n=non, s=diviser un bloc) ; -u (--update) prépare tous les fichiers déjà suivis modifiés/supprimés SANS jamais embarquer un fichier neuf non suivi ; -A ajoute absolument tout.',
-        quand: '-p pour ne jamais glisser un print("DEBUG") dans votre commit ; -u pour valider rapidement vos modifs sans risquer d’ajouter un brouillon non suivi.'
-      },
-      {
-        methode: 'git commit -v / --amend\n--no-edit / --fixup / --allow-empty',
-        principe: '-v affiche le diff complet en bas de nano pendant la saisie du message ; --amend remplace le dernier commit local (--no-edit garde le message) ; --fixup=<sha> prépare une fusion auto ; --allow-empty crée un commit sans fichier modifié.',
-        quand: '-v vous force à relire chaque ligne juste avant de sceller ; --allow-empty est très utilisé en DevOps pour relancer un pipeline CI/CD.'
-      },
-      {
-        methode: 'git diff A..B (2 points)\nvs git diff A...B (3 points !)',
-        principe: 'A..B compare brutalement l’état final de A et de B (inclut donc aussi ce que vos collègues ont ajouté sur main entre-temps !). A...B (3 points) compare l’ancêtre commun (merge-base) jusqu’à B : il isole UNIQUEMENT votre travail sur B !',
-        quand: 'A...B (3 points) est le calcul exact affiché par l’onglet « Files changed » d’une Pull Request GitHub / Merge Request GitLab !'
-      },
-      {
-        methode: 'git diff --staged (--cached)\n/ --stat / -w',
-        principe: '--staged (synonyme historique : --cached) montre ce qui est dans le carton prêt à commiter ; --stat affiche un résumé par fichier (+lignes/-lignes) ; -w (--ignore-all-space) masque les simples changements d’indentation.',
-        quand: '--staged avant chaque commit ; -w lors d’une revue de code où un collègue a réindenté un bloc Python.'
-      },
-      {
-        methode: 'git log -p / -S "texte"\n/ -L début,fin:fichier',
-        principe: '-p affiche le diff de chaque commit ; -S "mot" (Pickaxe) filtre UNIQUEMENT les commits où ce mot/fonction a été ajouté ou supprimé ; -L 10,30:src/app.py retrace toute l’évolution historique de ces lignes précises !',
-        quand: 'Arme absolue d’audit et de débogage pour comprendre quand et pourquoi une variable, une route API ou un secret est apparu ou a disparu.'
-      },
-      {
-        methode: 'git fetch -p / pull --ff-only\nvs pull --rebase --autostash',
-        principe: 'fetch -p (--prune) télécharge origin/* sans toucher à vos fichiers et supprime les références distantes mortes ; pull --ff-only refuse tout merge implicite ; pull --rebase --autostash garde vos petits commits locaux en ligne droite.',
-        quand: 'fetch -p pour observer avant d’agir ; pull --ff-only sur main ; pull --rebase --autostash sur une branche en cours.'
-      },
-      {
-        methode: 'git push -u / --delete\n--force-with-lease / --tags',
-        principe: '-u (--set-upstream) relie votre branche locale à origin ; --force-with-lease vérifie que votre origin/<branche> connu est à jour avant d’écraser (complété par --force-if-includes) ; --delete supprime une branche distante.',
-        quand: 'Préférez pousser un tag précis (git push origin v1.2.0) plutôt que --tags si vous avez posé des tags d’essai locaux.'
-      },
-      {
-        methode: 'git cherry-pick -x / -n\n& git bisect run (code 125)',
-        principe: 'cherry-pick -x ajoute automatiquement « (cherry picked from commit <sha>) » dans le message pour la traçabilité d’audit (-n = sans commiter). bisect run teste un script (code 0 = sain, 1..127 = buggé, 125 = commit non compilable à sauter !).',
-        quand: 'Toujours passer -x lors d’un hotfix reporté sur une branche de release afin que l’équipe sache d’où vient le correctif.'
-      }
-    ],
-    subTopics: [
-      {
-        subtitle: 'Que signifient les lettres mystérieuses [y,n,q,a,d,s,e,?] quand vous lancez git add -p ?',
-        text: "La première fois qu'un débutant lance git add -p, Git affiche un bloc de code suivi de « Stage this hunk [y,n,q,a,d,s,e,?]? » et attend une lettre suivie d'Entrée : y (yes) = mettre CE bloc dans le carton ; n (no) = ignorer ce bloc pour ce commit (votre code reste intact dans le fichier !) ; s (split) = découper un gros bloc en plusieurs petits blocs plus fins ; e (edit) = choisir ligne par ligne dans nano ; q (quit) = arrêter ici en gardant les blocs déjà validés par y ; a / d = dire oui / non à tout le reste de ce fichier ; ? = afficher l'aide en direct."
-      },
-      {
-        subtitle: 'Décoder chaque argument de git log --oneline --graph --decorate --all -n 10, git clean -fdx & git filter-repo',
-        text: "• Dans git log --oneline --graph --decorate --all -n 10 : --oneline condense chaque commit sur 1 seule ligne (SHA court de 7 caractères + titre) ; --graph dessine les rails ASCII des branches/fusions (*, |\\, |/) à gauche ; --decorate affiche les badges (HEAD -> main, tag: v0.1.0, origin/main) ; --all montre TOUTES les branches du dépôt (et pas seulement celle où vous êtes) ; -n 10 (--max-count=10) s'arrête aux 10 plus récents. • Dans git clean -nd / -fd / -fdx : -n (--dry-run) simule sans rien effacer ; -f (--force) déverrouille la suppression réelle ; -d inclut les sous-dossiers non suivis ; -x supprime AUSSI les fichiers ignorés par .gitignore (comme .venv/ ou .env — redoutable !). • Dans git filter-repo --path .env --invert-paths --force : --path .env désigne le fichier cible, et --invert-paths INVERSE la sélection (« garde tout le projet SAUF .env » — sans --invert-paths, Git effacerait tout votre code pour ne garder que .env !), tandis que --force autorise l'exécution sur une copie non fraîchement clonée en miroir."
-      }
-    ],
-    codeLabel: 'Commandes d’enquête et de précision dignes d’un Tech Lead sur Ubuntu',
-    codeExample: `# 1. Comprendre la différence entre 2 points (..) et 3 points (...) avant d'ouvrir une Pull Request :
-git diff main..feature/promo          # Diff brut entre les 2 sommets (pollué si main a avancé !)
-git diff main...feature/promo         # Diff EXACT de votre Pull Request (depuis l'ancêtre commun merge-base)
-git diff --stat main...feature/promo  # Résumé compact des fichiers touchés par votre PR
-
-# 2. Archéologie de code avec git log (-S Pickaxe & -L évolution d'une fonction) :
-git log -S "DEFAULT_TAX_RATE" -p      # Trouve les commits exacts qui ont créé, renommé ou supprimé cette constante !
-git log -L 1,10:src/config.py         # Affiche toute l'histoire des lignes 1 à 10 depuis la création du fichier !
-git log main..feature/promo --oneline # Liste les commits présents sur feature/promo mais PAS encore dans main
-
-# 3. Reporter un hotfix urgent avec traçabilité d'audit (-x) :
-git cherry-pick -x <SHA_HOTFIX>       # Ajoute "(cherry picked from commit ...)" dans le message !
-
-# 4. Commiter en relisant le diff complet dans l'éditeur (-v) ou relancer un pipeline CI (--allow-empty) :
-git commit -v
-# git commit --allow-empty -m "chore(ci): relance vérification pipeline nocturne"`
-  },
-  {
-    id: 'ch-blind',
-    title: '9. Idées Reçues sur Git & Les 7 Erreurs Classiques de Débutant (Arrêter Git à l’aveugle)',
-    paragraphs: [
-      "Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, clarifions d'abord les fausses croyances qui piègent même des développeurs expérimentés. Beaucoup apprennent Git comme une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) en s'imaginant un modèle mental erroné — puis paniquent au premier imprévu en copiant-collant une commande destructrice trouvée sur un forum.",
-      "Déconstruire ces 8 idées reçues sur le fonctionnement réel de Git, puis éliminer les 7 réflexes à l'aveugle les plus répandus en entreprise, vous fait passer de la peur à la maîtrise totale :"
-    ],
-    misconceptionsTable: [
-      {
-        croyance: '« Git et GitHub, c’est la même chose (il faut Internet pour utiliser Git) »',
-        realite: 'Git est un moteur 100 % local et décentralisé créé par Linus Torvalds : toute l’histoire vit dans le dossier caché .git/ sur votre disque Ubuntu. GitHub, GitLab ou Gitea ne sont que des serveurs d’hébergement optionnels pour synchroniser plusieurs machines.',
-        reflexe: 'Travaillez, commitez, créez des branches et explorez git log 100 % hors-ligne ; poussez vers votre forge interne Gitea uniquement pour partager.'
-      },
-      {
-        croyance: '« Git stocke les différences (diffs) ligne par ligne d’un commit à l’autre »',
-        realite: 'Contrairement aux anciens outils (SVN/CVS), chaque commit Git est une photo complète (snapshot) de l’arbre du projet (Tree + Blobs). Si un fichier n’a pas changé, Git pointe simplement vers l’ancien Blob existant : 0 octet dupliqué !',
-        reflexe: 'Changer de branche (git switch) est quasi instantané (< 5 ms) car Git n’a pas à rejouer 2 000 patches ligne par ligne.'
-      },
-      {
-        croyance: '« Créer une branche copie tous les fichiers du projet dans un nouveau dossier »',
-        realite: 'Une branche dans .git/refs/heads/ est un simple fichier texte de 41 octets contenant l’empreinte SHA d’un commit ! Créer 100 branches occupe à peine 4 Ko sur le disque.',
-        reflexe: 'Créez une branche dédiée pour chaque tâche ou expérimentation sans jamais craindre d’alourdir le dépôt.'
-      },
-      {
-        croyance: '« Ajouter un fichier dans .gitignore le retire automatiquement de Git »',
-        realite: '.gitignore ne s’applique QU’AUX fichiers non suivis (Untracked). Si un fichier (.env, __pycache__/) a déjà été commité une seule fois dans l’Index, Git ignore .gitignore et continue de traquer toutes ses modifications !',
-        reflexe: 'Détachez-le de l’Index sans l’effacer de votre disque avec : git rm --cached <fichier> puis commitez.'
-      },
-      {
-        croyance: '« Un commit supprimé (reset --hard / branch -D / amend) est perdu à jamais »',
-        realite: 'Les objets écrits dans .git/objects/ sont immuables : amender ou faire reset ne détruit pas l’ancien commit, cela déplace juste une étiquette vers un nouveau SHA. L’ancien SHA reste conservé ~90 jours dans le journal local.',
-        reflexe: 'Ne réécrivez jamais votre journée dans la panique : ouvrez git reflog, repérez le SHA et restaurez-le en 3 secondes.'
-      },
-      {
-        croyance: '« git clone et git pull servent tous les deux à mettre à jour son projet »',
-        realite: 'git clone télécharge un dépôt entier UNE SEULE FOIS au départ (en créant le dossier et son .git/). Retaper git clone à l’intérieur d’un projet existant crée un sous-dossier Git imbriqué parasite !',
-        reflexe: 'Clonez une seule fois le premier jour ; utilisez ensuite exclusivement git fetch / git pull dans ce dossier.'
-      },
-      {
-        croyance: '« Un conflit de fusion (CONFLICT) signifie que Git a planté ou cassé mon code »',
-        realite: 'Un conflit n’est pas une erreur : c’est un garde-fou vital. Deux personnes ont modifié exactement la même ligne du même fichier ; Git refuse de deviner à votre place pour ne jamais écraser le travail d’un collègue en silence.',
-        reflexe: 'Lisez sereinement les balises <<<<<<< / ======= / >>>>>>> dans votre éditeur, tranchez humainement, puis git add + git commit.'
-      },
-      {
-        croyance: '« Un Tag Git (v1.0.0) est identique à une branche nommée release-1.0 »',
-        realite: 'Une branche est un pointeur mobile qui avance à chaque nouveau commit. Un Tag annoté (git tag -a v1.0.0) est une ancre scellée et immuable qui pointera éternellement vers le commit exact livré en production.',
-        reflexe: 'Utilisez des branches pour développer, et des Tags annotés immuables pour marquer chaque version livrée en production.'
-      },
-      {
-        croyance: '« Les commandes gh (gh pr create, gh repo clone, gh run list) font partie de Git »',
-        realite: 'git est le moteur universel Open-Source de contrôle de version (commits, branches, push/pull, 100 % hors-ligne et compatible toutes forges). gh (GitHub CLI) est un programme séparé créé par GitHub pour piloter l’API spécifique de GitHub.com (Pull Requests, Issues, GitHub Actions) depuis le terminal — tout comme glab pilote GitLab et tea pilote Gitea ! (Et attention à la faute de frappe : hg est Mercurial, un ancien outil concurrent de Git.)',
-        reflexe: 'Utilisez git pour 100 % des opérations universelles de code, et installez le paquet séparé gh (ou glab / tea) uniquement si vous voulez gérer les PR et pipelines de votre forge sans ouvrir le navigateur.'
-      }
-    ],
-    blindTrapsTable: [
-      {
-        aveugle: 'git add .\n(ou git commit -a)',
-        danger: "Glisse AVEUGLÉMENT tous les fichiers du dossier dans le carton : mots de passe temporaires (.env), print(\"DEBUG\"), fichiers de test cassés ou deux sujets différents mélangés dans le même commit.",
-        ingenieur: 'git status -s\ngit diff\ngit add -p\ngit diff --staged'
-      },
-      {
-        aveugle: 'git pull\n(tapé machinalement)',
-        danger: "git pull cache en réalité DEUX commandes d'un coup (git fetch + git merge ou git rebase) : il modifie immédiatement votre dossier de travail sans que vous ayez vu ce que vos collègues ont poussé.",
-        ingenieur: 'git fetch origin\ngit log HEAD..origin/main --oneline\ngit merge origin/main'
-      },
-      {
-        aveugle: 'git push --force\n(ou git push -f)',
-        danger: "Écrase brutalement l'historique du serveur distant : si un collègue a poussé 3 commits sur la même branche il y a 2 minutes, vous les effacez du serveur sans aucun avertissement !",
-        ingenieur: 'git push --force-with-lease\n(et JAMAIS sur main !)'
-      },
-      {
-        aveugle: 'git checkout <tout>\n(couteau suisse ambigu)',
-        danger: "Historiquement, git checkout servait à la fois à changer de branche ET à écraser un fichier local. Une faute de frappe suffit à perdre ses modifications non commitées ou à atterrir en HEAD détaché.",
-        ingenieur: 'git switch <branche>\ngit restore <fichier>'
-      },
-      {
-        aveugle: 'git reset --hard\n(puis paniquer et tout réécrire)',
-        danger: "Croire que git reset --hard a détruit vos commits ! En réalité, il n'a déplacé qu'un fichier pointeur de 41 octets : vos objets Commit restent intacts 90 jours dans .git/objects/.",
-        ingenieur: 'git reflog -n 10\ngit reset --hard <sha-retrouvé>'
-      },
-      {
-        aveugle: 'git commit -m "fix"\n/ "wip" / "modifs"',
-        danger: "Six mois plus tard, lors d'une panne critique en production à 3h du matin, personne ne sait pourquoi une ligne existe ni quel commit annuler sans casser autre chose.",
-        ingenieur: 'Commits atomiques (feat:, fix:)\n+ git blame -L\n+ git bisect'
-      },
-      {
-        aveugle: 'Ajouter .env dans .gitignore APRÈS coup',
-        danger: ".gitignore n'ignore QUE les fichiers non suivis (Untracked). Si .env a déjà été commité une seule fois, Git continue d'envoyer vos nouvelles clés secrètes au serveur !",
-        ingenieur: 'git rm --cached .env\ngit ls-files .env'
-      }
-    ],
-    mermaidDiagram: `flowchart TD
-  ERR["Oups ! Je veux annuler ou corriger quelque chose"] --> Q1{"Où se trouve l'erreur ?"}
-  Q1 -->|"Fichier modifié dans l'éditeur\n(pas encore git add)"| R1["git restore mon_fichier\n(Remet le fichier propre)"]
-  Q1 -->|"Mis dans le carton trop vite\n(git add fait, pas commité)"| R2["git restore --staged mon_fichier\n(Sort du carton, garde votre code)"]
-  Q1 -->|"Commité en local uniquement\n(PAS encore git push)"| R3["git commit --amend\nou git reset --soft HEAD~1"]
-  Q1 -->|"Déjà poussé sur main\ndevant toute l'équipe"| R4["git revert SHA_COMMIT --no-edit\n(Crée un commit inverse 100% sûr)"]
-  Q1 -->|"Commit « disparu » après un\nreset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA\n-> git reset --hard SHA_COMMIT"]`,
-    mermaidCaption: 'Arbre de décision d’un ingénieur qui comprend Git : à chaque zone correspond une commande précise et sans danger.',
-    callout: {
-      title: 'Pourquoi de bons commits changent votre vie : git blame & git bisect',
-      body: "Quand chaque commit fait UNE seule chose logique avec un message clair, Git devient une machine d'enquête redoutable : git blame -L 10,25 src/pricing.py vous révèle instantanément qui a écrit ces lignes, quand et POURQUOI. Et si un bug mystérieux est apparu quelque part dans les 256 derniers commits, git bisect teste automatiquement le commit du milieu (128 -> 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1) et démasque le commit coupable en seulement 8 étapes !"
-    },
-    codeLabel: 'Le rituel des 15 secondes avant chaque commit + Enquête pro (blame / force-with-lease)',
-    codeExample: `# 1. Rituel conscient AVANT chaque commit (ne plus jamais commiter à l'aveugle) :
-git status -s                  # Quels fichiers ont bougé ? (M = modifié, ?? = nouveau)
-git diff                       # Relire ligne par ligne ce que j'ai changé
-git add -p src/config.py       # Choisir bloc par bloc (y = oui, n = non) ce qui va dans le carton
-git diff --staged              # Vérifier le contenu EXACT du carton ouvert avant de le sceller
-git commit -m "fix(config): passage du timeout API de 2500ms à 5000ms"
-
-# 2. Après un rebase sur VOTRE branche perso : pousser avec filet de sécurité
-# Refuse le push si un collègue a poussé entre-temps (contrairement à --force qui écrase tout !)
-git push --force-with-lease origin feature/ma-branche
-
-# 3. Enquêter intelligemment sur un code existant :
-git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de chaque ligne`
-  },
-  {
-    id: 'ch-accidents',
-    title: '10. Les 8 Grands Accidents & Catastrophes Git d’Entreprise (Historique effacé, Rebase partagé, Fuite de secret...)',
-    paragraphs: [
-      "Tout ingénieur a déjà entendu ces histoires d'horreur du vendredi à 17h30 : « Un stagiaire a écrasé 3 ans d'historique sur main avec un force push ! », « Quelqu'un a fait un git rebase sur une branche d'équipe et tous nos commits apparaissent en double avec 40 conflits ! », ou encore « J'ai tapé git clean -fd et toute ma journée a disparu ! ».",
-      "Comprendre COMMENT ces 8 accidents réels se produisent mécaniquement dans .git/ vous donne un double super-pouvoir : (1) savoir exactement comment sauver l'équipe en 2 minutes sans paniquer, et (2) verrouiller vos serveurs Git pour rendre ces accidents impossibles."
-    ],
-    mermaidDiagram: `flowchart TD
-  subgraph AVANT["1. Avant le drame : Dev A et Dev B partagent la même branche"]
-    M0["main"] --> C1["Commit C1 (SHA: a1b2)"] --> C2["Commit C2 (SHA: c3d4)"]
-  end
-  subgraph DRAME["2. L'erreur : Dev A fait git rebase + git push --force"]
-    M1["main (avancé)"] --> C1P["Nouveau C1' (SHA: 99e1 !)"] --> C2P["Nouveau C2' (SHA: 88f2 !)"]
-  end
-  subgraph EXPLOSION["3. L'explosion : Dev B fait git pull (fusionne anciens + nouveaux SHA !)"]
-    C2 --> MERGE["Commit de fusion monstrueux :\nC1 + C1' + C2 + C2' en DOUBLE\n+ conflits en boucle !"]
-    C2P --> MERGE
-  end`,
-    mermaidCaption: 'Pourquoi un git rebase sur une branche partagée sème le chaos : réécrire les SHA duplique tout l’historique dès qu’un collègue fait git pull.',
-    rulesTable: [
-      {
-        regle: '1. Historique de main écrasé\n(git push --force origin main)',
-        risque: 'Un développeur fait un rebase malheureux ou un git init neuf et force le push : 3 ans et 4 000 commits disparaissent du serveur distant en 1 seconde !',
-        bonnePratique: 'Git est DISTRIBUÉ : le PC d’un collègue (avant fetch) ou git reflog possède toujours le vrai SHA ! Poussez git push --force-with-lease origin <BON_SHA>:main'
-      },
-      {
-        regle: '2. git rebase sur une\nbranche partagée à plusieurs',
-        risque: 'Le rebase change les numéros SHA de tous les commits. Quand les collègues font git pull, Git fusionne les anciens SHA et les nouveaux SHA : commits doublés et conflits infinis !',
-        bonnePratique: 'Règle absolue : rebase UNIQUEMENT sur sa branche solo. Si un collègue a rebasé : git fetch origin && git reset --hard origin/<branche> (ou rebase --onto)'
-      },
-      {
-        regle: '3. Branche de 2 semaines\nsupprimée (git branch -D)',
-        risque: 'On tape git branch -D feature/paiement (majuscule -D force sans vérifier la fusion !) avant de réaliser que la Pull Request n’avait jamais été fusionnée.',
-        bonnePratique: 'Supprimer une branche n’efface qu’un pointeur de 41 octets ! Retrouvez le dernier SHA dans git reflog puis tapez : git branch feature/paiement <SHA>'
-      },
-      {
-        regle: '4. La SEULE perte définitive :\ngit clean -fdx / restore .',
-        risque: 'Contrairement aux commits (protégés par .git/objects/), un fichier JAMAIS passé par git add ni git commit est effacé DÉFINITIVEMENT du disque dur par git clean -fd ou git restore !',
-        bonnePratique: 'Toujours simuler avec git clean -nd (--dry-run) avant -fd ! (Secret pro : si git add avait été fait une fois, git fsck --lost-found sauve le Blob !)'
-      },
-      {
-        regle: '5. Supprimer .git/ (rm -rf .git)\nvs supprimer src/ (rm -rf src)',
-        risque: 'rm -rf src/ n’est pas grave (.git/ restaure tout en 0,1s). En revanche, rm -rf .git détruit toute votre base locale (commits non poussés, stashs, reflog) !',
-        bonnePratique: 'Si src/ est effacé : git restore . — Si .git/ est effacé : recloner origin à côté, copier vos fichiers modifiés dedans et vérifier avec git diff'
-      },
-      {
-        regle: '6. Commits fantômes en\nmode « HEAD détaché »',
-        risque: 'Vous inspectez un tag (git checkout v0.1.0), codez pendant 4 heures (5 commits), puis tapez git switch main : vos 5 commits disparaissent car aucune branche ne les retient !',
-        bonnePratique: 'Ouvrez immédiatement git reflog, repérez le SHA de votre 5e commit et attachez-lui une vraie branche : git branch sauvetage-head <SHA>'
-      },
-      {
-        regle: '7. Clé AWS / mot de passe DB\nou fichier 500 Mo déjà poussé',
-        risque: 'Faire un 2e commit avec git rm .env NE SERT À RIEN : le mot de passe reste lisible en clair par tout le monde dans le commit précédent (git log -p) !',
-        bonnePratique: '1) Révoquer/changer le secret en < 60 secondes !  2) Purger tout l’historique avec git filter-repo --path .env --invert-paths'
-      },
-      {
-        regle: '8. Coincé à l’étape 7/24\nd’un rebase ou merge cassé',
-        risque: 'Des dizaines de fichiers en conflit, le projet ne compile plus, et continuer à taper git add / commit à l’aveugle aggrave le carnage.',
-        bonnePratique: 'Utilisez le siège éjectable d’urgence : git rebase --abort (ou git merge --abort / git cherry-pick --abort) -> retour instantané à l’état propre !'
-      }
-    ],
-    callout: {
-      title: 'Playbooks Complets d’Urgence dans l’Onglet 2 (« Conflits, Catastrophes Git & Guide de Survie »)',
-      body: "Retrouvez dans le 2e onglet en haut de cette page les 8 fiches d'intervention complètes (avec les commandes exactes copiables en 1 clic) pour réparer chacune de ces catastrophes en situation réelle."
-    },
-    codeLabel: 'Commandes médico-légales (Forensics) & Verrouillage anti-catastrophe d’un serveur Git',
-    codeExample: `# 1. Verrouiller un serveur Git bare / interne contre TOUT force-push destructeur :
-git --git-dir=~/serveur-git/pulse-order.git config receive.denyNonFastForwards true
-git --git-dir=~/serveur-git/pulse-order.git config receive.denyDeletes true
-
-# 2. Sauver un fichier qui avait reçu "git add" mais JAMAIS "git commit" avant un reset --hard :
-git fsck --lost-found
-ls -la .git/lost-found/other/          # Liste tous les Blobs orphelins retrouvés dans .git/objects/ !
-git cat-file -p <SHA_DU_BLOB> > fichier_ressuscite.py
-
-# 3. Restaurer main sur le serveur après le force-push malheureux d'un collègue :
-# (À lancer depuis un poste sain AVANT de faire git pull, ou via git reflog origin/main)
-git reflog show origin/main -n 5
-git push --force-with-lease origin <DERNIER_BON_SHA>:main`
-  },
-  {
     id: 'ch-config',
     collapsible: true,
     collapsibleSummary: '3 niveaux, tous les arguments & 9 valeurs par défaut',
-    title: '11. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
+    title: '4. Maîtriser git config de A à Z : Pourquoi les valeurs par défaut vous piègent, les 3 Niveaux & Tous les Arguments',
     paragraphs: [
       "Maintenant que toute la logique de Git est claire (branches, main, pull, rebase, remote), voyons pourquoi 90 % des blocages viennent du fait que les gens laissent Git avec ses valeurs d'usine par défaut (héritées de 2005) ! Par défaut, Git ne connaît pas votre identité (il refuse votre 1er commit), crée une branche nommée master au lieu de main, ouvre l'éditeur austère vim où les débutants restent coincés, et bloque git pull dès que deux branches divergent.",
       "Voici comment fonctionnent les 3 niveaux d'héritage de git config, tous ses drapeaux d'inspection/édition, et les 9 réglages par défaut à remplacer sur votre VM Ubuntu :"
@@ -752,8 +243,319 @@ git config --get user.email                  # -> affiche sarah.benali@banque-in
 git config --local --unset user.email        # -> supprime la surcharge locale et revient au --global`
   },
   {
+    id: 'ch-essential-args',
+    title: '5. Décortiquer les Arguments Essentiels au Quotidien : add, commit, diff (.. vs ...), log (-S / -L), push, cherry-pick & bisect',
+    paragraphs: [
+      "Au-delà de rebase, stash et reflog, la différence entre un utilisateur qui subit Git et un ingénieur DevOps autonome réside dans une quinzaine d'arguments précis sur les commandes de tous les jours. Par exemple : savez-vous pourquoi « git diff main..feature » et « git diff main...feature » (2 points vs 3 points) affichent des résultats très différents sur une Pull Request ? Ou comment retrouver en 1 seconde quel commit d'il y a 8 mois a supprimé une fonction Python grâce à l'argument Pickaxe « git log -S » ?",
+      "Ce chapitre de référence décortique le rôle exact de chaque drapeau important afin que vous ne tapiez plus jamais une option sans comprendre ce qu'elle ordonne au moteur Git :"
+    ],
+    comparisonTable: [
+      {
+        methode: 'git add -p vs -u vs -A\n(Préparation chirurgicale)',
+        principe: '-p (--patch) découpe chaque fichier modifié en blocs interactifs (y=oui, n=non, s=diviser un bloc) ; -u (--update) prépare tous les fichiers déjà suivis modifiés/supprimés SANS jamais embarquer un fichier neuf non suivi ; -A ajoute absolument tout.',
+        quand: '-p pour ne jamais glisser un print("DEBUG") dans votre commit ; -u pour valider rapidement vos modifs sans risquer d’ajouter un brouillon non suivi.'
+      },
+      {
+        methode: 'git commit -v / --amend\n--no-edit / --fixup / --allow-empty',
+        principe: '-v affiche le diff complet en bas de nano pendant la saisie du message ; --amend remplace le dernier commit local (--no-edit garde le message) ; --fixup=<sha> prépare une fusion auto ; --allow-empty crée un commit sans fichier modifié.',
+        quand: '-v vous force à relire chaque ligne juste avant de sceller ; --allow-empty est très utilisé en DevOps pour relancer un pipeline CI/CD.'
+      },
+      {
+        methode: 'git diff A..B (2 points)\nvs git diff A...B (3 points !)',
+        principe: 'A..B compare brutalement l’état final de A et de B (inclut donc aussi ce que vos collègues ont ajouté sur main entre-temps !). A...B (3 points) compare l’ancêtre commun (merge-base) jusqu’à B : il isole UNIQUEMENT votre travail sur B !',
+        quand: 'A...B (3 points) est le calcul exact affiché par l’onglet « Files changed » d’une Pull Request GitHub / Merge Request GitLab !'
+      },
+      {
+        methode: 'git diff --staged (--cached)\n/ --stat / -w',
+        principe: '--staged (synonyme historique : --cached) montre ce qui est dans le carton prêt à commiter ; --stat affiche un résumé par fichier (+lignes/-lignes) ; -w (--ignore-all-space) masque les simples changements d’indentation.',
+        quand: '--staged avant chaque commit ; -w lors d’une revue de code où un collègue a réindenté un bloc Python.'
+      },
+      {
+        methode: 'git log -p / -S "texte"\n/ -L début,fin:fichier',
+        principe: '-p affiche le diff de chaque commit ; -S "mot" (Pickaxe) filtre UNIQUEMENT les commits où ce mot/fonction a été ajouté ou supprimé ; -L 10,30:src/app.py retrace toute l’évolution historique de ces lignes précises !',
+        quand: 'Arme absolue d’audit et de débogage pour comprendre quand et pourquoi une variable, une route API ou un secret est apparu ou a disparu.'
+      },
+      {
+        methode: 'git fetch -p / pull --ff-only\nvs pull --rebase --autostash',
+        principe: 'fetch -p (--prune) télécharge origin/* sans toucher à vos fichiers et supprime les références distantes mortes ; pull --ff-only refuse tout merge implicite ; pull --rebase --autostash garde vos petits commits locaux en ligne droite.',
+        quand: 'fetch -p pour observer avant d’agir ; pull --ff-only sur main ; pull --rebase --autostash sur une branche en cours.'
+      },
+      {
+        methode: 'git push -u / --delete\n--force-with-lease / --tags',
+        principe: '-u (--set-upstream) relie votre branche locale à origin ; --force-with-lease vérifie que votre origin/<branche> connu est à jour avant d’écraser (complété par --force-if-includes) ; --delete supprime une branche distante.',
+        quand: 'Préférez pousser un tag précis (git push origin v1.2.0) plutôt que --tags si vous avez posé des tags d’essai locaux.'
+      },
+      {
+        methode: 'git cherry-pick -x / -n\n& git bisect run (code 125)',
+        principe: 'cherry-pick -x ajoute automatiquement « (cherry picked from commit <sha>) » dans le message pour la traçabilité d’audit (-n = sans commiter). bisect run teste un script (code 0 = sain, 1..127 = buggé, 125 = commit non compilable à sauter !).',
+        quand: 'Toujours passer -x lors d’un hotfix reporté sur une branche de release afin que l’équipe sache d’où vient le correctif.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Que signifient les lettres mystérieuses [y,n,q,a,d,s,e,?] quand vous lancez git add -p ?',
+        text: "La première fois qu'un débutant lance git add -p, Git affiche un bloc de code suivi de « Stage this hunk [y,n,q,a,d,s,e,?]? » et attend une lettre suivie d'Entrée : y (yes) = mettre CE bloc dans le carton ; n (no) = ignorer ce bloc pour ce commit (votre code reste intact dans le fichier !) ; s (split) = découper un gros bloc en plusieurs petits blocs plus fins ; e (edit) = choisir ligne par ligne dans nano ; q (quit) = arrêter ici en gardant les blocs déjà validés par y ; a / d = dire oui / non à tout le reste de ce fichier ; ? = afficher l'aide en direct."
+      },
+      {
+        subtitle: 'Décoder chaque argument de git log --oneline --graph --decorate --all -n 10, git clean -fdx & git filter-repo',
+        text: "• Dans git log --oneline --graph --decorate --all -n 10 : --oneline condense chaque commit sur 1 seule ligne (SHA court de 7 caractères + titre) ; --graph dessine les rails ASCII des branches/fusions (*, |\\, |/) à gauche ; --decorate affiche les badges (HEAD -> main, tag: v0.1.0, origin/main) ; --all montre TOUTES les branches du dépôt (et pas seulement celle où vous êtes) ; -n 10 (--max-count=10) s'arrête aux 10 plus récents. • Dans git clean -nd / -fd / -fdx : -n (--dry-run) simule sans rien effacer ; -f (--force) déverrouille la suppression réelle ; -d inclut les sous-dossiers non suivis ; -x supprime AUSSI les fichiers ignorés par .gitignore (comme .venv/ ou .env — redoutable !). • Dans git filter-repo --path .env --invert-paths --force : --path .env désigne le fichier cible, et --invert-paths INVERSE la sélection (« garde tout le projet SAUF .env » — sans --invert-paths, Git effacerait tout votre code pour ne garder que .env !), tandis que --force autorise l'exécution sur une copie non fraîchement clonée en miroir."
+      }
+    ],
+    codeLabel: 'Commandes d’enquête et de précision dignes d’un Tech Lead sur Ubuntu',
+    codeExample: `# 1. Comprendre la différence entre 2 points (..) et 3 points (...) avant d'ouvrir une Pull Request :
+git diff main..feature/promo          # Diff brut entre les 2 sommets (pollué si main a avancé !)
+git diff main...feature/promo         # Diff EXACT de votre Pull Request (depuis l'ancêtre commun merge-base)
+git diff --stat main...feature/promo  # Résumé compact des fichiers touchés par votre PR
+
+# 2. Archéologie de code avec git log (-S Pickaxe & -L évolution d'une fonction) :
+git log -S "DEFAULT_TAX_RATE" -p      # Trouve les commits exacts qui ont créé, renommé ou supprimé cette constante !
+git log -L 1,10:src/config.py         # Affiche toute l'histoire des lignes 1 à 10 depuis la création du fichier !
+git log main..feature/promo --oneline # Liste les commits présents sur feature/promo mais PAS encore dans main
+
+# 3. Reporter un hotfix urgent avec traçabilité d'audit (-x) :
+git cherry-pick -x <SHA_HOTFIX>       # Ajoute "(cherry picked from commit ...)" dans le message !
+
+# 4. Commiter en relisant le diff complet dans l'éditeur (-v) ou relancer un pipeline CI (--allow-empty) :
+git commit -v
+# git commit --allow-empty -m "chore(ci): relance vérification pipeline nocturne"`
+  },
+  {
+    id: 'ch5',
+    title: '6. Fichier .gitignore, HEAD détaché, Commits conventionnels et Tags',
+    paragraphs: [
+      "Quatre notions pratiques reviennent tous les jours dès votre première semaine en entreprise :"
+    ],
+    subTopics: [
+      {
+        subtitle: 'Le fichier .gitignore (et le piège du fichier .env déjà commité !)',
+        text: "On ne met jamais dans Git les mots de passe (.env), les environnements virtuels Python (.venv/, __pycache__/) ni les fichiers temporaires (*.log). On liste leurs noms dans un fichier .gitignore. ATTENTION AU PIÈGE N°1 : si vous avez déjà commité .env par erreur avant de créer .gitignore, Git continuera quand même à le suivre ! Pour dire à Git « oublie ce fichier du dépôt mais laisse-le sur mon disque dur », il faut exécuter : git rm --cached .env puis faire un commit (pratiqué à l'Étape 8 du TP Ubuntu !)."
+      },
+      {
+        subtitle: "L'état « HEAD détaché » (Detached HEAD)",
+        text: "Dans Git, HEAD est simplement la flèche « Vous êtes ici ». Normalement, HEAD pointe sur une branche (ex. main). Si vous inspectez une vieille sauvegarde précise avec git checkout <numero-sha>, la flèche se pose directement sur cette ancienne photo hors de toute branche : c'est le mode HEAD détaché. Rien de grave ! Pour revenir au présent : git switch main. Pour garder des essais faits à cet endroit : git switch -c nouvelle-branche."
+      },
+      {
+        subtitle: 'Les Commits conventionnels (feat:, fix:, docs:, chore:)',
+        text: "Écrire « modifs » ou « truc » comme message de commit rend l'historique inutilisable. En DevOps, on commence ses messages par un mot-clé clair : feat: (nouvelle fonctionnalité), fix: (correction de bug), docs: (documentation), chore: (maintenance). Les outils CI/CD lisent ces préfixes pour générer automatiquement les notes de version !"
+      },
+      {
+        subtitle: 'Les Tags de version (v1.0.0, v1.1.0)',
+        text: "Un commit a un nom cryptique comme 8cc394e. Quand une version est prête à être livrée aux utilisateurs, on colle dessus une étiquette humaine permanente avec git tag -a v1.0.0 -m \"Première version\" puis git push origin --tags. Souvent, pousser un tag déclenche automatiquement la mise en production !"
+      }
+    ]
+  },
+  {
+    id: 'ch3',
+    title: '7. Branches, Pull Requests (PR) et travail en équipe DevOps',
+    paragraphs: [
+      "Imaginez que la branche principale, appelée « main », soit la vitrine officielle d'une boulangerie : tout ce qui y est posé est vendu immédiatement aux clients. Si vous inventez une nouvelle recette de croissant, vous n'allez pas faire vos essais directement dans la vitrine devant les clients !",
+      "Dans Git, vous créez une branche (git switch -c feature/paiement-carte). En un centième de seconde, Git crée une ligne temporelle parallèle identique à main. Vous pouvez y faire autant d'essais et de commits que nécessaire sans jamais risquer de casser main.",
+      "Dans une vraie équipe DevOps, personne n'envoie son code directement sur main (la branche est verrouillée). On pousse d'abord sa branche sur le serveur (git push -u origin feature/paiement-carte), puis on ouvre une Pull Request (sur GitHub) ou Merge Request (sur GitLab) : c'est une salle d'attente officielle où les robots de tests automatiques vérifient votre code et où un collègue le relit avant d'autoriser la fusion dans main."
+    ],
+    mermaidDiagram: `gitGraph
+  commit id: "init"
+  commit id: "v0.1"
+  branch feature/promo
+  checkout feature/promo
+  commit id: "code-promo"
+  commit id: "tests-ok"
+  checkout main
+  merge feature/promo id: "PR-merge" tag: "v0.2.0"`,
+    mermaidCaption: 'Cycle quotidien : création d’une branche isolée, commits, Pull Request, puis fusion dans main.',
+  },
+  {
+    id: 'ch4',
+    title: '8. Fusionner & Réécrire l’Historique : git merge vs git rebase (Mécanique Interne & Tous leurs Arguments)',
+    paragraphs: [
+      "Pendant que vous développiez votre fonctionnalité sur une branche isolée pendant deux jours, vos collègues ont fusionné des correctifs dans main : les deux pistes ont divergé. Beaucoup de cours résument git merge et git rebase en une phrase floue, alors que comprendre leur mécanique réelle sur les objets .git/objects/ et maîtriser leurs arguments change radicalement votre aisance au quotidien.",
+      "La différence fondamentale tient au sort réservé à vos numéros de commits (empreintes SHA) : git merge ne modifie JAMAIS aucun commit existant (il ajoute simplement un nouveau « commit carrefour » possédant deux parents, préservant la chronologie exacte). À l'inverse, git rebase détache vos commits personnels un par un, avance votre branche tout au bout du dernier main, puis RECRÉE de tout nouveaux commits (C1 devient C1', C2 devient C2' avec de nouvelles empreintes SHA !) en rejouant vos modifications une à une.",
+      "C'est précisément cette recréation de SHA qui explique à la fois la puissance de git rebase (historique 100 % linéaire, nettoyage de vos brouillons avant Pull Request grâce au mode interactif -i) et sa Règle d'Or absolue : on ne lance JAMAIS git rebase sur une branche publique partagée (main ou branche où deux personnes poussent), sous peine de forcer toute l'équipe à réconcilier d'anciens SHA avec des SHA réécrits."
+    ],
+    mermaidDiagram: `flowchart LR
+  subgraph MERGE["Option A : git merge --no-ff (Conserve les vrais SHA)"]
+    M1["main : M1"] --> M2["M2"] --> MM["Commit de Fusion M3\n(2 parents : M2 + F2)"]
+    M1 --> F1["feature : F1 (SHA intact)"] --> F2["F2 (SHA intact)"] --> MM
+  end
+  subgraph REBASE["Option B : git rebase main (Recrée C' avec nouveaux SHA !)"]
+    R1["main : M1"] --> R2["M2 (Nouveau socle)"] --> RF1["F1' (Nouveau SHA !)"] --> RF2["F2' (Nouveau SHA !)"]
+  end`,
+    mermaidCaption: 'Mécanique réelle sous le capot : merge relie les lignées existantes par un commit à 2 parents, tandis que rebase fabrique de nouveaux commits F1’ et F2’ au sommet de M2.',
+    comparisonTable: [
+      {
+        methode: 'git merge --ff-only <branche>\n(Fast-Forward strict)',
+        principe: 'Avance simplement l’étiquette de la branche en ligne droite SANS créer de commit de fusion — et échoue proprement si les branches ont divergé.',
+        quand: 'Idéal avec git pull --ff-only pour mettre à jour main localement sans jamais créer de commit de merge parasite par surprise.'
+      },
+      {
+        methode: 'git merge --no-ff <branche>\n(Fusion explicite à 2 parents)',
+        principe: 'Force la création d’un commit de fusion même si un Fast-Forward était possible, conservant visible l’arc de la branche fonctionnalité.',
+        quand: 'Pour intégrer une fonctionnalité complète dans main en gardant la trace groupée de la branche et pouvoir l’annuler d’un bloc.'
+      },
+      {
+        methode: 'git merge --squash <branche>\n(Condensation Trunk-Based)',
+        principe: 'Rassemble les changements de tous les petits commits de la branche dans la Zone de préparation (Staging) pour n’en faire qu’UN SEUL commit propre (sans lien de parenté merge).',
+        quand: 'Standard des Pull Requests (« Squash and merge ») : transforme 8 brouillons « wip / typo / fix » en 1 seul commit atomique sur main.'
+      },
+      {
+        methode: 'git merge -X ours / -X theirs\n& git merge --abort',
+        principe: '-X ours (ou -X theirs) fusionne normalement mais tranche automatiquement les lignes en conflit en faveur d’un côté ; --abort annule tout et remet l’établi à zéro.',
+        quand: '--abort est votre siège éjectable dès qu’une fusion tourne mal ; -X est réservé aux fichiers générés dont on connaît la version gagnante.'
+      },
+      {
+        methode: 'git rebase <base>\n& --autostash',
+        principe: 'Rejoue vos commits personnels un par un au sommet de <base> (ex: main). Avec --autostash, Git range automatiquement vos fichiers modifiés non commités avant le rebase et les remet après !',
+        quand: 'Sur VOTRE branche personnelle pour récupérer les dernières avancées de main et vérifier que votre code compile dessus avant d’ouvrir la PR.'
+      },
+      {
+        methode: 'git rebase -i HEAD~N\n(--interactive & --autosquash)',
+        principe: 'Ouvre un éditeur listant vos N derniers commits locaux pour les réordonner, renommer (reword), fusionner (squash/fixup), supprimer (drop) ou tester chacun (exec pytest).',
+        quand: 'Juste avant de partager votre branche en revue de code : vous nettoyez votre historique personnel pour ne présenter que 2 ou 3 commits limpides.'
+      },
+      {
+        methode: 'git rebase --onto <cible>\n<ancienne-base> <branche>',
+        principe: 'Transplante chirurgicalement une sous-branche : prend uniquement les commits après <ancienne-base> jusqu’à <branche> et les greffe directement sur <cible>.',
+        quand: 'Vous aviez créé feature-B à partir de feature-A (pas encore prête), et le Tech Lead vous demande de livrer feature-B tout de suite sur main !'
+      },
+      {
+        methode: 'git rebase --continue\n/ --skip / --abort',
+        principe: 'Lors d’un conflit pendant le rejeu du commit k/N : --continue reprend après votre git add ; --skip saute un commit devenu vide ; --abort annule tout et restaure ORIG_HEAD.',
+        quand: 'À noter : pendant un rebase, on résout le fichier puis on tape git add <fichier> + git rebase --continue (PAS git commit !).'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Les 6 verbes du Rebase Interactif (git rebase -i HEAD~4) expliqués simplement',
+        text: "Quand nano s'ouvre sur vos 4 derniers commits (du plus ancien en haut au plus récent en bas), chaque ligne commence par le mot « pick » : (1) pick (p) garde le commit tel quel ; (2) reword (r) garde le code mais ouvre l'éditeur pour corriger le message ; (3) edit (e) met le rebase en pause sur ce commit pour modifier/découper un fichier ; (4) squash (s) fusionne ce commit DANS celui juste au-dessus et concatène leurs deux messages ; (5) fixup (f) fusionne ce commit dans celui du dessus en JETANT son message de brouillon (le plus utilisé !) ; (6) drop (d) supprime purement et simplement un commit raté ; (7) exec <cmd> exécute une commande (ex: exec pytest -q) après chaque commit pour garantir qu'aucune étape intermédiaire ne casse la CI !"
+      },
+      {
+        subtitle: 'PIÈGE SUBTIL en cas de conflit pendant un git rebase : inversion de HEAD (« ours ») et « theirs » !',
+        text: "Lors d'un git merge classique sur votre branche, HEAD (« ours ») représente VOTRE branche et « theirs » représente main. Mais lors d'un git rebase main, Git se place D'ABORD sur main, puis ré-applique vos commits un par un par-dessus ! Conséquence : pendant un conflit de rebase, <<<<<<< HEAD (« ours ») est le code de MAIN, et >>>>>>> (« theirs ») est VOTRE commit en train d'être rejoué ! Relisez toujours le nom affiché à côté des chevrons plutôt que de lancer --ours / --theirs à l'aveugle."
+      }
+    ],
+    codeLabel: 'Pratique complète : Rebase interactif (-i), Fixup automatique (--autosquash) & Transplantation (--onto)',
+    codeExample: `# 1. Vous êtes sur votre branche perso et avez fait un petit correctif pour réparer le commit a4f92c1 :
+git commit --fixup=a4f92c1
+# Git range et fusionne automatiquement le correctif au bon endroit sans même déplacer les lignes à la main :
+git rebase -i --autosquash main
+
+# 2. Nettoyer manuellement vos 3 derniers commits locaux avant d'ouvrir la Pull Request :
+git rebase -i HEAD~3
+# Dans nano, remplacez "pick" sur les lignes 2 et 3 par "fixup" (f) ou "reword" (r) :
+#   pick   81c02a1 feat(pricing): calcul remise VIP
+#   fixup  94e1b09 wip: oubli import math
+#   reword c03d772 fix typo -> réécrire le message proprement
+
+# 3. Si un conflit survient à l'étape 2/3 du rebase :
+#    -> éditer le fichier dans nano -> git add src/pricing.py -> reprendre (SANS git commit !) :
+git rebase --continue
+#    -> ou tout annuler immédiatement et revenir exactement comme avant :
+# git rebase --abort
+
+# 4. Pousser votre branche perso rebasée en toute sécurité (échoue si un collègue a poussé dessus) :
+git push --force-with-lease origin feature/ma-branche-solo
+
+# 5. Chirurgie --onto : détacher feature/sous-tache de feature/parent-lent pour la greffer directement sur main
+git rebase --onto main feature/parent-lent feature/sous-tache`
+  },
+  {
+    id: 'ch-stash-reflog',
+    title: '9. Sous la Loupe : git stash, git reset (--soft / --mixed / --hard), git restore, git revert & git reflog (Tous leurs Arguments)',
+    paragraphs: [
+      "Trois familles de commandes sauvent quotidiennement les ingénieurs DevOps mais restent mal comprises parce qu'on les apprend sans leurs arguments : git stash (mettre un chantier en pause), le trio d'annulation git reset / git restore / git revert, et la boîte noire git reflog.",
+      "Sous le capot, git stash n'est ni une branche ni un fichier temporaire fragile : quand vous lancez git stash push, Git fabrique en réalité 2 (ou 3 avec -u) vrais objets Commit hors-branche pointés par .git/refs/stash (un commit pour votre Index, un commit pour votre Dossier de travail, et un 3e parent optionnel pour vos fichiers non suivis) et empile chaque sauvegarde dans une pile LIFO (stash@{0}, stash@{1}...) ! Mais son piège d'usine N°1 est qu'un simple « git stash » sans argument IGNORE totalement vos nouveaux fichiers non suivis (Untracked) : d'où l'importance vitale du drapeau -u (--include-untracked).",
+      "De même, la confusion autour de git reset disparaît instantanément dès qu'on observe sur quelles zones parmi les 3 arbres locaux (1. HEAD, 2. Index / Staging, 3. Dossier de travail) agissent ses trois modes --soft, --mixed (le mode par défaut !) et --hard — tandis que git reflog enregistre localement dans .git/logs/HEAD chaque déplacement de pointeur pendant 90 jours."
+    ],
+    mermaidDiagram: `flowchart TD
+  subgraph RESET["Que déplace réellement git reset <cible> sur vos 3 zones locales ?"]
+    SOFT["git reset --soft HEAD~1\n1. Recule HEAD uniquement\n-> Index (Carton) : CONSERVÉ\n-> Établi (Fichiers) : CONSERVÉ"]
+    MIX["git reset --mixed HEAD~1 (Défaut)\n1. Recule HEAD + 2. Vide le Carton\n-> Établi (Fichiers) : CONSERVÉ intact !"]
+    HARD["git reset --hard HEAD~1\n1. Recule HEAD + 2. Vide le Carton\n+ 3. ÉCRASE les fichiers suivis sur l'établi !"]
+  end
+  HARD -->|"Sauvetage pendant 90 jours\n(.git/logs/HEAD)"| REFLOG["git reflog\nRepérer HEAD@{1} ou SHA\n-> git reset --hard <SHA>"]`,
+    mermaidCaption: 'Impact exact des 3 modes de git reset sur les zones Git, et filet de sécurité local assuré par .git/logs/HEAD (git reflog).',
+    comparisonTable: [
+      {
+        methode: 'git stash push -m "..."\navec -u / -a / -p / --keep-index',
+        principe: 'Sans option : ne range QUE les fichiers déjà suivis ! -u (--include-untracked) inclut vos fichiers neufs ; -a (--all) inclut même les fichiers ignorés (.gitignore) ; -p choisit bloc par bloc ; --keep-index garde le Staging en place.',
+        quand: 'Toujours préférer git stash push -u -m "raison claire" pour ne jamais laisser traîner un fichier neuf sur la mauvaise branche.'
+      },
+      {
+        methode: 'git stash list\n& git stash show -p stash@{N}',
+        principe: 'list affiche tous vos tiroirs empilés (stash@{0} = le plus récent) ; show -p (patch) affiche le diff exact ligne par ligne contenu dans un tiroir AVANT de le rouvrir.',
+        quand: 'Quand vous retrouvez 4 vieux stashs du mois dernier et voulez vérifier ce que contient stash@{2} sans toucher à vos fichiers.'
+      },
+      {
+        methode: 'git stash apply vs pop\nvs git stash branch <nom>',
+        principe: 'apply ré-applique le tiroir en GARDANT une copie de secours dans la pile ; pop ré-applique ET supprime le tiroir (sauf s’il y a conflit) ; branch crée une nouvelle branche à partir du commit exact où le stash avait été pris !',
+        quand: 'Utilisez apply si vous craignez un conflit, pop pour un aller-retour rapide, et stash branch si main a trop divergé depuis.'
+      },
+      {
+        methode: 'git stash drop stash@{N}\n& git stash clear',
+        principe: 'drop supprime un seul tiroir précis de la pile ; clear détruit DÉFINITIVEMENT tous les tiroirs d’un coup.',
+        quand: 'Nettoyez un par un avec drop après vérification avec show -p ; évitez clear qui vide toute la pile sans confirmation.'
+      },
+      {
+        methode: 'git reset --soft / --mixed\n/ --hard <cible>',
+        principe: '--soft défait le commit mais garde tout prêt dans git diff --staged ; --mixed (défaut) défait commit + git add mais garde votre code dans l’éditeur ; --hard écrase aussi vos fichiers suivis.',
+        quand: '--soft pour regrouper 3 petits commits locaux en 1 seul ; --mixed pour refaire son découpage git add ; --hard uniquement pour s’aligner sur origin/main.'
+      },
+      {
+        methode: 'git restore <fichier>\n--staged / --source=<sha> / -p',
+        principe: 'Remplace de façon chirurgicale l’ancien checkout sur un fichier : sans flag = annule les modifs de l’éditeur ; --staged = sort du carton (annule git add) ; --source=v0.1.0 = récupère la version d’un ancien commit précis !',
+        quand: 'Idéal pour restaurer un seul fichier tel qu’il était hier (git restore --source=HEAD~3 src/config.py) sans toucher au reste du projet.'
+      },
+      {
+        methode: 'git revert <sha>\n--no-edit / -n / -m 1',
+        principe: 'Crée un NOUVEAU commit qui applique le patch exactement inverse de <sha>. -n (--no-commit) cumule plusieurs reverts en un seul commit ; -m 1 est OBLIGATOIRE pour annuler un commit de fusion (désigne main comme parent n°1).',
+        quand: 'LA SEULE méthode autorisée pour annuler un commit déjà poussé sur main ou une branche partagée.'
+      },
+      {
+        methode: 'git reflog [show <ref>]\nHEAD@{N} / main@{yesterday}',
+        principe: 'Lit le journal chronologique local (.git/logs/) de TOUS les déplacements de HEAD ou d’une branche (commit, reset, rebase, amend, checkout), avec sélecteurs par indice (@{2}) ou par date (@{1.hour.ago}).',
+        quand: 'Pour ressusciter instantanément un commit écrasé par reset --hard, un rebase raté ou une branche supprimée par git branch -D.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Les 3 vérités techniques indispensables sur git reflog (Ce qu’il sauve et ses limites réelles)',
+        text: "(1) STRICTEMENT LOCAL : .git/logs/ vit uniquement sur le disque dur de VOTRE machine Ubuntu — un git push ou git clone n'envoie JAMAIS votre reflog sur GitHub ou Gitea (chaque développeur possède sa propre boîte noire). (2) RÉTENTION DE 90 / 30 JOURS : Git conserve par défaut les entrées accessibles pendant 90 jours (gc.reflogExpire=90.days) et les commits devenus orphelins après un reset --hard ou rebase pendant 30 jours (gc.reflogExpireUnreachable=30.days) avant que git gc ne les purge. (3) FRONTIÈRE ABSOLUE : reflog ne connaît que ce qui a été enregistré dans .git/objects/ (commits). Un fichier modifié dans nano qui n'a jamais reçu ni git add ni git commit n'apparaîtra jamais dans reflog !"
+      },
+      {
+        subtitle: 'Astuce Pro : tester votre commit proprement avec git stash push --keep-index',
+        text: "Vous avez modifié 5 fichiers, vous n'en avez préparé que 2 avec git add pour un commit propre, et vous lancez pytest : problème, pytest teste tout votre dossier de travail (les 5 fichiers mélangés) ! En tapant git stash push --keep-index -u, Git range temporairement les 3 fichiers non préparés et ne laisse sur disque QUE le contenu exact de votre futur commit : lancez pytest, commitez en toute certitude, puis récupérez le reste avec git stash pop !"
+      }
+    ],
+    codeLabel: 'Usage avancé en situation réelle : Stash (-u / show -p / branch), Reset (--soft/--mixed) & Sélecteurs Reflog',
+    codeExample: `# 1. Mettre de côté TOUT son chantier (y compris nouveaux fichiers -u) avec une étiquette lisible :
+git stash push -u -m "wip(pricing): refonte TVA avant hotfix urgent"
+git stash list
+git stash show -p stash@{0}                 # Inspecter le diff complet du tiroir sans l'appliquer !
+git stash apply stash@{0}                   # Ré-applique en gardant une copie de sécurité (puis git stash drop stash@{0})
+# Ou créer directement une branche dédiée sur le commit d'origine du stash (0 conflit garanti) :
+# git stash branch feature/reprise-tva stash@{0}
+
+# 2. Regrouper vos 3 derniers petits commits locaux en UN SEUL sans perdre une ligne de code (--soft) :
+git reset --soft HEAD~3                     # Défait les 3 commits, garde les 3 changements prêts dans le Staging !
+git status -s                               # -> Tous vos fichiers sont verts (prêts à commiter)
+git commit -m "feat(pricing): moteur complet de calcul TVA et remises"
+
+# 3. Récupérer un seul fichier tel qu'il existait au tag v0.1.0 (--source) :
+git restore --source=v0.1.0 src/config.py
+
+# 4. Annuler un commit de fusion (Merge Commit) déjà poussé sur main (-m 1 indique de garder la lignée main) :
+# git revert -m 1 <SHA_DU_MERGE_COMMIT> --no-edit
+
+# 5. Exploiter toute la puissance de git reflog (par indice, par branche ou par date/heure !) :
+git reflog -n 10                            # Journal de HEAD : HEAD@{0}, HEAD@{1}, HEAD@{2}...
+git reflog show origin/main -n 5            # Voir où pointait origin/main AVANT le force-push d'un collègue !
+git diff HEAD@{30.minutes.ago}..HEAD        # Qu'ai-je changé dans mon dépôt depuis 30 minutes ?
+# Ressusciter une branche supprimée par erreur ou revenir avant un rebase raté :
+# git branch feature/sauvee HEAD@{4}
+# git reset --hard main@{10.minutes.ago}`
+  },
+  {
     id: 'ch6',
-    title: '12. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
+    title: '10. Se connecter à GitHub / GitLab : Clé SSH vs Secret Généré (Token HTTPS / PAT)',
     paragraphs: [
       "Depuis 2021, GitHub et GitLab refusent catégoriquement votre mot de passe de compte lorsque vous faites un git push dans le terminal (message d'erreur : « Support for password authentication was removed »). Pour relier votre VM Ubuntu en toute sécurité, Git propose deux méthodes officielles :"
     ],
@@ -794,7 +596,7 @@ cat ~/.ssh/id_ed25519.pub`
   },
   {
     id: 'ch7',
-    title: '13. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
+    title: '11. Scénario 100 % Entreprise : Un Seul Dépôt Partagé, git clone, Pull Request & Approbation',
     paragraphs: [
       "Dans 100 % des vraies équipes (et dans notre exercice collectif en classe), il n'existe qu'UN SEUL dépôt GitHub partagé appartenant à l'entreprise (ou au formateur / Tech Lead). Aucun développeur ne fait « git init » de son côté : le Tech Lead crée le dépôt, ajoute les développeurs comme Collaborateurs (Settings -> Collaborators) et verrouille la branche main (Branch Protection Rules).",
       "Chaque développeur commence donc par un « git clone » de ce dépôt unique sur sa VM Ubuntu, crée SA propre branche (ex : feature/prenom-vip), pousse sa branche, puis ouvre une Pull Request (PR) vers main. Personne ne peut fusionner sans qu'un collègue ou le Tech Lead relise le code et clique sur « Approve »."
@@ -881,6 +683,103 @@ fi
     callout: {
       title: 'Oups ! J’ai commité directement sur main et GitHub refuse mon push (protected branch hook declined)',
       body: "Pas de panique, ça arrive à tout le monde ! Sauvez votre commit sur une nouvelle branche avant d'ouvrir votre PR : (1) git switch -c feature/prenom-fix  (2) git push -u origin feature/prenom-fix  (3) Remettez votre main locale alignée sur le serveur : git switch main && git reset --hard origin/main."
+    }
+  },
+  {
+    id: 'ch11-branching',
+    title: '12. Stratégies de Branches en Entreprise : Trunk-Based Development vs GitFlow vs GitHub Flow & Feature Flags',
+    paragraphs: [
+      "Savoir créer une branche avec git switch -c ne suffit pas en entreprise : encore faut-il décider COMBIEN de temps cette branche a le droit de vivre avant d'être fusionnée dans main. Lorsqu'une équipe laisse 6 développeurs coder chacun dans leur coin pendant trois semaines sur de longues branches isolées, elle fabrique une bombe à retardement appelée le « Merge Hell » (l'enfer de la fusion) : le vendredi de la livraison, des centaines de fichiers ont divergé, des conflits sémantiques invisibles cassent la logique métier de PulseOrder, et personne ne peut relire sérieusement une Pull Request de 3 500 lignes.",
+      "Historiquement, trois grandes stratégies s'affrontent selon la nature du logiciel livré : GitFlow (conçu en 2010 pour les logiciels en boîte livrés tous les trimestres avec branches develop, release/* et hotfix/*), GitHub Flow (une seule branche main toujours déployable + branches courtes fusionnées par Pull Request), et le Trunk-Based Development (TBD), plébiscité par les études DORA, où toute l'équipe intègre son code dans le tronc commun main au moins une fois par jour via des branches de moins de 24 heures (< 200 lignes).",
+      "Mais comment fusionner du code sur main tous les jours si une fonctionnalité métier complexe (par exemple un nouveau moteur de frais de port dynamiques dans PulseOrder) demande 8 jours de développement ? La réponse tient en un patron d'architecture fondamental : découpler le Déploiement technique (livrer le binaire en production) de la Mise en Service métier (Release commerciale) grâce aux Feature Flags (interrupteurs de fonctionnalités). Le nouveau code est fusionné, testé et déployé chaque jour en production, mais reste inactif derrière un drapeau booléen (FEATURE_DYNAMIC_SHIPPING=false) jusqu'au jour exact où le métier décide de l'ouvrir !"
+    ],
+    callout: {
+      title: 'Déploiement != Release : le secret des équipes qui livrent 10 fois par jour sans stress',
+      body: "Un Déploiement est un acte purement technique (poser la nouvelle image de PulseOrder en production, avec zéro changement visible si le Feature Flag est à false). Une Release est une décision métier (activer le Feature Flag pour 10 % puis 100 % des clients). En séparant les deux, vous supprimez à la fois les longues branches conflictuelles ET les nuits blanches de mise en production."
+    },
+    mermaidDiagram: `flowchart LR
+  subgraph GF["Anti-Pattern SaaS : Branche longue (3 semaines hors de main)"]
+    M_OLD["main (Semaine 1)"] --> LONG["feature/refonte-panier (42 commits isolés)"]
+    M_OLD --> M_NEW["main avancé (+85 commits équipe)"]
+    LONG --> HELL["Merge Hell : 38 conflits + PR illisible de 3 500 lignes"]
+    M_NEW --> HELL
+  end
+  subgraph TBD["Standard DORA : Trunk-Based (< 24h) + Feature Flag"]
+    T1["main (Toujours VERT)"] --> B1["Branche courte #1 (< 24h) : Code sous Flag OFF"]
+    B1 -->|"PR rapide (< 150 lignes)"| T2["main déployé en Prod (Flag = false)"]
+    T2 --> B2["Branche courte #2 (< 24h) : Tests + Activation Flag"]
+    B2 -->|"Activation sans Merge Hell"| T3["main en Prod (Flag = true -> Release Métier)"]
+  end`,
+    mermaidCaption: 'Comparaison entre une branche longue génératrice de Merge Hell et l’intégration quotidienne Trunk-Based protégée par Feature Flag.',
+    comparisonTable: [
+      {
+        methode: 'GitFlow\n(main + develop + release/*)',
+        principe: 'Double tronc permanent (main et develop) entouré de branches feature/*, release/* et hotfix/* durant parfois plusieurs semaines.',
+        quand: 'Logiciels embarqués, progiciels installés chez le client ou applications mobiles devant maintenir simultanément v1.4, v1.5 et v2.0.'
+      },
+      {
+        methode: 'GitHub Flow\n(main + PR courtes)',
+        principe: 'Une seule branche de référence main toujours prête pour la production ; chaque changement passe par une branche courte et une Pull Request.',
+        quand: 'Excellent point de départ pour les équipes web et API souhaitant un flux simple, lisible et protégé par revue de code.'
+      },
+      {
+        methode: 'Trunk-Based Development\n(Branches < 24h sur main)',
+        principe: 'Tous les développeurs fusionnent sur main au moins une fois par jour par petits lots atomiques (< 200 lignes), validés en < 5 min par la CI.',
+        quand: 'Standard haute performance (élite DORA) pour les APIs et microservices en Intégration et Livraison Continues.'
+      },
+      {
+        methode: 'Feature Flags\n(Interrupteurs dynamiques)',
+        principe: 'Condition if is_enabled("dynamic_shipping"): évaluée au runtime via variable d’environnement ou service de configuration sans recompiler.',
+        quand: 'Indispensable en Trunk-Based pour livrer du code inachevé en toute sécurité, tester en interne et couper une fonction en 1 seconde (Kill Switch).'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Trunk-Based Development veut dire pousser directement sur main sans revue ni test ! »',
+        realite: 'En entreprise, Trunk-Based utilise des branches ultra-courtes (quelques heures, < 200 lignes) qui passent par une Pull Request rapide et l’intégralité du portail CI automatique avant un Squash & Merge dans main protégé.',
+        reflexe: 'Gardez main verrouillée (Branch Protection), mais exigez des PR petites fusionnées en moins de 24 heures.'
+      },
+      {
+        croyance: '« Tant que git merge n’affiche pas CONFLICT, ma branche de 3 semaines s’intègre sans bug »',
+        realite: 'Git ne détecte que les collisions textuelles sur la même ligne ! Si un collègue a changé l’unité de tax_rate (0.20 -> 20.0) dans config.py pendant que votre vieille branche multiplie encore par 0.20 dans pricing.py, git merge réussit à 100 % mais la facturation explose (conflit sémantique).',
+        reflexe: 'Fusionnez quotidiennement avec main pour que la suite Pytest détecte tout conflit sémantique dans l’heure.'
+      },
+      {
+        croyance: '« Les Feature Flags peuvent rester éternellement dans le code Python une fois la fonction lancée »',
+        realite: 'Accumuler 80 vieux if FEATURE_X: jamais nettoyés multiplie exponentiellement les chemins d’exécution à tester (dette technique mortelle : célèbre panne Knight Capital causée par un ancien flag réutilisé !).',
+        reflexe: 'Associez chaque Feature Flag temporaire à une date d’expiration : dès que la fonction est stable à 100 % depuis 2 semaines, supprimez le if dans une PR dédiée.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Hygiène d’un Feature Flag dans PulseOrder : Valeur par défaut sûre (Fail-Safe OFF) & Kill Switch',
+        text: "Un bon Feature Flag applicatif est toujours désactivé par défaut (os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true') afin qu'un oubli de configuration n'expose jamais un chantier inachevé. En cas d'anomalie métier détectée en production, il agit aussi comme un disjoncteur d'urgence (Kill Switch) : repasser le flag à false désactive la nouveauté instantanément sans même revenir sur un commit Git."
+      }
+    ],
+    codeLabel: 'Cycle Trunk-Based (< 24h) + Vérification d’un Feature Flag Python dans PulseOrder',
+    codeExample: `# 1. Créer une branche courte ciblée (< 24h) à partir d'un main frais :
+git switch main && git pull origin main
+git switch -c feat/flag-vip-tier2
+
+# 2. Vérifier en ligne de commande Python le comportement OFF (défaut sûr) puis ON du Feature Flag :
+FEATURE_VIP_TIER2=false python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
+FEATURE_VIP_TIER2=true python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
+
+# 3. Fusionner proprement en Squash sur main puis supprimer immédiatement la branche courte terminée :
+# git switch main && git merge --squash feat/flag-vip-tier2 && git commit -m "feat(pricing): code VIP Tier-2 sous Feature Flag (OFF par défaut)"
+# git branch -d feat/flag-vip-tier2`
+  },
+  {
+    id: 'ch10',
+    title: '13. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
+    paragraphs: [
+      "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
+      "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
+      "• GitLab CE Self-Managed (grandes entreprises — 4 à 8 Go RAM) : Alternative tout-en-un auto-hébergée combinant Forge Git, Merge Requests, GitLab CI et Registry."
+    ],
+    callout: {
+      title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
+      body: "À l'Étape 15 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
     }
   },
   {
@@ -1036,101 +935,202 @@ Dockerfile text eol=lf
 git update-index --chmod=+x scripts/deploy-blue-green.sh`
   },
   {
-    id: 'ch10',
-    title: '16. Passer à l’Échelle On-Premise : Votre Forge Git Souveraine (Gitea / GitLab CE)',
+    id: 'ch-accidents',
+    title: '16. Les 8 Grands Accidents & Catastrophes Git d’Entreprise (Historique effacé, Rebase partagé, Fuite de secret...)',
     paragraphs: [
-      "Au début de ce Jour 1, vous créez un serveur Git bare local (~/serveur-git/pulse-order.git) pour travailler 100 % hors-ligne. Mais dès que votre équipe grandit en entreprise (banque, assurance, réseau privé où GitHub.com est interdit), un simple dossier bare ne fournit ni interface web, ni Pull Requests, ni revues de code, ni protection de branche main.",
-      "• Gitea / Forgejo (recommandé sur VM Ubuntu — ~150 Mo RAM) : Un seul exécutable Linux léger (sans même avoir besoin de Docker, que nous découvrirons au Jour 3 !) vous donne instantanément votre propre GitHub interne sur http://127.0.0.1:3000 avec Pull Requests, protection gratuite de main sur dépôts privés et Webhooks automatiques vers Jenkins (Jour 4) !",
-      "• GitLab CE Self-Managed (grandes entreprises — 4 à 8 Go RAM) : Alternative tout-en-un auto-hébergée combinant Forge Git, Merge Requests, GitLab CI et Registry."
+      "Tout ingénieur a déjà entendu ces histoires d'horreur du vendredi à 17h30 : « Un stagiaire a écrasé 3 ans d'historique sur main avec un force push ! », « Quelqu'un a fait un git rebase sur une branche d'équipe et tous nos commits apparaissent en double avec 40 conflits ! », ou encore « J'ai tapé git clean -fd et toute ma journée a disparu ! ».",
+      "Comprendre COMMENT ces 8 accidents réels se produisent mécaniquement dans .git/ vous donne un double super-pouvoir : (1) savoir exactement comment sauver l'équipe en 2 minutes sans paniquer, et (2) verrouiller vos serveurs Git pour rendre ces accidents impossibles."
+    ],
+    mermaidDiagram: `flowchart TD
+  subgraph AVANT["1. Avant le drame : Dev A et Dev B partagent la même branche"]
+    M0["main"] --> C1["Commit C1 (SHA: a1b2)"] --> C2["Commit C2 (SHA: c3d4)"]
+  end
+  subgraph DRAME["2. L'erreur : Dev A fait git rebase + git push --force"]
+    M1["main (avancé)"] --> C1P["Nouveau C1' (SHA: 99e1 !)"] --> C2P["Nouveau C2' (SHA: 88f2 !)"]
+  end
+  subgraph EXPLOSION["3. L'explosion : Dev B fait git pull (fusionne anciens + nouveaux SHA !)"]
+    C2 --> MERGE["Commit de fusion monstrueux :\nC1 + C1' + C2 + C2' en DOUBLE\n+ conflits en boucle !"]
+    C2P --> MERGE
+  end`,
+    mermaidCaption: 'Pourquoi un git rebase sur une branche partagée sème le chaos : réécrire les SHA duplique tout l’historique dès qu’un collègue fait git pull.',
+    rulesTable: [
+      {
+        regle: '1. Historique de main écrasé\n(git push --force origin main)',
+        risque: 'Un développeur fait un rebase malheureux ou un git init neuf et force le push : 3 ans et 4 000 commits disparaissent du serveur distant en 1 seconde !',
+        bonnePratique: 'Git est DISTRIBUÉ : le PC d’un collègue (avant fetch) ou git reflog possède toujours le vrai SHA ! Poussez git push --force-with-lease origin <BON_SHA>:main'
+      },
+      {
+        regle: '2. git rebase sur une\nbranche partagée à plusieurs',
+        risque: 'Le rebase change les numéros SHA de tous les commits. Quand les collègues font git pull, Git fusionne les anciens SHA et les nouveaux SHA : commits doublés et conflits infinis !',
+        bonnePratique: 'Règle absolue : rebase UNIQUEMENT sur sa branche solo. Si un collègue a rebasé : git fetch origin && git reset --hard origin/<branche> (ou rebase --onto)'
+      },
+      {
+        regle: '3. Branche de 2 semaines\nsupprimée (git branch -D)',
+        risque: 'On tape git branch -D feature/paiement (majuscule -D force sans vérifier la fusion !) avant de réaliser que la Pull Request n’avait jamais été fusionnée.',
+        bonnePratique: 'Supprimer une branche n’efface qu’un pointeur de 41 octets ! Retrouvez le dernier SHA dans git reflog puis tapez : git branch feature/paiement <SHA>'
+      },
+      {
+        regle: '4. La SEULE perte définitive :\ngit clean -fdx / restore .',
+        risque: 'Contrairement aux commits (protégés par .git/objects/), un fichier JAMAIS passé par git add ni git commit est effacé DÉFINITIVEMENT du disque dur par git clean -fd ou git restore !',
+        bonnePratique: 'Toujours simuler avec git clean -nd (--dry-run) avant -fd ! (Secret pro : si git add avait été fait une fois, git fsck --lost-found sauve le Blob !)'
+      },
+      {
+        regle: '5. Supprimer .git/ (rm -rf .git)\nvs supprimer src/ (rm -rf src)',
+        risque: 'rm -rf src/ n’est pas grave (.git/ restaure tout en 0,1s). En revanche, rm -rf .git détruit toute votre base locale (commits non poussés, stashs, reflog) !',
+        bonnePratique: 'Si src/ est effacé : git restore . — Si .git/ est effacé : recloner origin à côté, copier vos fichiers modifiés dedans et vérifier avec git diff'
+      },
+      {
+        regle: '6. Commits fantômes en\nmode « HEAD détaché »',
+        risque: 'Vous inspectez un tag (git checkout v0.1.0), codez pendant 4 heures (5 commits), puis tapez git switch main : vos 5 commits disparaissent car aucune branche ne les retient !',
+        bonnePratique: 'Ouvrez immédiatement git reflog, repérez le SHA de votre 5e commit et attachez-lui une vraie branche : git branch sauvetage-head <SHA>'
+      },
+      {
+        regle: '7. Clé AWS / mot de passe DB\nou fichier 500 Mo déjà poussé',
+        risque: 'Faire un 2e commit avec git rm .env NE SERT À RIEN : le mot de passe reste lisible en clair par tout le monde dans le commit précédent (git log -p) !',
+        bonnePratique: '1) Révoquer/changer le secret en < 60 secondes !  2) Purger tout l’historique avec git filter-repo --path .env --invert-paths'
+      },
+      {
+        regle: '8. Coincé à l’étape 7/24\nd’un rebase ou merge cassé',
+        risque: 'Des dizaines de fichiers en conflit, le projet ne compile plus, et continuer à taper git add / commit à l’aveugle aggrave le carnage.',
+        bonnePratique: 'Utilisez le siège éjectable d’urgence : git rebase --abort (ou git merge --abort / git cherry-pick --abort) -> retour instantané à l’état propre !'
+      }
     ],
     callout: {
-      title: 'Continuité du Bootcamp & Atelier Dédié (3h00)',
-      body: "À l'Étape 15 du TP Jour 1, vous démarrez Gitea directement en binaire natif sur votre VM Ubuntu. Une fois Docker maîtrisé au Jour 3, vous pourrez aussi le déployer en conteneur via l'atelier complet dans Addendum -> 5. Stack On-Premise -> 1. Gitea."
-    }
+      title: 'Playbooks Complets d’Urgence dans l’Onglet 2 (« Conflits, Catastrophes Git & Guide de Survie »)',
+      body: "Retrouvez dans le 2e onglet en haut de cette page les 8 fiches d'intervention complètes (avec les commandes exactes copiables en 1 clic) pour réparer chacune de ces catastrophes en situation réelle."
+    },
+    codeLabel: 'Commandes médico-légales (Forensics) & Verrouillage anti-catastrophe d’un serveur Git',
+    codeExample: `# 1. Verrouiller un serveur Git bare / interne contre TOUT force-push destructeur :
+git --git-dir=~/serveur-git/pulse-order.git config receive.denyNonFastForwards true
+git --git-dir=~/serveur-git/pulse-order.git config receive.denyDeletes true
+
+# 2. Sauver un fichier qui avait reçu "git add" mais JAMAIS "git commit" avant un reset --hard :
+git fsck --lost-found
+ls -la .git/lost-found/other/          # Liste tous les Blobs orphelins retrouvés dans .git/objects/ !
+git cat-file -p <SHA_DU_BLOB> > fichier_ressuscite.py
+
+# 3. Restaurer main sur le serveur après le force-push malheureux d'un collègue :
+# (À lancer depuis un poste sain AVANT de faire git pull, ou via git reflog origin/main)
+git reflog show origin/main -n 5
+git push --force-with-lease origin <DERNIER_BON_SHA>:main`
   },
   {
-    id: 'ch11-branching',
-    title: '17. Stratégies de Branches en Entreprise : Trunk-Based Development vs GitFlow vs GitHub Flow & Feature Flags',
+    id: 'ch-blind',
+    title: '17. Idées Reçues sur Git & Les 7 Erreurs Classiques de Débutant (Arrêter Git à l’aveugle)',
     paragraphs: [
-      "Savoir créer une branche avec git switch -c ne suffit pas en entreprise : encore faut-il décider COMBIEN de temps cette branche a le droit de vivre avant d'être fusionnée dans main. Lorsqu'une équipe laisse 6 développeurs coder chacun dans leur coin pendant trois semaines sur de longues branches isolées, elle fabrique une bombe à retardement appelée le « Merge Hell » (l'enfer de la fusion) : le vendredi de la livraison, des centaines de fichiers ont divergé, des conflits sémantiques invisibles cassent la logique métier de PulseOrder, et personne ne peut relire sérieusement une Pull Request de 3 500 lignes.",
-      "Historiquement, trois grandes stratégies s'affrontent selon la nature du logiciel livré : GitFlow (conçu en 2010 pour les logiciels en boîte livrés tous les trimestres avec branches develop, release/* et hotfix/*), GitHub Flow (une seule branche main toujours déployable + branches courtes fusionnées par Pull Request), et le Trunk-Based Development (TBD), plébiscité par les études DORA, où toute l'équipe intègre son code dans le tronc commun main au moins une fois par jour via des branches de moins de 24 heures (< 200 lignes).",
-      "Mais comment fusionner du code sur main tous les jours si une fonctionnalité métier complexe (par exemple un nouveau moteur de frais de port dynamiques dans PulseOrder) demande 8 jours de développement ? La réponse tient en un patron d'architecture fondamental : découpler le Déploiement technique (livrer le binaire en production) de la Mise en Service métier (Release commerciale) grâce aux Feature Flags (interrupteurs de fonctionnalités). Le nouveau code est fusionné, testé et déployé chaque jour en production, mais reste inactif derrière un drapeau booléen (FEATURE_DYNAMIC_SHIPPING=false) jusqu'au jour exact où le métier décide de l'ouvrir !"
-    ],
-    callout: {
-      title: 'Déploiement != Release : le secret des équipes qui livrent 10 fois par jour sans stress',
-      body: "Un Déploiement est un acte purement technique (poser la nouvelle image de PulseOrder en production, avec zéro changement visible si le Feature Flag est à false). Une Release est une décision métier (activer le Feature Flag pour 10 % puis 100 % des clients). En séparant les deux, vous supprimez à la fois les longues branches conflictuelles ET les nuits blanches de mise en production."
-    },
-    mermaidDiagram: `flowchart LR
-  subgraph GF["Anti-Pattern SaaS : Branche longue (3 semaines hors de main)"]
-    M_OLD["main (Semaine 1)"] --> LONG["feature/refonte-panier (42 commits isolés)"]
-    M_OLD --> M_NEW["main avancé (+85 commits équipe)"]
-    LONG --> HELL["Merge Hell : 38 conflits + PR illisible de 3 500 lignes"]
-    M_NEW --> HELL
-  end
-  subgraph TBD["Standard DORA : Trunk-Based (< 24h) + Feature Flag"]
-    T1["main (Toujours VERT)"] --> B1["Branche courte #1 (< 24h) : Code sous Flag OFF"]
-    B1 -->|"PR rapide (< 150 lignes)"| T2["main déployé en Prod (Flag = false)"]
-    T2 --> B2["Branche courte #2 (< 24h) : Tests + Activation Flag"]
-    B2 -->|"Activation sans Merge Hell"| T3["main en Prod (Flag = true -> Release Métier)"]
-  end`,
-    mermaidCaption: 'Comparaison entre une branche longue génératrice de Merge Hell et l’intégration quotidienne Trunk-Based protégée par Feature Flag.',
-    comparisonTable: [
-      {
-        methode: 'GitFlow\n(main + develop + release/*)',
-        principe: 'Double tronc permanent (main et develop) entouré de branches feature/*, release/* et hotfix/* durant parfois plusieurs semaines.',
-        quand: 'Logiciels embarqués, progiciels installés chez le client ou applications mobiles devant maintenir simultanément v1.4, v1.5 et v2.0.'
-      },
-      {
-        methode: 'GitHub Flow\n(main + PR courtes)',
-        principe: 'Une seule branche de référence main toujours prête pour la production ; chaque changement passe par une branche courte et une Pull Request.',
-        quand: 'Excellent point de départ pour les équipes web et API souhaitant un flux simple, lisible et protégé par revue de code.'
-      },
-      {
-        methode: 'Trunk-Based Development\n(Branches < 24h sur main)',
-        principe: 'Tous les développeurs fusionnent sur main au moins une fois par jour par petits lots atomiques (< 200 lignes), validés en < 5 min par la CI.',
-        quand: 'Standard haute performance (élite DORA) pour les APIs et microservices en Intégration et Livraison Continues.'
-      },
-      {
-        methode: 'Feature Flags\n(Interrupteurs dynamiques)',
-        principe: 'Condition if is_enabled("dynamic_shipping"): évaluée au runtime via variable d’environnement ou service de configuration sans recompiler.',
-        quand: 'Indispensable en Trunk-Based pour livrer du code inachevé en toute sécurité, tester en interne et couper une fonction en 1 seconde (Kill Switch).'
-      }
+      "Maintenant que vous connaissez les 4 zones, les branches, merge/rebase et .gitignore, clarifions d'abord les fausses croyances qui piègent même des développeurs expérimentés. Beaucoup apprennent Git comme une formule magique en trois lignes (git add . -> git commit -m \"fix\" -> git push) en s'imaginant un modèle mental erroné — puis paniquent au premier imprévu en copiant-collant une commande destructrice trouvée sur un forum.",
+      "Déconstruire ces 8 idées reçues sur le fonctionnement réel de Git, puis éliminer les 7 réflexes à l'aveugle les plus répandus en entreprise, vous fait passer de la peur à la maîtrise totale :"
     ],
     misconceptionsTable: [
       {
-        croyance: '« Trunk-Based Development veut dire pousser directement sur main sans revue ni test ! »',
-        realite: 'En entreprise, Trunk-Based utilise des branches ultra-courtes (quelques heures, < 200 lignes) qui passent par une Pull Request rapide et l’intégralité du portail CI automatique avant un Squash & Merge dans main protégé.',
-        reflexe: 'Gardez main verrouillée (Branch Protection), mais exigez des PR petites fusionnées en moins de 24 heures.'
+        croyance: '« Git et GitHub, c’est la même chose (il faut Internet pour utiliser Git) »',
+        realite: 'Git est un moteur 100 % local et décentralisé créé par Linus Torvalds : toute l’histoire vit dans le dossier caché .git/ sur votre disque Ubuntu. GitHub, GitLab ou Gitea ne sont que des serveurs d’hébergement optionnels pour synchroniser plusieurs machines.',
+        reflexe: 'Travaillez, commitez, créez des branches et explorez git log 100 % hors-ligne ; poussez vers votre forge interne Gitea uniquement pour partager.'
       },
       {
-        croyance: '« Tant que git merge n’affiche pas CONFLICT, ma branche de 3 semaines s’intègre sans bug »',
-        realite: 'Git ne détecte que les collisions textuelles sur la même ligne ! Si un collègue a changé l’unité de tax_rate (0.20 -> 20.0) dans config.py pendant que votre vieille branche multiplie encore par 0.20 dans pricing.py, git merge réussit à 100 % mais la facturation explose (conflit sémantique).',
-        reflexe: 'Fusionnez quotidiennement avec main pour que la suite Pytest détecte tout conflit sémantique dans l’heure.'
+        croyance: '« Git stocke les différences (diffs) ligne par ligne d’un commit à l’autre »',
+        realite: 'Contrairement aux anciens outils (SVN/CVS), chaque commit Git est une photo complète (snapshot) de l’arbre du projet (Tree + Blobs). Si un fichier n’a pas changé, Git pointe simplement vers l’ancien Blob existant : 0 octet dupliqué !',
+        reflexe: 'Changer de branche (git switch) est quasi instantané (< 5 ms) car Git n’a pas à rejouer 2 000 patches ligne par ligne.'
       },
       {
-        croyance: '« Les Feature Flags peuvent rester éternellement dans le code Python une fois la fonction lancée »',
-        realite: 'Accumuler 80 vieux if FEATURE_X: jamais nettoyés multiplie exponentiellement les chemins d’exécution à tester (dette technique mortelle : célèbre panne Knight Capital causée par un ancien flag réutilisé !).',
-        reflexe: 'Associez chaque Feature Flag temporaire à une date d’expiration : dès que la fonction est stable à 100 % depuis 2 semaines, supprimez le if dans une PR dédiée.'
-      }
-    ],
-    subTopics: [
+        croyance: '« Créer une branche copie tous les fichiers du projet dans un nouveau dossier »',
+        realite: 'Une branche dans .git/refs/heads/ est un simple fichier texte de 41 octets contenant l’empreinte SHA d’un commit ! Créer 100 branches occupe à peine 4 Ko sur le disque.',
+        reflexe: 'Créez une branche dédiée pour chaque tâche ou expérimentation sans jamais craindre d’alourdir le dépôt.'
+      },
       {
-        subtitle: 'Hygiène d’un Feature Flag dans PulseOrder : Valeur par défaut sûre (Fail-Safe OFF) & Kill Switch',
-        text: "Un bon Feature Flag applicatif est toujours désactivé par défaut (os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true') afin qu'un oubli de configuration n'expose jamais un chantier inachevé. En cas d'anomalie métier détectée en production, il agit aussi comme un disjoncteur d'urgence (Kill Switch) : repasser le flag à false désactive la nouveauté instantanément sans même revenir sur un commit Git."
+        croyance: '« Ajouter un fichier dans .gitignore le retire automatiquement de Git »',
+        realite: '.gitignore ne s’applique QU’AUX fichiers non suivis (Untracked). Si un fichier (.env, __pycache__/) a déjà été commité une seule fois dans l’Index, Git ignore .gitignore et continue de traquer toutes ses modifications !',
+        reflexe: 'Détachez-le de l’Index sans l’effacer de votre disque avec : git rm --cached <fichier> puis commitez.'
+      },
+      {
+        croyance: '« Un commit supprimé (reset --hard / branch -D / amend) est perdu à jamais »',
+        realite: 'Les objets écrits dans .git/objects/ sont immuables : amender ou faire reset ne détruit pas l’ancien commit, cela déplace juste une étiquette vers un nouveau SHA. L’ancien SHA reste conservé ~90 jours dans le journal local.',
+        reflexe: 'Ne réécrivez jamais votre journée dans la panique : ouvrez git reflog, repérez le SHA et restaurez-le en 3 secondes.'
+      },
+      {
+        croyance: '« git clone et git pull servent tous les deux à mettre à jour son projet »',
+        realite: 'git clone télécharge un dépôt entier UNE SEULE FOIS au départ (en créant le dossier et son .git/). Retaper git clone à l’intérieur d’un projet existant crée un sous-dossier Git imbriqué parasite !',
+        reflexe: 'Clonez une seule fois le premier jour ; utilisez ensuite exclusivement git fetch / git pull dans ce dossier.'
+      },
+      {
+        croyance: '« Un conflit de fusion (CONFLICT) signifie que Git a planté ou cassé mon code »',
+        realite: 'Un conflit n’est pas une erreur : c’est un garde-fou vital. Deux personnes ont modifié exactement la même ligne du même fichier ; Git refuse de deviner à votre place pour ne jamais écraser le travail d’un collègue en silence.',
+        reflexe: 'Lisez sereinement les balises <<<<<<< / ======= / >>>>>>> dans votre éditeur, tranchez humainement, puis git add + git commit.'
+      },
+      {
+        croyance: '« Un Tag Git (v1.0.0) est identique à une branche nommée release-1.0 »',
+        realite: 'Une branche est un pointeur mobile qui avance à chaque nouveau commit. Un Tag annoté (git tag -a v1.0.0) est une ancre scellée et immuable qui pointera éternellement vers le commit exact livré en production.',
+        reflexe: 'Utilisez des branches pour développer, et des Tags annotés immuables pour marquer chaque version livrée en production.'
+      },
+      {
+        croyance: '« Les commandes gh (gh pr create, gh repo clone, gh run list) font partie de Git »',
+        realite: 'git est le moteur universel Open-Source de contrôle de version (commits, branches, push/pull, 100 % hors-ligne et compatible toutes forges). gh (GitHub CLI) est un programme séparé créé par GitHub pour piloter l’API spécifique de GitHub.com (Pull Requests, Issues, GitHub Actions) depuis le terminal — tout comme glab pilote GitLab et tea pilote Gitea ! (Et attention à la faute de frappe : hg est Mercurial, un ancien outil concurrent de Git.)',
+        reflexe: 'Utilisez git pour 100 % des opérations universelles de code, et installez le paquet séparé gh (ou glab / tea) uniquement si vous voulez gérer les PR et pipelines de votre forge sans ouvrir le navigateur.'
       }
     ],
-    codeLabel: 'Cycle Trunk-Based (< 24h) + Vérification d’un Feature Flag Python dans PulseOrder',
-    codeExample: `# 1. Créer une branche courte ciblée (< 24h) à partir d'un main frais :
-git switch main && git pull origin main
-git switch -c feat/flag-vip-tier2
+    blindTrapsTable: [
+      {
+        aveugle: 'git add .\n(ou git commit -a)',
+        danger: "Glisse AVEUGLÉMENT tous les fichiers du dossier dans le carton : mots de passe temporaires (.env), print(\"DEBUG\"), fichiers de test cassés ou deux sujets différents mélangés dans le même commit.",
+        ingenieur: 'git status -s\ngit diff\ngit add -p\ngit diff --staged'
+      },
+      {
+        aveugle: 'git pull\n(tapé machinalement)',
+        danger: "git pull cache en réalité DEUX commandes d'un coup (git fetch + git merge ou git rebase) : il modifie immédiatement votre dossier de travail sans que vous ayez vu ce que vos collègues ont poussé.",
+        ingenieur: 'git fetch origin\ngit log HEAD..origin/main --oneline\ngit merge origin/main'
+      },
+      {
+        aveugle: 'git push --force\n(ou git push -f)',
+        danger: "Écrase brutalement l'historique du serveur distant : si un collègue a poussé 3 commits sur la même branche il y a 2 minutes, vous les effacez du serveur sans aucun avertissement !",
+        ingenieur: 'git push --force-with-lease\n(et JAMAIS sur main !)'
+      },
+      {
+        aveugle: 'git checkout <tout>\n(couteau suisse ambigu)',
+        danger: "Historiquement, git checkout servait à la fois à changer de branche ET à écraser un fichier local. Une faute de frappe suffit à perdre ses modifications non commitées ou à atterrir en HEAD détaché.",
+        ingenieur: 'git switch <branche>\ngit restore <fichier>'
+      },
+      {
+        aveugle: 'git reset --hard\n(puis paniquer et tout réécrire)',
+        danger: "Croire que git reset --hard a détruit vos commits ! En réalité, il n'a déplacé qu'un fichier pointeur de 41 octets : vos objets Commit restent intacts 90 jours dans .git/objects/.",
+        ingenieur: 'git reflog -n 10\ngit reset --hard <sha-retrouvé>'
+      },
+      {
+        aveugle: 'git commit -m "fix"\n/ "wip" / "modifs"',
+        danger: "Six mois plus tard, lors d'une panne critique en production à 3h du matin, personne ne sait pourquoi une ligne existe ni quel commit annuler sans casser autre chose.",
+        ingenieur: 'Commits atomiques (feat:, fix:)\n+ git blame -L\n+ git bisect'
+      },
+      {
+        aveugle: 'Ajouter .env dans .gitignore APRÈS coup',
+        danger: ".gitignore n'ignore QUE les fichiers non suivis (Untracked). Si .env a déjà été commité une seule fois, Git continue d'envoyer vos nouvelles clés secrètes au serveur !",
+        ingenieur: 'git rm --cached .env\ngit ls-files .env'
+      }
+    ],
+    mermaidDiagram: `flowchart TD
+  ERR["Oups ! Je veux annuler ou corriger quelque chose"] --> Q1{"Où se trouve l'erreur ?"}
+  Q1 -->|"Fichier modifié dans l'éditeur\n(pas encore git add)"| R1["git restore mon_fichier\n(Remet le fichier propre)"]
+  Q1 -->|"Mis dans le carton trop vite\n(git add fait, pas commité)"| R2["git restore --staged mon_fichier\n(Sort du carton, garde votre code)"]
+  Q1 -->|"Commité en local uniquement\n(PAS encore git push)"| R3["git commit --amend\nou git reset --soft HEAD~1"]
+  Q1 -->|"Déjà poussé sur main\ndevant toute l'équipe"| R4["git revert SHA_COMMIT --no-edit\n(Crée un commit inverse 100% sûr)"]
+  Q1 -->|"Commit « disparu » après un\nreset --hard ou mauvais rebase"| R5["git reflog -> repérer le SHA\n-> git reset --hard SHA_COMMIT"]`,
+    mermaidCaption: 'Arbre de décision d’un ingénieur qui comprend Git : à chaque zone correspond une commande précise et sans danger.',
+    callout: {
+      title: 'Pourquoi de bons commits changent votre vie : git blame & git bisect',
+      body: "Quand chaque commit fait UNE seule chose logique avec un message clair, Git devient une machine d'enquête redoutable : git blame -L 10,25 src/pricing.py vous révèle instantanément qui a écrit ces lignes, quand et POURQUOI. Et si un bug mystérieux est apparu quelque part dans les 256 derniers commits, git bisect teste automatiquement le commit du milieu (128 -> 64 -> 32 -> 16 -> 8 -> 4 -> 2 -> 1) et démasque le commit coupable en seulement 8 étapes !"
+    },
+    codeLabel: 'Le rituel des 15 secondes avant chaque commit + Enquête pro (blame / force-with-lease)',
+    codeExample: `# 1. Rituel conscient AVANT chaque commit (ne plus jamais commiter à l'aveugle) :
+git status -s                  # Quels fichiers ont bougé ? (M = modifié, ?? = nouveau)
+git diff                       # Relire ligne par ligne ce que j'ai changé
+git add -p src/config.py       # Choisir bloc par bloc (y = oui, n = non) ce qui va dans le carton
+git diff --staged              # Vérifier le contenu EXACT du carton ouvert avant de le sceller
+git commit -m "fix(config): passage du timeout API de 2500ms à 5000ms"
 
-# 2. Vérifier en ligne de commande Python le comportement OFF (défaut sûr) puis ON du Feature Flag :
-FEATURE_VIP_TIER2=false python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
-FEATURE_VIP_TIER2=true python3 -c "import os; flag = os.getenv('FEATURE_VIP_TIER2', 'false').lower() == 'true'; print('Remise VIP Tier-2 active :', flag)"
+# 2. Après un rebase sur VOTRE branche perso : pousser avec filet de sécurité
+# Refuse le push si un collègue a poussé entre-temps (contrairement à --force qui écrase tout !)
+git push --force-with-lease origin feature/ma-branche
 
-# 3. Fusionner proprement en Squash sur main puis supprimer immédiatement la branche courte terminée :
-# git switch main && git merge --squash feat/flag-vip-tier2 && git commit -m "feat(pricing): code VIP Tier-2 sous Feature Flag (OFF par défaut)"
-# git branch -d feat/flag-vip-tier2`
+# 3. Enquêter intelligemment sur un code existant :
+git blame -L 1,10 src/config.py   # Affiche l'auteur, la date et le commit de chaque ligne`
   }
 ];
 
@@ -2050,8 +2050,68 @@ if __name__ == "__main__":
     tornado.ioloop.IOLoop.current().start()`
   },
   {
+    id: 'ci-ch3',
+    title: '2. Pourquoi Ruff vs Pourquoi Pytest ? (AST, Quand Utiliser Qui, .venv, Couverture Lignes vs Branches & Exit Codes)',
+    paragraphs: [
+      "Question essentielle des débutants : « Pourquoi installer Ruff ET Pytest ? Si mes tests Pytest passent, à quoi sert Ruff ? Et si Ruff ne trouve aucune erreur, pourquoi écrire des tests Pytest ? » — La réponse tient en une phrase : Ruff inspecte la FORME et la STRUCTURE du code SANS l'exécuter (en 20 ms via un AST — Arbre Syntaxique Abstrait), tandis que Pytest EXÉCUTE réellement votre code avec des données pour vérifier la LOGIQUE MÉTIER !",
+      "• Pourquoi Ruff (et pas seulement Pytest) ? Si une faute de frappe (return len(crt)) se cache dans un bloc 'if erreur_rare:' qu'aucun test n'a encore exécuté, Pytest reste 100 % VERT mais la production plantera ! Ruff lit 100 % des lignes de tous vos fichiers en 0,02 s et bloque immédiatement F821 (variable inconnue), B006 (liste mutable par défaut partagée entre clients), F401 (import mort) et le formatage d'équipe.",
+      "• Pourquoi Pytest (et pas seulement Ruff) ? Si vous écrivez 'discount = subtotal * 0.20' au lieu de '0.10', ou 'if total > 100' au lieu de '>= 100', votre Python est syntaxiquement parfait : Ruff affiche 100 % VERT ! Seul Pytest (en exécutant le calcul et en comparant le résultat avec assert) attrape les bugs métier.",
+      "• Quand les DEUX ? TOUJOURS les deux, dans l'ordre Fail-Fast (1. Ruff en 0,02 s -> 2. Bandit SAST -> 3. Pytest + Couverture) : Ruff rejette les fautes triviales instantanément avant de dépenser des secondes à lancer les tests !",
+      "• Couverture Lignes vs Branches & Exit Codes UNIX : la couverture de LIGNES vérifie si une ligne a tourné ; la couverture de BRANCHES (--cov-branch) vérifie que le Vrai ET le Faux de chaque 'if' ont été testés. Enfin, chaque outil communique son verdict au Runner CI via un entier appelé Exit Code ($?) : 0 = SUCCÈS, != 0 = ÉCHEC qui coupe immédiatement le pipeline (set -euo pipefail)."
+    ],
+    comparisonTable: [
+      {
+        methode: 'Ruff seul (Analyse Statique AST)\n~0,02 s · Sans exécuter le code',
+        principe: 'Attrape : fautes de frappe dans branches non testées (F821), imports morts (F401), pièges Python (B006 cart=[]), style/formatage.',
+        quand: 'EN PREMIER dans le portail CI (et à chaque sauvegarde dans l’éditeur) — mais AVEUGLE aux erreurs de calcul métier !'
+      },
+      {
+        methode: 'Pytest seul (Analyse Dynamique)\n~0,1–2 s · Exécute le code réel',
+        principe: 'Attrape : mauvaises formules (TVA, remises, arrondis), seuils off-by-one (> vs >=), contrats HTTP/JSON cassés, Data Leakage Forecast.',
+        quand: 'Pour prouver le comportement métier réel — mais AVEUGLE au code mort, au formatage et aux branches non exécutées !'
+      },
+      {
+        methode: 'Ruff + Bandit + Pytest + pip-audit\n(Combinaison Obligatoire Fail-Fast)',
+        principe: '4 filets complémentaires : Forme/AST (Ruff) -> Failles code (Bandit) -> Logique métier (Pytest) -> CVE librairies (pip-audit).',
+        quand: 'TOUJOURS ensemble dans ./scripts/ci-gate.sh et Jenkins : chaque outil couvre les angles morts exacts des trois autres.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: "Définition explicite : qu’est-ce que Ruff ? (Linter AST + Formateur Python écrit en Rust)",
+        text: "Ruff est un outil open-source écrit en Rust qui réunit en un seul binaire ultra-rapide (quelques millisecondes, 10 à 100× plus rapide que les anciens outils Python Flake8 + isort + Black + pyupgrade) deux rôles bien distincts : (1) le Linter statique (ruff check .) qui parse l’Arbre Syntaxique Abstrait (AST) de tous vos fichiers SANS exécuter Python pour bloquer fautes de frappe (F821), imports morts (F401), imports mal triés (I001) et pièges Python comme une liste mutable par défaut (B006), avec correction automatique possible (--fix) ; (2) le Formateur (ruff format --check . / ruff format .) qui impose exactement les mêmes espaces, guillemets et longueurs de ligne à toute l’équipe. Limite assumée : Ruff contrôle la qualité et la forme du code, jamais la sécurité (rôle de Bandit) ni la justesse des calculs métier (rôle de Pytest)."
+      },
+      {
+        subtitle: 'Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)',
+        text: "Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.6.1, pytest==9.0.3). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !"
+      },
+      {
+        subtitle: 'La Couverture de Code (pytest-cov) — et son piège classique !',
+        text: "L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure exactement quelles lignes de src/ ont été exécutées par vos tests et affiche les numéros de lignes non couvertes (Missing). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient les assertions (assert) ! La couverture sert avant tout à repérer les branches if/else oubliées."
+      }
+    ],
+    codeLabel: '3 vrais bugs de production bloqués en 20 ms par l’AST Ruff (sans même lancer Python !)',
+    codeExample: `# === CODE BUGGÉ (soumis en Pull Request par un développeur pressé) ===
+import os                                          # -> Ruff F401 : import mort qui pollue le module
+
+def add_to_cart(item, cart=[]):                    # -> Ruff B006 : PIÈGE CRITIQUE ! La liste [] est partagée
+    cart.append(item)                              #    entre TOUS les clients en mémoire (fuite de paniers !)
+    return len(crt)                                # -> Ruff F821 : faute de frappe "crt" (NameError en prod !)
+
+# === SORTIE RÉELLE DE "ruff check src/" (exit code 1 -> CI BLOQUÉE en 0.02s !) ===
+# src/cart.py:1:8: F401 [*] 'os' imported but unused
+# src/cart.py:3:27: B006 Do not use mutable data structures for argument defaults
+# src/cart.py:5:16: F821 Undefined name 'crt'
+
+# === VERSION CORRIGÉE & PROPRE (ruff check -> exit code 0) ===
+def add_to_cart(item: dict, cart: list | None = None) -> int:
+    active_cart = [] if cart is None else cart     # Chaque client obtient bien sa propre liste fraîche !
+    active_cart.append(item)
+    return len(active_cart)`
+  },
+  {
     id: 'ci-ch2',
-    title: '2. Deep Dive sur tous les Types de Tests (Unitaire, Intégration, E2E, Contrat, Smoke, Régression) & La Pyramide',
+    title: '3. Deep Dive sur tous les Types de Tests (Unitaire, Intégration, E2E, Contrat, Smoke, Régression) & La Pyramide',
     paragraphs: [
       "Tous les tests automatisés ne vérifient pas la même chose, ne tournent pas à la même vitesse et ne coûtent pas le même prix. Avant d'écrire une seule ligne de Pytest, il est indispensable de comprendre exactement ce que fait chaque famille de test, ce qu'elle utilise de RÉEL vs SIMULÉ, et quels bugs elle est capable (ou incapable !) d'attraper.",
       "En ingénierie logicielle, la « Pyramide des Tests » (Mike Cohn) résume cet équilibre : ~70 % de tests unitaires ultra-rapides à la base (< 5 ms), ~20 % de tests d'intégration & contrats d'API au milieu (~50–200 ms), et ~10 % de tests End-to-End (E2E) au sommet (5–30 secondes avec un vrai navigateur).",
@@ -2134,66 +2194,6 @@ def test_e2e_customer_checkout_journey(page):
     page.click('button[type="submit"]')                        # 3. Clique sur "Calculer la commande"
     # 4. Vérifie le rendu final réel affiché à l'écran du client :
     assert page.locator('[data-testid="order-total"]').inner_text() == "129.60 EUR"`
-  },
-  {
-    id: 'ci-ch3',
-    title: '3. Pourquoi Ruff vs Pourquoi Pytest ? (AST, Quand Utiliser Qui, .venv, Couverture Lignes vs Branches & Exit Codes)',
-    paragraphs: [
-      "Question essentielle des débutants : « Pourquoi installer Ruff ET Pytest ? Si mes tests Pytest passent, à quoi sert Ruff ? Et si Ruff ne trouve aucune erreur, pourquoi écrire des tests Pytest ? » — La réponse tient en une phrase : Ruff inspecte la FORME et la STRUCTURE du code SANS l'exécuter (en 20 ms via un AST — Arbre Syntaxique Abstrait), tandis que Pytest EXÉCUTE réellement votre code avec des données pour vérifier la LOGIQUE MÉTIER !",
-      "• Pourquoi Ruff (et pas seulement Pytest) ? Si une faute de frappe (return len(crt)) se cache dans un bloc 'if erreur_rare:' qu'aucun test n'a encore exécuté, Pytest reste 100 % VERT mais la production plantera ! Ruff lit 100 % des lignes de tous vos fichiers en 0,02 s et bloque immédiatement F821 (variable inconnue), B006 (liste mutable par défaut partagée entre clients), F401 (import mort) et le formatage d'équipe.",
-      "• Pourquoi Pytest (et pas seulement Ruff) ? Si vous écrivez 'discount = subtotal * 0.20' au lieu de '0.10', ou 'if total > 100' au lieu de '>= 100', votre Python est syntaxiquement parfait : Ruff affiche 100 % VERT ! Seul Pytest (en exécutant le calcul et en comparant le résultat avec assert) attrape les bugs métier.",
-      "• Quand les DEUX ? TOUJOURS les deux, dans l'ordre Fail-Fast (1. Ruff en 0,02 s -> 2. Bandit SAST -> 3. Pytest + Couverture) : Ruff rejette les fautes triviales instantanément avant de dépenser des secondes à lancer les tests !",
-      "• Couverture Lignes vs Branches & Exit Codes UNIX : la couverture de LIGNES vérifie si une ligne a tourné ; la couverture de BRANCHES (--cov-branch) vérifie que le Vrai ET le Faux de chaque 'if' ont été testés. Enfin, chaque outil communique son verdict au Runner CI via un entier appelé Exit Code ($?) : 0 = SUCCÈS, != 0 = ÉCHEC qui coupe immédiatement le pipeline (set -euo pipefail)."
-    ],
-    comparisonTable: [
-      {
-        methode: 'Ruff seul (Analyse Statique AST)\n~0,02 s · Sans exécuter le code',
-        principe: 'Attrape : fautes de frappe dans branches non testées (F821), imports morts (F401), pièges Python (B006 cart=[]), style/formatage.',
-        quand: 'EN PREMIER dans le portail CI (et à chaque sauvegarde dans l’éditeur) — mais AVEUGLE aux erreurs de calcul métier !'
-      },
-      {
-        methode: 'Pytest seul (Analyse Dynamique)\n~0,1–2 s · Exécute le code réel',
-        principe: 'Attrape : mauvaises formules (TVA, remises, arrondis), seuils off-by-one (> vs >=), contrats HTTP/JSON cassés, Data Leakage Forecast.',
-        quand: 'Pour prouver le comportement métier réel — mais AVEUGLE au code mort, au formatage et aux branches non exécutées !'
-      },
-      {
-        methode: 'Ruff + Bandit + Pytest + pip-audit\n(Combinaison Obligatoire Fail-Fast)',
-        principe: '4 filets complémentaires : Forme/AST (Ruff) -> Failles code (Bandit) -> Logique métier (Pytest) -> CVE librairies (pip-audit).',
-        quand: 'TOUJOURS ensemble dans ./scripts/ci-gate.sh et Jenkins : chaque outil couvre les angles morts exacts des trois autres.'
-      }
-    ],
-    subTopics: [
-      {
-        subtitle: "Définition explicite : qu’est-ce que Ruff ? (Linter AST + Formateur Python écrit en Rust)",
-        text: "Ruff est un outil open-source écrit en Rust qui réunit en un seul binaire ultra-rapide (quelques millisecondes, 10 à 100× plus rapide que les anciens outils Python Flake8 + isort + Black + pyupgrade) deux rôles bien distincts : (1) le Linter statique (ruff check .) qui parse l’Arbre Syntaxique Abstrait (AST) de tous vos fichiers SANS exécuter Python pour bloquer fautes de frappe (F821), imports morts (F401), imports mal triés (I001) et pièges Python comme une liste mutable par défaut (B006), avec correction automatique possible (--fix) ; (2) le Formateur (ruff format --check . / ruff format .) qui impose exactement les mêmes espaces, guillemets et longueurs de ligne à toute l’équipe. Limite assumée : Ruff contrôle la qualité et la forme du code, jamais la sécurité (rôle de Bandit) ni la justesse des calculs métier (rôle de Pytest)."
-      },
-      {
-        subtitle: 'Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)',
-        text: "Sur Ubuntu 24.04, on n'installe JAMAIS de paquets avec pip install globalement (risque de casser l'OS). On crée un environnement virtuel isolé (python3 -m venv .venv) et on fige les versions exactes dans requirements.txt (ex : tornado==6.6.1, pytest==9.0.3). Sans ==, une mise à jour majeure d'une librairie 6 mois plus tard peut casser votre pipeline CI du jour au lendemain !"
-      },
-      {
-        subtitle: 'La Couverture de Code (pytest-cov) — et son piège classique !',
-        text: "L'option pytest --cov=src --cov-report=term-missing --cov-fail-under=80 mesure exactement quelles lignes de src/ ont été exécutées par vos tests et affiche les numéros de lignes non couvertes (Missing). ATTENTION AU PIÈGE : 100 % de couverture ne garantit pas 0 bug si vos tests oublient les assertions (assert) ! La couverture sert avant tout à repérer les branches if/else oubliées."
-      }
-    ],
-    codeLabel: '3 vrais bugs de production bloqués en 20 ms par l’AST Ruff (sans même lancer Python !)',
-    codeExample: `# === CODE BUGGÉ (soumis en Pull Request par un développeur pressé) ===
-import os                                          # -> Ruff F401 : import mort qui pollue le module
-
-def add_to_cart(item, cart=[]):                    # -> Ruff B006 : PIÈGE CRITIQUE ! La liste [] est partagée
-    cart.append(item)                              #    entre TOUS les clients en mémoire (fuite de paniers !)
-    return len(crt)                                # -> Ruff F821 : faute de frappe "crt" (NameError en prod !)
-
-# === SORTIE RÉELLE DE "ruff check src/" (exit code 1 -> CI BLOQUÉE en 0.02s !) ===
-# src/cart.py:1:8: F401 [*] 'os' imported but unused
-# src/cart.py:3:27: B006 Do not use mutable data structures for argument defaults
-# src/cart.py:5:16: F821 Undefined name 'crt'
-
-# === VERSION CORRIGÉE & PROPRE (ruff check -> exit code 0) ===
-def add_to_cart(item: dict, cart: list | None = None) -> int:
-    active_cart = [] if cart is None else cart     # Chaque client obtient bien sa propre liste fraîche !
-    active_cart.append(item)
-    return len(active_cart)`
   },
   {
     id: 'ci-ch4',
@@ -3127,8 +3127,156 @@ export const DAY3_THEORY_CHAPTERS_FR = [
     ]
   },
   {
+    id: 'd3-ch4',
+    title: '5. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry',
+    paragraphs: [
+      "Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?",
+      "• 1. L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : c'est une signature mathématique de 64 caractères calculée sur tous les octets de l'artefact. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.",
+      "• 2. La vraie question : « POURQUOI créer un SBOM si j'ai DÉJÀ scanné mon image avec Trivy au build ? » — Voici les 3 vraies raisons métier qui changent tout :",
+      "  (a) POURQUOI N°1 — LES FAILLES FUTURES (Zéro-Day 6 mois plus tard) : le 10 janvier, vous buildez pulse-order:1.0.0 et Trivy affiche 0 CVE (VERT) car aucune faille n'est encore connue dans openssl 3.0.15. Le 15 juin (5 mois plus tard !), une faille critique mondiale est découverte dans openssl 3.0.15 ! Personne ne rebuilde vos 150 services en production ce soir-là : sans SBOM archivé, personne ne sait quels conteneurs tournent avec cette vieille version ! Avec le SBOM (radiographie permanente), votre plateforme (Dependency-Track / Harbor) croise la nouvelle CVE avec tous vos SBOM en 2 secondes et vous donne la liste exacte des 7 services à patcher SANS toucher aux serveurs de prod.",
+      "  (b) POURQUOI N°2 — CONFORMITÉ LÉGALE & LICENCES (Banques, Santé, EU CRA) : avant d'accepter un logiciel en production, un client bancaire ou un régulateur (directive européenne Cyber Resilience Act, US EO 14028) exige la preuve vérifiable qu'aucune bibliothèque sous licence virale interdite (ex : AGPL/GPL dans un produit propriétaire) ni composant compromis n'a été embarqué par erreur.",
+      "  (c) POURQUOI N°3 — ÉCLAIRER LES BOÎTES NOIRES (90 paquets invisibles) : requirements.txt ne liste que vos 5 paquets Python directs, mais cache ~90 paquets système Debian (openssl, glibc, zlib, ca-certificates) et toutes les sous-dépendances transitives. Un SBOM standard CycloneDX / SPDX recense 100 % de cette matière invisible avec un identifiant universel PURL (pkg:pypi/tornado@6.6.1, pkg:deb/debian/openssl@3.0.15), et se ré-analyse hors-ligne des mois plus tard avec 'trivy sbom dist/sbom.cdx.json' !"
+    ],
+    mermaidDiagram: `flowchart LR
+  IMG["Image Docker\npulse-order-tornado:1.0.0\n(OS Debian + Python)"] --> GEN["1. Génération SBOM\ntrivy image --format cyclonedx\n-> sbom.cdx.json"]
+  GEN --> CAT["2. Inventaire Complet\n~90 paquets OS (openssl, glibc)\n+ Paquets Python + Licences + PURL"]
+  CAT --> STORE["3. Archivage\nHarbor / Dependency-Track"]
+  CVE["4. Vendredi 22h :\nNouvelle CVE Mondiale !"] --> SCAN["trivy sbom sbom.cdx.json\n(Sans rebuilder l'image !)"]
+  STORE --> SCAN
+  SCAN --> LIST["En 2s : liste exacte\ndes 7 services à patcher !"]`,
+    mermaidCaption: 'Cycle de vie d’un SBOM standardisé (CycloneDX) : de l’inventaire complet OS + Python au build jusqu’à la réponse en 2 secondes lors d’une alerte CVE.',
+    comparisonTable: [
+      {
+        methode: 'requirements.txt\n(Liste dev directe)',
+        principe: 'Ne contient que les 5 paquets Python écrits à la main par le développeur.',
+        quand: 'Indispensable pour pip install, mais aveugle sur les 90 paquets OS Debian et les licences.'
+      },
+      {
+        methode: 'SBOM Python artisanal\n(pip freeze -> JSON)',
+        principe: 'Capture les dépendances Python directes + transitives à l’intérieur du conteneur.',
+        quand: 'Bon 1er exercice pédagogique (Étape 4 du TP), mais ne couvre pas les couches OS Debian/Alpine.'
+      },
+      {
+        methode: 'SBOM Standard CycloneDX / SPDX\n(trivy image --format cyclonedx)',
+        principe: 'Format ISO/OWASP recensant 100 % des paquets OS + Python + PURL + licences + empreintes.',
+        quand: 'Obligatoire en entreprise (banque, santé, réglementation EU CRA) et ré-analysable hors-ligne via trivy sbom.'
+      }
+    ],
+    codeLabel: 'Cycle Registry + Génération d’un vrai SBOM CycloneDX (OS + Python) & Ré-audit CVE instantané',
+    codeExample: `# === 1. GÉNÉRER UN VRAI SBOM STANDARD CYCLONEDX (paquets OS Debian + Python + PURL + Licences) ===
+trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
+# Compter le nombre réel de composants recensés (~95 composants OS + Python !) :
+jq '.components | length' dist/sbom.cdx.json
+# Afficher quelques identifiants universels PURL (pkg:deb/... et pkg:pypi/...) :
+jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl'
+
+# === 2. SCÉNARIO VENDREDI 22H : Ré-auditer le SBOM sans toucher au conteneur ===
+trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
+
+# === 3. CYCLE REGISTRY 100 % ON-PREMISE (localhost:5000 / Harbor) ===
+docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
+docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
+docker push localhost:5000/pulse-order-tornado:1.0.0
+docker pull localhost:5000/pulse-order-tornado:1.0.0`
+  },
+  {
+    id: 'd3-ch6',
+    title: '6. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline',
+    paragraphs: [
+      "Construire une image Docker sécurisée ne suffit pas : avant de la déployer en production dans un réseau privé, deux verrous souverains sont indispensables :",
+      "• Registry Docker Privé (Harbor en entreprise, registry:2 sur localhost:5000 en labo) : Héberge vos images versionnées en interne sans jamais rien pousser sur Docker Hub ni GHCR. Harbor ajoute le contrôle d'accès RBAC et la signature des images.",
+      "• Trivy (Scan CVE OS & Python — mode Air-Gap inclus) : Inspecte chaque couche Debian/Alpine et chaque paquet Python de pulse-order-tornado:1.0.0 pour bloquer les failles CRITICAL/HIGH (exit 1). Sa base CVE peut être pré-téléchargée une fois puis utilisée 100 % hors-ligne (--skip-db-update --offline-scan)."
+    ],
+    callout: {
+      title: 'Pratique immédiate & Ateliers Dédiés',
+      body: "L'Étape 7 du TP Jour 3 déploie votre Registry Docker privé (localhost:5000) et scanne votre image Tornado avec Trivy. Pour les sessions approfondies (Harbor, Nexus, SonarQube + Trivy dans Jenkins), ouvrez Addendum -> 5. Stack On-Premise."
+    }
+  },
+  {
+    id: 'd3-ch7-supply-chain',
+    title: '7. Sécurité Supply-Chain Conteneurs : Images Distroless, Multi-Architecture, Signatures Cryptographiques (Cosign) & Niveaux SLSA',
+    paragraphs: [
+      "Depuis les grandes attaques mondiales sur la chaîne logistique logicielle (SolarWinds, Codecov, paquets piégés sur PyPI/npm), les attaquants ne cherchent plus seulement à pirater votre pare-feu de production : ils cherchent à empoisonner une brique en amont de votre build ! Trois menaces ciblent directement un pipeline Python/Docker : le Typosquatting (installer par faute de frappe un paquet malveillant reqeusts au lieu de requests), la Dependency Confusion (un attaquant publie sur PyPI public un paquet portant le même nom que votre librairie interne avec un numéro de version supérieur 99.0.0 pour tromper pip), et la Mutation de Tag Registry (remplacer silencieusement l'image pulse-order:1.2.0 dans un Registry mal protégé par une image piégée).",
+      "Pour réduire drastiquement la surface d'attaque à l'exécution, les architectures modernes vont encore plus loin que python:3.12.8-slim grâce aux images Minimales / Distroless (popularisées par Google Distroless et Chainguard Wolfi). Dans un Multi-Stage Build, l'étape 1 compile les dépendances, puis l'image finale Distroless n'embarque QUE l'interpréteur Python, vos fichiers src/ et les certificats TLS — sans gestionnaire de paquets apt/apk, sans curl/wget, et surtout SANS aucun shell (/bin/sh ni /bin/bash) ! Si un attaquant découvre une faille d'exécution de code à distance (RCE) dans une route web et tente de lancer un reverse-shell /bin/sh, l'appel système échoue instantanément (No such file or directory) et Trivy remonte quasi zéro CVE système.",
+      "Enfin, comment garantir mathématiquement au serveur de production que l'image qu'il s'apprête à démarrer a bien été construite par VOTRE pipeline officiel et n'a subi aucune modification d'un seul bit ? On associe l'adressage par Digest immuable (@sha256:...), la signature cryptographique asymétrique avec Sigstore Cosign (utilisable 100 % hors-ligne par paire de clés cosign.key / cosign.pub en réseau bancaire souverain), le build Multi-Architecture (docker buildx pour servir nativement linux/amd64 et linux/arm64 sous un même manifeste OCI) et le référentiel international SLSA (Supply-chain Levels for Software Artifacts, niveaux 1 à 3) qui normalise l'attestation de provenance infalsifiable de chaque artefact."
+    ],
+    callout: {
+      title: 'Comment déboguer un conteneur Distroless en production s’il n’a pas de /bin/sh ?',
+      body: "L'absence de /bin/sh est une protection voulue en production : on ne débogue jamais en bricolant dans un conteneur vivant ! En cas d'incident, appuyez-vous d'abord sur les logs JSON stdout (docker logs) et les métriques /metrics. Et si une inspection système bas niveau est indispensable en pré-production, attachez un conteneur éphémère de diagnostic partageant l'espace de processus (docker run --rm -it --pid=container:pulse-api --net=container:pulse-api busybox) ou kubectl debug sur Kubernetes !"
+    },
+    mermaidDiagram: `flowchart LR
+  SRC["Code Git Audité\n+ Dépendances Nexus"] --> BLD["Build Multi-Stage Isolé\n(SLSA Niveau 2 / 3)"]
+  BLD --> IMG["Image Distroless Non-Root\n(Zéro /bin/sh · Zéro apt)"]
+  IMG --> DIG["Digest Immuable OCI\npulse-order@sha256:4e91c8..."]
+  DIG --> SIGN["Signature Cosign + SBOM\n(Clé privée CI cosign.key)"]
+  SIGN --> VER{"Portail Admission Prod\ncosign verify (cosign.pub)"}
+  VER -->|"Signature & Digest Valides"| RUN["Déploiement Autorisé"]
+  VER -->|"Tag muté ou non signé"| REJECT["REJET IMMÉDIAT (Alerte Sécurité)"]`,
+    mermaidCaption: 'Chaîne d’intégrité Supply-Chain de bout en bout : construction multi-stage Distroless, scellement par digest SHA-256, signature Cosign et vérification avant exécution.',
+    comparisonTable: [
+      {
+        methode: 'Debian Standard\n(python:3.12.8)',
+        principe: 'Image complète (~1 Go) embarquant compilateurs C, utilitaires réseau, shell bash, apt et des centaines de librairies système.',
+        quand: 'Uniquement comme étape temporaire de compilation (AS builder) ; à proscrire en image finale de production (trop lourde, trop de CVE).'
+      },
+      {
+        methode: 'Alpine Linux\n(python:3.12.8-alpine)',
+        principe: 'Très légère (~50 Mo) basée sur musl libc et BusyBox (/bin/sh inclus), mais incompatible avec les roues Python binaires manylinux (glibc).',
+        quand: 'Excellente pour des binaires statiques Go/Rust ou outils réseau, mais ralentit souvent les builds Python utilisant cryptography/numpy.'
+      },
+      {
+        methode: 'Debian-Slim\n(python:3.12.8-slim)',
+        principe: 'Debian épurée (~130 Mo décompressé) conservant la vraie glibc officielle pour les wheels Python tout en retirant les compilateurs lourds.',
+        quand: 'Standard polyvalent en entreprise pour Python 3.12 + Tornado (excellent compromis compatibilité, légèreté et simplicité).'
+      },
+      {
+        methode: 'Distroless / Wolfi Minimal\n(Sans shell ni gestionnaire)',
+        principe: 'Contient strictement le runtime applicatif, glibc, tzdata et certificats CA : aucun /bin/sh, aucun apt/apk, surface CVE minimale.',
+        quand: 'Environnements critiques haute sécurité (banque, santé, paiement, SLSA 3) exigeant une neutralisation maximale des attaques post-exploitation.'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Un scan Trivy à 0 CVE garantit que l’image vient bien de notre équipe et n’a pas de backdoor »',
+        realite: 'Trivy compare les versions des bibliothèques connues contre la base publique des CVE : si un attaquant injecte son propre script malveillant inédit dans votre image et écrase le tag :1.2.0, Trivy affichera 0 CVE connue !',
+        reflexe: 'Complétez toujours le scan CVE (Trivy) par la vérification de signature cryptographique (cosign verify) sur le digest @sha256.'
+      },
+      {
+        croyance: '« Configurer --extra-index-url vers notre Nexus privé protège contre les paquets PyPI malveillants »',
+        realite: 'Piège majeur de Dependency Confusion : avec --extra-index-url, pip interroge à la fois Nexus ET PyPI public, puis installe le numéro de version le plus élevé ! Un paquet pirate v99.0.0 sur PyPI public écrasera votre paquet interne v1.2.0.',
+        reflexe: 'En réseau d’entreprise, utilisez exclusivement --index-url pointant vers votre groupe proxy Nexus interne (ou --no-index en Air-Gap).'
+      },
+      {
+        croyance: '« Construire une image Docker sur mon PC Intel/AMD64 garantit qu’elle tournera sur un serveur ARM64 »',
+        realite: 'Les instructions machine compilées dans une image linux/amd64 ne s’exécutent pas nativement sur un processeur ARM64 (Graviton, Apple Silicon, Raspberry) : le conteneur échoue avec « exec format error ».',
+        reflexe: 'Publiez un manifeste multi-architecture propre avec docker buildx build --platform linux/amd64,linux/arm64.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Comprendre les 3 premiers niveaux SLSA (Supply-chain Levels for Software Artifacts) sans jargon',
+        text: "SLSA est une échelle progressive de maturité sécurité : au Niveau 1, le build est 100 % scripté et génère automatiquement une fiche de provenance + SBOM (plus aucun build manuel sur le laptop d'un dev). Au Niveau 2, le build tourne sur un orchestrateur CI dédié qui signe cryptographiquement la provenance. Au Niveau 3, les agents de build sont éphémères, isolés entre chaque exécution, et la clé privée de signature est protégée hors de portée des scripts utilisateurs."
+      }
+    ],
+    codeLabel: 'Signature & Vérification Cryptographique 100 % Offline d’une Image par Digest avec Cosign',
+    codeExample: `# 1. Générer une paire de clés cryptographiques locale (cosign.key privée en Vault CI / cosign.pub publique sur les serveurs Prod) :
+COSIGN_PASSWORD="" cosign generate-key-pair
+
+# 2. Pousser l'image dans le Registry privé local (:5000) et récupérer son Digest SHA-256 immuable :
+docker push 127.0.0.1:5000/pulse-order:1.2.0
+DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' 127.0.0.1:5000/pulse-order:1.2.0)
+echo "Artefact scellé : $DIGEST"
+
+# 3. Signer mathématiquement le Digest immuable (et JAMAIS un simple tag mutable !) :
+COSIGN_PASSWORD="" cosign sign --key cosign.key "$DIGEST"
+
+# 4. Côté Production : bloquer tout déploiement si la signature cryptographique est absente ou invalide (set -e) :
+cosign verify --key cosign.pub "$DIGEST"
+docker run -d --name pulse-verified -p 127.0.0.1:8881:8888 "$DIGEST"`
+  },
+  {
     id: 'd3-ch-traps',
-    title: '5. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité',
+    title: '8. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité',
     paragraphs: [
       "Docker paraît magique au premier abord (« je lance docker run et ça marche ! »), ce qui engendre énormément de fausses croyances : confondre un conteneur avec une VM, croire que EXPOSE ouvre un port, penser que supprimer un secret à la ligne suivante du Dockerfile l'efface de l'image, ou ignorer que Docker contourne le pare-feu UFW d'Ubuntu !",
       "Voici les 8 idées reçues fondamentales à déconstruire sur les conteneurs et les 8 erreurs classiques de débutant à éviter absolument avant la production :"
@@ -3238,154 +3386,6 @@ docker run --rm pulse-order-tornado:1.0.0 id
 
 # 3. Vérifier sur la VM Ubuntu que le port est bien lié à 127.0.0.1 et NON exposé sur 0.0.0.0 :
 ss -tulpn | grep 8881`
-  },
-  {
-    id: 'd3-ch4',
-    title: '6. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry',
-    paragraphs: [
-      "Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?",
-      "• 1. L'Empreinte SHA-256 (sha256sums.txt / Docker Digest) : c'est une signature mathématique de 64 caractères calculée sur tous les octets de l'artefact. Si un seul bit change, l'empreinte change totalement et sha256sum -c bloque le déploiement.",
-      "• 2. La vraie question : « POURQUOI créer un SBOM si j'ai DÉJÀ scanné mon image avec Trivy au build ? » — Voici les 3 vraies raisons métier qui changent tout :",
-      "  (a) POURQUOI N°1 — LES FAILLES FUTURES (Zéro-Day 6 mois plus tard) : le 10 janvier, vous buildez pulse-order:1.0.0 et Trivy affiche 0 CVE (VERT) car aucune faille n'est encore connue dans openssl 3.0.15. Le 15 juin (5 mois plus tard !), une faille critique mondiale est découverte dans openssl 3.0.15 ! Personne ne rebuilde vos 150 services en production ce soir-là : sans SBOM archivé, personne ne sait quels conteneurs tournent avec cette vieille version ! Avec le SBOM (radiographie permanente), votre plateforme (Dependency-Track / Harbor) croise la nouvelle CVE avec tous vos SBOM en 2 secondes et vous donne la liste exacte des 7 services à patcher SANS toucher aux serveurs de prod.",
-      "  (b) POURQUOI N°2 — CONFORMITÉ LÉGALE & LICENCES (Banques, Santé, EU CRA) : avant d'accepter un logiciel en production, un client bancaire ou un régulateur (directive européenne Cyber Resilience Act, US EO 14028) exige la preuve vérifiable qu'aucune bibliothèque sous licence virale interdite (ex : AGPL/GPL dans un produit propriétaire) ni composant compromis n'a été embarqué par erreur.",
-      "  (c) POURQUOI N°3 — ÉCLAIRER LES BOÎTES NOIRES (90 paquets invisibles) : requirements.txt ne liste que vos 5 paquets Python directs, mais cache ~90 paquets système Debian (openssl, glibc, zlib, ca-certificates) et toutes les sous-dépendances transitives. Un SBOM standard CycloneDX / SPDX recense 100 % de cette matière invisible avec un identifiant universel PURL (pkg:pypi/tornado@6.6.1, pkg:deb/debian/openssl@3.0.15), et se ré-analyse hors-ligne des mois plus tard avec 'trivy sbom dist/sbom.cdx.json' !"
-    ],
-    mermaidDiagram: `flowchart LR
-  IMG["Image Docker\npulse-order-tornado:1.0.0\n(OS Debian + Python)"] --> GEN["1. Génération SBOM\ntrivy image --format cyclonedx\n-> sbom.cdx.json"]
-  GEN --> CAT["2. Inventaire Complet\n~90 paquets OS (openssl, glibc)\n+ Paquets Python + Licences + PURL"]
-  CAT --> STORE["3. Archivage\nHarbor / Dependency-Track"]
-  CVE["4. Vendredi 22h :\nNouvelle CVE Mondiale !"] --> SCAN["trivy sbom sbom.cdx.json\n(Sans rebuilder l'image !)"]
-  STORE --> SCAN
-  SCAN --> LIST["En 2s : liste exacte\ndes 7 services à patcher !"]`,
-    mermaidCaption: 'Cycle de vie d’un SBOM standardisé (CycloneDX) : de l’inventaire complet OS + Python au build jusqu’à la réponse en 2 secondes lors d’une alerte CVE.',
-    comparisonTable: [
-      {
-        methode: 'requirements.txt\n(Liste dev directe)',
-        principe: 'Ne contient que les 5 paquets Python écrits à la main par le développeur.',
-        quand: 'Indispensable pour pip install, mais aveugle sur les 90 paquets OS Debian et les licences.'
-      },
-      {
-        methode: 'SBOM Python artisanal\n(pip freeze -> JSON)',
-        principe: 'Capture les dépendances Python directes + transitives à l’intérieur du conteneur.',
-        quand: 'Bon 1er exercice pédagogique (Étape 4 du TP), mais ne couvre pas les couches OS Debian/Alpine.'
-      },
-      {
-        methode: 'SBOM Standard CycloneDX / SPDX\n(trivy image --format cyclonedx)',
-        principe: 'Format ISO/OWASP recensant 100 % des paquets OS + Python + PURL + licences + empreintes.',
-        quand: 'Obligatoire en entreprise (banque, santé, réglementation EU CRA) et ré-analysable hors-ligne via trivy sbom.'
-      }
-    ],
-    codeLabel: 'Cycle Registry + Génération d’un vrai SBOM CycloneDX (OS + Python) & Ré-audit CVE instantané',
-    codeExample: `# === 1. GÉNÉRER UN VRAI SBOM STANDARD CYCLONEDX (paquets OS Debian + Python + PURL + Licences) ===
-trivy image --format cyclonedx --output dist/sbom.cdx.json pulse-order-tornado:1.0.0
-# Compter le nombre réel de composants recensés (~95 composants OS + Python !) :
-jq '.components | length' dist/sbom.cdx.json
-# Afficher quelques identifiants universels PURL (pkg:deb/... et pkg:pypi/...) :
-jq -r '.components[] | .purl' dist/sbom.cdx.json | grep -E 'tornado|openssl'
-
-# === 2. SCÉNARIO VENDREDI 22H : Ré-auditer le SBOM sans toucher au conteneur ===
-trivy sbom --severity HIGH,CRITICAL dist/sbom.cdx.json
-
-# === 3. CYCLE REGISTRY 100 % ON-PREMISE (localhost:5000 / Harbor) ===
-docker run -d -p 5000:5000 --restart=always --name registry-local registry:2
-docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
-docker push localhost:5000/pulse-order-tornado:1.0.0
-docker pull localhost:5000/pulse-order-tornado:1.0.0`
-  },
-  {
-    id: 'd3-ch6',
-    title: '7. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline',
-    paragraphs: [
-      "Construire une image Docker sécurisée ne suffit pas : avant de la déployer en production dans un réseau privé, deux verrous souverains sont indispensables :",
-      "• Registry Docker Privé (Harbor en entreprise, registry:2 sur localhost:5000 en labo) : Héberge vos images versionnées en interne sans jamais rien pousser sur Docker Hub ni GHCR. Harbor ajoute le contrôle d'accès RBAC et la signature des images.",
-      "• Trivy (Scan CVE OS & Python — mode Air-Gap inclus) : Inspecte chaque couche Debian/Alpine et chaque paquet Python de pulse-order-tornado:1.0.0 pour bloquer les failles CRITICAL/HIGH (exit 1). Sa base CVE peut être pré-téléchargée une fois puis utilisée 100 % hors-ligne (--skip-db-update --offline-scan)."
-    ],
-    callout: {
-      title: 'Pratique immédiate & Ateliers Dédiés',
-      body: "L'Étape 7 du TP Jour 3 déploie votre Registry Docker privé (localhost:5000) et scanne votre image Tornado avec Trivy. Pour les sessions approfondies (Harbor, Nexus, SonarQube + Trivy dans Jenkins), ouvrez Addendum -> 5. Stack On-Premise."
-    }
-  },
-  {
-    id: 'd3-ch7-supply-chain',
-    title: '8. Sécurité Supply-Chain Conteneurs : Images Distroless, Multi-Architecture, Signatures Cryptographiques (Cosign) & Niveaux SLSA',
-    paragraphs: [
-      "Depuis les grandes attaques mondiales sur la chaîne logistique logicielle (SolarWinds, Codecov, paquets piégés sur PyPI/npm), les attaquants ne cherchent plus seulement à pirater votre pare-feu de production : ils cherchent à empoisonner une brique en amont de votre build ! Trois menaces ciblent directement un pipeline Python/Docker : le Typosquatting (installer par faute de frappe un paquet malveillant reqeusts au lieu de requests), la Dependency Confusion (un attaquant publie sur PyPI public un paquet portant le même nom que votre librairie interne avec un numéro de version supérieur 99.0.0 pour tromper pip), et la Mutation de Tag Registry (remplacer silencieusement l'image pulse-order:1.2.0 dans un Registry mal protégé par une image piégée).",
-      "Pour réduire drastiquement la surface d'attaque à l'exécution, les architectures modernes vont encore plus loin que python:3.12.8-slim grâce aux images Minimales / Distroless (popularisées par Google Distroless et Chainguard Wolfi). Dans un Multi-Stage Build, l'étape 1 compile les dépendances, puis l'image finale Distroless n'embarque QUE l'interpréteur Python, vos fichiers src/ et les certificats TLS — sans gestionnaire de paquets apt/apk, sans curl/wget, et surtout SANS aucun shell (/bin/sh ni /bin/bash) ! Si un attaquant découvre une faille d'exécution de code à distance (RCE) dans une route web et tente de lancer un reverse-shell /bin/sh, l'appel système échoue instantanément (No such file or directory) et Trivy remonte quasi zéro CVE système.",
-      "Enfin, comment garantir mathématiquement au serveur de production que l'image qu'il s'apprête à démarrer a bien été construite par VOTRE pipeline officiel et n'a subi aucune modification d'un seul bit ? On associe l'adressage par Digest immuable (@sha256:...), la signature cryptographique asymétrique avec Sigstore Cosign (utilisable 100 % hors-ligne par paire de clés cosign.key / cosign.pub en réseau bancaire souverain), le build Multi-Architecture (docker buildx pour servir nativement linux/amd64 et linux/arm64 sous un même manifeste OCI) et le référentiel international SLSA (Supply-chain Levels for Software Artifacts, niveaux 1 à 3) qui normalise l'attestation de provenance infalsifiable de chaque artefact."
-    ],
-    callout: {
-      title: 'Comment déboguer un conteneur Distroless en production s’il n’a pas de /bin/sh ?',
-      body: "L'absence de /bin/sh est une protection voulue en production : on ne débogue jamais en bricolant dans un conteneur vivant ! En cas d'incident, appuyez-vous d'abord sur les logs JSON stdout (docker logs) et les métriques /metrics. Et si une inspection système bas niveau est indispensable en pré-production, attachez un conteneur éphémère de diagnostic partageant l'espace de processus (docker run --rm -it --pid=container:pulse-api --net=container:pulse-api busybox) ou kubectl debug sur Kubernetes !"
-    },
-    mermaidDiagram: `flowchart LR
-  SRC["Code Git Audité\n+ Dépendances Nexus"] --> BLD["Build Multi-Stage Isolé\n(SLSA Niveau 2 / 3)"]
-  BLD --> IMG["Image Distroless Non-Root\n(Zéro /bin/sh · Zéro apt)"]
-  IMG --> DIG["Digest Immuable OCI\npulse-order@sha256:4e91c8..."]
-  DIG --> SIGN["Signature Cosign + SBOM\n(Clé privée CI cosign.key)"]
-  SIGN --> VER{"Portail Admission Prod\ncosign verify (cosign.pub)"}
-  VER -->|"Signature & Digest Valides"| RUN["Déploiement Autorisé"]
-  VER -->|"Tag muté ou non signé"| REJECT["REJET IMMÉDIAT (Alerte Sécurité)"]`,
-    mermaidCaption: 'Chaîne d’intégrité Supply-Chain de bout en bout : construction multi-stage Distroless, scellement par digest SHA-256, signature Cosign et vérification avant exécution.',
-    comparisonTable: [
-      {
-        methode: 'Debian Standard\n(python:3.12.8)',
-        principe: 'Image complète (~1 Go) embarquant compilateurs C, utilitaires réseau, shell bash, apt et des centaines de librairies système.',
-        quand: 'Uniquement comme étape temporaire de compilation (AS builder) ; à proscrire en image finale de production (trop lourde, trop de CVE).'
-      },
-      {
-        methode: 'Alpine Linux\n(python:3.12.8-alpine)',
-        principe: 'Très légère (~50 Mo) basée sur musl libc et BusyBox (/bin/sh inclus), mais incompatible avec les roues Python binaires manylinux (glibc).',
-        quand: 'Excellente pour des binaires statiques Go/Rust ou outils réseau, mais ralentit souvent les builds Python utilisant cryptography/numpy.'
-      },
-      {
-        methode: 'Debian-Slim\n(python:3.12.8-slim)',
-        principe: 'Debian épurée (~130 Mo décompressé) conservant la vraie glibc officielle pour les wheels Python tout en retirant les compilateurs lourds.',
-        quand: 'Standard polyvalent en entreprise pour Python 3.12 + Tornado (excellent compromis compatibilité, légèreté et simplicité).'
-      },
-      {
-        methode: 'Distroless / Wolfi Minimal\n(Sans shell ni gestionnaire)',
-        principe: 'Contient strictement le runtime applicatif, glibc, tzdata et certificats CA : aucun /bin/sh, aucun apt/apk, surface CVE minimale.',
-        quand: 'Environnements critiques haute sécurité (banque, santé, paiement, SLSA 3) exigeant une neutralisation maximale des attaques post-exploitation.'
-      }
-    ],
-    misconceptionsTable: [
-      {
-        croyance: '« Un scan Trivy à 0 CVE garantit que l’image vient bien de notre équipe et n’a pas de backdoor »',
-        realite: 'Trivy compare les versions des bibliothèques connues contre la base publique des CVE : si un attaquant injecte son propre script malveillant inédit dans votre image et écrase le tag :1.2.0, Trivy affichera 0 CVE connue !',
-        reflexe: 'Complétez toujours le scan CVE (Trivy) par la vérification de signature cryptographique (cosign verify) sur le digest @sha256.'
-      },
-      {
-        croyance: '« Configurer --extra-index-url vers notre Nexus privé protège contre les paquets PyPI malveillants »',
-        realite: 'Piège majeur de Dependency Confusion : avec --extra-index-url, pip interroge à la fois Nexus ET PyPI public, puis installe le numéro de version le plus élevé ! Un paquet pirate v99.0.0 sur PyPI public écrasera votre paquet interne v1.2.0.',
-        reflexe: 'En réseau d’entreprise, utilisez exclusivement --index-url pointant vers votre groupe proxy Nexus interne (ou --no-index en Air-Gap).'
-      },
-      {
-        croyance: '« Construire une image Docker sur mon PC Intel/AMD64 garantit qu’elle tournera sur un serveur ARM64 »',
-        realite: 'Les instructions machine compilées dans une image linux/amd64 ne s’exécutent pas nativement sur un processeur ARM64 (Graviton, Apple Silicon, Raspberry) : le conteneur échoue avec « exec format error ».',
-        reflexe: 'Publiez un manifeste multi-architecture propre avec docker buildx build --platform linux/amd64,linux/arm64.'
-      }
-    ],
-    subTopics: [
-      {
-        subtitle: 'Comprendre les 3 premiers niveaux SLSA (Supply-chain Levels for Software Artifacts) sans jargon',
-        text: "SLSA est une échelle progressive de maturité sécurité : au Niveau 1, le build est 100 % scripté et génère automatiquement une fiche de provenance + SBOM (plus aucun build manuel sur le laptop d'un dev). Au Niveau 2, le build tourne sur un orchestrateur CI dédié qui signe cryptographiquement la provenance. Au Niveau 3, les agents de build sont éphémères, isolés entre chaque exécution, et la clé privée de signature est protégée hors de portée des scripts utilisateurs."
-      }
-    ],
-    codeLabel: 'Signature & Vérification Cryptographique 100 % Offline d’une Image par Digest avec Cosign',
-    codeExample: `# 1. Générer une paire de clés cryptographiques locale (cosign.key privée en Vault CI / cosign.pub publique sur les serveurs Prod) :
-COSIGN_PASSWORD="" cosign generate-key-pair
-
-# 2. Pousser l'image dans le Registry privé local (:5000) et récupérer son Digest SHA-256 immuable :
-docker push 127.0.0.1:5000/pulse-order:1.2.0
-DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' 127.0.0.1:5000/pulse-order:1.2.0)
-echo "Artefact scellé : $DIGEST"
-
-# 3. Signer mathématiquement le Digest immuable (et JAMAIS un simple tag mutable !) :
-COSIGN_PASSWORD="" cosign sign --key cosign.key "$DIGEST"
-
-# 4. Côté Production : bloquer tout déploiement si la signature cryptographique est absente ou invalide (set -e) :
-cosign verify --key cosign.pub "$DIGEST"
-docker run -d --name pulse-verified -p 127.0.0.1:8881:8888 "$DIGEST"`
   }
 ];
 
@@ -3923,119 +3923,8 @@ jobs:
     ]
   },
   {
-    id: 'd4-ch-traps',
-    title: '8. Idées Reçues & Erreurs Classiques de Débutant dans les Pipelines (Jenkins, YAML, Runners & Secrets)',
-    paragraphs: [
-      "Quand on passe d'un script local exécuté dans son terminal à un orchestrateur distribué (Jenkins, GitLab CI, GitHub Actions), les règles du jeu changent complètement : chaque étape lance un sous-shell éphémère, chaque job peut s'exécuter sur une machine différente, et le moindre accès à docker.sock ou à un secret mal protégé engage la sécurité de toute l'entreprise.",
-      "Déconstruisons les 8 idées reçues majeures sur l'orchestration CI/CD et les 8 erreurs classiques de débutant à éviter dans vos Jenkinsfile et pipelines YAML :"
-    ],
-    misconceptionsTable: [
-      {
-        croyance: '« Le serveur Jenkins Controller (:8090) est fait pour compiler et exécuter tous les builds »',
-        realite: 'Exécuter des jobs lourds directement sur le Controller sature sa mémoire JVM et — pire — permet à n’importe quel script de build d’accéder aux fichiers internes /var/lib/jenkins/secrets/ ! En production, le Controller orchestre uniquement (0 exécuteur local) et délègue tout aux Agents.',
-        reflexe: 'Configurez des Agents dédiés (VM Linux, conteneurs éphémères) avec des droits limités au strict nécessaire.'
-      },
-      {
-        croyance: '« Les fichiers créés au Job 1 sont automatiquement présents sur le disque au Job 2 »',
-        realite: 'Dans un pipeline moderne (GitLab CI, GitHub Actions ou Jenkins multi-agents), chaque Job démarre dans un espace de travail propre, souvent sur un autre conteneur ou un autre serveur ! Tout fichier non exporté est détruit à la fin du Job 1.',
-        reflexe: 'Transmettez explicitement les livrables entre jobs via stash/unstash (Jenkins), artifacts: (YAML) ou un Registry interne.'
-      },
-      {
-        croyance: '« Faire export VERSION=1.2.0 dans un bloc sh / run: garde la variable pour l’étape suivante »',
-        realite: 'Chaque bloc sh "..." (Jenkins) ou - run: (GitHub Actions) démarre un processus Bash tout neuf qui meurt dès la fin du bloc ! Toutes les variables exportées en mémoire dans ce sous-shell s’évaporent instantanément.',
-        reflexe: 'Déclarez les variables partagées dans le bloc environment {} du Jenkinsfile (ou écrivez dans $GITHUB_ENV en YAML).'
-      },
-      {
-        croyance: '« Comme Jenkins / GitHub masque les secrets avec ***, aucun développeur ne peut les lire »',
-        realite: 'Le masquage *** n’est qu’un filtre texte appliqué à l’affichage console ! Si une Pull Request non vérifiée a le droit d’exécuter echo "$SECRET" | base64 sur un agent connecté aux secrets de prod, la valeur est exfiltrée trivialement.',
-        reflexe: 'Isoler les secrets de Production (Protected Branches / Environments + approbation humaine + tokens Vault à durée de vie 5 min).'
-      },
-      {
-        croyance: '« En YAML, Tab et Espaces sont équivalents, et écrire NO ou on donne toujours du texte »',
-        realite: 'La spécification YAML interdit formellement le caractère Tabulation (\\t) pour l’indentation (erreur immédiate). De plus, en YAML 1.1, les mots non entourés de guillemets comme on, off, yes, no, NO sont convertis en booléens true/false !',
-        reflexe: 'Réglez votre éditeur sur 2 espaces (zéro Tab), entourez les chaînes ambiguës de guillemets ("on":, "NO") et validez avec python3 -c "import yaml...".'
-      },
-      {
-        croyance: '« Monter /var/run/docker.sock dans un Agent CI est un simple réglage sans conséquence sécurité »',
-        realite: 'Parler à /var/run/docker.sock revient exactement à posséder les droits root complets sur la machine hôte (un simple docker run -v /:/host permet de lire et modifier tout le système hôte) !',
-        reflexe: 'Réservez les agents Docker aux dépôts internes de confiance, nettoyez les conteneurs en post { always } ou utilisez BuildKit rootless / Kaniko.'
-      },
-      {
-        croyance: '« Écrire uses: actions/outil@main (ou image: outil:latest) est idéal pour profiter des correctifs »',
-        realite: 'C’est le vecteur N°1 des attaques Supply Chain : si le dépôt tiers @main est piraté cette nuit, votre pipeline exécutera demain matin le code malveillant de l’attaquant avec accès à votre code et vos jetons CI !',
-        reflexe: 'Épinglez toujours un SHA de commit complet immuable (ou hébergez une copie auditée de l’outil dans votre Gitea / Nexus interne).'
-      },
-      {
-        croyance: '« Plus un pipeline aligne d’étapes longues (45 min), plus la qualité est élevée »',
-        realite: 'Au-delà de 10 minutes d’attente, les développeurs cessent de pousser de petits commits fréquents : ils accumulent 3 jours de code d’un bloc, ce qui multiplie les conflits et ralentit toute l’entreprise.',
-        reflexe: 'Parallélisez le DAG (Lint + SAST + Audit en simultané < 3 min) en Fail-Fast, et réservez les tests de charge lourds aux builds nocturnes.'
-      }
-    ],
-    blindTrapsTable: [
-      {
-        aveugle: 'Cliquer 4 fois sur\n« Relancer le build »',
-        danger: "Espérer qu'un pipeline ROUGE devienne VERT par hasard gaspille les agents CI et dissimule un test non déterministe (flaky) ou une vraie régression.",
-        ingenieur: 'Ouvrir le 1er stage rouge,\nlire la trace exacte et reproduire en local'
-      },
-      {
-        aveugle: 'pytest || true\nou continue-on-error: true',
-        danger: "Force le code de sortie à 0 même si 40 tests ou Trivy échouent : l'orchestrateur croit que tout est valide et pousse une image vulnérable ou cassée en production !",
-        ingenieur: 'Ne JAMAIS étouffer exit != 0 ;\nréparer la cause ou faire git revert'
-      },
-      {
-        aveugle: 'Mot de passe ou token écrit\nen dur dans Jenkinsfile / YAML',
-        danger: "Le secret est répliqué sur le disque (.git/objects/) de chaque personne qui clone le dépôt et reste lisible dans l'historique même après suppression.",
-        ingenieur: 'withCredentials(...) Jenkins\nou injection dynamique HashiCorp Vault'
-      },
-      {
-        aveugle: 'Créer ses jobs à la souris\ndans l’UI (« Freestyle »)',
-        danger: "Aucune trace de qui a changé quoi, aucune revue en Pull Request, et perte totale de la configuration si le serveur Jenkins crashe sans backup XML.",
-        ingenieur: '100 % Pipeline-as-Code :\nJenkinsfile versionné dans Git'
-      },
-      {
-        aveugle: 'Oublier le nettoyage\npost { always { ... } }',
-        danger: "Si le smoke-test plante à mi-chemin, le conteneur de test reste vivant sur le port 18888 : tous les builds suivants échouent avec « Bind: address already in use » et le disque sature !",
-        ingenieur: 'Bloc post { always { sh "docker rm -f ..." } }\nexécuté même en cas de crash'
-      },
-      {
-        aveugle: 'Pipeline sans timeout global\n(commande interactive bloquée)',
-        danger: "Un script qui attend une confirmation clavier [y/N] (faute de -y / --quiet) gèle l'exécuteur Jenkins pendant toute la nuit et bloque toute la file d'attente de l'équipe.",
-        ingenieur: 'options { timeout(time: 10, unit: "MINUTES") }\n+ drapeaux non-interactifs (-y)'
-      },
-      {
-        aveugle: 'Ignorer le Shallow Clone\n(fetch-depth: 1 par défaut)',
-        danger: "Les orchestrateurs ne clonent souvent que le dernier commit pour aller vite : SonarQube (blame), git describe ou les comparaisons git diff main...HEAD échouent alors mystérieusement.",
-        ingenieur: 'Configurer fetch-depth: 0\nquand l’analyse d’historique est requise'
-      },
-      {
-        aveugle: 'Déclencher le stage Deploy\nsur toutes les branches push',
-        danger: "Un développeur pousse une branche brouillon feature/test-wip et écrase accidentellement l'environnement de Staging ou de Production avec du code non relu !",
-        ingenieur: 'Verrouiller Deploy via when { branch "main" }\nou rules: if $CI_COMMIT_TAG'
-      }
-    ],
-    mermaidDiagram: `flowchart LR
-  subgraph S1["Stage 1 (Agent A · Sous-shell Bash #1)"]
-    E1["sh 'export TMP_VAR=ok'\nCrée build/rapport.xml"] --> END1["Fin du bloc sh :\nTMP_VAR disparaît !\nDisque Agent A isolé"]
-  end
-  subgraph S2["Stage 2 (Agent B · Sous-shell Bash #2)"]
-    START2["Espace vierge :\nTMP_VAR est vide\nrapport.xml absent !"]
-  end
-  END1 -.->|"Solution : environment {} + stash / artifacts / Registry"| START2`,
-    mermaidCaption: 'Pourquoi les variables locales (export) et les fichiers non archivés disparaissent d’une étape ou d’un agent CI à l’autre.',
-    callout: {
-      title: 'Les 3 Garde-Fous Obligatoires de tout Jenkinsfile de Production',
-      body: "Avant de valider un Jenkinsfile en revue de code, vérifiez systématiquement la présence : (1) d'un bloc options { timeout(time: 10, unit: 'MINUTES') ; disableConcurrentBuilds() }, (2) d'aucun secret hors de withCredentials / Vault, et (3) d'un bloc post { always { ... } } garantissant le nettoyage des conteneurs temporaires."
-    },
-    codeLabel: 'Squelette défensif anti-pièges pour Jenkinsfile & Validation syntaxique YAML avant commit',
-    codeExample: `# 1. Valider un fichier YAML localement en 0,1s AVANT tout git commit (détecte Tabs et erreurs d'indentation) :
-python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci-pipeline.yml')); print('YAML 100% valide')"
-
-# 2. Vérifier qu'aucun secret ni '|| true' dangereux ne s'est glissé dans vos fichiers de pipeline :
-grep -rnE "(\\|\\| true|continue-on-error:\\s*true|PASSWORD\\s*=)" Jenkinsfile .gitlab-ci.yml .github/ || echo "Aucun anti-pattern détecté"`
-  },
-  {
     id: 'd4-ch7-gitops-promotion',
-    title: '9. Du Pipeline Push au GitOps Pull, Matrices Parallèles & Promotion d’Artefact Unique (Dev -> Staging -> Prod)',
+    title: '8. Du Pipeline Push au GitOps Pull, Matrices Parallèles & Promotion d’Artefact Unique (Dev -> Staging -> Prod)',
     paragraphs: [
       "L'anti-pattern le plus répandu dans les pipelines d'entreprise consiste à relancer un nouveau docker build sur chaque branche d'environnement : un build pour dev, un deuxième build trois jours plus tard pour staging, puis un troisième build le vendredi pour prod. Pourquoi est-ce dangereux ? Parce qu'entre lundi et vendredi, un paquet système apt, une sous-dépendance transitive non figée ou une couche de base a pu changer : le binaire qui atterrit en production le vendredi n'est PLUS bit pour bit celui que votre équipe QA a certifié en Staging toute la semaine !",
       "La règle d'architecture moderne est la Promotion d'Artefact Immuable Unique : le pipeline CI (après avoir exécuté ses Matrices Parallèles sur Python 3.11 / 3.12 et ses lots de tests découpés en shards) construit l'image OCI UNE SEULE FOIS, calcule son empreinte cryptographique immuable (pulse-order@sha256:4e91c8b2...), la signe avec Cosign, puis promeut exactement ce MÊME digest SHA-256 de Dev vers Staging puis vers Prod. Seules les variables d'environnement externes et les baux dynamiques HashiCorp Vault changent d'un environnement à l'autre.",
@@ -4143,6 +4032,117 @@ promote-prod-via-gitops-pull:
   when: manual
   script:
     - echo "Promotion GitOps Pull sans aucun rebuild : mise à jour de k8s/prod/deployment.yaml vers $IMAGE_DIGEST"`
+  },
+  {
+    id: 'd4-ch-traps',
+    title: '9. Idées Reçues & Erreurs Classiques de Débutant dans les Pipelines (Jenkins, YAML, Runners & Secrets)',
+    paragraphs: [
+      "Quand on passe d'un script local exécuté dans son terminal à un orchestrateur distribué (Jenkins, GitLab CI, GitHub Actions), les règles du jeu changent complètement : chaque étape lance un sous-shell éphémère, chaque job peut s'exécuter sur une machine différente, et le moindre accès à docker.sock ou à un secret mal protégé engage la sécurité de toute l'entreprise.",
+      "Déconstruisons les 8 idées reçues majeures sur l'orchestration CI/CD et les 8 erreurs classiques de débutant à éviter dans vos Jenkinsfile et pipelines YAML :"
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Le serveur Jenkins Controller (:8090) est fait pour compiler et exécuter tous les builds »',
+        realite: 'Exécuter des jobs lourds directement sur le Controller sature sa mémoire JVM et — pire — permet à n’importe quel script de build d’accéder aux fichiers internes /var/lib/jenkins/secrets/ ! En production, le Controller orchestre uniquement (0 exécuteur local) et délègue tout aux Agents.',
+        reflexe: 'Configurez des Agents dédiés (VM Linux, conteneurs éphémères) avec des droits limités au strict nécessaire.'
+      },
+      {
+        croyance: '« Les fichiers créés au Job 1 sont automatiquement présents sur le disque au Job 2 »',
+        realite: 'Dans un pipeline moderne (GitLab CI, GitHub Actions ou Jenkins multi-agents), chaque Job démarre dans un espace de travail propre, souvent sur un autre conteneur ou un autre serveur ! Tout fichier non exporté est détruit à la fin du Job 1.',
+        reflexe: 'Transmettez explicitement les livrables entre jobs via stash/unstash (Jenkins), artifacts: (YAML) ou un Registry interne.'
+      },
+      {
+        croyance: '« Faire export VERSION=1.2.0 dans un bloc sh / run: garde la variable pour l’étape suivante »',
+        realite: 'Chaque bloc sh "..." (Jenkins) ou - run: (GitHub Actions) démarre un processus Bash tout neuf qui meurt dès la fin du bloc ! Toutes les variables exportées en mémoire dans ce sous-shell s’évaporent instantanément.',
+        reflexe: 'Déclarez les variables partagées dans le bloc environment {} du Jenkinsfile (ou écrivez dans $GITHUB_ENV en YAML).'
+      },
+      {
+        croyance: '« Comme Jenkins / GitHub masque les secrets avec ***, aucun développeur ne peut les lire »',
+        realite: 'Le masquage *** n’est qu’un filtre texte appliqué à l’affichage console ! Si une Pull Request non vérifiée a le droit d’exécuter echo "$SECRET" | base64 sur un agent connecté aux secrets de prod, la valeur est exfiltrée trivialement.',
+        reflexe: 'Isoler les secrets de Production (Protected Branches / Environments + approbation humaine + tokens Vault à durée de vie 5 min).'
+      },
+      {
+        croyance: '« En YAML, Tab et Espaces sont équivalents, et écrire NO ou on donne toujours du texte »',
+        realite: 'La spécification YAML interdit formellement le caractère Tabulation (\\t) pour l’indentation (erreur immédiate). De plus, en YAML 1.1, les mots non entourés de guillemets comme on, off, yes, no, NO sont convertis en booléens true/false !',
+        reflexe: 'Réglez votre éditeur sur 2 espaces (zéro Tab), entourez les chaînes ambiguës de guillemets ("on":, "NO") et validez avec python3 -c "import yaml...".'
+      },
+      {
+        croyance: '« Monter /var/run/docker.sock dans un Agent CI est un simple réglage sans conséquence sécurité »',
+        realite: 'Parler à /var/run/docker.sock revient exactement à posséder les droits root complets sur la machine hôte (un simple docker run -v /:/host permet de lire et modifier tout le système hôte) !',
+        reflexe: 'Réservez les agents Docker aux dépôts internes de confiance, nettoyez les conteneurs en post { always } ou utilisez BuildKit rootless / Kaniko.'
+      },
+      {
+        croyance: '« Écrire uses: actions/outil@main (ou image: outil:latest) est idéal pour profiter des correctifs »',
+        realite: 'C’est le vecteur N°1 des attaques Supply Chain : si le dépôt tiers @main est piraté cette nuit, votre pipeline exécutera demain matin le code malveillant de l’attaquant avec accès à votre code et vos jetons CI !',
+        reflexe: 'Épinglez toujours un SHA de commit complet immuable (ou hébergez une copie auditée de l’outil dans votre Gitea / Nexus interne).'
+      },
+      {
+        croyance: '« Plus un pipeline aligne d’étapes longues (45 min), plus la qualité est élevée »',
+        realite: 'Au-delà de 10 minutes d’attente, les développeurs cessent de pousser de petits commits fréquents : ils accumulent 3 jours de code d’un bloc, ce qui multiplie les conflits et ralentit toute l’entreprise.',
+        reflexe: 'Parallélisez le DAG (Lint + SAST + Audit en simultané < 3 min) en Fail-Fast, et réservez les tests de charge lourds aux builds nocturnes.'
+      }
+    ],
+    blindTrapsTable: [
+      {
+        aveugle: 'Cliquer 4 fois sur\n« Relancer le build »',
+        danger: "Espérer qu'un pipeline ROUGE devienne VERT par hasard gaspille les agents CI et dissimule un test non déterministe (flaky) ou une vraie régression.",
+        ingenieur: 'Ouvrir le 1er stage rouge,\nlire la trace exacte et reproduire en local'
+      },
+      {
+        aveugle: 'pytest || true\nou continue-on-error: true',
+        danger: "Force le code de sortie à 0 même si 40 tests ou Trivy échouent : l'orchestrateur croit que tout est valide et pousse une image vulnérable ou cassée en production !",
+        ingenieur: 'Ne JAMAIS étouffer exit != 0 ;\nréparer la cause ou faire git revert'
+      },
+      {
+        aveugle: 'Mot de passe ou token écrit\nen dur dans Jenkinsfile / YAML',
+        danger: "Le secret est répliqué sur le disque (.git/objects/) de chaque personne qui clone le dépôt et reste lisible dans l'historique même après suppression.",
+        ingenieur: 'withCredentials(...) Jenkins\nou injection dynamique HashiCorp Vault'
+      },
+      {
+        aveugle: 'Créer ses jobs à la souris\ndans l’UI (« Freestyle »)',
+        danger: "Aucune trace de qui a changé quoi, aucune revue en Pull Request, et perte totale de la configuration si le serveur Jenkins crashe sans backup XML.",
+        ingenieur: '100 % Pipeline-as-Code :\nJenkinsfile versionné dans Git'
+      },
+      {
+        aveugle: 'Oublier le nettoyage\npost { always { ... } }',
+        danger: "Si le smoke-test plante à mi-chemin, le conteneur de test reste vivant sur le port 18888 : tous les builds suivants échouent avec « Bind: address already in use » et le disque sature !",
+        ingenieur: 'Bloc post { always { sh "docker rm -f ..." } }\nexécuté même en cas de crash'
+      },
+      {
+        aveugle: 'Pipeline sans timeout global\n(commande interactive bloquée)',
+        danger: "Un script qui attend une confirmation clavier [y/N] (faute de -y / --quiet) gèle l'exécuteur Jenkins pendant toute la nuit et bloque toute la file d'attente de l'équipe.",
+        ingenieur: 'options { timeout(time: 10, unit: "MINUTES") }\n+ drapeaux non-interactifs (-y)'
+      },
+      {
+        aveugle: 'Ignorer le Shallow Clone\n(fetch-depth: 1 par défaut)',
+        danger: "Les orchestrateurs ne clonent souvent que le dernier commit pour aller vite : SonarQube (blame), git describe ou les comparaisons git diff main...HEAD échouent alors mystérieusement.",
+        ingenieur: 'Configurer fetch-depth: 0\nquand l’analyse d’historique est requise'
+      },
+      {
+        aveugle: 'Déclencher le stage Deploy\nsur toutes les branches push',
+        danger: "Un développeur pousse une branche brouillon feature/test-wip et écrase accidentellement l'environnement de Staging ou de Production avec du code non relu !",
+        ingenieur: 'Verrouiller Deploy via when { branch "main" }\nou rules: if $CI_COMMIT_TAG'
+      }
+    ],
+    mermaidDiagram: `flowchart LR
+  subgraph S1["Stage 1 (Agent A · Sous-shell Bash #1)"]
+    E1["sh 'export TMP_VAR=ok'\nCrée build/rapport.xml"] --> END1["Fin du bloc sh :\nTMP_VAR disparaît !\nDisque Agent A isolé"]
+  end
+  subgraph S2["Stage 2 (Agent B · Sous-shell Bash #2)"]
+    START2["Espace vierge :\nTMP_VAR est vide\nrapport.xml absent !"]
+  end
+  END1 -.->|"Solution : environment {} + stash / artifacts / Registry"| START2`,
+    mermaidCaption: 'Pourquoi les variables locales (export) et les fichiers non archivés disparaissent d’une étape ou d’un agent CI à l’autre.',
+    callout: {
+      title: 'Les 3 Garde-Fous Obligatoires de tout Jenkinsfile de Production',
+      body: "Avant de valider un Jenkinsfile en revue de code, vérifiez systématiquement la présence : (1) d'un bloc options { timeout(time: 10, unit: 'MINUTES') ; disableConcurrentBuilds() }, (2) d'aucun secret hors de withCredentials / Vault, et (3) d'un bloc post { always { ... } } garantissant le nettoyage des conteneurs temporaires."
+    },
+    codeLabel: 'Squelette défensif anti-pièges pour Jenkinsfile & Validation syntaxique YAML avant commit',
+    codeExample: `# 1. Valider un fichier YAML localement en 0,1s AVANT tout git commit (détecte Tabs et erreurs d'indentation) :
+python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci-pipeline.yml')); print('YAML 100% valide')"
+
+# 2. Vérifier qu'aucun secret ni '|| true' dangereux ne s'est glissé dans vos fichiers de pipeline :
+grep -rnE "(\\|\\| true|continue-on-error:\\s*true|PASSWORD\\s*=)" Jenkinsfile .gitlab-ci.yml .github/ || echo "Aucun anti-pattern détecté"`
   }
 ];
 
@@ -4429,8 +4429,127 @@ export const DAY5_THEORY_CHAPTERS_FR = [
     ]
   },
   {
+    id: 'd5-ch7-progressive-dora',
+    title: '6. Progressive Delivery (Blue/Green, Canary, Rolling, Shadow), les 4 Métriques DORA, Golden Signals & Chaos Engineering',
+    paragraphs: [
+      "Comment les plateformes critiques livrent-elles plusieurs fois par jour tout en réduisant leur nombre de pannes ? Elles pratiquent le Progressive Delivery (livraison progressive pilotée par les métriques) en choisissant la stratégie adaptée au rayon d'impact (Blast Radius) acceptable : le Rolling Update remplace les instances une par une à coût matériel constant ; le Blue/Green double temporairement la capacité pour une bascule atomique et un rollback en moins d'une seconde ; le Canary pondéré expose d'abord la nouvelle version à 5 % puis 25 % et 100 % du trafic réel sous surveillance automatique ; et le Shadow Traffic (Traffic Mirroring / Dark Launch) duplique silencieusement en arrière-plan une copie du trafic réel de v1 vers v2 sans jamais renvoyer la réponse de v2 au client — idéal pour mesurer la tenue en charge d'un nouveau moteur de calcul PulseOrder avec zéro risque client !",
+      "Pour mesurer objectivement la performance d'une organisation DevOps sans tomber dans des indicateurs vaniteux (comme le nombre de lignes de code), le programme de recherche DORA (DevOps Research and Assessment) a établi les 4 métriques scientifiques de référence mondiale : deux métriques de vélocité — (1) Deployment Frequency (fréquence de mise en production) et (2) Lead Time for Changes (délai entre un commit et son exécution en production) — équilibrées par deux métriques de stabilité — (3) Change Failure Rate (CFR : pourcentage de déploiements causant un incident ou rollback) et (4) Mean Time To Restore / Failed Deployment Recovery Time (MTTR : temps moyen pour restaurer le service). En parallèle, en exploitation temps réel, l'ingénierie SRE Google surveille chaque service à travers les 4 Signaux d'Or (Golden Signals) : Latency (temps de réponse p95/p99 en séparant succès et erreurs !), Traffic (requêtes/seconde), Errors (taux HTTP 5xx ou réponses métier invalides) et Saturation (taux de remplissage RAM, CPU, pool de connexions SQL ou file d'attente Tornado).",
+      "Enfin, un système distribué robuste ne suppose jamais que le réseau est parfait : si un service partenaire ralentit pendant un Canary et que chaque worker Tornado réessaie 5 fois immédiatement à 0 ms d'intervalle, vous déclenchez vous-même une Tempête de Retries (Retry Storm / Thundering Herd) qui achève tout le système ! On protège donc chaque appel externe par trois mécanismes : un Timeout strict, un Backoff Exponentiel avec Jitter aléatoire (étaler les réessais : 200ms + aléa, 400ms + aléa, 800ms + aléa) et un Circuit Breaker (Disjoncteur qui s'ouvre immédiatement en échec rapide Fail-Fast dès que l'aval dépasse un seuil d'erreur, puis teste sa guérison en Half-Open). Et pour vérifier que ces protections fonctionnent AVANT une vraie crise, le Chaos Engineering organise des Game Days encadrés (en Staging d'abord, avec hypothèse d'état stable et bouton d'arrêt immédiat) où l'on injecte volontairement 250 ms de latence ou la perte d'un conteneur."
+    ],
+    callout: {
+      title: 'Gouvernance par le Budget d’Erreur SLO : quand accélérer vs quand geler les nouvelles fonctionnalités',
+      body: "Si votre objectif SLO est de 99,9 % de requêtes réussies sur 30 jours (43 200 minutes), votre équipe dispose d'un « Budget d'Erreur » mensuel de 0,1 % (soit l'équivalent de 43,2 minutes d'indisponibilité). Tant que le budget est positif, l'équipe déploie fréquemment en Canary. Si deux incidents consomment 100 % du budget avant la fin du mois, la règle SRE est mathématique et sans dispute : gel temporaire des nouvelles fonctionnalités (hors sécurité) jusqu'à ce que les tests de contrat, le Circuit Breaker et l'auto-rollback soient renforcés !"
+    },
+    mermaidDiagram: `flowchart LR
+  TRAF["Trafic Clients (100%)"] --> NGX["Nginx Canary (split_clients / weight)"]
+  NGX -->|"90% Stable"| BLUE["PulseOrder v1.1 (Bleu :8881)"]
+  NGX -->|"10% Canary"| GREEN["PulseOrder v2.0 (Vert :8882)"]
+  NGX -.->|"Copie asynchrone (0 impact client)"| SHAD["Shadow / Mirror (Test charge lecture)"]
+  GREEN --> GOLD{"4 Golden Signals\nLatence p99 · Trafic · Erreurs 5xx · Saturation"}
+  GOLD -->|"SLO respecté (0% 5xx, p99 < 150ms)"| FULL["Promotion Progressive : 10% -> 50% -> 100%"]
+  GOLD -->|"Pic 5xx ou Saturation : Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]`,
+    mermaidCaption: 'Architecture Progressive Delivery combinant routage Canary pondéré, Traffic Mirroring, surveillance des 4 Golden Signals et coupure instantanée préservant le MTTR DORA.',
+    comparisonTable: [
+      {
+        methode: 'Rolling Update\n(Remplacement Nœud par Nœud)',
+        principe: 'Remplace progressivement les réplicas v1 par v2 (ex: maxUnavailable=0, maxSurge=1 sur Kubernetes) sans doubler tout le parc.',
+        quand: 'Mises à jour courantes rétro-compatibles sur cluster Kubernetes, mais rollback plus lent qu’un switch Blue/Green.'
+      },
+      {
+        methode: 'Blue / Green\n(Double Environnement Actif/Veille)',
+        principe: 'Démarre 100 % de la capacité v2 à côté de v1, valide les Smoke Tests en privé, puis bascule tout le routeur d’un coup.',
+        quand: 'Quand on exige zéro coexistence prolongée v1/v2 pour les clients et un retour arrière garanti en moins d’une seconde.'
+      },
+      {
+        methode: 'Canary Release Pondéré\n(1% -> 10% -> 50% -> 100%)',
+        principe: 'Expose uniquement une petite fraction du trafic réel à v2 et compare ses Golden Signals (p99, 5xx) à la ligne de base v1.',
+        quand: 'Changements à fort enjeu sur API à haut trafic : limite le Blast Radius d’une régression imprévue à quelques pourcents.'
+      },
+      {
+        methode: 'Shadow / Traffic Mirroring\n(Duplication silencieuse)',
+        principe: 'Le proxy envoie une copie asynchrone des requêtes réelles vers v2 et ignore la réponse de v2 côté client.',
+        quand: 'Idéal pour valider la performance réelle d’un nouvel algorithme en lecture (attention : désactiver écritures/paiements réels en Shadow !).'
+      }
+    ],
+    misconceptionsTable: [
+      {
+        croyance: '« Pour baisser notre taux d’échec (Change Failure Rate DORA), il suffit de déployer moins souvent (une fois par mois) »',
+        realite: 'Les données DORA sur des milliers d’équipes prouvent l’exact opposé : retenir 1 mois de changements crée un déploiement géant à très haut risque qui explose le Change Failure Rate ET allonge le MTTR car on ne sait plus quel commit parmi 300 est coupable !',
+        reflexe: 'Livrez de petits lots quotidiens en Canary : un petit changement isolé est trivial à diagnostiquer et à annuler en < 1 seconde.'
+      },
+      {
+        croyance: '« Ajouter 5 réessais immédiats (retries sans délai) rend automatiquement un appel HTTP plus fiable »',
+        realite: 'Si le service aval est saturé (CPU 100 %), 5 retries synchrones immédiats multiplient instantanément sa charge entrante par 5 (Retry Storm) : vous empêchez le service de récupérer et saturez vos propres workers Tornado !',
+        reflexe: 'Associez toujours : Timeout court + max 2 ou 3 retries avec Backoff Exponentiel + Jitter aléatoire + Circuit Breaker.'
+      },
+      {
+        croyance: '« Le Chaos Engineering consiste à éteindre des serveurs au hasard le vendredi en production sans prévenir »',
+        realite: 'Tuer des machines à l’aveugle sans observabilité ni filet d’arrêt n’est pas de l’ingénierie, c’est du sabotage ! Le Chaos Engineering suit une méthode scientifique stricte : hypothèse mesurable, rayon d’impact minimal (Staging d’abord) et arrêt automatique.',
+        reflexe: 'Commencez vos Game Days en Staging avec des métriques Prometheus sous les yeux et une commande d’annulation immédiate prête.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: 'Les 4 Repères DORA Niveau Élite / Haute Performance à retenir',
+        text: "Une équipe de niveau Élite/Haute Performance atteint simultanément : (1) Deployment Frequency : à la demande (plusieurs déploiements par jour), (2) Lead Time for Changes : moins d'une journée (voire moins d'une heure du commit à la prod), (3) Change Failure Rate : inférieur à 5–15 %, et (4) Recovery Time (MTTR) : moins d'une heure (et moins d'une minute grâce à l'auto-rollback Blue/Green ou Canary)."
+      }
+    ],
+    codeLabel: 'Configuration Nginx de Canary Pondéré (90 % Stable Blue :8881 / 10 % Canary Green :8882) avec Upstream Weights',
+    codeExample: `upstream pulse_order_canary_pool {
+    # 90% des requêtes vont sur la version stable v1.1 (Slot Bleu)
+    server 127.0.0.1:8881 weight=90 max_fails=2 fail_timeout=5s;
+    # 10% des requêtes testent la candidate v2.0 (Slot Vert) + éjection auto si 2 échecs !
+    server 127.0.0.1:8882 weight=10 max_fails=2 fail_timeout=5s;
+    keepalive 32;
+}
+
+# Alternative déterministe par client/requête avec split_clients (même utilisateur = même version) :
+split_clients "\${remote_addr}\${http_x_user_session}" $pulse_target_slot {
+    10%     127.0.0.1:8882;
+    *       127.0.0.1:8881;
+}
+
+server {
+    listen 80;
+    server_name pulse.interne;
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 5s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_pass http://pulse_order_canary_pool;
+    }
+}`,
+    secondaryCodeLabel: 'Échantillonner la répartition Canary en ligne de commande & Couper le Canary en < 1 seconde',
+    secondaryCodeExample: `# 1. Valider la configuration Nginx Canary et recharger les workers à chaud (0 coupure) :
+sudo nginx -t && sudo systemctl reload nginx
+
+# 2. Envoyer 20 requêtes sur /healthz et compter la répartition réelle Blue (v1.1.0) vs Green (v2.0.0) :
+for i in $(seq 1 20); do curl -fsS http://127.0.0.1/healthz; echo ""; done | sort | uniq -c
+
+# 3. Coupure d'urgence Canary (< 1s) si le Golden Signal d'erreurs 5xx dépasse le seuil SLO :
+./scripts/rollback-blue-green.sh`
+  },
+  {
+    id: 'd5-ch6',
+    title: '7. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana',
+    paragraphs: [
+      "Votre script Bash deploy-blue-green.sh fonctionne parfaitement sur 1 serveur Ubuntu. En entreprise, trois outils souverains prennent le relais pour industrialiser la production :",
+      "• Ansible (Déploiement SSH sans agent) : Exécute vos déploiements Nginx/Docker en parallèle sur 50 serveurs Ubuntu via SSH de façon idempotente (Templates Jinja2 + Handlers Nginx + chiffrement ansible-vault).",
+      "• ArgoCD (GitOps sur Kubernetes / k3s / Minikube) : Surveille votre dépôt Git interne et synchronise automatiquement vos manifests k8s/ avec auto-réparation (Self-Heal).",
+      "• Prometheus + Grafana + Loki (Observabilité 100 % locale) : Remplace Datadog/CloudWatch en collectant les métriques (/metrics), déclenchant de vraies alertes (alerts.yml) et centralisant tous les logs conteneurs."
+    ],
+    callout: {
+      title: 'Bouquet Final du TP Jour 5 & Ateliers Dédiés',
+      body: "Les Étapes 6 et 7 du TP Jour 5 couronnent le bootcamp en lançant votre supervision Prometheus + Grafana (:9090 / :3001) et votre premier déploiement Ansible. Retrouvez les sessions complètes 4h00 dans Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD et 6. Prometheus & Grafana."
+    }
+  },
+  {
     id: 'd5-ch-traps',
-    title: '6. Idées Reçues & Erreurs Classiques de Débutant en Mise en Production, SQL, Rollback & Observabilité',
+    title: '8. Idées Reçues & Erreurs Classiques de Débutant en Mise en Production, SQL, Rollback & Observabilité',
     paragraphs: [
       "La mise en production est le moment de vérité où chaque fausse croyance se paie immédiatement devant de vrais utilisateurs : croire qu'un conteneur « Up » est sain, penser que Blue/Green isole magiquement la base de données SQL, se fier à une latence moyenne flatteuse ou dépanner à la main en SSH directement sur le serveur.",
       "Clarifions les 8 idées reçues les plus répandues sur le Déploiement Continu et l'Observabilité SRE, ainsi que les 8 erreurs classiques de débutant en production :"
@@ -4540,125 +4659,6 @@ curl -fsS http://127.0.0.1:8882/healthz && echo " -> Slot Vert SAIN"
 sudo nginx -t && sudo systemctl reload nginx
 
 # 3. En cas d'alerte 5xx sur Prometheus/Grafana : Rollback instantané (< 1s) vers le slot Bleu resté en veille :
-./scripts/rollback-blue-green.sh`
-  },
-  {
-    id: 'd5-ch6',
-    title: '7. Passer de 1 à 100 Serveurs On-Premise : Ansible, ArgoCD (GitOps) & Prometheus / Grafana',
-    paragraphs: [
-      "Votre script Bash deploy-blue-green.sh fonctionne parfaitement sur 1 serveur Ubuntu. En entreprise, trois outils souverains prennent le relais pour industrialiser la production :",
-      "• Ansible (Déploiement SSH sans agent) : Exécute vos déploiements Nginx/Docker en parallèle sur 50 serveurs Ubuntu via SSH de façon idempotente (Templates Jinja2 + Handlers Nginx + chiffrement ansible-vault).",
-      "• ArgoCD (GitOps sur Kubernetes / k3s / Minikube) : Surveille votre dépôt Git interne et synchronise automatiquement vos manifests k8s/ avec auto-réparation (Self-Heal).",
-      "• Prometheus + Grafana + Loki (Observabilité 100 % locale) : Remplace Datadog/CloudWatch en collectant les métriques (/metrics), déclenchant de vraies alertes (alerts.yml) et centralisant tous les logs conteneurs."
-    ],
-    callout: {
-      title: 'Bouquet Final du TP Jour 5 & Ateliers Dédiés',
-      body: "Les Étapes 6 et 7 du TP Jour 5 couronnent le bootcamp en lançant votre supervision Prometheus + Grafana (:9090 / :3001) et votre premier déploiement Ansible. Retrouvez les sessions complètes 4h00 dans Addendum -> 5. Stack On-Premise -> 5. Ansible & ArgoCD et 6. Prometheus & Grafana."
-    }
-  },
-  {
-    id: 'd5-ch7-progressive-dora',
-    title: '8. Progressive Delivery (Blue/Green, Canary, Rolling, Shadow), les 4 Métriques DORA, Golden Signals & Chaos Engineering',
-    paragraphs: [
-      "Comment les plateformes critiques livrent-elles plusieurs fois par jour tout en réduisant leur nombre de pannes ? Elles pratiquent le Progressive Delivery (livraison progressive pilotée par les métriques) en choisissant la stratégie adaptée au rayon d'impact (Blast Radius) acceptable : le Rolling Update remplace les instances une par une à coût matériel constant ; le Blue/Green double temporairement la capacité pour une bascule atomique et un rollback en moins d'une seconde ; le Canary pondéré expose d'abord la nouvelle version à 5 % puis 25 % et 100 % du trafic réel sous surveillance automatique ; et le Shadow Traffic (Traffic Mirroring / Dark Launch) duplique silencieusement en arrière-plan une copie du trafic réel de v1 vers v2 sans jamais renvoyer la réponse de v2 au client — idéal pour mesurer la tenue en charge d'un nouveau moteur de calcul PulseOrder avec zéro risque client !",
-      "Pour mesurer objectivement la performance d'une organisation DevOps sans tomber dans des indicateurs vaniteux (comme le nombre de lignes de code), le programme de recherche DORA (DevOps Research and Assessment) a établi les 4 métriques scientifiques de référence mondiale : deux métriques de vélocité — (1) Deployment Frequency (fréquence de mise en production) et (2) Lead Time for Changes (délai entre un commit et son exécution en production) — équilibrées par deux métriques de stabilité — (3) Change Failure Rate (CFR : pourcentage de déploiements causant un incident ou rollback) et (4) Mean Time To Restore / Failed Deployment Recovery Time (MTTR : temps moyen pour restaurer le service). En parallèle, en exploitation temps réel, l'ingénierie SRE Google surveille chaque service à travers les 4 Signaux d'Or (Golden Signals) : Latency (temps de réponse p95/p99 en séparant succès et erreurs !), Traffic (requêtes/seconde), Errors (taux HTTP 5xx ou réponses métier invalides) et Saturation (taux de remplissage RAM, CPU, pool de connexions SQL ou file d'attente Tornado).",
-      "Enfin, un système distribué robuste ne suppose jamais que le réseau est parfait : si un service partenaire ralentit pendant un Canary et que chaque worker Tornado réessaie 5 fois immédiatement à 0 ms d'intervalle, vous déclenchez vous-même une Tempête de Retries (Retry Storm / Thundering Herd) qui achève tout le système ! On protège donc chaque appel externe par trois mécanismes : un Timeout strict, un Backoff Exponentiel avec Jitter aléatoire (étaler les réessais : 200ms + aléa, 400ms + aléa, 800ms + aléa) et un Circuit Breaker (Disjoncteur qui s'ouvre immédiatement en échec rapide Fail-Fast dès que l'aval dépasse un seuil d'erreur, puis teste sa guérison en Half-Open). Et pour vérifier que ces protections fonctionnent AVANT une vraie crise, le Chaos Engineering organise des Game Days encadrés (en Staging d'abord, avec hypothèse d'état stable et bouton d'arrêt immédiat) où l'on injecte volontairement 250 ms de latence ou la perte d'un conteneur."
-    ],
-    callout: {
-      title: 'Gouvernance par le Budget d’Erreur SLO : quand accélérer vs quand geler les nouvelles fonctionnalités',
-      body: "Si votre objectif SLO est de 99,9 % de requêtes réussies sur 30 jours (43 200 minutes), votre équipe dispose d'un « Budget d'Erreur » mensuel de 0,1 % (soit l'équivalent de 43,2 minutes d'indisponibilité). Tant que le budget est positif, l'équipe déploie fréquemment en Canary. Si deux incidents consomment 100 % du budget avant la fin du mois, la règle SRE est mathématique et sans dispute : gel temporaire des nouvelles fonctionnalités (hors sécurité) jusqu'à ce que les tests de contrat, le Circuit Breaker et l'auto-rollback soient renforcés !"
-    },
-    mermaidDiagram: `flowchart LR
-  TRAF["Trafic Clients (100%)"] --> NGX["Nginx Canary (split_clients / weight)"]
-  NGX -->|"90% Stable"| BLUE["PulseOrder v1.1 (Bleu :8881)"]
-  NGX -->|"10% Canary"| GREEN["PulseOrder v2.0 (Vert :8882)"]
-  NGX -.->|"Copie asynchrone (0 impact client)"| SHAD["Shadow / Mirror (Test charge lecture)"]
-  GREEN --> GOLD{"4 Golden Signals\nLatence p99 · Trafic · Erreurs 5xx · Saturation"}
-  GOLD -->|"SLO respecté (0% 5xx, p99 < 150ms)"| FULL["Promotion Progressive : 10% -> 50% -> 100%"]
-  GOLD -->|"Pic 5xx ou Saturation : Circuit Breaker"| ZERO["Poids Canary = 0% + Reload Nginx (< 1s -> MTTR Élite)"]`,
-    mermaidCaption: 'Architecture Progressive Delivery combinant routage Canary pondéré, Traffic Mirroring, surveillance des 4 Golden Signals et coupure instantanée préservant le MTTR DORA.',
-    comparisonTable: [
-      {
-        methode: 'Rolling Update\n(Remplacement Nœud par Nœud)',
-        principe: 'Remplace progressivement les réplicas v1 par v2 (ex: maxUnavailable=0, maxSurge=1 sur Kubernetes) sans doubler tout le parc.',
-        quand: 'Mises à jour courantes rétro-compatibles sur cluster Kubernetes, mais rollback plus lent qu’un switch Blue/Green.'
-      },
-      {
-        methode: 'Blue / Green\n(Double Environnement Actif/Veille)',
-        principe: 'Démarre 100 % de la capacité v2 à côté de v1, valide les Smoke Tests en privé, puis bascule tout le routeur d’un coup.',
-        quand: 'Quand on exige zéro coexistence prolongée v1/v2 pour les clients et un retour arrière garanti en moins d’une seconde.'
-      },
-      {
-        methode: 'Canary Release Pondéré\n(1% -> 10% -> 50% -> 100%)',
-        principe: 'Expose uniquement une petite fraction du trafic réel à v2 et compare ses Golden Signals (p99, 5xx) à la ligne de base v1.',
-        quand: 'Changements à fort enjeu sur API à haut trafic : limite le Blast Radius d’une régression imprévue à quelques pourcents.'
-      },
-      {
-        methode: 'Shadow / Traffic Mirroring\n(Duplication silencieuse)',
-        principe: 'Le proxy envoie une copie asynchrone des requêtes réelles vers v2 et ignore la réponse de v2 côté client.',
-        quand: 'Idéal pour valider la performance réelle d’un nouvel algorithme en lecture (attention : désactiver écritures/paiements réels en Shadow !).'
-      }
-    ],
-    misconceptionsTable: [
-      {
-        croyance: '« Pour baisser notre taux d’échec (Change Failure Rate DORA), il suffit de déployer moins souvent (une fois par mois) »',
-        realite: 'Les données DORA sur des milliers d’équipes prouvent l’exact opposé : retenir 1 mois de changements crée un déploiement géant à très haut risque qui explose le Change Failure Rate ET allonge le MTTR car on ne sait plus quel commit parmi 300 est coupable !',
-        reflexe: 'Livrez de petits lots quotidiens en Canary : un petit changement isolé est trivial à diagnostiquer et à annuler en < 1 seconde.'
-      },
-      {
-        croyance: '« Ajouter 5 réessais immédiats (retries sans délai) rend automatiquement un appel HTTP plus fiable »',
-        realite: 'Si le service aval est saturé (CPU 100 %), 5 retries synchrones immédiats multiplient instantanément sa charge entrante par 5 (Retry Storm) : vous empêchez le service de récupérer et saturez vos propres workers Tornado !',
-        reflexe: 'Associez toujours : Timeout court + max 2 ou 3 retries avec Backoff Exponentiel + Jitter aléatoire + Circuit Breaker.'
-      },
-      {
-        croyance: '« Le Chaos Engineering consiste à éteindre des serveurs au hasard le vendredi en production sans prévenir »',
-        realite: 'Tuer des machines à l’aveugle sans observabilité ni filet d’arrêt n’est pas de l’ingénierie, c’est du sabotage ! Le Chaos Engineering suit une méthode scientifique stricte : hypothèse mesurable, rayon d’impact minimal (Staging d’abord) et arrêt automatique.',
-        reflexe: 'Commencez vos Game Days en Staging avec des métriques Prometheus sous les yeux et une commande d’annulation immédiate prête.'
-      }
-    ],
-    subTopics: [
-      {
-        subtitle: 'Les 4 Repères DORA Niveau Élite / Haute Performance à retenir',
-        text: "Une équipe de niveau Élite/Haute Performance atteint simultanément : (1) Deployment Frequency : à la demande (plusieurs déploiements par jour), (2) Lead Time for Changes : moins d'une journée (voire moins d'une heure du commit à la prod), (3) Change Failure Rate : inférieur à 5–15 %, et (4) Recovery Time (MTTR) : moins d'une heure (et moins d'une minute grâce à l'auto-rollback Blue/Green ou Canary)."
-      }
-    ],
-    codeLabel: 'Configuration Nginx de Canary Pondéré (90 % Stable Blue :8881 / 10 % Canary Green :8882) avec Upstream Weights',
-    codeExample: `upstream pulse_order_canary_pool {
-    # 90% des requêtes vont sur la version stable v1.1 (Slot Bleu)
-    server 127.0.0.1:8881 weight=90 max_fails=2 fail_timeout=5s;
-    # 10% des requêtes testent la candidate v2.0 (Slot Vert) + éjection auto si 2 échecs !
-    server 127.0.0.1:8882 weight=10 max_fails=2 fail_timeout=5s;
-    keepalive 32;
-}
-
-# Alternative déterministe par client/requête avec split_clients (même utilisateur = même version) :
-split_clients "\${remote_addr}\${http_x_user_session}" $pulse_target_slot {
-    10%     127.0.0.1:8882;
-    *       127.0.0.1:8881;
-}
-
-server {
-    listen 80;
-    server_name pulse.interne;
-
-    location / {
-        proxy_http_version 1.1;
-        proxy_connect_timeout 2s;
-        proxy_read_timeout 5s;
-        proxy_set_header Host $host;
-        proxy_set_header X-Request-ID $request_id;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_pass http://pulse_order_canary_pool;
-    }
-}`,
-    secondaryCodeLabel: 'Échantillonner la répartition Canary en ligne de commande & Couper le Canary en < 1 seconde',
-    secondaryCodeExample: `# 1. Valider la configuration Nginx Canary et recharger les workers à chaud (0 coupure) :
-sudo nginx -t && sudo systemctl reload nginx
-
-# 2. Envoyer 20 requêtes sur /healthz et compter la répartition réelle Blue (v1.1.0) vs Green (v2.0.0) :
-for i in $(seq 1 20); do curl -fsS http://127.0.0.1/healthz; echo ""; done | sort | uniq -c
-
-# 3. Coupure d'urgence Canary (< 1s) si le Golden Signal d'erreurs 5xx dépasse le seuil SLO :
 ./scripts/rollback-blue-green.sh`
   }
 ];

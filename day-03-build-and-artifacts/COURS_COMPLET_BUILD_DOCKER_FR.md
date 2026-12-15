@@ -192,71 +192,7 @@ Un Dockerfile mal écrit peut transformer une petite faille applicative en prise
 | **5. Fichier .dockerignore complet** | Sans .dockerignore, COPY . embarque votre fichier .env (secrets), .venv/ et tout votre dossier .git/ dans l’image ! | `Lister .git, .env, .venv et __pycache__ dans .dockerignore` |
 | **6. Zéro secret dans ENV ou ARG** | Toute personne qui inspecte l’image (docker history) peut lire en clair les variables ENV gravées dans le Dockerfile. | `Injecter les secrets uniquement au démarrage (docker run -e ... ou --env-file)` |
 
-## 5. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité
-
-Docker paraît magique au premier abord (« je lance docker run et ça marche ! »), ce qui engendre énormément de fausses croyances : confondre un conteneur avec une VM, croire que EXPOSE ouvre un port, penser que supprimer un secret à la ligne suivante du Dockerfile l'efface de l'image, ou ignorer que Docker contourne le pare-feu UFW d'Ubuntu !
-
-Voici les 8 idées reçues fondamentales à déconstruire sur les conteneurs et les 8 erreurs classiques de débutant à éviter absolument avant la production :
-
-> **Audit de sécurité en 10 secondes sur n’importe quelle image Docker**
-> Avant de pousser une image vers votre Registry interne, prenez l'habitude d'inspecter ses couches réelles (docker history), son utilisateur effectif (whoami != root) et la table des ports réellement exposés sur l'hôte Ubuntu (ss -tulpn).
-
-```mermaid
-flowchart LR
-  subgraph BAD["FAUX : 2 lignes RUN séparées (le fichier reste dans la Couche 1 !)"]
-    L1["Couche 1 : RUN cp token.txt /tmp/
-(+1 Ko gravé à vie en lecture seule)"] --> L2["Couche 2 : RUN rm /tmp/token.txt
-(Masqué en surface, mais lisible dans Couche 1 !)"]
-  end
-  subgraph NET["PIÈGE RÉSEAU : Où écoute 127.0.0.1 vs 0.0.0.0 ?"]
-    HOST["Hôte Ubuntu : -p 127.0.0.1:8881:8888
-(Protégé : seul Nginx local peut entrer)"] -->|"Pont veth Docker"| CONT["Dans le conteneur : HOST=0.0.0.0:8888
-(Accepte le trafic venant du pont Docker)"]
-  end
-```
-
-> *Deux réalités sous le capot de Docker : l’immuabilité des couches OverlayFS et la double règle réseau hôte (127.0.0.1) vs conteneur (0.0.0.0).*
-
-### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
-
-| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
-| :--- | :--- | :--- |
-| **« Un conteneur Docker est une petite Machine Virtuelle (VM) légère »** | Une VM démarre un noyau d’OS complet émulant du matériel (2 Go RAM, 30s de boot). Un conteneur Docker n’a AUCUN noyau : c’est un simple processus Linux ordinaire tournant sur le noyau de votre VM Ubuntu, isolé par namespaces (vue privée) et cgroups (quotas CPU/RAM). | Un conteneur démarre en 200 ms, mais attention : une image Linux ARM/x86 ne peut pas utiliser un noyau Windows natif sans VM Linux intermédiaire. |
-| **« Le tag :latest télécharge et met à jour automatiquement mes conteneurs vers la dernière version »** | :latest n’a aucun pouvoir automatique : c’est juste une étiquette texte par défaut si vous omettez le tag ! Pire, elle est mutable : deux serveurs exécutant docker pull app:latest à 15 minutes d’écart peuvent récupérer deux versions différentes. | Bannissez :latest en production ; utilisez toujours un tag sémantique explicite (1.0.0) ou un digest immuable (@sha256:...). |
-| **« Écrire EXPOSE 8888 dans le Dockerfile ouvre le port 8888 sur ma VM Ubuntu »** | EXPOSE 8888 n’ouvre strictement AUCUN port réseau ! C’est une simple métadonnée documentaire destinée aux humains lisant docker inspect. Sans l’option -p au lancement, le conteneur reste injoignable depuis l’hôte. | Publiez explicitement le port au runtime en le liant à localhost : docker run -p 127.0.0.1:8881:8888 ... |
-| **« Faire RUN rm /tmp/cle_secrete (ou nettoyer le cache apt) à la ligne suivante allège et sécurise l’image »** | Chaque instruction RUN/COPY grave une couche OverlayFS immuable en lecture seule ! Un rm dans la couche N+1 ajoute seulement un marqueur de masquage (whiteout) : le fichier secret ou les 200 Mo de cache restent stockés et extractibles dans la couche N ! | Installez et nettoyez dans le MÊME RUN (apt-get install ... && rm -rf /var/lib/apt/lists/*), et n’écrivez jamais de secret lors du build. |
-| **« Les images Alpine (python:alpine) sont toujours meilleures et plus rapides pour Python »** | Alpine utilise musl libc au lieu de la bibliothèque standard glibc. Or les paquets Python précompilés (wheels manylinux : cryptography, numpy, psycopg2) exigent glibc : sur Alpine, pip doit installer gcc et tout recompiler pendant 10 minutes ! | Pour Python en entreprise, préférez python:3.12.8-slim (Debian minimal avec glibc officielle, rapide, stable et ~45 Mo compressé). |
-| **« Les données écrites dans un conteneur sont conservées tant qu’on ne désinstalle pas Docker »** | La fine couche d’écriture d’un conteneur est éphémère : dès que vous mettez à jour l’image (docker rm + nouveau docker run), 100 % des fichiers écrits dans le conteneur (SQLite, uploads clients, logs locaux) disparaissent définitivement. | Un conteneur applicatif doit être Stateless (sans état) ; montez toujours un Volume Docker (-v data:/var/lib/...) pour toute donnée persistante. |
-| **« Tourner en root dans un conteneur est sans risque puisque le conteneur est isolé »** | Le conteneur partage le noyau Linux de l’hôte ! Sans User Namespaces rootless, uid=0 (root) dans le conteneur correspond au vrai uid=0 du noyau : en cas de faille noyau ou de volume mal monté, l’attaquant prend le contrôle total du serveur Ubuntu. | Créez systématiquement un compte dédié non-privilégié (useradd -u 10001 appuser && USER appuser) dans chaque Dockerfile. |
-| **« Refaire docker build sur le serveur de Prod à partir du même commit Git donne la même image »** | Faux : refaire un build 4 jours plus tard ré-exécute apt-get ou télécharge des sous-dépendances qui ont pu changer entre-temps. Ce n’est plus l’artefact exact qui a passé vos tests de recette ! | Construisez l’image UNE SEULE FOIS en CI, poussez-la dans votre Registry privé, et déployez exactement ce digest SHA-256 partout. |
-
-### Erreurs classiques de débutant en pratique
-
-| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
-| :--- | :--- | :--- |
-| `COPY . . tout en haut ; + aucun .dockerignore` | Chaque caractère modifié dans src/app.py invalide le cache Docker et relance pip install au complet ! De plus, COPY . . embarque .git/, .venv/ et votre .env secret dans l'image. | `Créer .dockerignore (.git, .venv, .env) ; + COPY requirements.txt AVANT COPY src/` |
-| `Écouter sur 127.0.0.1 ; à l’intérieur du conteneur` | Chaque conteneur a sa propre boucle locale 127.0.0.1 isolée : écouter dessus rejette toutes les requêtes venant du pont Docker de l'hôte (curl: (52) Empty reply from server). | `Écouter sur 0.0.0.0 dans l'app, ; mais restreindre sur l'hôte (-p 127.0.0.1:...)` |
-| `docker run -p 8888:8888 ; en comptant sur le pare-feu UFW` | Piège réseau majeur sur Ubuntu : -p 8888:8888 écrit directement dans iptables NAT et CONTOURNE UFW ! Votre port interne devient ouvert à tout le réseau sur 0.0.0.0:8888. | `Toujours préfixer par 127.0.0.1 : ; -p 127.0.0.1:8881:8888 (derrière Nginx)` |
-| `CMD "python -m src.app" ; (forme shell entre guillemets)` | Lance /bin/sh -c en PID 1 au lieu de Python : lors d'un docker stop, sh ne transmet pas le signal SIGTERM, les requêtes en cours ne se ferment pas proprement et Docker tue brutalement (SIGKILL) après 10s. | `Forme JSON exec obligatoire : ; CMD ["python", "-m", "src.app"]` |
-| `ARG SECRET_KEY=... ; ou ENV DB_PASSWORD=...` | Les valeurs ARG et ENV du Dockerfile restent gravées en clair dans les métadonnées de l'image : n'importe qui ayant l'image les lit en 1 seconde avec docker history --no-trunc ! | `Zéro secret au build ; injecter au ; runtime (--env-file ou HashiCorp Vault)` |
-| `RUN apt-get update ; RUN apt-get install -y curl` | Séparer update et install sur 2 lignes fige un index apt vieux de 3 mois dans le cache Docker (erreur 404 Not Found lors de l'ajout d'un paquet) et alourdit l'image de 40 Mo. | `Un seul RUN chaîné : ; apt-get update && apt-get install -y --no-install-recommends ... && rm -rf /var/lib/apt/lists/*` |
-| `Oublier PYTHONUNBUFFERED=1 ; pour une app Python` | Sans terminal interactif, Python retient stdout en mémoire tampon (buffer) : quand le conteneur plante, docker logs reste désespérément vide ! | `ENV PYTHONDONTWRITEBYTECODE=1 \ ;     PYTHONUNBUFFERED=1` |
-| `docker run sans limite RAM ; ni politique --restart` | En cas de fuite mémoire, un seul conteneur dévore 100 % de la RAM du serveur Ubuntu jusqu'au crash global ; et au redémarrage de la VM, le conteneur reste éteint. | `docker run -d --restart unless-stopped ; --memory=256m --cpus=1.0 ...` |
-
-**Commandes d’audit pour démasquer les erreurs cachées d’une image ou d’un conteneur Docker :**
-
-```bash
-# 1. Inspecter chaque couche et vérifier qu'aucun secret ARG/ENV ni cache apt géant ne traîne :
-docker history --no-trunc pulse-order-tornado:1.0.0
-
-# 2. Prouver que le processus ne tourne PAS en root (doit afficher uid=10001(appuser), jamais uid=0) :
-docker run --rm pulse-order-tornado:1.0.0 id
-
-# 3. Vérifier sur la VM Ubuntu que le port est bien lié à 127.0.0.1 et NON exposé sur 0.0.0.0 :
-ss -tulpn | grep 8881
-```
-
-## 6. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry
+## 5. Empreinte SHA-256, Deep Dive SBOM (CycloneDX / SPDX : Pourquoi requirements.txt Ne Suffit Pas !) & Cycle Registry
 
 Comment prouver qu'une image téléchargée sur un serveur de production est bien exactement celle construite par votre pipeline CI 5 minutes plus tôt, ET savoir instantanément ce qu'elle contient quand une faille mondiale est annoncée un vendredi soir à 22h ?
 
@@ -318,7 +254,7 @@ docker push localhost:5000/pulse-order-tornado:1.0.0
 docker pull localhost:5000/pulse-order-tornado:1.0.0
 ```
 
-## 7. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline
+## 6. Souveraineté des Conteneurs : Registry Privé (Harbor / :5000) & Scan CVE Trivy Offline
 
 Construire une image Docker sécurisée ne suffit pas : avant de la déployer en production dans un réseau privé, deux verrous souverains sont indispensables :
 
@@ -329,7 +265,7 @@ Construire une image Docker sécurisée ne suffit pas : avant de la déployer en
 > **Pratique immédiate & Ateliers Dédiés**
 > L'Étape 7 du TP Jour 3 déploie votre Registry Docker privé (localhost:5000) et scanne votre image Tornado avec Trivy. Pour les sessions approfondies (Harbor, Nexus, SonarQube + Trivy dans Jenkins), ouvrez Addendum -> 5. Stack On-Premise.
 
-## 8. Sécurité Supply-Chain Conteneurs : Images Distroless, Multi-Architecture, Signatures Cryptographiques (Cosign) & Niveaux SLSA
+## 7. Sécurité Supply-Chain Conteneurs : Images Distroless, Multi-Architecture, Signatures Cryptographiques (Cosign) & Niveaux SLSA
 
 Depuis les grandes attaques mondiales sur la chaîne logistique logicielle (SolarWinds, Codecov, paquets piégés sur PyPI/npm), les attaquants ne cherchent plus seulement à pirater votre pare-feu de production : ils cherchent à empoisonner une brique en amont de votre build ! Trois menaces ciblent directement un pipeline Python/Docker : le Typosquatting (installer par faute de frappe un paquet malveillant reqeusts au lieu de requests), la Dependency Confusion (un attaquant publie sur PyPI public un paquet portant le même nom que votre librairie interne avec un numéro de version supérieur 99.0.0 pour tromper pip), et la Mutation de Tag Registry (remplacer silencieusement l'image pulse-order:1.2.0 dans un Registry mal protégé par une image piégée).
 
@@ -395,6 +331,70 @@ COSIGN_PASSWORD="" cosign sign --key cosign.key "$DIGEST"
 # 4. Côté Production : bloquer tout déploiement si la signature cryptographique est absente ou invalide (set -e) :
 cosign verify --key cosign.pub "$DIGEST"
 docker run -d --name pulse-verified -p 127.0.0.1:8881:8888 "$DIGEST"
+```
+
+## 8. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité
+
+Docker paraît magique au premier abord (« je lance docker run et ça marche ! »), ce qui engendre énormément de fausses croyances : confondre un conteneur avec une VM, croire que EXPOSE ouvre un port, penser que supprimer un secret à la ligne suivante du Dockerfile l'efface de l'image, ou ignorer que Docker contourne le pare-feu UFW d'Ubuntu !
+
+Voici les 8 idées reçues fondamentales à déconstruire sur les conteneurs et les 8 erreurs classiques de débutant à éviter absolument avant la production :
+
+> **Audit de sécurité en 10 secondes sur n’importe quelle image Docker**
+> Avant de pousser une image vers votre Registry interne, prenez l'habitude d'inspecter ses couches réelles (docker history), son utilisateur effectif (whoami != root) et la table des ports réellement exposés sur l'hôte Ubuntu (ss -tulpn).
+
+```mermaid
+flowchart LR
+  subgraph BAD["FAUX : 2 lignes RUN séparées (le fichier reste dans la Couche 1 !)"]
+    L1["Couche 1 : RUN cp token.txt /tmp/
+(+1 Ko gravé à vie en lecture seule)"] --> L2["Couche 2 : RUN rm /tmp/token.txt
+(Masqué en surface, mais lisible dans Couche 1 !)"]
+  end
+  subgraph NET["PIÈGE RÉSEAU : Où écoute 127.0.0.1 vs 0.0.0.0 ?"]
+    HOST["Hôte Ubuntu : -p 127.0.0.1:8881:8888
+(Protégé : seul Nginx local peut entrer)"] -->|"Pont veth Docker"| CONT["Dans le conteneur : HOST=0.0.0.0:8888
+(Accepte le trafic venant du pont Docker)"]
+  end
+```
+
+> *Deux réalités sous le capot de Docker : l’immuabilité des couches OverlayFS et la double règle réseau hôte (127.0.0.1) vs conteneur (0.0.0.0).*
+
+### Vrai / Faux — Déconstruire les idées reçues & fausses croyances
+
+| Idée reçue (Faux) | Réalité technique sous le capot (Vrai) | Impact concret & Bon réflexe |
+| :--- | :--- | :--- |
+| **« Un conteneur Docker est une petite Machine Virtuelle (VM) légère »** | Une VM démarre un noyau d’OS complet émulant du matériel (2 Go RAM, 30s de boot). Un conteneur Docker n’a AUCUN noyau : c’est un simple processus Linux ordinaire tournant sur le noyau de votre VM Ubuntu, isolé par namespaces (vue privée) et cgroups (quotas CPU/RAM). | Un conteneur démarre en 200 ms, mais attention : une image Linux ARM/x86 ne peut pas utiliser un noyau Windows natif sans VM Linux intermédiaire. |
+| **« Le tag :latest télécharge et met à jour automatiquement mes conteneurs vers la dernière version »** | :latest n’a aucun pouvoir automatique : c’est juste une étiquette texte par défaut si vous omettez le tag ! Pire, elle est mutable : deux serveurs exécutant docker pull app:latest à 15 minutes d’écart peuvent récupérer deux versions différentes. | Bannissez :latest en production ; utilisez toujours un tag sémantique explicite (1.0.0) ou un digest immuable (@sha256:...). |
+| **« Écrire EXPOSE 8888 dans le Dockerfile ouvre le port 8888 sur ma VM Ubuntu »** | EXPOSE 8888 n’ouvre strictement AUCUN port réseau ! C’est une simple métadonnée documentaire destinée aux humains lisant docker inspect. Sans l’option -p au lancement, le conteneur reste injoignable depuis l’hôte. | Publiez explicitement le port au runtime en le liant à localhost : docker run -p 127.0.0.1:8881:8888 ... |
+| **« Faire RUN rm /tmp/cle_secrete (ou nettoyer le cache apt) à la ligne suivante allège et sécurise l’image »** | Chaque instruction RUN/COPY grave une couche OverlayFS immuable en lecture seule ! Un rm dans la couche N+1 ajoute seulement un marqueur de masquage (whiteout) : le fichier secret ou les 200 Mo de cache restent stockés et extractibles dans la couche N ! | Installez et nettoyez dans le MÊME RUN (apt-get install ... && rm -rf /var/lib/apt/lists/*), et n’écrivez jamais de secret lors du build. |
+| **« Les images Alpine (python:alpine) sont toujours meilleures et plus rapides pour Python »** | Alpine utilise musl libc au lieu de la bibliothèque standard glibc. Or les paquets Python précompilés (wheels manylinux : cryptography, numpy, psycopg2) exigent glibc : sur Alpine, pip doit installer gcc et tout recompiler pendant 10 minutes ! | Pour Python en entreprise, préférez python:3.12.8-slim (Debian minimal avec glibc officielle, rapide, stable et ~45 Mo compressé). |
+| **« Les données écrites dans un conteneur sont conservées tant qu’on ne désinstalle pas Docker »** | La fine couche d’écriture d’un conteneur est éphémère : dès que vous mettez à jour l’image (docker rm + nouveau docker run), 100 % des fichiers écrits dans le conteneur (SQLite, uploads clients, logs locaux) disparaissent définitivement. | Un conteneur applicatif doit être Stateless (sans état) ; montez toujours un Volume Docker (-v data:/var/lib/...) pour toute donnée persistante. |
+| **« Tourner en root dans un conteneur est sans risque puisque le conteneur est isolé »** | Le conteneur partage le noyau Linux de l’hôte ! Sans User Namespaces rootless, uid=0 (root) dans le conteneur correspond au vrai uid=0 du noyau : en cas de faille noyau ou de volume mal monté, l’attaquant prend le contrôle total du serveur Ubuntu. | Créez systématiquement un compte dédié non-privilégié (useradd -u 10001 appuser && USER appuser) dans chaque Dockerfile. |
+| **« Refaire docker build sur le serveur de Prod à partir du même commit Git donne la même image »** | Faux : refaire un build 4 jours plus tard ré-exécute apt-get ou télécharge des sous-dépendances qui ont pu changer entre-temps. Ce n’est plus l’artefact exact qui a passé vos tests de recette ! | Construisez l’image UNE SEULE FOIS en CI, poussez-la dans votre Registry privé, et déployez exactement ce digest SHA-256 partout. |
+
+### Erreurs classiques de débutant en pratique
+
+| Erreur de débutant (À bannir) | Danger réel sous le capot | Réflexe d’Ingénieur Conscient |
+| :--- | :--- | :--- |
+| `COPY . . tout en haut ; + aucun .dockerignore` | Chaque caractère modifié dans src/app.py invalide le cache Docker et relance pip install au complet ! De plus, COPY . . embarque .git/, .venv/ et votre .env secret dans l'image. | `Créer .dockerignore (.git, .venv, .env) ; + COPY requirements.txt AVANT COPY src/` |
+| `Écouter sur 127.0.0.1 ; à l’intérieur du conteneur` | Chaque conteneur a sa propre boucle locale 127.0.0.1 isolée : écouter dessus rejette toutes les requêtes venant du pont Docker de l'hôte (curl: (52) Empty reply from server). | `Écouter sur 0.0.0.0 dans l'app, ; mais restreindre sur l'hôte (-p 127.0.0.1:...)` |
+| `docker run -p 8888:8888 ; en comptant sur le pare-feu UFW` | Piège réseau majeur sur Ubuntu : -p 8888:8888 écrit directement dans iptables NAT et CONTOURNE UFW ! Votre port interne devient ouvert à tout le réseau sur 0.0.0.0:8888. | `Toujours préfixer par 127.0.0.1 : ; -p 127.0.0.1:8881:8888 (derrière Nginx)` |
+| `CMD "python -m src.app" ; (forme shell entre guillemets)` | Lance /bin/sh -c en PID 1 au lieu de Python : lors d'un docker stop, sh ne transmet pas le signal SIGTERM, les requêtes en cours ne se ferment pas proprement et Docker tue brutalement (SIGKILL) après 10s. | `Forme JSON exec obligatoire : ; CMD ["python", "-m", "src.app"]` |
+| `ARG SECRET_KEY=... ; ou ENV DB_PASSWORD=...` | Les valeurs ARG et ENV du Dockerfile restent gravées en clair dans les métadonnées de l'image : n'importe qui ayant l'image les lit en 1 seconde avec docker history --no-trunc ! | `Zéro secret au build ; injecter au ; runtime (--env-file ou HashiCorp Vault)` |
+| `RUN apt-get update ; RUN apt-get install -y curl` | Séparer update et install sur 2 lignes fige un index apt vieux de 3 mois dans le cache Docker (erreur 404 Not Found lors de l'ajout d'un paquet) et alourdit l'image de 40 Mo. | `Un seul RUN chaîné : ; apt-get update && apt-get install -y --no-install-recommends ... && rm -rf /var/lib/apt/lists/*` |
+| `Oublier PYTHONUNBUFFERED=1 ; pour une app Python` | Sans terminal interactif, Python retient stdout en mémoire tampon (buffer) : quand le conteneur plante, docker logs reste désespérément vide ! | `ENV PYTHONDONTWRITEBYTECODE=1 \ ;     PYTHONUNBUFFERED=1` |
+| `docker run sans limite RAM ; ni politique --restart` | En cas de fuite mémoire, un seul conteneur dévore 100 % de la RAM du serveur Ubuntu jusqu'au crash global ; et au redémarrage de la VM, le conteneur reste éteint. | `docker run -d --restart unless-stopped ; --memory=256m --cpus=1.0 ...` |
+
+**Commandes d’audit pour démasquer les erreurs cachées d’une image ou d’un conteneur Docker :**
+
+```bash
+# 1. Inspecter chaque couche et vérifier qu'aucun secret ARG/ENV ni cache apt géant ne traîne :
+docker history --no-trunc pulse-order-tornado:1.0.0
+
+# 2. Prouver que le processus ne tourne PAS en root (doit afficher uid=10001(appuser), jamais uid=0) :
+docker run --rm pulse-order-tornado:1.0.0 id
+
+# 3. Vérifier sur la VM Ubuntu que le port est bien lié à 127.0.0.1 et NON exposé sur 0.0.0.0 :
+ss -tulpn | grep 8881
 ```
 
 ## Matrice de Diagnostic & Dépannage
