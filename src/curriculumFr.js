@@ -2164,8 +2164,8 @@ def test_e2e_customer_checkout_journey(page):
     ],
     subTopics: [
       {
-        subtitle: "L'Analyse Statique Python avec Ruff — le correcteur ultra-rapide du code",
-        text: "Ruff relit tout votre code Python SANS même l'exécuter (en quelques millisecondes). Il détecte les erreurs de syntaxe, les imports inutilisés (F401), les variables non définies (F821) et les mauvaises pratiques avant même de lancer Pytest."
+        subtitle: "Définition explicite : qu’est-ce que Ruff ? (Linter AST + Formateur Python écrit en Rust)",
+        text: "Ruff est un outil open-source écrit en Rust qui réunit en un seul binaire ultra-rapide (quelques millisecondes, 10 à 100× plus rapide que les anciens outils Python Flake8 + isort + Black + pyupgrade) deux rôles bien distincts : (1) le Linter statique (ruff check .) qui parse l’Arbre Syntaxique Abstrait (AST) de tous vos fichiers SANS exécuter Python pour bloquer fautes de frappe (F821), imports morts (F401), imports mal triés (I001) et pièges Python comme une liste mutable par défaut (B006), avec correction automatique possible (--fix) ; (2) le Formateur (ruff format --check . / ruff format .) qui impose exactement les mêmes espaces, guillemets et longueurs de ligne à toute l’équipe. Limite assumée : Ruff contrôle la qualité et la forme du code, jamais la sécurité (rôle de Bandit) ni la justesse des calculs métier (rôle de Pytest)."
       },
       {
         subtitle: 'Isolation (.venv) & Épinglage des versions (requirements.txt avec ==)',
@@ -2557,6 +2557,16 @@ def test_quote_contract_blocks_breaking_rename():
         methode: '3. Secret Scanning\n(gitleaks / pre-commit)',
         principe: 'Détecte les motifs de clés privées SSH, tokens GitHub (ghp_, github_pat_), clés AWS ou mots de passe avant même qu’ils n’atteignent le dépôt distant.',
         quand: 'En local via .git/hooks/pre-commit ET côté serveur dans la CI.'
+      }
+    ],
+    subTopics: [
+      {
+        subtitle: "Définition explicite : qu’est-ce que Bandit ? (Scanner SAST dédié à Python)",
+        text: "Bandit est un outil open-source d’analyse statique de sécurité (SAST — Static Application Security Testing), maintenu par la PyCQA (Python Code Quality Authority). Comme Ruff, il lit votre code Python au repos via son Arbre Syntaxique Abstrait (AST) SANS jamais l’exécuter, mais avec un objectif 100 % sécurité : il passe des dizaines de règles numérotées (B1xx à B7xx) pour repérer mots de passe codés en dur (B105), appels eval()/exec() dangereux (B307), injections SQL par f-string (B608), commandes shell risquées subprocess(..., shell=True) (B602), désérialisation pickle non fiable (B301) ou hachage MD5/SHA1 obsolète. Chaque alerte reçoit une Sévérité (LOW / MEDIUM / HIGH) et un Niveau de Confiance : le drapeau -ll dans « bandit -r src/ -ll » (récursif sur src/) bloque la CI (exit 1) dès une faille Moyenne ou Haute."
+      },
+      {
+        subtitle: "Ne confondez jamais Ruff, Bandit et pip-audit !",
+        text: "Les trois outils tournent sans exécuter vos tests, mais chacun inspecte un périmètre différent : Ruff audite la QUALITÉ et le STYLE de votre code (bugs de syntaxe, imports morts, formatage) ; Bandit audite la SÉCURITÉ de VOTRE code écrit dans src/ (injections, secrets en dur, fonctions dangereuses) ; pip-audit (SCA) audite la SÉCURITÉ des BIBLIOTHÈQUES TIERCES listées dans requirements.txt (CVE publiques). En CI, on exécute toujours les trois dans l’ordre Fail-Fast."
       }
     ],
     codeLabel: '4 failles Python réelles bloquées par Bandit SAST vs leurs corrections sécurisées de production',
