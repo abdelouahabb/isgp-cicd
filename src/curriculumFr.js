@@ -3511,21 +3511,63 @@ export const DAY3_DIAGNOSTIC_MATRIX_FR = [
 export const DAY4_THEORY_CHAPTERS_FR = [
   {
     id: 'd4-ch1',
-    title: '1. Stratégie Offline-First (On-Premise) : De ci-gate.sh à Jenkins (Souverain), puis GitHub Actions / GitLab CI',
+    title: '1. Pourquoi Jenkins si j’ai Déjà Mes Scripts Pytest (Jour 2) & Docker (Jour 3) ? — Les 5 Vrais « Pourquoi » & Définitions Profondes',
     paragraphs: [
-      "Au Jour 2, nous avons écrit un script local (scripts/ci-gate.sh) exécuté manuellement sur notre VM Ubuntu. Pour supprimer le risque d'oubli humain, on confie l'exécution automatique à un orchestrateur CI/CD piloté par un fichier versionné dans Git (« Pipeline as Code »).",
-      "Philosophie de ce Bootcamp — Offline-First & Souveraineté Entreprise : Si vous travaillez dans une banque, un opérateur télécom ou une administration, il est souvent STRICTEMENT INTERDIT d'envoyer le code source vers un cloud tiers comme GitHub ! C'est exactement pourquoi nous travaillons sur une VM Ubuntu VMware capable de faire tourner toute la chaîne 100 % en local (on-premise) :",
-      "• 1. Voie Principale On-Premise / Souveraine — Jenkins (Jenkinsfile) : S'installe directement sur votre serveur Ubuntu interne, relié à votre dépôt Git local (git init --bare ou GitLab/Gitea interne), sans aucune dépendance Internet ni SaaS. (Voir aussi le tutoriel complet dédié dans l'onglet Addendum -> 3. Jenkins.)",
-      "• 2. Option Cloud / SaaS — GitHub Actions (.github/workflows/ci-pipeline.yml) & GitLab CI (.gitlab-ci.yml) : Si votre entreprise utilise GitHub ou un GitLab interne, la syntaxe YAML déclarative applique exactement les mêmes principes (déclencheurs, parallélisme, needs:, matrices, secrets) et exécute exactement les mêmes commandes (ruff, pytest, docker build) !",
-      "• 3. Au-delà de Git & Jenkins (Usine Logicielle Complète On-Premise) : Dans un réseau bancaire fermé, il faut aussi une forge Git interne (Gitea / GitLab CE), un proxy de dépendances PyPI/Docker (Nexus / Harbor), un scanner offline (SonarQube / Trivy), un coffre de secrets (HashiCorp Vault), le déploiement multi-serveurs (Ansible / ArgoCD) et la supervision (Prometheus + Grafana + Loki). Retrouvez l'architecture complète + un labo Docker Compose prêt à lancer dans Addendum -> 5. Stack On-Premise (Offline)."
+      "Avant de toucher à la moindre ligne de Jenkinsfile, posons LA question légitime que tout ingénieur se pose au Jour 4 : « Au Jour 2 j'ai déjà écrit ./scripts/ci-gate.sh (Ruff + Bandit + Pytest), et au Jour 3 j'ai déjà lancé docker build + trivy + docker push sur ma VM Ubuntu — POURQUOI ajouter un serveur Jenkins en plus ? Pourquoi ne pas simplement demander aux développeurs de lancer leurs scripts en local ? »",
+      "Clarification capitale : Jenkins (ou GitLab CI / GitHub Actions) NE REMPLACE PAS pytest, ruff, trivy ni docker ! Il exécute EXACTEMENT les mêmes commandes que vous avez apprises aux Jours 1, 2 et 3 — mais il résout 5 failles critiques qu'un script local sur votre PC ne pourra JAMAIS résoudre :",
+      "• POURQUOI N°1 — Le Facteur Humain & le Juge Impartial : un script local repose sur la bonne volonté de chaque développeur. Un vendredi à 18h55 en urgence, quelqu'un pousse sans lancer pytest (ou tape git commit --no-verify pour contourner les hooks locaux !). Jenkins est un arbitre automatique côté serveur qu'AUCUN humain ne peut contourner.",
+      "• POURQUOI N°2 — L'Environnement Vierge (Tuer « Ça marche sur ma machine ») : sur votre PC, pytest peut réussir grâce à un paquet oublié installé il y a 6 mois ou un fichier .env local. Jenkins clone votre dépôt dans un Agent neuf et vide, recrée .venv depuis zéro, lance pytest, construit le conteneur Docker et le teste : si c'est VERT sur Jenkins, c'est prouvé reproductible !",
+      "• POURQUOI N°3 — La Séparation des Pouvoirs (Zéro Clé de Prod sur les PC des Développeurs !) : si les développeurs poussaient vers la prod depuis leurs laptops, il faudrait distribuer les mots de passe DB, les clés Cosign et les tokens Registry à 30 personnes (un laptop volé = toute la prod compromise !). Avec Jenkins + HashiCorp Vault, aucun humain ne détient les secrets de prod : seul le pipeline audité reçoit un jeton éphémère de 15 minutes après validation des tests.",
+      "• POURQUOI N°4 — La Traçabilité Médico-Légale & l'Audit : un script lancé dans un terminal personnel ne laisse aucune preuve. Jenkins archive de façon horodatée pour chaque build (#42) : le SHA Git exact, l'auteur, les logs complets, le rapport JUnit, le SBOM CycloneDX et le digest Docker exact livré en prod.",
+      "• POURQUOI N°5 — L'Échelle & le Parallélisme (Git → Tests → Conteneur → Registry) : quand 20 développeurs poussent en même temps, un orchestrateur distribue les étapes en parallèle sur plusieurs Agents (Ruff + Bandit + Matrice Python 3.11/3.12 + Build Docker + Trivy) et verrouille automatiquement la Pull Request tant que tout n'est pas VERT.",
+      "• Stratégie Offline-First de ce Bootcamp : dans une banque ou un réseau privé fermé, on déploie Jenkins LTS en interne (relié au dépôt Git local ou Gitea) sans jamais envoyer le code sur Internet — et nous voyons aussi son équivalent YAML (GitHub Actions / GitLab CI) qui applique strictement les mêmes principes !"
     ],
     mermaidDiagram: `flowchart LR
-  EVT["Événement Git\n(push / Pull Request)"] --> J1["Job 1a : Linter\n& Secrets"]
-  EVT --> J1B["Job 1b : Audit\nDockerfile"]
-  J1 -->|"needs (exit 0)"| J2["Job 2 : Tests Unitaires\n& Intégration"]
-  J1B -->|"needs (exit 0)"| J2
-  J2 -->|"needs (exit 0)"| J3["Job 3 : Build Artefact\n& Push Registry"]`,
-    mermaidCaption: 'Graphe de dépendances (DAG) : les contrôles rapides tournent en parallèle, puis le build attend que tout soit vert.'
+  J1["Jour 1 : Git\n(git push / PR)"] -->|"Webhook HTTP\n(Automatique)"| CTRL["Jour 4 : Orchestrateur\nJenkins Controller (:8090)\n(Juge impartial + Audit)"]
+  CTRL -->|"Délègue à un\nAgent vierge"| J2["Jour 2 : Qualité CI\nRuff + Bandit + Pytest\n(Couverture >= 80%)"]
+  J2 -->|"Exit 0 (VERT)"| J3["Jour 3 : Conteneur\ndocker build + Trivy\n+ SBOM + Cosign"]
+  VAULT["HashiCorp Vault\n(Token éphémère 15m)"] -. "Injecte secrets\nen RAM" .-> J3
+  J3 -->|"Push vérifié"| REG["Registry Privé\n(localhost:5000 / Harbor)"]`,
+    mermaidCaption: 'Le fil conducteur complet du Bootcamp : Jenkins ne remplace pas Git, Pytest ni Docker — il les enchaîne automatiquement dans un environnement vierge, audité et sécurisé.',
+    comparisonTable: [
+      {
+        methode: 'Script local sur le PC\n(./scripts/ci-gate.sh)',
+        principe: 'Lancé à la main par le développeur sur son propre environnement (avec son .env, ses paquets locaux et ses droits).',
+        quand: 'Excellent en boucle rapide AVANT de faire git push, mais impossible à utiliser comme garantie d’entreprise (contournable, non audité, non reproductible).'
+      },
+      {
+        methode: 'Orchestrateur CI/CD\n(Jenkins / GitLab CI / GitHub Actions)',
+        principe: 'Déclenché automatiquement par Git sur un Agent vierge, avec secrets Vault éphémères, logs archivés et blocage serveur de la PR.',
+        quand: 'Obligatoire dès qu’il y a une équipe ou une production : garantit 100 % que chaque image dans le Registry a passé tous les tests.'
+      }
+    ],
+    rulesTable: [
+      {
+        regle: 'Définition 1 : Orchestrateur CI/CD',
+        risque: 'Croire que Jenkins est un « compilateur » ou qu’il remplace pytest/docker.',
+        bonnePratique: 'C’est le chef d’orchestre neutre qui enchaîne automatiquement vos outils (git -> ruff -> pytest -> docker -> trivy) dans un ordre strict.'
+      },
+      {
+        regle: 'Définition 2 : Pipeline-as-Code (Jenkinsfile / YAML)',
+        risque: 'Configurer un job en cliquant dans une interface web (Freestyle) -> impossible à versionner ni restaurer si le serveur plante.',
+        bonnePratique: 'Décrire toute la chaîne dans un fichier texte (Jenkinsfile) commité dans Git et relu en Pull Request comme du code.'
+      },
+      {
+        regle: 'Définition 3 : Trigger / Webhook',
+        risque: 'Devoir cliquer manuellement sur « Build Now » après chaque commit.',
+        bonnePratique: 'Signal HTTP automatique envoyé par la forge Git (ou hook post-receive) dès qu’un push arrive pour réveiller Jenkins.'
+      },
+      {
+        regle: 'Définition 4 : Controller vs Agent (Runner)',
+        risque: 'Confondre le serveur web central (Controller) avec la machine ouvrière (Agent) qui exécute pytest et docker build.',
+        bonnePratique: 'Le Controller gère l’UI, les webhooks et les droits ; l’Agent vierge exécute le code dans un Workspace isolé.'
+      },
+      {
+        regle: 'Définition 5 : Stage vs Step & Workspace vs Artefact',
+        risque: 'Croire que les fichiers créés dans le Workspace survivent après le build.',
+        bonnePratique: 'Un Stage regroupe des Steps (commandes) ; le Workspace est détruit après le build, seuls les Artefacts archivés (image Docker, JUnit, SBOM) sont conservés.'
+      }
+    ]
   },
   {
     id: 'd4-ch2',

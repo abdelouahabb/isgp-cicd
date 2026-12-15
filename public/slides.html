@@ -1195,7 +1195,22 @@
           notes: 'Soulignez pourquoi un tag (:1.2.0) ne suffit pas : sans vérification du digest SHA-256 signé par Cosign, un attaquant ayant accès au Registry peut remplacer l’image sous le même tag.',
         },
 
-        /* ==================== JOUR 4 : THÉORIE PIPELINES & SECRETS (6 SLIDES) ==================== */
+        /* ==================== JOUR 4 : THÉORIE PIPELINES & SECRETS (8 SLIDES) ==================== */
+        {
+          deck: 'day-04',
+          targetHash: '#day-04/theory',
+          kicker: 'Jour 4 · Le Vrai « Pourquoi » de Jenkins',
+          title: 'Pourquoi Jenkins si j’ai Déjà Pytest (Jour 2) & Docker (Jour 3) ? — Les 5 Vrais « Pourquoi »',
+          subtitle: 'Un orchestrateur ne remplace PAS vos scripts ni Pytest : il les transforme d’un effort individuel en une garantie industrielle infalsifiable.',
+          bullets: [
+            '<strong>1. Éliminer l’Oubli Humain :</strong> un script local <span class="chip">ci-gate.sh</span> peut être oublié vendredi à 18h55 ou contourné (<span class="chip">--no-verify</span>) ; Jenkins est un juge serveur automatique incontournable.',
+            '<strong>2. Tuer « Ça marche sur ma machine » :</strong> Jenkins repart d’un <em>Agent vierge</em> (<span class="chip">git clone</span> &rarr; <span class="chip">venv</span> &rarr; <span class="chip">pytest</span> &rarr; <span class="chip">docker build</span>) sans aucun paquet caché de votre PC.',
+            '<strong>3. Zéro Secret de Prod sur les PC des Devs :</strong> aucun développeur ne détient les mots de passe prod ou la clé Cosign — seul le pipeline audité reçoit un token Vault éphémère (15 min).',
+            '<strong>4. Traçabilité &amp; Audit Bancaire :</strong> chaque build (<span class="chip">#42</span>) archive de façon horodatée le SHA Git exact, les logs, le rapport JUnit, le SBOM CycloneDX et le digest Docker.',
+            '<strong>5. Parallélisme &amp; Chaîne Complète :</strong> <span class="chip">Git (J1)</span> &rarr; <span class="chip">Ruff/Pytest (J2)</span> &rarr; <span class="chip">Docker/Trivy/SBOM (J3)</span> &rarr; <span class="chip">Registry Privé</span>, en parallèle pour toute l’équipe !',
+          ],
+          notes: 'Posez cette question à la salle dès la 1re minute du Jour 4 : « Pourquoi ne pas juste lancer ./scripts/ci-gate.sh en local ? » — c’est le déclic qui donne tout son sens à Jenkins !',
+        },
         {
           deck: 'day-04',
           kicker: 'Jour 4 · Théorie de l’Orchestration CI/CD',
