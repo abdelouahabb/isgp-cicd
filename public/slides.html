@@ -1107,6 +1107,22 @@
         },
         {
           deck: 'day-03',
+          targetHash: '#day-03/practical',
+          kicker: 'Jour 3 · Zéro Supposition · Lire un Dockerfile & Compose',
+          title: 'Décoder un Dockerfile & Docker Compose : COPY vs ADD, ARG vs ENV, CMD vs ENTRYPOINT & Volumes Data',
+          subtitle: 'Les 5 nuances exactes qui bloquent les débutants dès leur premier Dockerfile ou leur première stack multi-conteneurs.',
+          bullets: [
+            '<strong><span class="chip">COPY</span> vs <span class="chip">ADD</span> :</strong> utilisez toujours <span class="chip">COPY</span> ; <span class="chip">ADD</span> décompresse silencieusement les archives et télécharge des URLs externes (risque sécurité).',
+            '<strong><span class="chip">ARG</span> (Build) vs <span class="chip">ENV</span> (Runtime) :</strong> <span class="chip">ARG</span> disparaît après <span class="chip">docker build</span> ; <span class="chip">ENV</span> reste dans le conteneur vivant (et visible dans <span class="chip">docker history</span> &rarr; zéro secret !).',
+            '<strong><span class="chip">ENTRYPOINT</span> vs <span class="chip">CMD</span> :</strong> <span class="chip">ENTRYPOINT</span> verrouille l’exécutable principal ; <span class="chip">CMD</span> fournit les arguments par défaut — toujours en format tableau JSON <span class="chip">["python", "-m", "src.app"]</span> pour garder PID 1.',
+            '<strong>Docker Compose &amp; DNS Interne :</strong> dans <span class="chip">compose.yaml</span>, deux conteneurs se joignent par leur <em>nom de service</em> (<span class="chip">redis:6379</span>), JAMAIS par <span class="chip">localhost</span> !',
+            '<strong>Spécial Data / Forecast :</strong> ne jamais copier 2 Go de CSV ou de modèles ML dans l’image — montez-les en lecture seule (<span class="chip">-v ./data:/app/data:ro</span>) au démarrage.',
+          ],
+          takeaway: '<strong>Pratique immédiate :</strong> vous testez PID 1, quotas <span class="chip">cgroups</span>, Volume persistant, signature Cosign offline et <span class="chip">compose.yaml</span> dans le <strong>TP Jour 3 (Étapes 3, 7 &amp; 8)</strong>.',
+          notes: 'Insistez sur le piège Compose : "localhost" dans le conteneur API désigne l’API elle-même, jamais le conteneur Redis ou PostgreSQL !',
+        },
+        {
+          deck: 'day-03',
           kicker: 'Jour 3 · Durcissement & Réseau',
           title: 'Principes Théoriques de Sécurité & d’Exposition d’un Conteneur',
           subtitle: 'Quatre lois fondamentales pour qu’un conteneur soit sûr et correctement joignable.',

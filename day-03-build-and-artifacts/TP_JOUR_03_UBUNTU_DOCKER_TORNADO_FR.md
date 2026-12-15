@@ -25,17 +25,21 @@ sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyring
 sudo chmod a+r /etc/apt/keyrings/docker.asc
 
 # 3. Ajouter le dépôt APT officiel Docker correspondant à votre version Ubuntu (noble = 24.04) :
+#    - $(. /etc/os-release && echo "$VERSION_CODENAME") : lit le nom de code Ubuntu ("noble") depuis /etc/os-release
 echo \
   "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
   $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
-# 4. Installer Docker Engine et l'activer (enable --now = lancer au démarrage Ubuntu ET démarrer tout de suite) :
+# 4. Installer Docker Engine (docker-ce = moteur, containerd.io = runtime, buildx = multi-arch, compose-plugin = v2)
+#    et l'activer (enable --now = lancer au démarrage Ubuntu ET démarrer tout de suite) :
 sudo apt update
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo systemctl enable --now docker
 
-# 5. Ajouter votre utilisateur au groupe docker (-aG = Append Group : -a est VITAL pour ne pas perdre votre groupe sudo !) :
+# 5. Ajouter votre utilisateur au groupe docker :
+#    - -aG = Append Group (-a est VITAL pour ne pas perdre votre groupe sudo !)
+#    - newgrp docker : applique immédiatement ce nouveau groupe dans ce terminal sans redémarrer la session !
 sudo usermod -aG docker "$USER"
 newgrp docker
 
@@ -93,20 +97,21 @@ WORKDIR /app
 RUN groupadd --system appgroup && useradd --system --gid appgroup appuser
 
 # 4. Optimisation du Cache par Couches : copier requirements.txt AVANT src/
-#    -> si seul src/ change, pip install reste en cache (rebuild en 1s !)
+#    -> --no-cache-dir évite de garder les archives .whl dans l'image (-30 Mo) ; si seul src/ change, pip reste en cache !
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 5. Copier uniquement le code applicatif avec droits appuser
+# 5. Copier uniquement le code applicatif en donnant la propriété (--chown) à appuser:appgroup
 COPY --chown=appuser:appgroup src/ ./src/
 
-# Documentation du port interne écouté par Tornado
+# Documentation du port interne écouté par Tornado (rappel : EXPOSE n'ouvre PAS le port sur l'hôte -> -p requis au run !)
 EXPOSE 8888
 
 # Basculer définitivement sur l'utilisateur non-root avant le démarrage
 USER appuser
 
-# 6. Sonde de santé intégrée : Docker interroge /healthz toutes les 15s (healthy / unhealthy)
+# 6. Sonde de santé intégrée : --interval=15s (toutes les 15s), --timeout=3s, --start-period=5s (grâce au boot), --retries=3
+#    ("|| exit 1" renvoie le code d'erreur 1 si /healthz échoue -> Docker passe le conteneur en statut "unhealthy")
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/healthz', timeout=2)" || exit 1
 
@@ -134,34 +139,47 @@ docker build -t pulse-order-tornado:1.0.0 .
 
 **Résultat attendu :** Le second build affiche CACHED sur toutes les étapes et termine en moins de 1 seconde.
 
-## Étape 3 — Lancer le conteneur Tornado et vérifier non-root, HEALTHCHECK & API
+## Étape 3 — Lancer le conteneur Tornado (Quotas cgroups, PID 1, Logs, Stats, HEALTHCHECK) & Prouver Volumes vs Couche Éphémère
 
-**Objectif :** Vérifier concrètement que le conteneur tourne sous appuser (et non root), que HEALTHCHECK passe à healthy et que l’API répond sur le port 8888.
+**Objectif :** Vérifier concrètement non-root (appuser), PID 1, limites RAM/CPU (--memory/--cpus), docker logs/stats, HEALTHCHECK healthy, et prouver en direct qu’un Volume Docker survit à docker rm contrairement à la couche éphémère.
 
 ```bash
 # rm -f arrête et supprime un éventuel ancien conteneur du même nom ;
-# run -d = détaché en arrière-plan | --name = nom lisible | -p 127.0.0.1:8888:8888 = lie le port local hôte au port conteneur
+# -d = détaché en arrière-plan | --name = nom lisible | --memory=256m --cpus=0.5 = quotas Linux cgroups
+# -p 127.0.0.1:8888:8888 = publie le port 8888 du conteneur UNIQUEMENT sur 127.0.0.1 de l'hôte (protégé d'Internet)
 docker rm -f pulse-order-test 2>/dev/null || true
-docker run -d --name pulse-order-test -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0
+docker run -d --name pulse-order-test --memory=256m --cpus=0.5 \
+  -p 127.0.0.1:8888:8888 pulse-order-tornado:1.0.0
 
-# 1. Preuve d'isolation sécurité (exec lance une commande DANS le conteneur actif -> doit afficher appuser, JAMAIS root)
+# 1. Preuve d'isolation sécurité & PID 1 :
+#    - docker exec lance une commande DANS le conteneur actif -> whoami doit afficher "appuser" (JAMAIS root !)
+#    - /proc/1/cmdline prouve que Python (et non /bin/sh) est bien PID 1 grâce au format JSON CMD [...]
 docker exec pulse-order-test whoami
+docker exec pulse-order-test tr '\0' ' ' < /proc/1/cmdline 2>/dev/null || docker exec pulse-order-test python -c "print(open('/proc/1/cmdline').read().replace('\x00', ' '))"
 
-# 2. Test HTTP en direct sur le conteneur Tornado
+# 2. Test HTTP en direct sur le conteneur Tornado (-X POST = méthode HTTP, -H = en-tête JSON, -d = corps JSON) :
 curl -s http://127.0.0.1:8888/healthz && echo ""
 curl -s -X POST http://127.0.0.1:8888/api/quote \
   -H "Content-Type: application/json" \
   -d '{"items":[{"name":"Docker Book","price":50,"quantity":3}],"promo_code":"DEVOPS20"}' && echo ""
 
-# 3. Vérifier la sonde HEALTHCHECK intégrée
+# 3. Observer les logs stdout (grâce à PYTHONUNBUFFERED=1) et la conso CPU/RAM réelle (--no-stream = 1 cliché) :
+docker logs --tail 20 pulse-order-test
+docker stats --no-stream pulse-order-test
+
+# 4. Vérifier la sonde HEALTHCHECK intégrée (--format='{{...}}' extrait un champ précis du JSON docker inspect) :
 sleep 16
 docker inspect --format='{{.State.Health.Status}}' pulse-order-test
-
-# 4. Supprimer le conteneur de test
 docker rm -f pulse-order-test
+
+# 5. PREUVE PERSISTANCE : Couche éphémère (PERDUE après docker rm) vs Volume nommé (-v pulse_demo_vol:/data) :
+docker volume create pulse_demo_vol
+docker run --rm -v pulse_demo_vol:/data alpine sh -c 'echo "survit_au_rm" > /data/persistant.txt && echo "perdu" > /tmp/ephemere.txt'
+docker run --rm -v pulse_demo_vol:/data alpine sh -c 'cat /data/persistant.txt && (cat /tmp/ephemere.txt 2>/dev/null || echo "[PROUVÉ] /tmp/ephemere.txt a disparu !")'
+docker volume rm pulse_demo_vol
 ```
 
-**Résultat attendu :** whoami retourne "appuser", /api/quote retourne total: 129.6, et Health.Status affiche "healthy".
+**Résultat attendu :** whoami retourne "appuser", Python est PID 1, /api/quote retourne total: 129.6, Health.Status vaut "healthy", et seul le fichier dans le Volume nommé survit après suppression du conteneur.
 
 ## Étape 4 — Exporter l’Artefact .tar.gz, calculer SHA-256 et générer le SBOM
 
@@ -221,23 +239,33 @@ rm -f dist/tampered.tar.gz dist/tampered.sha256
 
 ## Étape 6 — Ignorer dist/, commiter le Dockerfile et poser le Tag v1.0.0
 
-**Objectif :** Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore.
+**Objectif :** Ne jamais commiter les grosses archives binaires dans Git, mais versionner Dockerfile et .dockerignore (100 % autonome même sans Jour 1).
 
 ```bash
+# Autonomie : si vous avez démarré directement au Jour 3 sans faire le Jour 1, initialise Git localement :
+if [ ! -d .git ]; then
+  git init -b main
+  git config user.name "Etudiant Bootcamp"
+  git config user.email "etudiant@bootcamp.local"
+fi
+
 # grep -qxF : vérifie silencieusement (-q) si la ligne exacte (-x) littérale (-F) "dist/" est déjà dans .gitignore
 grep -qxF "dist/" .gitignore 2>/dev/null || echo "dist/" >> .gitignore
 git add .gitignore .dockerignore Dockerfile
 git diff --cached --quiet || git commit -m "feat(docker): ajout Dockerfile Python 3.12/Tornado durci et .dockerignore"
-# -fa = -f (déplace le tag s'il existait déjà lors d'un rejeu) + -a (tag annoté complet) ; --force-with-lease protège origin
+# -fa = -f (déplace le tag s'il existait déjà lors d'un rejeu) + -a (tag annoté complet)
 git tag -fa v1.0.0 -m "Première image Docker de production PulseOrder"
-git push -u origin main --tags --force-with-lease
+# Pousse vers origin uniquement si un serveur distant origin a été configuré (Jour 1) :
+if git remote get-url origin >/dev/null 2>&1; then
+  git push -u origin main --tags --force-with-lease
+fi
 ```
 
-**Résultat attendu :** Commit propre poussé sur origin avec le tag v1.0.0.
+**Résultat attendu :** Commit propre enregistré avec le tag annoté v1.0.0 (et poussé sur origin s’il est configuré).
 
-## Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (:5000), Installation Trivy (CVE) & Cosign (Signature)
+## Étape 7 — (Cap On-Premise Souverain) Registry Docker Privé (:5000), Scan CVE Trivy & Signature Cryptographique Cosign en Direct
 
-**Objectif :** Pousser votre image Tornado vers votre propre Registry interne (zéro Docker Hub / GHCR), installer Trivy pour auditer les failles CVE, et installer Cosign pour signer cryptographiquement l’artefact.
+**Objectif :** Pousser votre image vers votre Registry interne (:5000), auditer le Dockerfile + l’image avec Trivy, puis SIGNER et VÉRIFIER cryptographiquement votre image hors-ligne avec Cosign !
 
 ```bash
 # 1. Démarrer votre Registry Docker privé interne sur le port 5000
@@ -251,34 +279,87 @@ docker tag pulse-order-tornado:1.0.0 localhost:5000/pulse-order-tornado:1.0.0
 docker push localhost:5000/pulse-order-tornado:1.0.0
 curl -fsS http://127.0.0.1:5000/v2/_catalog
 
-# 3. Installer le scanner CVE Trivy (wget -qO - télécharge en silence vers le tube | gpg --dearmor convertit la clé GPG) :
+# 3. Installer le scanner CVE Trivy (wget -qO - télécharge vers le pipe | gpg --dearmor convertit la clé GPG) :
 if ! command -v trivy >/dev/null 2>&1; then
   sudo apt update && sudo apt install -y wget gnupg
   wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
   echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main" | sudo tee /etc/apt/sources.list.d/trivy.list > /dev/null
   sudo apt update && sudo apt install -y trivy
 fi
-trivy --version
-# (--severity HIGH,CRITICAL filtre les failles graves pour cibler ce qui doit bloquer une mise en production)
+# Scanner le Dockerfile (règles sécurité) PUIS l'image (--severity HIGH,CRITICAL cible les failles bloquantes) :
+trivy config Dockerfile
 trivy image --severity HIGH,CRITICAL pulse-order-tornado:1.0.0
 
-# 4. Installer Cosign (dpkg -i installe directement un paquet Debian .deb téléchargé localement) :
+# 4. Installer Cosign puis SIGNER et VÉRIFIER votre image 100 % HORS-LIGNE (paire cosign.key / cosign.pub) :
 if ! command -v cosign >/dev/null 2>&1; then
   COSIGN_ARCH="$(dpkg --print-architecture)"
   curl -fsSL -o /tmp/cosign.deb "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign_2.4.1_${COSIGN_ARCH}.deb"
   sudo dpkg -i /tmp/cosign.deb && rm -f /tmp/cosign.deb
 fi
-cosign version
+# Génère cosign.key (privée -> coffre CI, JAMAIS dans Git !) et cosign.pub (publique -> serveurs de prod) :
+COSIGN_PASSWORD="" cosign generate-key-pair
+# --tlog-upload=false + --insecure-ignore-tlog = mode souverain 100 % offline (sans journal public Rekor sur Internet) :
+COSIGN_PASSWORD="" cosign sign --key cosign.key --tlog-upload=false -y localhost:5000/pulse-order-tornado:1.0.0
+cosign verify --key cosign.pub --insecure-ignore-tlog localhost:5000/pulse-order-tornado:1.0.0
+# Protéger la clé privée en l'excluant immédiatement de Git :
+grep -qxF "cosign.key" .gitignore 2>/dev/null || echo "cosign.key" >> .gitignore
 ```
 
-**Résultat attendu :** {"repositories":["pulse-order-tornado"]} sur localhost:5000, rapport CVE Trivy affiché et binaire cosign prêt.
+**Résultat attendu :** {"repositories":["pulse-order-tornado"]} sur localhost:5000, rapport Trivy affiché, et "cosign verify" confirme cryptographiquement la signature de votre image !
+
+## Étape 8 — Docker Compose Multi-Conteneurs : API Tornado + Cache Redis, DNS Interne & Volume Data Read-Only (:ro)
+
+**Objectif :** Démarrer une stack multi-conteneurs déclarative (compose.yaml), vérifier la résolution DNS par nom de service (redis:6379, jamais localhost !) et monter un dossier de données/modèles en lecture seule (:ro).
+
+```bash
+# 1. Simuler un dossier de données/modèles ML externes (jamais copiés dans l'image Docker !) :
+mkdir -p data
+printf '{"model_version":"forecast-v1","mape_sla":0.05}
+' > data/model_meta.json
+
+# 2. Ouvrir compose.yaml avec nano :
+nano compose.yaml
+# Coller le contenu ci-dessous, puis enregistrer (Ctrl+O, Entrée, Ctrl+X) :
+services:
+  api:
+    image: pulse-order-tornado:1.0.0
+    ports:
+      - "127.0.0.1:8888:8888"
+    environment:
+      - APP_VERSION=1.0.0-compose
+      - REDIS_HOST=redis
+    volumes:
+      - ./data:/app/data:ro          # :ro = Read-Only (le conteneur peut lire les modèles/CSV mais JAMAIS les corrompre !)
+    depends_on:
+      - redis
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+# --- Après Ctrl+O, Entrée, Ctrl+X (retour dans le terminal) : ---
+# 3. Démarrer toute la stack (-d = arrière-plan) et inspecter les services :
+docker compose up -d
+docker compose ps
+
+# 4. Prouver le DNS interne Docker (api joint "redis:6379" par son NOM DE SERVICE) + lecture seule (:ro) :
+docker compose exec api python -c "import socket; s=socket.create_connection(('redis', 6379), 2); print('[OK] Connecté à redis:6379 via DNS interne Docker !'); s.close()"
+docker compose exec api cat /app/data/model_meta.json
+docker compose exec api sh -c 'touch /app/data/pirate.txt 2>&1 || echo "[OK] Écriture bloquée par :ro (Read-Only) !"'
+
+# 5. Arrêter et nettoyer proprement les conteneurs + réseau virtuel (down) :
+docker compose down
+```
+
+**Résultat attendu :** api joint redis:6379 par DNS interne, lit /app/data/model_meta.json, mais toute tentative d’écriture dans /app/data est bloquée par :ro (Read-Only).
 
 ## Checklist de Validation de Fin de Journée
 
 - [ ] Docker Engine installé officiellement sur Ubuntu 24.04 et utilisable sans sudo.
 - [ ] Dockerfile durci écrit (python:3.12.8-slim, USER appuser, HEALTHCHECK, CMD JSON, .dockerignore).
 - [ ] Image pulse-order-tornado:1.0.0 construite et cache par couches observé.
-- [ ] Conteneur vérifié en non-root (whoami = appuser) avec sonde healthy et API /api/quote OK.
+- [ ] Conteneur vérifié en non-root (whoami = appuser), PID 1, quotas cgroups (--memory/--cpus), sonde healthy et preuve Volume vs couche éphémère.
 - [ ] Artefact .tar.gz exporté avec sha256sums.txt, SBOM généré et test d’altération détecté.
 - [ ] Dockerfile et .dockerignore commités et taggés v1.0.0 dans Git.
-- [ ] (On-Premise) Image poussée sur le Registry privé local (localhost:5000).
+- [ ] (On-Premise) Image poussée sur le Registry privé local (localhost:5000), scannée par Trivy et signée/vérifiée par Cosign hors-ligne.
+- [ ] Stack Docker Compose (API Tornado + Redis) validée avec DNS interne (redis:6379) et volume données en lecture seule (:ro).

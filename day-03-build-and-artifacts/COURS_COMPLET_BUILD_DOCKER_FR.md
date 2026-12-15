@@ -149,6 +149,14 @@ Dans un conteneur Docker, votre serveur Tornado DOIT écouter sur address='0.0.0
 
 Si votre projet Python ou Go/Rust a besoin de compilateurs lourds (gcc, build-essential, 400 Mo) uniquement pour compiler les paquets, utilisez un Multi-Stage Build : une étape 'FROM python:3.12.8 AS builder' compile les roues (.whl), puis l'image finale 'FROM python:3.12.8-slim' copie uniquement les paquets compilés sans aucun compilateur — image 3x plus petite et surface d'attaque minimale !
 
+### Décoder les 3 paires de mots-clés qui piègent tous les débutants (COPY vs ADD, ARG vs ENV, CMD vs ENTRYPOINT)
+
+• COPY vs ADD : utilisez TOUJOURS COPY ! ADD décompresse silencieusement les .tar.gz et télécharge des URLs externes (risque sécurité). • ARG vs ENV : ARG n'existe QUE pendant le 'docker build' (invisible au runtime) ; ENV persiste dans le conteneur vivant (et reste lisible dans 'docker history' -> jamais de secret !). • ENTRYPOINT vs CMD : ENTRYPOINT fixe l'exécutable principal (ex: ["python", "-m", "src.app"]) ; CMD fournit les arguments par défaut facilement remplaçables lors du 'docker run'.
+
+### Spécial Ingénieurs Data & Forecast : Ne JAMAIS copier 2 Go de CSV/Modèles dans l’image !
+
+Une image Docker doit contenir le CODE et les DÉPENDANCES (~150 Mo), jamais vos jeux de données historiques (CSV/Parquet) ni vos gros modèles entraînés (.onnx/.pkl). Montez-les en volume lecture seule (-v /data/models:/app/models:ro) au démarrage : votre image reste légère, le build prend 2 secondes et vous mettez à jour le modèle sans rebuilder l'image !
+
 ## 3. Les 6 Règles d’Or d’un Dockerfile de Production
 
 Un Dockerfile mal écrit peut transformer une petite faille applicative en prise de contrôle totale du serveur ou faire fuiter vos mots de passe dans le Registry. Voici les 6 règles vérifiées en entreprise (et dans notre pipeline du Jour 4) :
@@ -207,7 +215,8 @@ Beaucoup de débutants pensent qu'un conteneur Docker est « une petite machine 
 | **Machine Virtuelle (VMware / Hyper-V)** | Émule du matériel complet et démarre un noyau OS invité entier (Ubuntu/Windows) par VM. | Isolation maximale (multi-OS, noyau différent), mais lourd (2–4 Go RAM, 30s de boot). |
 | **Conteneur Docker (Namespaces + cgroups)** | Partage le noyau Linux de l’hôte ; isole uniquement processus, réseau et fichiers. | Microservices et CI/CD : démarre en < 0,5s, consomme ~30 Mo RAM, identique du laptop à la prod. |
 | **Volume Docker (-v nom:/chemin)** | Stockage persistant géré par Docker dans /var/lib/docker/volumes/ (survit à docker rm). | Indispensable en production pour toute base de données (PostgreSQL, Redis, fichiers clients). |
-| **Bind Mount (-v ./dossier:/app)** | Monte directement un dossier de votre VM Ubuntu à l’intérieur du conteneur en temps réel. | Uniquement en développement local (hot-reload) ou pour injecter un fichier de config en lecture seule (:ro). |
+| **Bind Mount (-v ./dossier:/app)** | Monte directement un dossier de votre VM Ubuntu à l’intérieur du conteneur en temps réel. | Uniquement en développement local (hot-reload) ou pour injecter un fichier de config / modèle ML en lecture seule (:ro). |
+| **Docker Compose (compose.yaml)** | Déclare et démarre en 1 commande (docker compose up -d) plusieurs conteneurs (API + Redis/PostgreSQL) sur un réseau virtuel privé. | Indispensable dès que votre app parle à une base ou un cache : les services se joignent par leur NOM DNS (ex: redis:6379, jamais localhost !). |
 
 ## 6. Idées Reçues & Erreurs Classiques de Débutant sur Docker, Images, Réseau & Sécurité
 
